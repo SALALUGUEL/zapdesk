@@ -1,0 +1,181 @@
+{
+  "id": "marketing",
+  "titulo": "Marketing",
+  "icone": "📣",
+  "grupo": "comercial",
+  "btn": "#btnMkt",
+  "dlg": "mktDlg",
+  "acesso": { "perms": ["marketing.ver"] },
+  "resumo": "Campanhas, cupons de desconto, origem dos clientes, autorização para receber mensagens, envios, indicações, pesquisa de satisfação e calendário de publicações.",
+  "capitulos": [
+    {
+      "id": "campanhas", "titulo": "Campanhas", "rotulo": "📣 Campanhas", "aba": "mktCamp",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Cadastrar e alterar exige a permissão de gerenciar o Marketing." },
+      "serve": "Registrar cada campanha de divulgação, quanto foi investido e o link que identifica quem chegou por ela.",
+      "tarefas": [
+        { "titulo": "Cadastrar uma campanha", "passos": [
+          "Abra **📣 Marketing**. A aba **📣 Campanhas** abre primeiro.",
+          "Clique em **➕ Nova campanha**.",
+          "Preencha o nome, o período, o canal e o valor investido. Se houver, ligue um cupom à campanha.",
+          "Salve. Use o link gerado (com o código da campanha) nos anúncios e publicações."
+        ] }
+      ],
+      "regras": [
+        "O valor investido é o que a equipe informa. Leads, conversões e custo por lead são calculados com o que foi registrado na origem dos leads; sem leads, aparece “—”.",
+        "O link da campanha leva junto o cupom ligado a ela."
+      ],
+      "duvidas": [["O custo por lead aparece “—”.", "Ainda não chegou nenhum lead marcado com esta campanha no período."]],
+      "chaves": ["campanha", "anúncio", "investimento", "utm", "custo por lead"]
+    },
+    {
+      "id": "cupons", "titulo": "Cupons de desconto", "rotulo": "🎟️ Cupons", "aba": "mktCup",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Cadastrar cupom e registrar uso: permissão de gerenciar o Marketing. **Aprovar o desconto**: permissão de aprovar desconto de cupom." },
+      "serve": "Cadastrar cupons, conferir se um cupom vale e registrar o uso no pedido do cliente.",
+      "tarefas": [
+        { "titulo": "Criar um cupom", "passos": [
+          "Abra **📣 Marketing** e clique na aba **🎟️ Cupons**.",
+          "Clique em **➕ Novo cupom** e preencha o código, o desconto, a validade e os limites de uso.",
+          "Salve."
+        ] },
+        { "titulo": "Conferir e registrar o uso de um cupom", "passos": [
+          "Digite o código do cupom e clique em **Conferir**. O sistema diz se ele vale.",
+          "Registre o uso no pedido do cliente. O desconto aparece como **sugestão**.",
+          "Quem tem a permissão de aprovar o desconto decide. Depois, a equipe aplica o desconto onde couber (reserva, contrato ou fatura)."
+        ] }
+      ],
+      "regras": [
+        "**O sistema não aplica o desconto sozinho** no preço: a cotação vem da Tabela de preços. Mudar o valor é decisão de uma pessoa.",
+        "Quem registrou o uso do cupom não aprova o próprio desconto.",
+        "O desconto do cupom também respeita a alçada de desconto de cada pessoa."
+      ],
+      "duvidas": [["O cupom aparece como inválido.", "Pode estar vencido, fora do período ou já ter atingido o limite de usos."]],
+      "chaves": ["cupom", "desconto", "código promocional", "conferir cupom"]
+    },
+    {
+      "id": "origem", "titulo": "Origem dos leads", "rotulo": "🧭 Origem dos leads", "aba": "mktOrig",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Marcar a origem à mão exige a permissão de gerenciar o Marketing." },
+      "serve": "Saber de onde veio cada cliente novo: site, anúncio, indicação, campanha ou cupom.",
+      "tarefas": [
+        { "titulo": "Marcar a origem de um cliente", "passos": [
+          "Abra **📣 Marketing** e clique na aba **🧭 Origem dos leads**.",
+          "Clique em **🧭 Marcar origem**.",
+          "Escolha o cliente, a origem e a campanha (se houver) e salve."
+        ] }
+      ],
+      "regras": [
+        "A origem é registrada **sozinha** quando o cliente chega pelo chat ou pelos formulários do site, ou quando a primeira mensagem do WhatsApp traz o código de uma campanha ou cupom.",
+        "Para cada cliente vale a primeira origem registrada."
+      ],
+      "duvidas": [["Aparece “Nenhuma origem registrada no período”.", "Ninguém chegou com origem identificada nas datas escolhidas."]],
+      "chaves": ["origem", "lead", "de onde veio", "canal"]
+    },
+    {
+      "id": "relatorio", "titulo": "Relatório de marketing", "rotulo": "📈 Relatório", "aba": "mktRel",
+      "acesso": { "perms": ["marketing.ver"] },
+      "serve": "Ver o resultado por origem e por campanha: leads, pedidos, contratos e receita, e os cupons usados.",
+      "tarefas": [
+        { "titulo": "Consultar e exportar", "passos": [
+          "Abra **📣 Marketing** e clique na aba **📈 Relatório**.",
+          "Escolha o período. Leia os blocos **Por origem**, **Por campanha** e **Cupons usados no período**.",
+          "Clique em **⬇️ CSV** para baixar a planilha."
+        ] }
+      ],
+      "regras": [
+        "Leads: registros de origem que chegaram no período, contando cada cliente uma vez.",
+        "Conversão = pedido com contrato emitido (não cancelado)."
+      ],
+      "duvidas": [["Aparece “Nada no período”.", "Aumente o período do relatório."]],
+      "chaves": ["relatório de marketing", "resultado de campanha", "conversão", "csv"]
+    },
+    {
+      "id": "consentimento", "titulo": "Consentimento (quem autorizou receber mensagens)", "rotulo": "✅ Consentimento", "aba": "mktCons",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Registrar autorização exige a permissão de gerenciar o Marketing." },
+      "serve": "Controlar quem autorizou receber mensagens de marketing, como manda a LGPD.",
+      "tarefas": [
+        { "titulo": "Ver e registrar autorizações", "passos": [
+          "Abra **📣 Marketing** e clique na aba **✅ Consentimento**.",
+          "Use os contadores (autorizaram, sem autorização, retiraram, responderam SAIR) para filtrar a lista.",
+          "Para registrar uma autorização, informe **como e quando** o cliente autorizou (a evidência) e salve."
+        ] }
+      ],
+      "regras": [
+        "Só recebe envio de marketing quem **autorizou** e não respondeu **SAIR**.",
+        "A autorização só é registrada com a evidência. Responder SAIR retira a autorização sozinho."
+      ],
+      "duvidas": [["O cliente pediu para não receber mais.", "Se ele respondeu SAIR, já saiu sozinho. Se pediu de outro jeito, registre a retirada aqui."]],
+      "chaves": ["consentimento", "lgpd", "autorização", "sair", "opt-in"]
+    },
+    {
+      "id": "envios", "titulo": "Envios de campanha", "rotulo": "📤 Envios", "aba": "mktEnv",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Agendar envio exige a permissão de gerenciar o Marketing." },
+      "serve": "Mandar a mensagem de uma campanha pelo WhatsApp para quem autorizou.",
+      "tarefas": [
+        { "titulo": "Agendar o envio de uma campanha", "passos": [
+          "Abra **📣 Marketing** e clique na aba **📤 Envios**.",
+          "Escolha a campanha ativa e escreva a mensagem (dá para usar o primeiro nome ou o nome do cliente).",
+          "Clique em **Quantos recebem?** para ver o tamanho do público.",
+          "Clique em **Agendar envio**."
+        ] }
+      ],
+      "regras": [
+        "O envio vai só para quem autorizou marketing, tem conversa no WhatsApp e não respondeu SAIR.",
+        "O envio usa o motor dos **📣 Disparos**: pausar e cancelar é por lá.",
+        "As travas de segurança (intervalo entre mensagens e tamanho dos lotes) não podem ser afrouxadas, para o WhatsApp não bloquear o número."
+      ],
+      "duvidas": [["Aparece “Cadastre uma campanha ativa”.", "Não há campanha ativa. Cadastre na aba **📣 Campanhas**."]],
+      "chaves": ["envio", "campanha no whatsapp", "mensagem em massa", "público"]
+    },
+    {
+      "id": "indicacoes", "titulo": "Indicações", "rotulo": "🤝 Indicações", "aba": "mktInd",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Configurar o programa e registrar indicação: gerenciar o Marketing. **Aprovar o benefício**: permissão de aprovar desconto." },
+      "serve": "Premiar o cliente que indica outro: cada cliente tem um código de indicação, e o benefício é liberado quando o indicado fecha negócio.",
+      "tarefas": [
+        { "titulo": "Configurar o programa e registrar uma indicação", "passos": [
+          "Abra **📣 Marketing** e clique na aba **🤝 Indicações**.",
+          "Defina o benefício do programa e clique em **Salvar programa**.",
+          "Para registrar uma indicação à mão, clique em **Buscar**, ache o cliente que indicou e clique em **Registrar**."
+        ] }
+      ],
+      "regras": [
+        "Cada cliente indicador tem um código (IND-…). Quem chama no WhatsApp ou no chat do site com o código vira indicação automática.",
+        "A indicação fica “convertida” quando o indicado tem contrato emitido. O benefício é aprovado por uma pessoa.",
+        "Regra definida pela direção: quem indica ganha 10% de desconto na próxima locação, **limitado ao valor de uma diária da categoria**. O percentual pode ser ajustado na configuração do programa; o limite de uma diária é aplicado pelo sistema quando o benefício é lançado na fatura ou na cobrança."
+      ],
+      "duvidas": [["Aparece “Nenhuma indicação”.", "Ainda não houve indicação registrada."]],
+      "chaves": ["indicação", "indique e ganhe", "benefício", "código de indicação"]
+    },
+    {
+      "id": "nps", "titulo": "NPS automático (pesquisa de satisfação)", "rotulo": "⭐ NPS automático", "aba": "mktNps",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Ligar e configurar exige a permissão de gerenciar o Marketing." },
+      "serve": "Perguntar ao cliente, depois da devolução do carro, que nota de 0 a 10 ele dá para a empresa.",
+      "tarefas": [
+        { "titulo": "Ligar e ajustar a pesquisa", "passos": [
+          "Abra **📣 Marketing** e clique na aba **⭐ NPS automático**.",
+          "Ligue a pesquisa, ajuste a mensagem e quando ela é enviada.",
+          "Clique em **Salvar**. Acompanhe os contadores: convites enviados, responderam e taxa de resposta."
+        ] }
+      ],
+      "regras": [
+        "O convite sai depois do fim da locação de contrato aceito ou assinado. O cliente dá a nota pelo link da Minha conta ou respondendo só com o número.",
+        "As notas entram no NPS do CRM (**📇 Clientes › 🤝 Relacionamento › ⭐ NPS**)."
+      ],
+      "duvidas": [["Ninguém recebeu o convite.", "Confira se a pesquisa está ligada e se o WhatsApp da empresa está conectado."]],
+      "chaves": ["nps", "pesquisa de satisfação", "nota", "avaliação"]
+    },
+    {
+      "id": "calendario", "titulo": "Calendário de publicações", "rotulo": "🗓️ Calendário", "aba": "mktCal",
+      "acesso": { "perms": ["marketing.ver"], "nota": "Incluir publicações exige a permissão de gerenciar o Marketing." },
+      "serve": "Planejar as publicações do mês (redes sociais, datas comemorativas, promoções).",
+      "tarefas": [
+        { "titulo": "Planejar uma publicação", "passos": [
+          "Abra **📣 Marketing** e clique na aba **🗓️ Calendário**.",
+          "Clique em **➕ Nova publicação**.",
+          "Informe a data, o canal e o assunto e salve."
+        ] }
+      ],
+      "regras": ["O calendário é só planejamento: o sistema não publica nada nas redes sociais."],
+      "duvidas": [["Aparece “Nada planejado neste mês”.", "Ainda não há publicação cadastrada para o mês."]],
+      "chaves": ["calendário", "publicação", "redes sociais", "planejamento"]
+    }
+  ]
+}

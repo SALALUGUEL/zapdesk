@@ -1,0 +1,258 @@
+{
+  "id": "faturamento",
+  "titulo": "Faturamento",
+  "icone": "🧾",
+  "grupo": "financeiro",
+  "btn": "#btnFat",
+  "dlg": "ftDlg",
+  "acesso": {
+    "perms": [
+      "faturamento.ver"
+    ]
+  },
+  "resumo": "Faturas e recibos numerados por CNPJ, o que falta faturar, rascunhos, medições e os parâmetros de cobrança.",
+  "capitulos": [
+    {
+      "id": "faturas",
+      "titulo": "Faturas",
+      "aba": "ftList",
+      "rotulo": "🧾 Faturas",
+      "acesso": {
+        "perms": [
+          "faturamento.ver"
+        ],
+        "nota": "Emitir e cancelar exige a permissão de emitir faturas."
+      },
+      "serve": "Emitir a fatura (documento interno de cobrança) e acompanhar o que está a receber e vencido.",
+      "tarefas": [
+        {
+          "titulo": "Emitir uma fatura",
+          "passos": [
+            "Abra **🧾 Faturamento**. A aba **🧾 Faturas** abre primeiro.",
+            "Clique em **➕ Nova fatura**.",
+            "Informe o cliente (CPF/CNPJ), os itens, os valores e o vencimento.",
+            "Emita. A fatura recebe o próximo número do CNPJ e cria a cobrança no Financeiro."
+          ]
+        },
+        {
+          "titulo": "Acompanhar",
+          "passos": [
+            "Use os cartões **A receber**, **Vencidas** e **Emitidas no mês**.",
+            "Abra a fatura para imprimir, enviar ao cliente ou registrar o recebimento."
+          ]
+        }
+      ],
+      "regras": [
+        "A fatura é o documento interno de cobrança, numerado em sequência própria de cada CNPJ.",
+        "A **nota fiscal é emitida fora do sistema**: a emissão eletrônica de nota fiscal **ainda não está disponível** aqui.",
+        "Fatura não é apagada: é cancelada, com motivo. Substituir uma fatura exige permissão própria.",
+        "Desconto acima de 10% exige a alçada superior. Cliente inadimplente fica bloqueado para novo faturamento."
+      ],
+      "duvidas": [
+        [
+          "O número pulou.",
+          "Número de fatura cancelada não é reaproveitado."
+        ]
+      ],
+      "chaves": [
+        "fatura",
+        "emitir fatura",
+        "cobrança",
+        "nota fiscal",
+        "a receber"
+      ]
+    },
+    {
+      "id": "recibos",
+      "titulo": "Recibos",
+      "aba": "ftRec",
+      "rotulo": "🧾 Recibos",
+      "acesso": {
+        "perms": [
+          "faturamento.ver"
+        ],
+        "nota": "Emitir recibo exige a permissão de emitir faturas."
+      },
+      "serve": "Emitir o recibo que comprova um pagamento recebido.",
+      "tarefas": [
+        {
+          "titulo": "Emitir um recibo avulso",
+          "passos": [
+            "Abra **🧾 Faturamento** e clique na aba **🧾 Recibos**.",
+            "Clique em **➕ Recibo avulso**.",
+            "Informe quem pagou, o valor, a data e a que se refere. Emita."
+          ]
+        }
+      ],
+      "regras": [
+        "O recibo tem numeração própria por CNPJ.",
+        "O recibo comprova um pagamento; ele não substitui a nota fiscal."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum recibo encontrado”.",
+          "Ainda não foi emitido recibo com esse filtro."
+        ]
+      ],
+      "chaves": [
+        "recibo",
+        "comprovante de pagamento"
+      ]
+    },
+    {
+      "id": "numeracao",
+      "titulo": "Numeração",
+      "aba": "ftNum",
+      "rotulo": "🔢 Numeração",
+      "acesso": {
+        "perms": [
+          "faturamento.ver"
+        ],
+        "nota": "Alterar a numeração é do administrador."
+      },
+      "serve": "Definir o próximo número de fatura e de recibo de cada CNPJ, para continuar a sequência do sistema antigo.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar o próximo número",
+          "passos": [
+            "Abra **🧾 Faturamento** e clique na aba **🔢 Numeração**.",
+            "Informe o próximo número de cada CNPJ.",
+            "Clique em **💾 Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada CNPJ tem a sua sequência de faturas e a sua sequência de recibos.",
+        "Não é possível voltar para um número já usado."
+      ],
+      "duvidas": [
+        [
+          "Não consigo salvar.",
+          "Só o administrador altera a numeração."
+        ]
+      ],
+      "chaves": [
+        "numeração",
+        "sequência",
+        "próximo número"
+      ]
+    },
+    {
+      "id": "a-faturar",
+      "titulo": "A faturar",
+      "aba": "ftAFat",
+      "rotulo": "📥 A faturar",
+      "acesso": {
+        "perms": [
+          "faturamento.ver"
+        ],
+        "nota": "Faturar exige a permissão de emitir faturas."
+      },
+      "serve": "Ver o que já pode ser faturado (locações, encerramentos, multas, repasses) e gerar as faturas.",
+      "tarefas": [
+        {
+          "titulo": "Faturar o que está pendente",
+          "passos": [
+            "Abra **🧾 Faturamento** e clique na aba **📥 A faturar**.",
+            "Escolha a origem e marque os itens.",
+            "Clique em **🧾 Faturar selecionados**. É criado um rascunho para conferência."
+          ]
+        }
+      ],
+      "regras": [
+        "O contrato de locação é faturado **pelo que falta**: locação, prorrogações e cobranças do encerramento, menos o que já foi pago ou faturado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada a faturar nesta origem”.",
+          "Está tudo faturado nessa origem."
+        ]
+      ],
+      "chaves": [
+        "a faturar",
+        "pendente de faturamento",
+        "faturar locação"
+      ]
+    },
+    {
+      "id": "rascunhos",
+      "titulo": "Rascunhos e medições",
+      "aba": "ftDraft",
+      "rotulo": "📝 Rascunhos e medições",
+      "acesso": {
+        "perms": [
+          "faturamento.ver"
+        ],
+        "nota": "Criar e aprovar rascunho exige a permissão de emitir faturas."
+      },
+      "serve": "Conferir a fatura antes de ela existir de verdade: o rascunho só vira fatura depois de aprovado.",
+      "tarefas": [
+        {
+          "titulo": "Criar e aprovar um rascunho",
+          "passos": [
+            "Abra **🧾 Faturamento** e clique na aba **📝 Rascunhos e medições**.",
+            "Clique em **➕ Rascunho manual** (ou gere pela aba **📥 A faturar**).",
+            "Confira os itens e os valores.",
+            "Quem tem a permissão de emitir faturas aprova. Só então a fatura é emitida e numerada."
+          ]
+        }
+      ],
+      "regras": [
+        "Rascunho não é fatura: não tem número e não cobra ninguém.",
+        "A fatura só existe depois que uma pessoa aprova o rascunho."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum rascunho nesta situação”.",
+          "Troque o filtro de situação."
+        ]
+      ],
+      "chaves": [
+        "rascunho",
+        "medição",
+        "aprovar fatura",
+        "conferência"
+      ]
+    },
+    {
+      "id": "parametros",
+      "titulo": "Parâmetros de faturamento",
+      "aba": "ftParam",
+      "rotulo": "⚙️ Parâmetros",
+      "acesso": {
+        "perms": [
+          "faturamento.ver"
+        ],
+        "nota": "Alterar exige a permissão de parâmetros do faturamento."
+      },
+      "serve": "Definir as regras de cobrança: taxa administrativa, vencimentos e condições especiais por cliente.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar os parâmetros",
+          "passos": [
+            "Abra **🧾 Faturamento** e clique na aba **⚙️ Parâmetros**.",
+            "Altere os valores gerais e clique em **Salvar parâmetros**.",
+            "Para uma condição só de um cliente, clique em **➕ Parâmetros de um cliente**."
+          ]
+        }
+      ],
+      "regras": [
+        "Regras da empresa: taxa administrativa padrão de 20% (multas, encerramento e repasses de custo), que pode ser alterada aqui e por cliente.",
+        "Desconto acima de 10% exige a alçada superior.",
+        "Cliente inadimplente fica bloqueado; só o administrador desbloqueia."
+      ],
+      "duvidas": [
+        [
+          "Mudei a taxa e a fatura antiga não mudou.",
+          "Os parâmetros valem para as próximas faturas."
+        ]
+      ],
+      "chaves": [
+        "parâmetros",
+        "taxa administrativa",
+        "vencimento",
+        "condição por cliente"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,579 @@
+{
+  "id": "rh",
+  "titulo": "RH (pessoas)",
+  "icone": "👥",
+  "grupo": "pessoas",
+  "btn": "#btnRh",
+  "dlg": "rhDlg",
+  "acesso": {
+    "perms": [
+      "rh.ver",
+      "rh.gerenciar",
+      "rh.aprovar_ferias",
+      "rh.escalas"
+    ],
+    "nota": "Quem está cadastrado como colaborador também vê a aba **🙋 Minha área**, mesmo sem estas permissões."
+  },
+  "resumo": "Colaboradores, documentos, férias, ponto, solicitações, admissão e desligamento, cargos, avaliações, escalas e a área de cada colaborador.",
+  "capitulos": [
+    {
+      "id": "colaboradores",
+      "titulo": "Colaboradores",
+      "aba": "rhCol",
+      "rotulo": "👥 Colaboradores",
+      "acesso": {
+        "perms": [
+          "rh.ver",
+          "rh.gerenciar",
+          "rh.aprovar_ferias",
+          "rh.escalas"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o RH."
+      },
+      "serve": "Manter a ficha de cada pessoa que trabalha na empresa.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um colaborador",
+          "passos": [
+            "Abra **👥 RH**. A aba **👥 Colaboradores** abre primeiro.",
+            "Clique em **➕ Novo colaborador**.",
+            "Preencha os dados pessoais, o cargo, a unidade, a admissão e os documentos.",
+            "Se a pessoa usa o sistema, ligue o cadastro ao usuário dela. Salve."
+          ]
+        },
+        {
+          "titulo": "Acompanhar",
+          "passos": [
+            "Use os cartões do alto: **Colaboradores ativos**, **Documentos vencendo/vencidos**, **Férias vencendo**, **Férias vencidas** e **Férias aguardando aprovação**.",
+            "Clique num colaborador para abrir a ficha."
+          ]
+        }
+      ],
+      "regras": [
+        "Os dados do RH são reservados: só vê quem tem a permissão.",
+        "Colaborador não é apagado: no desligamento, fica inativo.",
+        "Ligar o usuário ao colaborador libera a **🙋 Minha área** para a pessoa."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum colaborador encontrado”.",
+          "Cadastre o primeiro colaborador."
+        ]
+      ],
+      "chaves": [
+        "colaborador",
+        "funcionário",
+        "ficha",
+        "admissão",
+        "rh"
+      ]
+    },
+    {
+      "id": "documentos",
+      "titulo": "Documentos a vencer",
+      "aba": "rhDocs",
+      "rotulo": "📄 Documentos a vencer",
+      "acesso": {
+        "perms": [
+          "rh.gerenciar"
+        ]
+      },
+      "serve": "Ver os documentos de colaboradores que venceram ou vão vencer (CNH, exame médico e outros).",
+      "tarefas": [
+        {
+          "titulo": "Conferir os documentos",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **📄 Documentos a vencer**.",
+            "Escolha o prazo.",
+            "Abra o colaborador, peça o documento novo e atualize a ficha."
+          ]
+        }
+      ],
+      "regras": [
+        "CNH de motorista e ASO (exame médico) vencidos impedem o trabalho: renove antes."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum documento vencido ou vencendo”.",
+          "Está tudo em dia nesse prazo."
+        ]
+      ],
+      "chaves": [
+        "documento vencendo",
+        "cnh",
+        "aso",
+        "exame médico"
+      ]
+    },
+    {
+      "id": "ferias",
+      "titulo": "Férias e afastamentos",
+      "aba": "rhFer",
+      "rotulo": "🏖️ Férias e afastamentos",
+      "acesso": {
+        "perms": [
+          "rh.ver",
+          "rh.gerenciar",
+          "rh.aprovar_ferias",
+          "rh.escalas"
+        ],
+        "nota": "Programar: gerenciar o RH. **Aprovar**: permissão de aprovar férias."
+      },
+      "serve": "Programar as férias e registrar os afastamentos (atestado, licença).",
+      "tarefas": [
+        {
+          "titulo": "Programar e aprovar férias",
+          "passos": [
+            "Abra a ficha do colaborador (aba **👥 Colaboradores**) e programe as férias.",
+            "Abra **👥 RH › 🏖️ Férias e afastamentos** para ver o que está aguardando.",
+            "Quem tem a permissão de aprovar férias aprova ou recusa."
+          ]
+        }
+      ],
+      "regras": [
+        "As férias só valem depois da aprovação.",
+        "O Lion nunca aprova férias."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nada com esse filtro”.",
+          "Troque o filtro."
+        ]
+      ],
+      "chaves": [
+        "férias",
+        "afastamento",
+        "atestado",
+        "licença"
+      ]
+    },
+    {
+      "id": "ponto",
+      "titulo": "Ponto",
+      "aba": "rhPonto",
+      "rotulo": "⏱️ Ponto",
+      "acesso": {
+        "perms": [
+          "rh.gerenciar"
+        ]
+      },
+      "serve": "Importar as marcações do relógio de ponto e acompanhar o banco de horas.",
+      "tarefas": [
+        {
+          "titulo": "Importar o ponto",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **⏱️ Ponto**.",
+            "Escolha o arquivo (CSV ou XLSX) exportado do relógio de ponto.",
+            "Clique em **Importar**.",
+            "Veja o saldo em **🏦 Banco de horas**. Ajuste as regras em **⚙️ Regras de jornada e banco de horas**."
+          ]
+        }
+      ],
+      "regras": [
+        "O arquivo precisa ter, na primeira linha, os títulos: CPF (ou Matrícula), Data e as colunas de horário.",
+        "Não há integração direta com relógio de ponto: a importação é por arquivo."
+      ],
+      "duvidas": [
+        [
+          "O arquivo não foi aceito.",
+          "Confira os títulos das colunas na explicação da própria tela."
+        ]
+      ],
+      "chaves": [
+        "ponto",
+        "marcação",
+        "banco de horas",
+        "jornada",
+        "hora extra"
+      ]
+    },
+    {
+      "id": "solicitacoes",
+      "titulo": "Solicitações dos colaboradores",
+      "aba": "rhSol",
+      "rotulo": "📨 Solicitações",
+      "acesso": {
+        "perms": [
+          "rh.gerenciar"
+        ]
+      },
+      "serve": "Responder os pedidos feitos pelos colaboradores na Minha área: atestado, ajuste de ponto, férias.",
+      "tarefas": [
+        {
+          "titulo": "Responder uma solicitação",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **📨 Solicitações**.",
+            "Abra o pedido e veja o anexo.",
+            "Aprove ou recuse."
+          ]
+        }
+      ],
+      "regras": [
+        "Aprovar atestado lança o afastamento com o anexo.",
+        "Aprovar ajuste de ponto troca as marcações do dia (as anteriores ficam guardadas)."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma solicitação”.",
+          "Não há pedido aguardando."
+        ]
+      ],
+      "chaves": [
+        "solicitação",
+        "atestado",
+        "ajuste de ponto"
+      ]
+    },
+    {
+      "id": "admissao-desligamento",
+      "titulo": "Admissão e desligamento",
+      "aba": "rhCl",
+      "rotulo": "📋 Admissão e desligamento",
+      "acesso": {
+        "perms": [
+          "rh.ver",
+          "rh.gerenciar",
+          "rh.aprovar_ferias",
+          "rh.escalas"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o RH."
+      },
+      "serve": "Seguir uma lista de tarefas na entrada e na saída de cada colaborador, para não esquecer nada.",
+      "tarefas": [
+        {
+          "titulo": "Ajustar o modelo e usar o checklist",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **📋 Admissão e desligamento**.",
+            "Escreva os itens do modelo, um por linha, e clique em **Salvar modelo**.",
+            "Na ficha do colaborador, inicie o checklist de admissão ou de desligamento e marque cada item feito."
+          ]
+        }
+      ],
+      "regras": [
+        "O modelo vale para os próximos checklists.",
+        "O modelo inicial é só uma sugestão: ajuste ao processo da empresa."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum checklist em aberto”.",
+          "O checklist é iniciado na ficha do colaborador."
+        ]
+      ],
+      "chaves": [
+        "admissão",
+        "desligamento",
+        "checklist",
+        "demissão",
+        "onboarding"
+      ]
+    },
+    {
+      "id": "cargos",
+      "titulo": "Cargos e salários",
+      "aba": "rhCargos",
+      "rotulo": "🏷️ Cargos e salários",
+      "acesso": {
+        "perms": [
+          "rh.ver",
+          "rh.gerenciar",
+          "rh.aprovar_ferias",
+          "rh.escalas"
+        ],
+        "nota": "Cadastrar e alterar exige a permissão de gerenciar o RH."
+      },
+      "serve": "Cadastrar os cargos da empresa e a faixa salarial de cada um.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um cargo",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **🏷️ Cargos e salários**.",
+            "Informe o nome do cargo e a faixa salarial.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "A faixa salarial é informada pela empresa. O sistema não sugere valores."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum cargo cadastrado”.",
+          "Cadastre o primeiro cargo."
+        ]
+      ],
+      "chaves": [
+        "cargo",
+        "salário",
+        "faixa salarial"
+      ]
+    },
+    {
+      "id": "contabilidade",
+      "titulo": "Arquivo para a contabilidade",
+      "aba": "rhContab",
+      "rotulo": "📤 Contabilidade",
+      "acesso": {
+        "perms": [
+          "rh.gerenciar"
+        ]
+      },
+      "serve": "Mandar ao escritório de contabilidade os eventos do mês (horas, faltas, férias).",
+      "tarefas": [
+        {
+          "titulo": "Gerar o arquivo do mês",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **📤 Contabilidade**.",
+            "Escolha o mês e confira os eventos.",
+            "Clique em **⬇️ Baixar CSV para a contabilidade** (ou em **🔒 Baixar e fechar o mês**)."
+          ]
+        }
+      ],
+      "regras": [
+        "**Não é a folha de pagamento**: o sistema não calcula salário, INSS, IRRF, FGTS nem eSocial. A folha é feita pela contabilidade."
+      ],
+      "duvidas": [
+        [
+          "Onde calculo o salário?",
+          "Fora do sistema, com a contabilidade."
+        ]
+      ],
+      "chaves": [
+        "folha",
+        "contabilidade",
+        "eventos do mês",
+        "csv"
+      ]
+    },
+    {
+      "id": "avaliacoes",
+      "titulo": "Avaliações",
+      "aba": "rhAval",
+      "rotulo": "⭐ Avaliações",
+      "acesso": {
+        "perms": [
+          "rh.ver",
+          "rh.gerenciar",
+          "rh.aprovar_ferias",
+          "rh.escalas"
+        ],
+        "nota": "Abrir ciclos exige a permissão de gerenciar o RH."
+      },
+      "serve": "Fazer a avaliação de desempenho da equipe por ciclos.",
+      "tarefas": [
+        {
+          "titulo": "Abrir um ciclo de avaliação",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **⭐ Avaliações**.",
+            "Clique em **Abrir ciclo**, defina o período e as perguntas e clique em **Criar**.",
+            "Cada gestor responde a avaliação da sua equipe."
+          ]
+        }
+      ],
+      "regras": [
+        "A avaliação é apoio para a conversa de feedback. O resultado **não decide** salário, promoção nem desligamento sozinho: qualquer decisão é de uma pessoa."
+      ],
+      "duvidas": [
+        [
+          "Quem vê a minha avaliação?",
+          "Você, o seu gestor e o RH."
+        ]
+      ],
+      "chaves": [
+        "avaliação de desempenho",
+        "feedback",
+        "ciclo"
+      ]
+    },
+    {
+      "id": "escalas",
+      "titulo": "Escalas",
+      "aba": "rhEsc",
+      "rotulo": "🗓️ Escalas",
+      "acesso": {
+        "perms": [
+          "rh.ver",
+          "rh.gerenciar",
+          "rh.aprovar_ferias",
+          "rh.escalas"
+        ],
+        "nota": "Montar e alterar escalas exige a permissão de escalas."
+      },
+      "serve": "Montar a escala de trabalho e de folgas da equipe.",
+      "tarefas": [
+        {
+          "titulo": "Montar a escala",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **🗓️ Escalas**.",
+            "Clique em **➕ Turno** para criar os turnos.",
+            "Distribua os colaboradores nos dias, ou use **Aplicar revezamento**.",
+            "Ajuste os alertas e clique em **Salvar regras**."
+          ]
+        }
+      ],
+      "regras": [
+        "Os alertas de descanso entre turnos e de dias seguidos só aparecem se a empresa configurar os números."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum colaborador”.",
+          "Cadastre os colaboradores primeiro."
+        ]
+      ],
+      "chaves": [
+        "escala",
+        "turno",
+        "folga",
+        "revezamento",
+        "plantão"
+      ]
+    },
+    {
+      "id": "ferias-coletivas",
+      "titulo": "Férias coletivas",
+      "aba": "rhColet",
+      "rotulo": "🏝️ Férias coletivas",
+      "acesso": {
+        "perms": [
+          "rh.gerenciar"
+        ]
+      },
+      "serve": "Programar férias para um grupo de colaboradores de uma vez.",
+      "tarefas": [
+        {
+          "titulo": "Programar férias coletivas",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **🏝️ Férias coletivas**.",
+            "Informe o período e quem entra.",
+            "Clique em **🧮 Simular** para ver o efeito em cada pessoa.",
+            "Clique em **Salvar rascunho** e envie para aprovação."
+          ]
+        }
+      ],
+      "regras": [
+        "As férias coletivas também passam por aprovação."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma férias coletiva”.",
+          "Ainda não foi programada."
+        ]
+      ],
+      "chaves": [
+        "férias coletivas",
+        "recesso"
+      ]
+    },
+    {
+      "id": "aso",
+      "titulo": "ASO (exames médicos)",
+      "aba": "rhAso",
+      "rotulo": "🩺 ASO",
+      "acesso": {
+        "perms": [
+          "rh.gerenciar"
+        ]
+      },
+      "serve": "Controlar os exames médicos ocupacionais e os avisos de vencimento.",
+      "tarefas": [
+        {
+          "titulo": "Configurar os avisos de ASO",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **🩺 ASO**.",
+            "Informe as regras dos avisos.",
+            "Clique em **Salvar**."
+          ]
+        }
+      ],
+      "regras": [
+        "A periodicidade do exame periódico é a do programa de saúde da empresa, informada no cargo (**🏷️ Cargos e salários**)."
+      ],
+      "duvidas": [
+        [
+          "O aviso não apareceu.",
+          "Confira se o cargo tem a periodicidade informada."
+        ]
+      ],
+      "chaves": [
+        "aso",
+        "exame médico",
+        "periódico",
+        "saúde ocupacional"
+      ]
+    },
+    {
+      "id": "fechamento",
+      "titulo": "Fechamento do mês do RH",
+      "aba": "rhFech",
+      "rotulo": "🔒 Fechamento",
+      "acesso": {
+        "perms": [
+          "rh.gerenciar"
+        ]
+      },
+      "serve": "Travar o mês depois de conferido, para ninguém alterar o ponto e as férias por engano.",
+      "tarefas": [
+        {
+          "titulo": "Fechar o mês",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **🔒 Fechamento**.",
+            "Confira as pendências do mês.",
+            "Clique em **🔒 Fechar o mês**."
+          ]
+        }
+      ],
+      "regras": [
+        "Depois de fechado, o ponto, os afastamentos, o banco de horas e as solicitações do mês só mudam com reabertura justificada, que fica registrada."
+      ],
+      "duvidas": [
+        [
+          "Preciso corrigir um mês fechado.",
+          "Quem gerencia o RH reabre, com a justificativa."
+        ]
+      ],
+      "chaves": [
+        "fechar mês",
+        "fechamento do ponto"
+      ]
+    },
+    {
+      "id": "minha-area",
+      "titulo": "Minha área (do colaborador)",
+      "aba": "rhEu",
+      "rotulo": "🙋 Minha área",
+      "acesso": {
+        "todos": true,
+        "nota": "Aparece para quem tem o usuário ligado a um colaborador ativo do RH."
+      },
+      "serve": "Ver os seus próprios dados: férias, ponto, banco de horas, documentos. E fazer pedidos ao RH.",
+      "tarefas": [
+        {
+          "titulo": "Usar a Minha área",
+          "passos": [
+            "Abra **👥 RH** e clique na aba **🙋 Minha área**.",
+            "Veja as suas férias, o seu ponto e os seus documentos.",
+            "Para mandar um atestado ou pedir ajuste de ponto, faça a solicitação por aqui. O RH responde."
+          ]
+        }
+      ],
+      "regras": [
+        "Você vê só os seus dados."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Seu usuário não está ligado a um colaborador ativo do RH”.",
+          "Peça ao RH para ligar o seu cadastro."
+        ],
+        [
+          "Não vejo o módulo RH.",
+          "O seu usuário ainda não está ligado a um colaborador. Peça ao RH."
+        ]
+      ],
+      "chaves": [
+        "minha área",
+        "meu ponto",
+        "minhas férias",
+        "atestado"
+      ]
+    }
+  ]
+}

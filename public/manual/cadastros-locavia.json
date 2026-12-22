@@ -1,0 +1,593 @@
+{
+  "id": "cadastros-locavia",
+  "titulo": "Cadastros LOCAVIA",
+  "icone": "🗂️",
+  "grupo": "operacao",
+  "btn": "#btnLv186",
+  "dlg": "lv186Dlg",
+  "acesso": {
+    "perms": [
+      "reservas.ver",
+      "crm.ver",
+      "fornecedores.aprovar",
+      "frota.ver",
+      "juridico.ver",
+      "financeiro.ver",
+      "manutencao.ver",
+      "compras.nf_entrada"
+    ],
+    "nota": "O módulo aparece para quem tem pelo menos uma dessas permissões. Cada aba pede a sua: sem ela, a aba mostra **Sem acesso**."
+  },
+  "resumo": "Cadastros, registros e relatórios que vieram das telas do sistema antigo (LOCAVIA): origem e voucher da reserva, ocorrências negativas, relatório de pessoas, fornecedores, recurso de multa, km em lote, itens de contrato com fornecedor e impressos em PDF.",
+  "capitulos": [
+    {
+      "id": "reservas",
+      "titulo": "Reservas: origem, voucher, feriado e ocorrências negativas",
+      "aba": "resv",
+      "rotulo": "🧭 Reservas",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "**Alterar** a origem e o voucher e **registrar** ocorrência exige a permissão de criar cotações e pedidos de reserva."
+      },
+      "serve": "Anotar de onde veio cada reserva e o número do voucher, ver o aviso quando a retirada ou a devolução cai em feriado e registrar as reservas que não aconteceram, com o motivo.",
+      "tarefas": [
+        {
+          "titulo": "Consultar uma reserva (feriado, origem e voucher)",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA**. A aba **🧭 Reservas** abre primeiro.",
+            "Em **Código da reserva**, digite o código do pedido (exemplo fictício: RES-2027-00012) e clique em **Consultar**.",
+            "Leia o aviso: se a retirada ou a devolução cai em feriado, aparece uma faixa com a data e o nome do feriado. Sem feriado, aparece “Retirada e devolução fora de feriado”.",
+            "Logo abaixo ficam a **origem** e o **voucher** da reserva."
+          ],
+          "obs": "O mesmo aviso de feriado, a origem e o voucher aparecem dentro do pedido, em **🦁 Comercial › 📋 Pedidos**, no cartão **📎 Anexos, PDF e e-mail**."
+        },
+        {
+          "titulo": "Alterar a origem e o voucher",
+          "passos": [
+            "Consulte a reserva e clique em **Alterar**.",
+            "Escolha a origem na lista (ou **Sem origem informada**) e confirme.",
+            "Digite o número do voucher (deixe vazio se não houver) e confirme.",
+            "Aparece o aviso “Origem e voucher salvos”."
+          ]
+        },
+        {
+          "titulo": "Registrar uma ocorrência negativa",
+          "passos": [
+            "Na mesma aba, desça até **Registrar ocorrência**.",
+            "Escolha o **Tipo**: Cancelamento, Desistência, Sem veículo disponível, Preço ou Outro.",
+            "Escolha o **Motivo** (a lista vem da aba **🗂️ Tabelas**).",
+            "Informe a **Data** (vazio vale hoje), o **Código da reserva**, se houver, ou o **Nome do cliente**, e a **Observação**.",
+            "Clique em **Registrar**."
+          ]
+        },
+        {
+          "titulo": "Ver e baixar o relatório de ocorrências",
+          "passos": [
+            "Em **Ocorrências negativas**, escolha o período (**De** e **Até**), o **Tipo** e o **Motivo** e clique em **Filtrar**.",
+            "A linha “Por motivo” mostra quantas ocorrências houve de cada motivo.",
+            "Clique em **⬇️ CSV (Excel)** ou em **⬇️ PDF** para baixar a lista."
+          ]
+        }
+      ],
+      "regras": [
+        "O aviso de feriado **só avisa**: não impede a reserva. Ele usa os feriados nacionais e de Cuiabá ligados em Ajustes (horas úteis) e os feriados cadastrados pela empresa.",
+        "A ocorrência não pode ter data futura.",
+        "Nada aqui gera cobrança, muda preço ou manda mensagem ao cliente. É registro e relatório.",
+        "Só pessoas registram. O Lion não registra nem exporta nada neste módulo.",
+        "Quem é restrito a algumas unidades só consulta as reservas das unidades dele."
+      ],
+      "duvidas": [
+        [
+          "Não aparece o botão Alterar.",
+          "Você vê a reserva, mas não tem a permissão de criar cotações e pedidos de reserva."
+        ],
+        [
+          "A lista de motivos está vazia.",
+          "Os motivos são cadastrados na aba **🗂️ Tabelas**, por quem tem a permissão de gerenciar locações."
+        ],
+        [
+          "Digitei o código e apareceu “não encontrado”.",
+          "Confira o código. Se você é restrito a algumas unidades, a reserva pode ser de outra unidade."
+        ]
+      ],
+      "links": [
+        [
+          "comercial",
+          "pedidos"
+        ],
+        [
+          "cadastros-locavia",
+          "tabelas"
+        ]
+      ],
+      "chaves": [
+        "origem da reserva",
+        "voucher",
+        "feriado",
+        "ocorrência negativa",
+        "cancelamento",
+        "desistência",
+        "sem veículo",
+        "reserva perdida",
+        "locavia"
+      ]
+    },
+    {
+      "id": "pessoas",
+      "titulo": "Pessoas: relatório de clientes, condutores e fornecedores",
+      "aba": "pes",
+      "rotulo": "👥 Pessoas",
+      "acesso": {
+        "perms": [
+          "crm.ver",
+          "fornecedores.aprovar"
+        ],
+        "nota": "As listas de clientes e de condutores pedem a permissão de ver clientes. A de fornecedores pede a de aprovar fornecedores ou a de gerenciar compras. **Marcar o condutor principal** e **Gerar cliente**: editar clientes. **Cadastrar e alterar fornecedor**: aprovar fornecedores."
+      },
+      "serve": "Tirar a lista de clientes, condutores ou fornecedores com filtros, marcar o condutor principal de um cliente e cadastrar fornecedor (pessoa física ou jurídica).",
+      "tarefas": [
+        {
+          "titulo": "Tirar o relatório de pessoas",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **👥 Pessoas**.",
+            "Em **Lista**, escolha **Clientes**, **Condutores** ou **Fornecedores**.",
+            "Filtre por **Nome ou documento**. Em clientes e fornecedores há também **Cidade** e **Tipo**; em condutores, a situação da **CNH** (válida ou vencida).",
+            "Clique em **Filtrar** e, para baixar, em **⬇️ CSV (Excel)** ou **⬇️ PDF**."
+          ],
+          "obs": "A tela mostra os 300 primeiros; o arquivo baixado traz todos."
+        },
+        {
+          "titulo": "Marcar o condutor principal de um cliente",
+          "passos": [
+            "Com a lista **Clientes** na tela, clique em **Condutores** na linha do cliente.",
+            "Abaixo da lista aparecem os condutores dele, com a CNH e a validade.",
+            "Clique em **Marcar como principal** no condutor certo. Ele ganha o selo **Principal**."
+          ]
+        },
+        {
+          "titulo": "Cadastrar um fornecedor novo",
+          "passos": [
+            "Desça até **Novo fornecedor**.",
+            "Escolha o **Tipo** (pessoa jurídica ou pessoa física) e informe o **CPF ou CNPJ** e o **Nome ou razão social**.",
+            "Se quiser, preencha nome fantasia, contato, telefone, e-mail, cidades atendidas, inscrição estadual, inscrição municipal, regime tributário e endereço.",
+            "Clique em **Cadastrar fornecedor**."
+          ]
+        },
+        {
+          "titulo": "Alterar um fornecedor e gerar o cliente dele",
+          "passos": [
+            "Com a lista **Fornecedores** na tela, clique em **Abrir** na linha do fornecedor.",
+            "Altere os dados e clique em **Salvar**.",
+            "Para o fornecedor virar também cliente, clique em **Gerar cliente** e confirme."
+          ],
+          "obs": "Se já existe cliente com o mesmo CPF/CNPJ, o sistema só liga os dois cadastros, sem criar repetido."
+        }
+      ],
+      "regras": [
+        "Os **dados fiscais** do fornecedor (inscrições, regime tributário) são só registro: o sistema não calcula nem retém imposto por eles.",
+        "O fornecedor cadastrado aqui pela equipe já entra **aprovado** (por isso exige a permissão de aprovar fornecedores).",
+        "Condutor inativo não pode ser o principal. Cada cliente tem um principal só.",
+        "O relatório mostra apenas os registros da sua empresa."
+      ],
+      "duvidas": [
+        [
+          "A lista Fornecedores não aparece para mim.",
+          "Ela pede a permissão de aprovar fornecedores ou a de gerenciar compras."
+        ],
+        [
+          "Não vejo o botão Marcar como principal.",
+          "Falta a permissão de editar clientes, ou o condutor está inativo ou já é o principal."
+        ],
+        [
+          "Onde cadastro um condutor novo?",
+          "Na ficha do cliente, em **📇 Clientes**. Esta aba só marca qual é o principal."
+        ]
+      ],
+      "links": [
+        [
+          "clientes",
+          "cadastro"
+        ]
+      ],
+      "chaves": [
+        "relatório de pessoas",
+        "condutor principal",
+        "fornecedor",
+        "pessoa física",
+        "pessoa jurídica",
+        "inscrição estadual",
+        "regime tributário",
+        "gerar cliente",
+        "lista de clientes"
+      ]
+    },
+    {
+      "id": "multas",
+      "titulo": "Multas: pagamentos próximos, recurso e tabela de infrações",
+      "aba": "mul",
+      "rotulo": "🚦 Multas",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Registrar recurso, ligar o órgão a um fornecedor e alterar a tabela de infrações exige a permissão de editar a Frota."
+      },
+      "serve": "Ver as multas que vencem nos próximos dias, registrar o recurso de uma multa (datas, protocolo e resultado) e manter a tabela de infrações da empresa.",
+      "tarefas": [
+        {
+          "titulo": "Ver as multas a pagar nos próximos 5 dias",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🚦 Multas**.",
+            "No alto, em **Pagamentos nos próximos 5 dias**, leia a lista: placa, número do auto (AIT), órgão, vencimento e valor.",
+            "As que já venceram aparecem com o selo **vencida**. A linha acima da lista mostra a quantidade e o total."
+          ]
+        },
+        {
+          "titulo": "Registrar o recurso de uma multa",
+          "passos": [
+            "Em **Recurso e órgão autuador de uma multa**, digite a placa, o AIT ou o cliente e clique em **Buscar**.",
+            "Na linha da multa, clique em **Recurso e órgão**.",
+            "Em **Registrar recurso**, escolha a **Instância** (Defesa prévia, JARI, CETRAN ou Outro) e informe a **Data de entrada**, a **Data limite**, o **Protocolo** e a observação.",
+            "Clique em **Registrar recurso**.",
+            "Quando sair a decisão, clique em **Informar resultado** e escolha **Deferido** ou **Indeferido**."
+          ]
+        },
+        {
+          "titulo": "Ligar o órgão autuador a um fornecedor",
+          "passos": [
+            "Abra a multa em **Recurso e órgão**.",
+            "Clique em **Ligar órgão a um fornecedor**.",
+            "Escolha o fornecedor que representa o órgão (ou **Nenhum (desligar)**) e confirme."
+          ]
+        },
+        {
+          "titulo": "Manter a tabela de infrações",
+          "passos": [
+            "Desça até **Tabela de infrações**.",
+            "Em **Incluir infração**, informe o **Código**, a **Descrição**, a **Gravidade**, os **Pontos** e o **Valor (R$)** e clique em **Salvar**.",
+            "Para mudar uma infração, clique em **Editar** na linha dela. Para deixar de usar, desmarque **Ativa** e salve."
+          ]
+        }
+      ],
+      "regras": [
+        "O recurso é **só registro**: ele não muda a situação nem a cobrança da multa. Isso continua em **🚗 Frota › 🧾 Multas**.",
+        "A tabela de infrações traz os valores que a empresa digita. O sistema não traz a tabela oficial de trânsito.",
+        "Recurso em julgamento com a data limite vencida aparece com o selo **prazo vencido**.",
+        "Infração não é apagada: é desativada."
+      ],
+      "duvidas": [
+        [
+          "Informei “Deferido” e a multa continua igual.",
+          "É assim mesmo: o resultado do recurso não muda a multa sozinho. Atualize a multa em **🚗 Frota › 🧾 Multas**."
+        ],
+        [
+          "Não vejo o formulário de recurso.",
+          "Você só tem a permissão de ver a Frota. Registrar exige a de editar."
+        ],
+        [
+          "Aparece “Nenhuma multa a pagar nos próximos 5 dias”.",
+          "Não há multa em aberto com vencimento nesse prazo."
+        ]
+      ],
+      "links": [
+        [
+          "frota",
+          "multas"
+        ]
+      ],
+      "chaves": [
+        "multa",
+        "recurso de multa",
+        "JARI",
+        "CETRAN",
+        "defesa prévia",
+        "infração",
+        "pontos",
+        "órgão autuador",
+        "multas a vencer",
+        "AIT"
+      ]
+    },
+    {
+      "id": "frota",
+      "titulo": "Frota: km em lote, restrição em vários carros e histórico de km",
+      "aba": "fro",
+      "rotulo": "🚗 Frota",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Atualizar o km e aplicar ou remover restrição exige a permissão de editar a Frota."
+      },
+      "serve": "Atualizar o km de vários carros de uma vez, aplicar ou tirar uma restrição em vários carros e ver o histórico de km de cada um.",
+      "tarefas": [
+        {
+          "titulo": "Atualizar o km de vários carros",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🚗 Frota**.",
+            "Na coluna **Km novo**, digite o km só dos carros que quer atualizar.",
+            "Se quiser, escreva em **Observação do km** de onde veio a leitura (por exemplo, conferência do pátio).",
+            "Clique em **Atualizar km** e confirme."
+          ],
+          "obs": "O campo **Km novo** só aparece para carro **disponível**. Carro que está com cliente recebe o km na devolução."
+        },
+        {
+          "titulo": "Aplicar ou remover uma restrição em vários carros",
+          "passos": [
+            "Marque a caixa da primeira coluna em cada carro.",
+            "Em **Restrição**, escolha o tipo (uso interno, preparação para venda, saída para oficina, documentação pendente ou outro motivo). Para tirar, escolha **Remover a restrição**.",
+            "Escreva o **Motivo**.",
+            "Clique em **Aplicar aos marcados**."
+          ]
+        },
+        {
+          "titulo": "Ver o histórico de km de um carro",
+          "passos": [
+            "Na linha do carro, clique em **Histórico**.",
+            "Abaixo da lista aparecem a data, a hora, a operação, o km anterior, o km novo, a observação e quem registrou."
+          ]
+        }
+      ],
+      "regras": [
+        "O km **nunca desce**: um km menor que o atual é recusado.",
+        "Se um carro do lote tiver erro, **nenhum** é alterado. Corrija e envie de novo.",
+        "Só carro **disponível** entra na atualização em lote.",
+        "Quem é restrito a algumas unidades só vê os carros das unidades dele."
+      ],
+      "duvidas": [
+        [
+          "Não aparece o campo Km novo.",
+          "O carro não está disponível, ou você não tem a permissão de editar a Frota."
+        ],
+        [
+          "O sistema recusou o lote inteiro.",
+          "Algum km digitado é menor que o atual. A mensagem mostra qual carro."
+        ],
+        [
+          "Qual a diferença para a restrição da ficha do carro?",
+          "É a mesma restrição. Aqui ela é aplicada a vários carros de uma vez."
+        ]
+      ],
+      "links": [
+        [
+          "frota",
+          "veiculos"
+        ]
+      ],
+      "chaves": [
+        "km em lote",
+        "atualizar km",
+        "hodômetro",
+        "histórico de km",
+        "restrição",
+        "bloquear carro",
+        "uso interno",
+        "pátio"
+      ]
+    },
+    {
+      "id": "compras",
+      "titulo": "Compras: pagamentos abertos por fornecedor e itens de contrato",
+      "aba": "com",
+      "rotulo": "🛒 Compras",
+      "acesso": {
+        "perms": [
+          "juridico.ver",
+          "financeiro.ver"
+        ],
+        "nota": "Os pagamentos abertos pedem a permissão de ver o financeiro. Os itens de contrato pedem a de ver o Jurídico; **incluir, inativar e reativar** itens exige a de gerenciar o Jurídico."
+      },
+      "serve": "Ver quanto a empresa deve a cada fornecedor e guardar os itens combinados em cada contrato com fornecedor (material ou serviço, quantidade e valor).",
+      "tarefas": [
+        {
+          "titulo": "Ver os pagamentos abertos por fornecedor",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🛒 Compras**.",
+            "Em **Pagamentos abertos por fornecedor**, filtre por **Fornecedor** e pelo vencimento (**Vencimento de** / **até**) e clique em **Filtrar**.",
+            "Leia, por fornecedor, a quantidade de contas, o valor **Em aberto** e o **Vencido**.",
+            "Clique em **⬇️ CSV (Excel)** ou **⬇️ PDF** para baixar."
+          ]
+        },
+        {
+          "titulo": "Cadastrar os itens de um contrato com fornecedor",
+          "passos": [
+            "Em **Itens do contrato com fornecedor**, clique em **Itens** na linha do contrato.",
+            "Em **Incluir item**, escolha o **Tipo** (Material ou Serviço) e informe a **Descrição**, a **Unidade**, a **Quantidade** e o **Valor unitário (R$)**.",
+            "Clique em **Incluir**. O total dos itens ativos aparece no alto.",
+            "Para deixar de usar um item, clique em **Inativar**. Para voltar, **Reativar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Os contratos desta lista são os contratos com terceiros cadastrados em **⚖️ Jurídico**. Aqui só entram os itens.",
+        "Os pagamentos mostrados são as contas a pagar em aberto do Financeiro. Esta tela não paga nem dá baixa em nada.",
+        "Item de contrato não é apagado: é inativado.",
+        "Quem é restrito a algumas unidades só vê as contas a pagar das unidades dele."
+      ],
+      "duvidas": [
+        [
+          "Só vejo uma das duas partes da aba.",
+          "Cada parte pede a sua permissão: ver o financeiro (pagamentos) e ver o Jurídico (contratos)."
+        ],
+        [
+          "Aparece “Nenhum contrato com terceiros cadastrado no Jurídico”.",
+          "Cadastre antes o contrato em **⚖️ Jurídico**, na parte de contratos."
+        ]
+      ],
+      "links": [
+        [
+          "juridico",
+          "contratos"
+        ],
+        [
+          "financeiro",
+          "lancamentos"
+        ]
+      ],
+      "chaves": [
+        "pagamentos abertos",
+        "contas a pagar por fornecedor",
+        "itens do contrato",
+        "contrato com fornecedor",
+        "material",
+        "serviço",
+        "valor unitário"
+      ]
+    },
+    {
+      "id": "impressos",
+      "titulo": "Impressos: fechamento da locação, ordem de serviço, preventiva e notas de entrada",
+      "aba": "imp",
+      "rotulo": "🖨️ Impressos",
+      "acesso": {
+        "perms": [
+          "reservas.ver",
+          "manutencao.ver",
+          "frota.ver",
+          "compras.nf_entrada",
+          "compras.gerenciar",
+          "financeiro.ver"
+        ],
+        "nota": "Cada parte pede a sua permissão: fechamento da locação (ver pedidos de reserva), ordens de serviço (ver a manutenção), preventiva (ver a Frota) e notas de entrada (nota fiscal de entrada, gerenciar compras ou ver o financeiro)."
+      },
+      "serve": "Baixar em PDF ou planilha os documentos do dia a dia: o resumo do fechamento da locação, a ordem de serviço para a oficina, o relatório da manutenção preventiva e a lista de notas fiscais de entrada.",
+      "tarefas": [
+        {
+          "titulo": "Imprimir o fechamento de uma locação",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🖨️ Impressos**.",
+            "Em **Fechamento da locação**, ache a reserva na lista.",
+            "Clique em **🖨️ Imprimir**. O PDF traz as cobranças, os créditos e o saldo do fechamento."
+          ],
+          "obs": "Este resumo **não é nota fiscal nem recibo**. Serve para entregar ao cliente junto com o carro devolvido."
+        },
+        {
+          "titulo": "Imprimir uma ordem de serviço ou baixar a lista",
+          "passos": [
+            "Em **Ordens de serviço**, escolha a **Situação** (Abertas, Atrasadas, Concluídas, Canceladas ou Todas), digite a placa, o número ou o fornecedor e clique em **Filtrar**.",
+            "Clique em **🖨️ Imprimir** na linha da OS para levar o PDF à oficina (ele tem o campo de recebimento para a oficina assinar).",
+            "Para a lista filtrada, clique em **⬇️ CSV (Excel)** ou **⬇️ PDF**."
+          ]
+        },
+        {
+          "titulo": "Baixar o relatório da manutenção preventiva",
+          "passos": [
+            "Em **Manutenção preventiva**, clique em **⬇️ Próximos 30 dias**, **⬇️ Próximos 60 dias** ou **⬇️ Só vencidos**.",
+            "Para a lista dos planos, com os itens e os carros de cada um, clique em **⬇️ Planos de manutenção**."
+          ]
+        },
+        {
+          "titulo": "Baixar a lista de notas fiscais de entrada",
+          "passos": [
+            "Em **Notas fiscais de entrada**, informe o período (**Entrada de** / **até**) e, se quiser, o fornecedor ou o número.",
+            "Clique em **⬇️ CSV (Excel)** ou **⬇️ PDF**."
+          ]
+        }
+      ],
+      "regras": [
+        "Tudo nesta aba é **só leitura**: nada é criado, cobrado ou enviado.",
+        "Cada impresso respeita a mesma permissão e as mesmas unidades da tela de origem.",
+        "A lista de notas de entrada **não** é a planilha contábil do contador: é uma lista simples das notas lançadas.",
+        "Envio por e-mail a partir desta aba **ainda não está disponível**. Baixe o arquivo e envie pelo seu canal.",
+        "Os PDFs saem com a marca da empresa. Cada download fica registrado."
+      ],
+      "duvidas": [
+        [
+          "Falta uma das partes da aba.",
+          "Você não tem a permissão daquela parte. As outras continuam aparecendo."
+        ],
+        [
+          "Aparece “Nenhum fechamento ainda”.",
+          "Nenhuma locação foi fechada. O fechamento é feito em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**."
+        ]
+      ],
+      "links": [
+        [
+          "comercial",
+          "loc-fechamento"
+        ],
+        [
+          "frota",
+          "ordens-de-servico"
+        ],
+        [
+          "frota",
+          "preventiva"
+        ],
+        [
+          "patrimonio-frota",
+          "nf-entrada"
+        ]
+      ],
+      "chaves": [
+        "impressos",
+        "imprimir fechamento",
+        "ordem de serviço em PDF",
+        "OS para oficina",
+        "preventiva em PDF",
+        "notas de entrada",
+        "relatório em PDF",
+        "imprimir"
+      ]
+    },
+    {
+      "id": "tabelas",
+      "titulo": "Tabelas: origens da reserva e motivos de ocorrência",
+      "aba": "tab",
+      "rotulo": "🗂️ Tabelas",
+      "acesso": {
+        "perms": [
+          "reservas.ver"
+        ],
+        "nota": "Incluir, desativar e reativar itens exige a permissão de gerenciar locações (só de pessoas)."
+      },
+      "serve": "Manter as duas listas usadas na aba Reservas: as origens da reserva e os motivos de ocorrência negativa.",
+      "tarefas": [
+        {
+          "titulo": "Incluir uma origem ou um motivo",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🗂️ Tabelas**.",
+            "Em **Tabela**, escolha **Origens da reserva** ou **Motivos de ocorrência negativa**.",
+            "Digite o nome em **Novo item** e clique em **Incluir**."
+          ]
+        },
+        {
+          "titulo": "Desativar ou reativar um item",
+          "passos": [
+            "Na linha do item, clique em **Desativar**. Ele some das listas de escolha.",
+            "Para voltar a usar, clique em **Reativar**."
+          ]
+        }
+      ],
+      "regras": [
+        "Item **nunca é apagado**: é desativado. As reservas e ocorrências antigas continuam mostrando o nome dele.",
+        "Só pessoas com a permissão alteram as tabelas. O Lion não altera."
+      ],
+      "duvidas": [
+        [
+          "Só consigo ver a lista.",
+          "Alterar pede a permissão de gerenciar locações. A própria tela avisa."
+        ],
+        [
+          "Aparece “Tabela vazia”.",
+          "Ninguém cadastrou itens ainda. Inclua o primeiro."
+        ]
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "reservas"
+        ]
+      ],
+      "chaves": [
+        "tabelas",
+        "origens da reserva",
+        "motivos de ocorrência",
+        "cadastro auxiliar",
+        "desativar item"
+      ]
+    }
+  ]
+}

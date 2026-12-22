@@ -1,0 +1,137 @@
+{
+  "id": "solicitacoes",
+  "titulo": "Solicitações do site",
+  "icone": "📥",
+  "grupo": "atendimento",
+  "btn": "#btnPortal",
+  "dlg": "portalDlg",
+  "acesso": { "perms": ["solicitacoes.ver"] },
+  "resumo": "Pedidos que clientes e fornecedores enviam pelo site (avaria, multa, 2ª via, assistência, cadastro de fornecedor), com protocolo, prazo e responsável.",
+  "capitulos": [
+    {
+      "id": "atender-solicitacao",
+      "titulo": "Solicitações",
+      "rotulo": "📋 Solicitações",
+      "aba": "portalList",
+      "acesso": { "perms": ["solicitacoes.ver"], "nota": "Para responder, mudar situação, prazo e responsável é preciso a permissão de **atender** solicitações (todo atendente tem por padrão)." },
+      "serve": "Acompanhar e resolver cada pedido que chegou pelo site. Cada solicitação tem um protocolo (exemplo: SOL-000123), um prazo e um responsável.",
+      "tarefas": [
+        { "titulo": "Ver o que está esperando", "passos": [
+          "Abra **📥 Solicitações**.",
+          "Use os cartões do alto: **📋 Em aberto**, **🆕 Novas**, **🙋 Comigo**, **❔ Sem responsável** e **⏰ Atrasadas**. Clicar num cartão filtra a lista.",
+          "Para procurar, use o campo **Protocolo, nome, placa, telefone ou CPF/CNPJ** e os filtros **Quem enviou**, **Situação**, **Tipo** e **Responsável**."
+        ] },
+        { "titulo": "Atender uma solicitação", "passos": [
+          "Clique na solicitação para abrir.",
+          "Escolha o **responsável** e mude a **situação** conforme o andamento: Recebida → Em andamento → Aguardando sua resposta → Resolvida (ou Cancelada).",
+          "Ajuste a prioridade e o prazo, se precisar.",
+          "Para falar com quem pediu, use **💬 Responder ao cliente**: a resposta aparece no site e vai pelo WhatsApp.",
+          "Para um recado só da equipe, use **🔒 Nota interna**."
+        ] },
+        { "titulo": "Abrir uma solicitação em nome do cliente ou do fornecedor", "passos": [
+          "Clique em **➕ Abrir solicitação para cliente ou fornecedor**.",
+          "Escolha quem está pedindo, o tipo e descreva o pedido.",
+          "Salve. A solicitação ganha protocolo e entra na lista como as do site."
+        ] }
+      ],
+      "regras": [
+        "Cada tipo de solicitação tem um prazo automático (por exemplo, assistência tem prazo curto; LGPD tem prazo de dias). Passou do prazo, aparece em **⏰ Atrasadas**.",
+        "O cliente acompanha a solicitação pelo site, com o protocolo.",
+        "Nada é apagado: solicitação que não vai adiante é **Cancelada**, e o histórico fica guardado."
+      ],
+      "duvidas": [
+        ["A lista está vazia.", "Não há solicitação no filtro escolhido. Troque **Situação** para **Todas** para ver também as resolvidas."],
+        ["O cliente não recebeu a resposta no WhatsApp.", "Confira se o aviso por WhatsApp está ligado (aba **⚙️ Ajustes** deste módulo, com o administrador) e se o WhatsApp da empresa está conectado."]
+      ],
+      "chaves": ["solicitação", "protocolo", "site", "área do cliente", "avaria", "multa", "2ª via", "prazo", "responsável", "atrasadas"]
+    },
+    {
+      "id": "fornecedores",
+      "titulo": "Fornecedores",
+      "rotulo": "🤝 Fornecedores",
+      "aba": "portalSup",
+      "acesso": { "perms": ["solicitacoes.ver"], "nota": "Aprovar, reprovar ou bloquear exige a permissão de **aprovar fornecedores**." },
+      "serve": "Ver os fornecedores que se cadastraram pelo site (oficinas, autopeças, funilarias e outros) e decidir se podem atender a empresa.",
+      "tarefas": [
+        { "titulo": "Analisar um fornecedor novo", "passos": [
+          "Abra **📥 Solicitações** e clique na aba **🤝 Fornecedores**.",
+          "Filtre **Situação** por **Em análise**.",
+          "Clique no fornecedor para ver os dados, as áreas, as cidades e os documentos enviados.",
+          "Quem tem a permissão de aprovar fornecedores escolhe **Aprovar**, **Reprovar** ou **Bloquear**."
+        ] },
+        { "titulo": "Procurar um fornecedor", "passos": [
+          "Digite no campo **Nome, CNPJ, cidade ou contato**.",
+          "Use os filtros **Situação** e **Área** para afinar."
+        ] }
+      ],
+      "regras": [
+        "Os fornecedores se cadastram sozinhos pelo site, na página Fornecedores. A equipe só confere e decide.",
+        "A decisão sobre o fornecedor é sempre de uma pessoa com a permissão; o Lion não aprova fornecedor."
+      ],
+      "duvidas": [
+        ["Não vejo os botões de aprovar.", "Você tem acesso para ver, mas não para aprovar fornecedores. Peça ao seu superior."]
+      ],
+      "chaves": ["fornecedor", "credenciamento", "oficina", "aprovar fornecedor", "bloquear"]
+    },
+    {
+      "id": "acessos",
+      "titulo": "Acessos à Minha conta do site",
+      "rotulo": "🔑 Acessos",
+      "aba": "portalAcc",
+      "acesso": { "admin": true },
+      "serve": "Liberar ou recusar o pedido de quem quer entrar na **Minha conta** do site, mas não tem WhatsApp ou e-mail confirmado no cadastro (ou trocou de contato).",
+      "tarefas": [
+        { "titulo": "Decidir um pedido de acesso", "passos": [
+          "Abra **📥 Solicitações** e clique na aba **🔑 Acessos**.",
+          "Em **Mostrar**, deixe **Aguardando liberação**.",
+          "Confira o pedido com o cadastro do cliente e com o documento enviado.",
+          "Libere se estiver tudo certo; recuse se os dados não baterem."
+        ] }
+      ],
+      "regras": [
+        "O WhatsApp ou e-mail informado no pedido já foi confirmado por código, mas a pessoa ainda precisa ser conferida com o cadastro.",
+        "Ao liberar, o contato informado passa a valer para aquela pessoa entrar na Minha conta. Por isso, só libere depois de conferir o documento."
+      ],
+      "duvidas": [
+        ["Não vejo esta aba.", "Ela aparece só para o administrador."]
+      ],
+      "chaves": ["minha conta", "acesso do cliente", "liberar acesso", "login do site"]
+    },
+    {
+      "id": "ajustes-do-portal",
+      "titulo": "Ajustes das solicitações e da Minha conta",
+      "rotulo": "⚙️ Ajustes",
+      "aba": "portalCfg",
+      "acesso": { "admin": true },
+      "serve": "Ligar e desligar o recebimento de solicitações pelo site, o aviso ao cliente por WhatsApp, a entrada na Minha conta, o e-mail dos códigos de acesso e as pastas da empresa no Dropbox.",
+      "tarefas": [
+        { "titulo": "Ligar o recebimento de solicitações e os avisos", "passos": [
+          "Abra **📥 Solicitações** e clique na aba **⚙️ Ajustes**.",
+          "Marque **Receber solicitações pelo site** e, se quiser, **Avisar o cliente por WhatsApp**.",
+          "Marque **Permitir entrar em Minha conta pelo site** para o cliente consultar as coisas dele com CPF/CNPJ e código.",
+          "Clique em **Salvar**."
+        ] },
+        { "titulo": "Configurar o e-mail dos códigos de acesso (opcional)", "passos": [
+          "Na parte **E-mail para os códigos de acesso (opcional)**, preencha **Servidor SMTP**, **Porta**, **Usuário**, **Senha do e-mail**, **Remetente** e **Nome do remetente**.",
+          "Clique em **Salvar** e depois em **Testar e-mail**."
+        ] },
+        { "titulo": "Ligar as pastas do Dropbox", "passos": [
+          "Na parte **Pastas da empresa no Dropbox**, informe a chave do aplicativo e clique em **1. Conectar**.",
+          "Cole o código que o Dropbox mostrou e clique em **2. Concluir**.",
+          "Informe a **Pasta dos clientes** e a **Pasta dos fornecedores** e clique em **Testar Dropbox**.",
+          "Clique em **Salvar**."
+        ] }
+      ],
+      "regras": [
+        "Só entra na Minha conta quem já tem solicitação, cadastro no CRM ou cadastro de fornecedor com aquele CPF/CNPJ.",
+        "A senha do e-mail fica guardada cifrada e não aparece de novo na tela.",
+        "Os sites que podem enviar formulários são os mesmos autorizados no chat do site (**⚙️ Ajustes › 🌐 Chat do site**)."
+      ],
+      "duvidas": [
+        ["Aparece “Envio por e-mail ainda não configurado”.", "Sem o e-mail configurado, o código de acesso do cliente vai só pelo WhatsApp."],
+        ["Para que serve “Importar planilha”?", "Para trazer cadastros de clientes ou fornecedores de uma planilha .xlsx do sistema de locação antigo."]
+      ],
+      "chaves": ["ajustes do portal", "minha conta", "dropbox", "smtp", "códigos de acesso", "formulários do site"]
+    }
+  ]
+}

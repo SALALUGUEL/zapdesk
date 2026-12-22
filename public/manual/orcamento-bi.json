@@ -1,0 +1,322 @@
+{
+  "id": "orcamento-bi",
+  "titulo": "Orçamento e BI",
+  "icone": "📊",
+  "grupo": "gestao",
+  "btn": "#btnOrc",
+  "dlg": "orcDlg",
+  "acesso": {
+    "perms": [
+      "orcamento.ver",
+      "orcamento.editar",
+      "orcamento.aprovar",
+      "relatorios.ver"
+    ]
+  },
+  "resumo": "Orçamento do ano, orçado × realizado, centros de custo, relatórios, indicadores, metas e o desempenho do Lion.",
+  "capitulos": [
+    {
+      "id": "orcamento",
+      "titulo": "Orçamento",
+      "aba": "orcOrc",
+      "rotulo": "📋 Orçamento",
+      "acesso": {
+        "perms": [
+          "orcamento.ver",
+          "orcamento.editar",
+          "orcamento.aprovar"
+        ],
+        "nota": "Montar: permissão de editar o orçamento. **Aprovar**: permissão de aprovar o orçamento."
+      },
+      "serve": "Montar o orçamento do ano por centro de custo e categoria e aprovar.",
+      "tarefas": [
+        {
+          "titulo": "Criar o orçamento",
+          "passos": [
+            "Abra **📊 Orçamento e BI**. A aba **📋 Orçamento** abre primeiro.",
+            "Clique em **➕ Nova versão**.",
+            "Preencha os valores de cada mês por centro de custo e categoria.",
+            "Envie para aprovação. Quem tem a permissão aprova."
+          ]
+        }
+      ],
+      "regras": [
+        "Caminho: rascunho → aprovado.",
+        "A versão aprovada fica travada. Para mudar, use **Revisar**: cria uma nova versão, e a anterior continua valendo até a nova ser aprovada."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum orçamento neste ano”.",
+          "Crie a primeira versão."
+        ]
+      ],
+      "chaves": [
+        "orçamento",
+        "budget",
+        "versão",
+        "planejamento anual"
+      ]
+    },
+    {
+      "id": "orcado-realizado",
+      "titulo": "Orçado × realizado",
+      "aba": "orcCmp",
+      "rotulo": "⚖️ Orçado × realizado",
+      "acesso": {
+        "perms": [
+          "orcamento.ver",
+          "orcamento.editar",
+          "orcamento.aprovar"
+        ]
+      },
+      "serve": "Comparar o que foi planejado com o que aconteceu de verdade.",
+      "tarefas": [
+        {
+          "titulo": "Comparar",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **⚖️ Orçado × realizado**.",
+            "Escolha o período e o centro de custo.",
+            "Leia as diferenças mês a mês."
+          ]
+        }
+      ],
+      "regras": [
+        "O realizado vem das movimentações de caixa que têm centro de custo informado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Ainda não há orçamento”.",
+          "Crie uma versão na aba **📋 Orçamento**."
+        ]
+      ],
+      "chaves": [
+        "orçado realizado",
+        "desvio",
+        "comparativo"
+      ]
+    },
+    {
+      "id": "centros-de-custo",
+      "titulo": "Centros de custo",
+      "aba": "orcCc",
+      "rotulo": "🏷️ Centros de custo",
+      "acesso": {
+        "perms": [
+          "orcamento.ver",
+          "orcamento.editar",
+          "orcamento.aprovar"
+        ],
+        "nota": "Cadastrar exige a permissão de editar o orçamento."
+      },
+      "serve": "Cadastrar as áreas da empresa para separar receitas e despesas.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar um centro de custo",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **🏷️ Centros de custo**.",
+            "Clique em **➕ Novo centro de custo**.",
+            "Informe o código e o nome. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "Na movimentação de caixa, informe o código (ou o nome) do centro de custo para ela entrar no orçado × realizado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum centro de custo cadastrado”.",
+          "Cadastre o primeiro."
+        ]
+      ],
+      "chaves": [
+        "centro de custo",
+        "área",
+        "departamento"
+      ]
+    },
+    {
+      "id": "relatorios",
+      "titulo": "Relatórios",
+      "aba": "orcRel",
+      "rotulo": "📈 Relatórios",
+      "acesso": {
+        "perms": [
+          "relatorios.ver"
+        ]
+      },
+      "serve": "Abrir os relatórios gerenciais de todas as áreas num lugar só.",
+      "tarefas": [
+        {
+          "titulo": "Ver um relatório",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **📈 Relatórios**.",
+            "Escolha o relatório e o período.",
+            "Clique em **Ver relatório**."
+          ]
+        }
+      ],
+      "regras": [
+        "Cada relatório respeita as suas permissões e a sua unidade."
+      ],
+      "duvidas": [
+        [
+          "Não vejo um relatório.",
+          "Ele é de uma área a que você não tem acesso."
+        ]
+      ],
+      "chaves": [
+        "relatórios",
+        "hub de relatórios",
+        "gerencial"
+      ]
+    },
+    {
+      "id": "indicadores",
+      "titulo": "Indicadores",
+      "aba": "biInd",
+      "rotulo": "🎯 Indicadores",
+      "acesso": {
+        "perms": [
+          "relatorios.ver"
+        ]
+      },
+      "serve": "Ver os principais números da empresa no período.",
+      "tarefas": [
+        {
+          "titulo": "Consultar os indicadores",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **🎯 Indicadores**.",
+            "Escolha o período e clique em **Ver**.",
+            "Use **⬇️ Excel** ou **⬇️ CSV** para baixar."
+          ]
+        }
+      ],
+      "regras": [
+        "Os indicadores são calculados na hora, com os dados do sistema."
+      ],
+      "duvidas": [
+        [
+          "Um indicador veio vazio.",
+          "Não há dados daquela área no período."
+        ]
+      ],
+      "chaves": [
+        "indicadores",
+        "kpi",
+        "bi"
+      ]
+    },
+    {
+      "id": "metas",
+      "titulo": "Metas",
+      "aba": "biMetas",
+      "rotulo": "🏁 Metas",
+      "acesso": {
+        "perms": [
+          "relatorios.ver"
+        ],
+        "nota": "Criar e alterar metas exige a permissão de gerenciar metas."
+      },
+      "serve": "Definir as metas do mês e acompanhar o realizado.",
+      "tarefas": [
+        {
+          "titulo": "Criar as metas do mês",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **🏁 Metas**.",
+            "Clique em **➕ Nova meta** (ou em **📋 Copiar do mês anterior**).",
+            "Escolha o indicador e o valor. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "O realizado é calculado na hora. “Ritmo” é a projeção do mês se a média diária continuar igual.",
+        "Metas não são apagadas."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma meta neste mês”.",
+          "Crie as metas do mês."
+        ]
+      ],
+      "chaves": [
+        "meta",
+        "objetivo",
+        "ritmo",
+        "realizado"
+      ]
+    },
+    {
+      "id": "relatorios-salvos",
+      "titulo": "Relatórios salvos e agendados",
+      "aba": "biSalvos",
+      "rotulo": "🧩 Relatórios salvos",
+      "acesso": {
+        "perms": [
+          "relatorios.ver"
+        ],
+        "nota": "Agendar o envio exige a permissão de agendar relatórios."
+      },
+      "serve": "Guardar um relatório do seu jeito e mandar por WhatsApp ou e-mail em dias marcados.",
+      "tarefas": [
+        {
+          "titulo": "Salvar e agendar um relatório",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **🧩 Relatórios salvos**.",
+            "Clique em **➕ Montar relatório** e escolha o relatório e os filtros.",
+            "Se quiser, marque os dias e os destinatários do envio. Salve."
+          ]
+        }
+      ],
+      "regras": [
+        "O envio agendado só sai com um canal ligado (WhatsApp conectado ou e-mail configurado). Sem canal, nada é enviado."
+      ],
+      "duvidas": [
+        [
+          "O relatório agendado não chegou.",
+          "Veja nesta aba se o WhatsApp está conectado ou o e-mail configurado."
+        ]
+      ],
+      "chaves": [
+        "relatório salvo",
+        "agendar relatório",
+        "envio automático"
+      ]
+    },
+    {
+      "id": "lion",
+      "titulo": "Desempenho do Lion",
+      "aba": "biLion",
+      "rotulo": "🦁 Lion",
+      "acesso": {
+        "perms": [
+          "relatorios.ver"
+        ]
+      },
+      "serve": "Ver o que o Lion (assistente) fez no período: cotações, encaminhamentos e pedidos que ele recusou.",
+      "tarefas": [
+        {
+          "titulo": "Consultar",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **🦁 Lion**.",
+            "Escolha o período e clique em **Ver**.",
+            "Leia as cotações feitas, os encaminhamentos para pessoas e os pedidos recusados."
+          ]
+        }
+      ],
+      "regras": [
+        "Quando pedem ao Lion algo que é só de pessoas (aprovar, pagar, emitir), ele recusa e registra."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma cotação do Lion no período”.",
+          "O Lion não fez cotação nas datas escolhidas."
+        ]
+      ],
+      "chaves": [
+        "lion",
+        "desempenho do assistente",
+        "cotações do lion"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,267 @@
+{
+  "id": "contabilidade",
+  "titulo": "Contabilidade",
+  "icone": "📒",
+  "grupo": "financeiro",
+  "btn": "#btnCtb",
+  "dlg": "ctbDlg",
+  "acesso": {
+    "perms": [
+      "contabil.ver",
+      "contabil.lancar",
+      "contabil.fechar"
+    ]
+  },
+  "resumo": "Contabilidade gerencial: plano de contas, lançamentos, balancete, DRE e fechamento do mês, para conferir com o contador.",
+  "capitulos": [
+    {
+      "id": "lancamentos",
+      "titulo": "Lançamentos contábeis",
+      "aba": "ctbLanc",
+      "rotulo": "📝 Lançamentos",
+      "acesso": {
+        "perms": [
+          "contabil.ver",
+          "contabil.lancar",
+          "contabil.fechar"
+        ],
+        "nota": "Criar e lançar exige a permissão de lançar na contabilidade."
+      },
+      "serve": "Registrar os lançamentos contábeis e confirmar os rascunhos gerados pelo sistema.",
+      "tarefas": [
+        {
+          "titulo": "Fazer um lançamento",
+          "passos": [
+            "Abra **📒 Contabilidade**. A aba **📝 Lançamentos** abre primeiro.",
+            "Clique em **➕ Novo lançamento**.",
+            "Informe a data, as contas de débito e crédito, o valor e o histórico. Salve."
+          ]
+        },
+        {
+          "titulo": "Confirmar os rascunhos",
+          "passos": [
+            "Marque os rascunhos conferidos.",
+            "Clique em **✅ Lançar selecionados**."
+          ]
+        }
+      ],
+      "regras": [
+        "Contabilidade gerencial: organiza os números e gera arquivos para o contador. **Não substitui a escrituração do contador** e não transmite nada ao governo.",
+        "Rascunho só entra no balancete e na DRE depois de lançado por uma pessoa.",
+        "Mês fechado não aceita lançamento novo."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum lançamento no filtro”.",
+          "Mude o período ou a situação."
+        ]
+      ],
+      "chaves": [
+        "lançamento contábil",
+        "débito",
+        "crédito",
+        "partida dobrada"
+      ]
+    },
+    {
+      "id": "gerar",
+      "titulo": "Gerar do Financeiro",
+      "aba": "ctbGerar",
+      "rotulo": "⚙️ Gerar do Financeiro",
+      "acesso": {
+        "perms": [
+          "contabil.ver",
+          "contabil.lancar",
+          "contabil.fechar"
+        ],
+        "nota": "Gerar rascunhos exige a permissão de lançar na contabilidade."
+      },
+      "serve": "Transformar o que aconteceu no Financeiro em rascunhos de lançamentos contábeis.",
+      "tarefas": [
+        {
+          "titulo": "Gerar os rascunhos",
+          "passos": [
+            "Abra **📒 Contabilidade** e clique na aba **⚙️ Gerar do Financeiro**.",
+            "Confira as regras: cada origem precisa de uma conta.",
+            "Clique em **🔎 Prévia** para ver o que seria gerado.",
+            "Clique em **⚙️ Gerar rascunhos**. Depois, confira e lance na aba **📝 Lançamentos**."
+          ]
+        }
+      ],
+      "regras": [
+        "Sem regra, o item fica pendente (não é gerado).",
+        "O que é gerado é **rascunho para conferir com o contador**."
+      ],
+      "duvidas": [
+        [
+          "Ficaram itens pendentes.",
+          "Falta a regra (a conta) daquela origem. Cadastre e gere de novo."
+        ]
+      ],
+      "chaves": [
+        "gerar lançamentos",
+        "integração contábil",
+        "regras contábeis"
+      ]
+    },
+    {
+      "id": "plano",
+      "titulo": "Plano de contas",
+      "aba": "ctbPlano",
+      "rotulo": "🗂️ Plano de contas",
+      "acesso": {
+        "perms": [
+          "contabil.ver",
+          "contabil.lancar",
+          "contabil.fechar"
+        ],
+        "nota": "Alterar o plano exige a permissão de lançar na contabilidade."
+      },
+      "serve": "Manter a lista de contas contábeis da empresa.",
+      "tarefas": [
+        {
+          "titulo": "Montar o plano de contas",
+          "passos": [
+            "Abra **📒 Contabilidade** e clique na aba **🗂️ Plano de contas**.",
+            "Clique em **📥 Carregar plano sugerido (locadora)** para começar de um modelo, ou em **➕ Nova conta**.",
+            "Revise com o contador.",
+            "Clique em **⬇️ Exportar CSV** para mandar a ele."
+          ]
+        }
+      ],
+      "regras": [
+        "O plano sugerido é só uma sugestão: entra apenas quando alguém clica e não mexe em contas que já existem.",
+        "O plano oficial depende do contador."
+      ],
+      "duvidas": [
+        [
+          "Posso apagar uma conta?",
+          "Conta com lançamento não é apagada; desative."
+        ]
+      ],
+      "chaves": [
+        "plano de contas",
+        "conta contábil"
+      ]
+    },
+    {
+      "id": "balancete",
+      "titulo": "Balancete",
+      "aba": "ctbBal",
+      "rotulo": "⚖️ Balancete",
+      "acesso": {
+        "perms": [
+          "contabil.ver",
+          "contabil.lancar",
+          "contabil.fechar"
+        ]
+      },
+      "serve": "Ver o saldo de cada conta no período.",
+      "tarefas": [
+        {
+          "titulo": "Consultar o balancete",
+          "passos": [
+            "Abra **📒 Contabilidade** e clique na aba **⚖️ Balancete**.",
+            "Escolha o período.",
+            "Use **🖨️ Imprimir**, **⬇️ CSV** ou **⬇️ Excel**."
+          ]
+        }
+      ],
+      "regras": [
+        "Contabilidade gerencial: organiza os números e gera arquivos para o contador. **Não substitui a escrituração do contador** e não transmite nada ao governo.",
+        "Entram só os lançamentos já lançados (rascunho não entra)."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhum lançamento lançado no período”.",
+          "Lance os rascunhos na aba **📝 Lançamentos**."
+        ]
+      ],
+      "chaves": [
+        "balancete",
+        "saldo das contas"
+      ]
+    },
+    {
+      "id": "dre",
+      "titulo": "DRE (resultado)",
+      "aba": "ctbDre",
+      "rotulo": "📈 DRE",
+      "acesso": {
+        "perms": [
+          "contabil.ver",
+          "contabil.lancar",
+          "contabil.fechar"
+        ]
+      },
+      "serve": "Ver o resultado do período: receitas, custos, despesas e lucro ou prejuízo.",
+      "tarefas": [
+        {
+          "titulo": "Consultar a DRE",
+          "passos": [
+            "Abra **📒 Contabilidade** e clique na aba **📈 DRE**.",
+            "Escolha o período.",
+            "Use **🖨️ Imprimir**, **⬇️ CSV** ou **⬇️ Excel**."
+          ]
+        }
+      ],
+      "regras": [
+        "Contabilidade gerencial: organiza os números e gera arquivos para o contador. **Não substitui a escrituração do contador** e não transmite nada ao governo."
+      ],
+      "duvidas": [
+        [
+          "Os números não batem com os do contador.",
+          "A DRE daqui é gerencial. A oficial é a do contador."
+        ]
+      ],
+      "chaves": [
+        "dre",
+        "resultado",
+        "lucro",
+        "prejuízo"
+      ]
+    },
+    {
+      "id": "fechamento",
+      "titulo": "Fechamento do mês",
+      "aba": "ctbFech",
+      "rotulo": "🔒 Fechamento",
+      "acesso": {
+        "perms": [
+          "contabil.ver",
+          "contabil.lancar",
+          "contabil.fechar"
+        ],
+        "nota": "**Fechar o mês** exige a permissão de fechar a contabilidade."
+      },
+      "serve": "Gerar a depreciação e as provisões, conferir e travar o mês.",
+      "tarefas": [
+        {
+          "titulo": "Fechar o mês",
+          "passos": [
+            "Abra **📒 Contabilidade** e clique na aba **🔒 Fechamento**.",
+            "Use **🔎 Prévia do mês** para ver a depreciação e as provisões.",
+            "Gere os rascunhos, revise e lance na aba **📝 Lançamentos**.",
+            "Clique em **🔒 Fechar o mês**."
+          ]
+        }
+      ],
+      "regras": [
+        "Depreciação, provisões e encerramento do resultado viram rascunhos: uma pessoa revisa e lança.",
+        "Percentuais, vida útil e contas são os informados pela empresa.",
+        "Mês fechado fica travado."
+      ],
+      "duvidas": [
+        [
+          "Preciso corrigir um mês fechado.",
+          "Só quem tem a permissão de fechar pode reabrir."
+        ]
+      ],
+      "chaves": [
+        "fechamento contábil",
+        "provisão",
+        "fechar o mês"
+      ]
+    }
+  ]
+}

@@ -101,6 +101,7 @@ import { alcadasRouter } from './alcadas.js';
 import { governancaRouter } from './governanca.js'; // 099 SAL GOVERNANCE
 import { painelRouter } from './painel-exec.js'; // 130: painel principal (tela inicial)
 import { buscaRouter } from './busca-global.js'; // 166: busca global da tela inicial (GET /api/busca)
+import { manualRouter } from './manual.js'; // 185: Manual da plataforma (GET /api/manual/indice e /api/manual/modulo/:id)
 import { painelTempoReal, ligarSocketPainel } from './painel-exec.js'; // 142: painel em tempo real (aviso por socket depois de mudanças nos módulos)
 import { presenceFor, emitPresenceByCompany } from './core/presenca.js'; // 108 presença separada por empresa
 import { horasUteisRouter } from './horas-uteis.js'; // 108 calendário de horas úteis
@@ -1142,6 +1143,7 @@ app.use('/api/bi', biRouter({ auth })); // 091: SAL BI
 app.use('/api/relatorios', relatoriosR2Router({ auth })); // 139: favoritos do hub de relatórios
 app.use('/api/painel', painelRouter({ auth })); // 130: painel principal (saudação, indicadores, pendências e atalhos por permissão)
 app.use('/api/busca', buscaRouter({ auth })); // 166: busca global (módulos, clientes, fornecedores, placas, contratos, faturas, conversas e ajuda), por permissão
+app.use('/api/manual', manualRouter({ auth })); // 185: Manual da plataforma — só leitura, qualquer pessoa logada
 app.use('/api/governanca', governancaRouter({ auth })); // 099: fila única de decisões, SLA, atas, 5W2H, obrigações societárias, canal de ética
 app.use('/api/horas-uteis', horasUteisRouter({ auth })); // 108: expediente, feriados da empresa e opções de horas úteis
 setTaskNotifier((ids, payload) => push.notifyUsers(ids, payload));
@@ -1794,6 +1796,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/frente183.js"', `src="/frente183.js?v=${BUILD}"`).replace('href="/css/183.css"', `href="/css/183.css?v=${BUILD}"`) // 183 // 176
   .replace('src="/locavia-186.js"', `src="/locavia-186.js?v=${BUILD}"`).replace('href="/css/186.css"', `href="/css/186.css?v=${BUILD}"`) // 186
   .replace('src="/locavia-187.js"', `src="/locavia-187.js?v=${BUILD}"`).replace('href="/css/187.css"', `href="/css/187.css?v=${BUILD}"`) // 187
+  .replace('src="/manual.js"', `src="/manual.js?v=${BUILD}"`).replace('href="/css/manual.css"', `href="/css/manual.css?v=${BUILD}"`) // 185: Manual da plataforma
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 // 144: CSP rígida de scripts no painel — só arquivos do próprio servidor, nenhum script nem handler inline (onclick=…).
@@ -1806,6 +1809,7 @@ app.get(['/', '/index.html'], (req, res) => {
 });
 // 145: o guia visual também com a CSP rígida (o script inline e o onsubmit= foram para public/ds-guia.js)
 app.get('/ds-guia.html', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Content-Security-Policy', cspPainel(req.headers.host)); res.sendFile('ds-guia.html', { root: path.resolve('public') }); });
+app.use('/manual', auth); // 185: o conteúdo do Manual (public/manual/*.json) só para quem está logado
 app.use(express.static(path.resolve('public'), {
   setHeaders: (res, file) => {
     if (/\.(html|css|js|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');

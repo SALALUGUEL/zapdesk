@@ -1,0 +1,182 @@
+{
+  "id": "conversas",
+  "titulo": "Conversas (WhatsApp e chat do site)",
+  "icone": "💬",
+  "grupo": "atendimento",
+  "acesso": { "todos": true, "nota": "O atendimento fica na empresa principal. Em outra empresa ativa, as conversas não aparecem." },
+  "resumo": "Atender os clientes pelo WhatsApp da empresa e pelo chat do site: fila, minhas conversas, transferir e finalizar.",
+  "onde": { "pc": "a lista de conversas fica sempre à esquerda da tela inicial, com os filtros **Fila**, **Minhas** e **Todas** em cima.", "cel": "é a primeira tela. Os filtros **Fila**, **Minhas** e **Todas** ficam na barra de baixo." },
+  "capitulos": [
+    {
+      "id": "atender",
+      "titulo": "Atender uma conversa",
+      "acesso": { "todos": true },
+      "serve": "Responder o cliente que escreveu no WhatsApp da empresa ou no chat do site, do começo ao fim do atendimento.",
+      "tarefas": [
+        { "titulo": "Pegar uma conversa da fila e responder", "passos": [
+          "Clique em **Fila** (conversas esperando atendimento). O número ao lado mostra quantas estão esperando.",
+          "Clique na conversa para abrir.",
+          "Clique em **Assumir**. A conversa passa a ser sua e aparece em **Minhas**.",
+          "Escreva no campo **Digite a mensagem…** e clique em **Enviar** (ou aperte Enter; Shift + Enter quebra a linha)."
+        ] },
+        { "titulo": "Mandar foto, documento, áudio, contato ou emoji", "passos": [
+          "Use os botões ao lado do campo da mensagem: **😊** abre os emojis e **👤** envia um contato.",
+          "Para anexar foto, vídeo ou documento, clique em **📎** (pode escolher vários arquivos). No computador, também dá para arrastar o arquivo para dentro da conversa.",
+          "Para responder citando uma mensagem, abra as opções daquela mensagem e escolha responder. O **✕** cancela."
+        ] },
+        { "titulo": "Usar uma resposta rápida", "passos": [
+          "No campo da mensagem, digite **/**. Abre a lista de respostas prontas.",
+          "Escolha a resposta. O texto entra no campo e você pode ajustar antes de enviar.",
+          "Também dá para escolher na lista **Respostas rápidas**, acima do campo (no celular, toque em **＋**)."
+        ] },
+        { "titulo": "Escrever uma nota que só a equipe vê", "passos": [
+          "Clique em **📝 Nota interna** (no celular, toque em **＋** e depois em **📝 Nota interna**).",
+          "Escreva o recado e envie. A nota fica na conversa, mas o cliente não recebe.",
+          "Clique de novo em **📝 Nota interna** para voltar a escrever para o cliente."
+        ] },
+        { "titulo": "Agendar uma mensagem para depois", "passos": [
+          "Clique em **⏰ Agendar**.",
+          "Na janela **Agendar mensagem**, escreva em **Mensagem**, escolha o dia e a hora em **Enviar em** e clique em **Agendar**.",
+          "O sistema envia sozinho no horário marcado."
+        ] },
+        { "titulo": "Transferir para outro setor ou colega", "passos": [
+          "No alto da conversa, abra a lista **Transferir** (no celular, toque em **⋯**).",
+          "Escolha o setor ou a pessoa.",
+          "A conversa sai das suas e vai para a fila do setor ou para o colega."
+        ] },
+        { "titulo": "Finalizar o atendimento", "passos": [
+          "Clique em **Finalizar** (no celular, **⋯ › Finalizar**).",
+          "Se a empresa exigir, escolha o **motivo de encerramento**.",
+          "A conversa vai para **Fechadas**. Se o cliente escrever de novo, ela volta para a fila."
+        ] }
+      ],
+      "regras": [
+        "Enquanto ninguém assume, a conversa fica na **Fila**. Quem tem setores definidos vê na fila só as conversas dos seus setores (e as sem setor).",
+        "No **modo privado** (se a empresa ligou), o atendente vê só as próprias conversas e a fila do setor.",
+        "As conversas do chat do site entram na mesma fila, com o selo 🌐. O atendimento é igual.",
+        "O **robô de setores** pode perguntar o setor na primeira mensagem do cliente, antes de a conversa chegar à fila.",
+        "Nunca peça nem mande senha, código de verificação ou dados de cartão pela conversa."
+      ],
+      "duvidas": [
+        ["Não consigo enviar: aparece que o WhatsApp está desconectado.", "O WhatsApp da empresa perdeu a conexão. Avise o administrador: ele reconecta em **⚙️ Ajustes › 📱 WhatsApp**."],
+        ["A conversa aparece trancada para mim.", "Com o modo privado ligado, você não abre conversas de outro atendente. Peça ao colega para transferir, ou ao administrador."],
+        ["Como marco para ver depois?", "Clique em **● Não lida**: a conversa volta para a lista marcada como não lida."]
+      ],
+      "chaves": ["whatsapp", "atendimento", "fila", "assumir", "finalizar", "transferir", "resposta rápida", "nota interna", "agendar mensagem", "chat do site"]
+    },
+    {
+      "id": "listas",
+      "titulo": "Fila, Minhas, Todas, Fechadas e busca de conversas",
+      "acesso": { "todos": true },
+      "serve": "Encontrar as conversas: as que esperam atendimento, as suas, todas as abertas e as já finalizadas.",
+      "tarefas": [
+        { "titulo": "Trocar de lista", "passos": [
+          "Clique em **Fila** para ver as conversas esperando atendimento.",
+          "Clique em **Minhas** para ver as que você está atendendo.",
+          "Clique em **Todas** para ver todas as conversas em aberto.",
+          "Clique em **Fechadas** para ver os atendimentos finalizados (no celular: **☰ Módulos › ⚙️ Opções › ✅ Conversas fechadas**)."
+        ] },
+        { "titulo": "Procurar uma conversa", "passos": [
+          "No campo **Buscar nome, número ou mensagem**, no alto da lista, digite o que procura.",
+          "Clique na conversa encontrada para abrir."
+        ] }
+      ],
+      "regras": [
+        "O filtro **Web** (todas as conversas, de qualquer situação ou atendente) aparece só para o administrador.",
+        "Grupos do WhatsApp só aparecem se a empresa ligou essa opção em Ajustes."
+      ],
+      "duvidas": [
+        ["O número ao lado de Fila não zera.", "Ainda há conversas sem dono. Abra a Fila e assuma (ou peça a um colega do setor)."]
+      ],
+      "chaves": ["fila", "minhas", "todas", "fechadas", "web", "buscar conversa", "lista"]
+    },
+    {
+      "id": "nova-conversa",
+      "titulo": "Iniciar uma conversa nova",
+      "botao": "#btnNew",
+      "acesso": { "todos": true },
+      "serve": "Começar a conversa com um cliente que ainda não escreveu para a empresa, informando o número dele.",
+      "onde": { "pc": "na tela inicial, no cartão **💬 Atendimento**, clique em **➕ Nova**.", "cel": "toque em **☰ Módulos**, desça até **⚙️ Opções** e toque em **➕ Nova conversa**." },
+      "tarefas": [
+        { "titulo": "Abrir conversa com um número", "passos": [
+          "Clique em **➕ Nova**. Abre a janela **Nova conversa**.",
+          "Digite o **número com DDD** (exemplo fictício: 65 99999-0000).",
+          "Se quiser, preencha o **Nome do contato**.",
+          "Clique em **Abrir conversa** e escreva a mensagem."
+        ] }
+      ],
+      "regras": [
+        "O sistema confere se o número tem WhatsApp e acerta o nono dígito sozinho.",
+        "Use para atendimento. Mensagem para muitos clientes de uma vez é pelo módulo **📣 Disparos** (só administrador)."
+      ],
+      "duvidas": [
+        ["Aparece que o número não tem WhatsApp.", "Confira o DDD e o número com o cliente. Sem WhatsApp, a conversa não abre."]
+      ],
+      "chaves": ["nova conversa", "iniciar conversa", "número", "contato"]
+    },
+    {
+      "id": "ficha-e-atalhos",
+      "titulo": "Ficha do cliente, cotação e solicitação a partir da conversa",
+      "acesso": { "todos": true },
+      "serve": "Guardar os dados de quem está conversando, colocar etiquetas e abrir cotação ou solicitação sem sair da conversa.",
+      "tarefas": [
+        { "titulo": "Preencher a ficha e as etiquetas", "passos": [
+          "Com a conversa aberta, clique em **🪪 Ficha** (no celular, **⋯ › 🪪 Ficha**).",
+          "Preencha **Nome**, **CPF / CNPJ**, **Nº do contrato**, **Empresa / Órgão**, **E-mail** e **Observações**.",
+          "Em **Etiquetas**, toque nas etiquetas para marcar. Para criar uma, escreva em **Nova etiqueta**, escolha a cor e clique em **Criar**.",
+          "Clique em **Salvar ficha**."
+        ] },
+        { "titulo": "Abrir o cadastro do cliente no CRM", "passos": [
+          "Na ficha, clique em **📇 Abrir cadastro no CRM**.",
+          "O sistema abre o cadastro completo do cliente no módulo **📇 Clientes**."
+        ] },
+        { "titulo": "Fazer uma cotação para este cliente", "passos": [
+          "Clique em **💰 Cotar**.",
+          "O módulo Comercial abre na aba **💰 Cotar**, com os dados do cliente. Siga o capítulo “Cotar e gerar pedido de reserva”."
+        ] },
+        { "titulo": "Abrir uma solicitação em nome do cliente", "passos": [
+          "Clique em **📥 Solicitação**.",
+          "Escolha o tipo (assistência, multa, manutenção e outros), descreva e salve.",
+          "A solicitação ganha um protocolo e aparece no módulo **📥 Solicitações**."
+        ] },
+        { "titulo": "Ver os arquivos da conversa e imprimir", "passos": [
+          "Na ficha, clique em **📁 Ver arquivos, fotos e áudios da conversa**.",
+          "Para imprimir a conversa, clique em **🖨️ Imprimir**."
+        ] }
+      ],
+      "regras": [
+        "A ficha da conversa é um resumo rápido. O cadastro oficial do cliente (com documentos e histórico) fica no módulo **📇 Clientes**."
+      ],
+      "duvidas": [
+        ["Para que serve o botão 🎨 Fundo?", "Troca o papel de parede daquela conversa, só para você."],
+        ["Para que serve o botão 👥 Grupo?", "Mostra os grupos do WhatsApp ligados ao contato, quando a empresa usa grupos."]
+      ],
+      "chaves": ["ficha", "etiquetas", "cotar", "solicitação", "arquivos", "imprimir conversa", "crm"]
+    },
+    {
+      "id": "ia-na-conversa",
+      "titulo": "Sugerir resposta e resumir com IA",
+      "acesso": { "todos": true, "nota": "Os botões só funcionam quando a inteligência artificial está ligada pelo administrador." },
+      "serve": "Pedir à inteligência artificial um rascunho de resposta ou um resumo da conversa. Você sempre lê e decide antes de enviar.",
+      "tarefas": [
+        { "titulo": "Pedir uma sugestão de resposta", "passos": [
+          "Com a conversa aberta, clique em **✨ Sugerir resposta**.",
+          "Se quiser, escreva antes uma orientação no campo **Orientação para a IA (opcional)** (exemplo: oferecer visita no sábado).",
+          "O rascunho aparece no campo da mensagem. Leia, corrija o que for preciso e só então clique em **Enviar**."
+        ] },
+        { "titulo": "Resumir a conversa", "passos": [
+          "Clique em **✨ Resumir** (no celular, **⋯ › ✨ Resumir**).",
+          "Leia o resumo. Ele ajuda quem assume uma conversa longa."
+        ] }
+      ],
+      "regras": [
+        "A IA só sugere texto. Ela não envia nada sozinha, não aprova e não fecha negócio.",
+        "Enquanto a chave da IA não estiver cadastrada, estes recursos ficam **ainda não disponíveis**."
+      ],
+      "duvidas": [
+        ["O botão não aparece ou dá erro.", "A IA está desligada nesta empresa. Quem liga é o administrador, em **⚙️ Ajustes › 🧠 IA e geral**."]
+      ],
+      "chaves": ["ia", "inteligência artificial", "sugerir resposta", "resumir", "rascunho"]
+    }
+  ]
+}

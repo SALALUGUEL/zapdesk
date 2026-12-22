@@ -1,0 +1,300 @@
+{
+  "id": "governanca",
+  "titulo": "Governança",
+  "icone": "🏛️",
+  "grupo": "gestao",
+  "btn": "#btnGov",
+  "dlg": "govDlg",
+  "acesso": {
+    "todos": true
+  },
+  "resumo": "Suas decisões pendentes, plano de ação, reuniões e atas, obrigações societárias, prazos das aprovações e o canal de ética.",
+  "capitulos": [
+    {
+      "id": "minhas-decisoes",
+      "titulo": "Minhas decisões",
+      "aba": "govDec",
+      "rotulo": "⏳ Minhas decisões",
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Ver, num lugar só, tudo o que aguarda a sua decisão em todos os módulos.",
+      "tarefas": [
+        {
+          "titulo": "Ver e decidir",
+          "passos": [
+            "Abra **🏛️ Governança**. A aba **⏳ Minhas decisões** abre primeiro.",
+            "Clique em **Abrir no módulo** no item.",
+            "Decida lá, com as conferências e as alçadas de sempre.",
+            "Clique em **↻ Atualizar** para ver a lista de novo."
+          ]
+        }
+      ],
+      "regras": [
+        "Esta lista não aprova nada: ela só leva você ao lugar certo."
+      ],
+      "duvidas": [
+        [
+          "A lista está vazia.",
+          "Nada aguarda a sua decisão."
+        ]
+      ],
+      "chaves": [
+        "minhas decisões",
+        "pendente de aprovação",
+        "aprovar"
+      ]
+    },
+    {
+      "id": "plano-de-acao",
+      "titulo": "Plano de ação (5W2H)",
+      "aba": "govAcoes",
+      "rotulo": "🎯 Plano de ação",
+      "acesso": {
+        "todos": true,
+        "nota": "Sem a permissão de ver a Governança, você vê as ações em que é responsável. Cadastrar e alterar exige a permissão de gerenciar a Governança."
+      },
+      "serve": "Registrar o que precisa ser feito, por quem, até quando e quanto custa, e acompanhar até o fim.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar e acompanhar uma ação",
+          "passos": [
+            "Abra **🏛️ Governança** e clique na aba **🎯 Plano de ação**.",
+            "Preencha o quê, por quê, onde, quando, quem, como e quanto e clique em **Cadastrar ação**.",
+            "O responsável registra o acompanhamento e conclui com o resultado."
+          ]
+        }
+      ],
+      "regras": [
+        "Ação não é apagada: é concluída ou cancelada, com registro."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Nenhuma ação”.",
+          "Ainda não há ação cadastrada."
+        ]
+      ],
+      "chaves": [
+        "plano de ação",
+        "5w2h",
+        "ação",
+        "responsável"
+      ]
+    },
+    {
+      "id": "reunioes",
+      "titulo": "Reuniões e atas",
+      "aba": "govReun",
+      "rotulo": "📝 Reuniões e atas",
+      "acesso": {
+        "todos": true,
+        "nota": "Sem a permissão de ver a Governança, você vê as reuniões de que participa. Cadastrar e alterar exige a permissão de gerenciar a Governança."
+      },
+      "serve": "Guardar a pauta, os participantes, a ata e as decisões de cada reunião.",
+      "tarefas": [
+        {
+          "titulo": "Registrar uma reunião",
+          "passos": [
+            "Abra **🏛️ Governança** e clique na aba **📝 Reuniões e atas**.",
+            "Informe o tipo, a data, a pauta e os participantes e clique em **Cadastrar reunião**.",
+            "Depois da reunião, escreva a ata e as deliberações.",
+            "Aprove a ata. Os participantes dão ciência."
+          ]
+        }
+      ],
+      "regras": [
+        "Ao aprovar a ata, o texto fica **travado**. Correções depois disso entram como adendo."
+      ],
+      "duvidas": [
+        [
+          "Não consigo mudar a ata.",
+          "Ata aprovada não muda. Registre um adendo."
+        ]
+      ],
+      "chaves": [
+        "reunião",
+        "ata",
+        "deliberação",
+        "pauta",
+        "sócios"
+      ]
+    },
+    {
+      "id": "obrigacoes",
+      "titulo": "Obrigações societárias",
+      "aba": "govObr",
+      "rotulo": "📅 Obrigações societárias",
+      "acesso": {
+        "todos": true,
+        "nota": "Sem a permissão de ver a Governança, você vê as obrigações de que é responsável. Cadastrar e alterar exige a permissão de gerenciar a Governança."
+      },
+      "serve": "Lembrar as obrigações de cada CNPJ (assembleias, renovações, registros).",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar uma obrigação",
+          "passos": [
+            "Abra **🏛️ Governança** e clique na aba **📅 Obrigações societárias**.",
+            "Informe a obrigação, o CNPJ, a data, o responsável e a fonte (contrato social, contador, jurídico).",
+            "Clique em **Cadastrar obrigação**. Quando cumprir, registre."
+          ]
+        }
+      ],
+      "regras": [
+        "Nada vem pronto e o sistema não presume prazos legais: a empresa cadastra cada obrigação."
+      ],
+      "duvidas": [
+        [
+          "Quem é avisado?",
+          "O responsável, dentro da antecedência definida."
+        ]
+      ],
+      "chaves": [
+        "obrigação societária",
+        "assembleia",
+        "junta comercial"
+      ]
+    },
+    {
+      "id": "sla",
+      "titulo": "SLA das aprovações",
+      "aba": "govSla",
+      "rotulo": "⏱️ SLA das aprovações",
+      "acesso": {
+        "perms": [
+          "governanca.ver",
+          "governanca.gerenciar"
+        ]
+      },
+      "serve": "Medir quanto tempo as aprovações levam e definir o prazo esperado de cada tipo.",
+      "tarefas": [
+        {
+          "titulo": "Consultar e definir prazos",
+          "passos": [
+            "Abra **🏛️ Governança** e clique na aba **⏱️ SLA das aprovações**.",
+            "Escolha o período e clique em **Ver**.",
+            "Quem gerencia informa os prazos em horas e clica em **Salvar prazos**."
+          ]
+        }
+      ],
+      "regras": [
+        "O tempo é corrido (24 h por dia, sem descontar noites, fins de semana e feriados).",
+        "Prazo vazio = sem SLA."
+      ],
+      "duvidas": [
+        [
+          "Aparece “não definido”.",
+          "A empresa ainda não informou o prazo daquele tipo."
+        ]
+      ],
+      "chaves": [
+        "sla",
+        "tempo de aprovação",
+        "prazo"
+      ]
+    },
+    {
+      "id": "canal-de-etica",
+      "titulo": "Canal de ética",
+      "aba": "govEtica",
+      "rotulo": "📣 Canal de ética",
+      "acesso": {
+        "todos": true
+      },
+      "serve": "Relatar, com segurança, uma conduta contrária à ética, à lei ou às regras da empresa.",
+      "tarefas": [
+        {
+          "titulo": "Enviar um relato",
+          "passos": [
+            "Abra **🏛️ Governança** e clique na aba **📣 Canal de ética**.",
+            "Descreva o que aconteceu (assédio, discriminação, fraude, conflito de interesses, segurança, uso indevido de dados).",
+            "Clique em **Enviar relato**. Guarde o código para acompanhar."
+          ]
+        }
+      ],
+      "regras": [
+        "**Só o comitê de ética lê os relatos.** Nem o Lion nem os demais usuários têm acesso.",
+        "O comitê trata os relatos em **🛡️ Relatos recebidos (comitê)** (permissão do canal de ética)."
+      ],
+      "duvidas": [
+        [
+          "O administrador vê o meu relato?",
+          "O administrador faz parte do comitê; se ele for citado no relato, o comitê pode restringir o acesso dele ao caso."
+        ]
+      ],
+      "chaves": [
+        "ética",
+        "denúncia",
+        "relato",
+        "assédio",
+        "compliance"
+      ]
+    },
+    {
+      "id": "avisos",
+      "titulo": "Avisos da Governança",
+      "aba": "govAvisos",
+      "rotulo": "🔔 Avisos",
+      "acesso": {
+        "perms": [
+          "governanca.gerenciar"
+        ]
+      },
+      "serve": "Ligar os lembretes de obrigações societárias e de ações do plano que estão vencendo.",
+      "tarefas": [
+        {
+          "titulo": "Configurar os avisos",
+          "passos": [
+            "Abra **🏛️ Governança** e clique na aba **🔔 Avisos**.",
+            "Ligue os avisos e ajuste a antecedência.",
+            "Clique em **Salvar**. Veja os enviados em **Últimos avisos**."
+          ]
+        }
+      ],
+      "regras": [
+        "O aviso vai para o responsável, por notificação."
+      ],
+      "duvidas": [
+        [
+          "Ninguém foi avisado.",
+          "Confira se os avisos estão ligados."
+        ]
+      ],
+      "chaves": [
+        "avisos de governança",
+        "lembrete"
+      ]
+    },
+    {
+      "id": "permissoes",
+      "titulo": "Permissões da Governança",
+      "aba": "govPerm",
+      "rotulo": "🔑 Permissões",
+      "acesso": {
+        "admin": true
+      },
+      "serve": "Mostrar ao administrador quem tem cada permissão da Governança.",
+      "tarefas": [
+        {
+          "titulo": "Conferir",
+          "passos": [
+            "Abra **🏛️ Governança** e clique na aba **🔑 Permissões**.",
+            "Leia a lista de pessoas por permissão.",
+            "Para mudar, vá em **⚙️ Ajustes › Usuários**."
+          ]
+        }
+      ],
+      "regras": [
+        "Todas as permissões da Governança são só de pessoas: o Lion nunca recebe."
+      ],
+      "duvidas": [
+        [
+          "Não vejo esta aba.",
+          "Ela é só do administrador."
+        ]
+      ],
+      "chaves": [
+        "permissões da governança"
+      ]
+    }
+  ]
+}
