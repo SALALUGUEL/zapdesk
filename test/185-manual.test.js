@@ -5,7 +5,10 @@
 //  (c) um capítulo não tem passo a passo ou não declara quem tem acesso.
 // Também confere: o Manual é só para quem está logado, qualquer perfil lê tudo, a pesquisa ignora acentos e
 // maiúsculas, e a busca da tela inicial devolve resultados do tipo "Manual".
-// Só lê src/ e public/ (é o que vai para a imagem de produção). Como acrescentar capítulo: docs/MANUAL.md.
+// Frente 198 — imagens das telas (public/manual/img/): toda imagem citada existe, tem legenda e texto alternativo,
+// é leve (por arquivo e no total) e nenhuma fica solta na pasta.
+// Só lê src/ e public/ (é o que vai para a imagem de produção); o roteiro de captura (scripts/) é conferido só
+// quando existe. Como acrescentar capítulo ou imagem: docs/MANUAL.md.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -284,6 +287,115 @@ test('texto para leigo: sem nome de arquivo, rota ou termo de programador, e sem
     if (dado.test(txt)) erros.push(`${onde}: parece dado real (${txt.match(dado)[0]})`);
   }
   assert.deepEqual(erros, [], erros.join('\n'));
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// 198: imagens das telas
+// ---------------------------------------------------------------------------------------------------------------
+const DIR_IMG = path.join(DIR, 'img');
+const IMG_MAX_ARQUIVO = 120 * 1024;       // por imagem
+const IMG_MAX_PASTA = 6 * 1024 * 1024;    // a pasta inteira
+/** Toda imagem citada no Manual: { onde, img } (do capítulo e de cada tarefa). */
+const imagensCitadas = capitulos.flatMap(({ c, onde }) => [
+  ...(c.imagens || []).map((img) => ({ onde, img })),
+  ...(c.tarefas || []).flatMap((t, i) => (t.imagens || []).map((img) => ({ onde: `${onde} › tarefa ${i + 1}`, img }))),
+]);
+
+test('198: toda imagem citada existe, tem nome simples, legenda e texto alternativo', () => {
+  const erros = [];
+  const jargao = /\/api\/|\bsrc\/|\bpublic\/|\.js\b|\.json\b|\.webp\b|\bendpoint\b|\bbackend\b|\bfrontend\b|\bSQL\b/i;
+  const dado = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b|\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b|\(\d{2}\)\s?9?\d{4}-?\d{4}|[\w.+-]+@[\w-]+\.[\w.]+/;
+  for (const { c, onde } of capitulos) {
+    for (const lista of [c.imagens, ...(c.tarefas || []).map((t) => t.imagens)]) {
+      if (lista !== undefined && (!Array.isArray(lista) || !lista.length)) erros.push(`${onde}: "imagens" tem de ser uma lista com pelo menos uma imagem (ou não existir)`);
+    }
+  }
+  assert.ok(imagensCitadas.length >= 60, `o Manual tem imagens das telas (achei ${imagensCitadas.length})`);
+  for (const { onde, img } of imagensCitadas) {
+    const nome = String(img?.arquivo || '');
+    if (!M.IMG_NOME.test(nome)) { erros.push(`${onde}: nome de imagem inválido "${nome}" (minúsculas, números e hífen; .webp, .jpg ou .png)`); continue; }
+    if (!fs.existsSync(path.join(DIR_IMG, nome))) erros.push(`${onde}: a imagem ${nome} não existe em public/manual/img/`);
+    if (typeof img.alt !== 'string' || img.alt.trim().length < 15) erros.push(`${onde}: ${nome} sem texto alternativo (alt) que descreva a tela`);
+    if (typeof img.legenda !== 'string' || img.legenda.trim().length < 20) erros.push(`${onde}: ${nome} sem legenda`);
+    if (img.alt && img.alt === img.legenda) erros.push(`${onde}: ${nome} com alt igual à legenda (o alt descreve a imagem; a legenda ensina)`);
+    const txt = `${img.legenda || ''}\n${img.alt || ''}`;
+    if (jargao.test(txt)) erros.push(`${onde}: ${nome} com termo técnico na legenda ou no alt (${txt.match(jargao)[0]})`);
+    if (dado.test(txt)) erros.push(`${onde}: ${nome} com o que parece dado real na legenda ou no alt (${txt.match(dado)[0]})`);
+    const sobra = Object.keys(img).filter((k) => !['arquivo', 'legenda', 'alt'].includes(k));
+    if (sobra.length) erros.push(`${onde}: ${nome} com campo desconhecido (${sobra.join(', ')})`);
+  }
+  assert.deepEqual(erros, [], `imagem(ns) do Manual com problema:\n  ${erros.join('\n  ')}`);
+});
+
+test('198: imagens leves (por arquivo e no total), legíveis, e nenhuma solta na pasta', () => {
+  const naPasta = fs.existsSync(DIR_IMG) ? fs.readdirSync(DIR_IMG).sort() : [];
+  const citadas = new Set(imagensCitadas.map((x) => x.img.arquivo));
+  const orfas = naPasta.filter((f) => !citadas.has(f));
+  assert.deepEqual(orfas, [], `arquivo(s) em public/manual/img/ que nenhum capítulo cita (apague ou cite num capítulo): ${orfas.join(', ')}`);
+  const erros = [];
+  let total = 0;
+  for (const f of naPasta) {
+    const buf = fs.readFileSync(path.join(DIR_IMG, f));
+    total += buf.length;
+    if (buf.length > IMG_MAX_ARQUIVO) erros.push(`${f}: ${Math.round(buf.length / 1024)} KB (máximo ${IMG_MAX_ARQUIVO / 1024} KB por imagem)`);
+    const d = M.dimensoesImagem(buf);
+    if (!d) { erros.push(`${f}: não é uma imagem WebP, JPEG ou PNG legível`); continue; }
+    if (d.largura > 1366 || d.largura < 300 || d.altura < 100 || d.altura > 1600) erros.push(`${f}: ${d.largura}×${d.altura} fora do padrão (captura em 1366×768, recortada na área útil)`);
+  }
+  assert.deepEqual(erros, [], erros.join('\n'));
+  assert.ok(total <= IMG_MAX_PASTA, `public/manual/img/ com ${(total / 1048576).toFixed(2)} MB (máximo ${IMG_MAX_PASTA / 1048576} MB)`);
+});
+
+test('198: os capítulos mais usados têm imagem (pelo menos uma; os fluxos longos, duas ou mais)', () => {
+  const conta = (mod, cap) => {
+    const c = capitulos.find((x) => x.m.id === mod && x.c.id === cap)?.c;
+    assert.ok(c, `capítulo ${mod}/${cap} existe`);
+    return (c.imagens || []).length + (c.tarefas || []).reduce((s, t) => s + (t.imagens || []).length, 0);
+  };
+  const minimo = {
+    'primeiros-passos/entrar': 1, 'primeiros-passos/tela-inicial': 2, 'primeiros-passos/busca': 1, 'primeiros-passos/usar-o-manual': 3,
+    'comercial/cotar': 2, 'comercial/pedidos': 2, 'comercial/contratos': 1, 'comercial/loc-fechamento': 3, 'comercial/loc-mapa-reservas': 1, 'comercial/loc-kanban': 1, 'comercial/tarifa-calendario': 1,
+    'frota/veiculos': 3, 'frota/vistoria': 4, 'frota/multas': 1, 'frota/ordens-de-servico': 1,
+    'clientes/cadastro': 2, 'clientes/carteira': 1, 'clientes/carteira-restricao': 1,
+    'financeiro/lancamentos': 2, 'financeiro/regua': 1, 'faturamento/faturas': 2,
+    'fleet/contratos-master': 2, 'fleet/faturar': 1, 'compras/requisicoes': 3,
+    'cadastros-locavia/reservas': 1, 'cadastros-locavia/multas': 1, 'cadastros-locavia/tabelas': 1,
+    'patrimonio-frota/alienacao': 2, 'patrimonio-frota/complementos': 1,
+    'orcamento-bi/relatorios': 1, 'ajustes/usuarios': 2,
+  };
+  const faltam = Object.entries(minimo).filter(([k, n]) => conta(...k.split('/')) < n).map(([k, n]) => `${k} (mínimo ${n})`);
+  assert.deepEqual(faltam, [], `capítulo(s) sem as imagens esperadas: ${faltam.join(', ')}`);
+  // "Por função / perfil": cada função mostra a tela onde a pessoa passa o dia
+  const semImagem = capitulos.filter((x) => x.m.id === 'por-perfil' && !(x.c.imagens || []).length).map((x) => x.onde);
+  assert.deepEqual(semImagem, [], `função sem imagem: ${semImagem.join(', ')}`);
+});
+
+test('198: o servidor informa a largura e a altura de cada imagem; o leitor desenha com alt, legenda, carregamento tardio e ampliação', async () => {
+  const frota = await (await fetch(`${base}/api/manual/modulo/frota`, { headers: { 'x-teste-usuario': '1' } })).json();
+  const v = frota.capitulos.find((c) => c.id === 'veiculos');
+  assert.ok(v.imagens.length >= 1 && v.imagens.every((i) => i.largura > 0 && i.altura > 0 && i.alt && i.legenda), 'imagem do capítulo vem com largura, altura, alt e legenda');
+  assert.ok(v.tarefas.some((t) => (t.imagens || []).some((i) => i.largura > 0 && i.altura > 0)), 'imagem da tarefa vem com largura e altura');
+  const ind = await (await fetch(`${base}/api/manual/indice`, { headers: { 'x-teste-usuario': '1' } })).json();
+  assert.ok(!JSON.stringify(ind).includes('"legenda"'), 'o índice continua leve: as imagens só vêm quando o módulo é aberto');
+  const front = ler('public', 'manual.js');
+  assert.ok(front.includes('loading="lazy"') && front.includes('/manual/img/') && /alt="\$\{/.test(front) && front.includes('<figcaption'), 'o leitor desenha <img> com alt, loading="lazy" e legenda');
+  assert.ok(front.includes('data-mn-img') && front.includes('mnZoom') && front.includes('showModal') && front.includes('data-mn-zoom-x'), 'clique na imagem amplia numa janela com botão de fechar');
+  assert.ok(!/https?:\/\/[^'"`\s]+\.(?:webp|png|jpe?g)/i.test(front), 'imagem só do próprio sistema (a CSP do painel continua igual)');
+  const css = ler('public', 'css', 'manual.css');
+  assert.ok(css.includes('.mn-fig') && css.includes('.mn-zoom') && /@media print[\s\S]*\.mn-fig/.test(css), 'estilo das figuras, da ampliação e da impressão');
+  // as imagens ficam atrás do login, como o resto do conteúdo do Manual (pasta /manual)
+  assert.ok(fs.existsSync(DIR_IMG), 'public/manual/img/ existe');
+});
+
+test('198: toda imagem tem roteiro de captura (dá para refazer com o script)', async (t) => {
+  const roteiro = path.join(RAIZ, 'scripts', 'manual-capturas-roteiro.mjs');
+  if (!fs.existsSync(roteiro)) return t.skip('scripts/ não vai para a imagem de produção');
+  const { ROTEIRO } = await import(roteiro);
+  const noRoteiro = ROTEIRO.map((r) => `${r.arquivo}.webp`);
+  assert.equal(new Set(noRoteiro).size, noRoteiro.length, 'imagem repetida no roteiro de captura');
+  const naPasta = fs.readdirSync(DIR_IMG).sort();
+  assert.deepEqual(naPasta.filter((f) => !noRoteiro.includes(f)), [], 'imagem sem roteiro de captura (scripts/manual-capturas-roteiro.mjs)');
+  assert.deepEqual(noRoteiro.filter((f) => !naPasta.includes(f)).sort(), [], 'roteiro de captura sem a imagem na pasta (rode o script ou tire do roteiro)');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

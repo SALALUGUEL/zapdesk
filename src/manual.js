@@ -7,7 +7,7 @@ import { PERMISSIONS } from './core/permissions.js';
 // ---------------------------------------------------------------------------
 // Frente 185 — MANUAL DA PLATAFORMA (dentro da própria plataforma).
 //
-// Só TEXTO e só LEITURA: o Manual explica cada módulo, aba e função para qualquer pessoa logada; ele nunca dá acesso a
+// Só LEITURA: o Manual explica cada módulo, aba e função para qualquer pessoa logada; ele nunca dá acesso a
 // nada. O conteúdo mora em public/manual/ (a imagem de produção copia só src/, public/ e test/):
 //   public/manual/indice.json   → { grupos: [{ id, nome, icone }], modulos: ['primeiros-passos', 'frota', …] } (ordem do índice)
 //   public/manual/<modulo>.json → um arquivo por módulo, com os capítulos (uma aba/tela/função por capítulo)
@@ -20,6 +20,11 @@ import { PERMISSIONS } from './core/permissions.js';
 // O selo "Sem acesso"/"Você tem acesso" é decidido NA TELA (public/manual.js) com as permissões que GET /api/me devolve
 // (userPermissions de src/core/permissions.js — a mesma conta que o servidor faz em cada rota). Aqui não há cópia da regra.
 //
+// 198 — IMAGENS das telas: capítulo e tarefa aceitam "imagens": [{ arquivo, legenda, alt }]. Os arquivos ficam em
+// public/manual/img/ e saem pelo servidor estático de sempre (a pasta /manual/ pede login; a CSP do painel já aceita
+// imagem do próprio servidor). Ao carregar o Manual, o servidor lê a largura e a altura de cada arquivo e manda junto
+// ("largura", "altura"), para a página não pular quando a imagem chega. Limites de tamanho e imagem órfã: o teste.
+//
 // A busca da tela inicial (src/busca-global.js) usa buscarManual() para o grupo "Manual".
 // Formato dos arquivos, como acrescentar capítulo e o teste de cobertura: docs/MANUAL.md e test/185-manual.test.js.
 // ---------------------------------------------------------------------------
@@ -29,6 +34,48 @@ export const DIR_MANUAL = fileURLToPath(new URL('../public/manual/', import.meta
 /** Minúsculas e sem acento (á→a, ç→c) — a mesma normalização da busca global. */
 export const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const semMarca = (s) => String(s ?? '').replace(/\*\*/g, '');
+
+/** Nome de arquivo aceito em public/manual/img/ (minúsculas, números e hífen; WebP, JPEG ou PNG). */
+export const IMG_NOME = /^[a-z0-9][a-z0-9-]*\.(?:webp|jpg|png)$/;
+
+/** Largura e altura de uma imagem WebP, JPEG ou PNG, lidas do cabeçalho do arquivo. Devolve null se não reconhecer. */
+export function dimensoesImagem(buf) {
+  try {
+    if (buf.length >= 24 && buf.readUInt32BE(0) === 0x89504e47) return { largura: buf.readUInt32BE(16), altura: buf.readUInt32BE(20) }; // PNG
+    if (buf.length >= 30 && buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') {
+      const tipo = buf.toString('latin1', 12, 16);
+      if (tipo === 'VP8 ') return { largura: buf.readUInt16LE(26) & 0x3fff, altura: buf.readUInt16LE(28) & 0x3fff };
+      if (tipo === 'VP8L') { const b = buf.readUInt32LE(21); return { largura: (b & 0x3fff) + 1, altura: ((b >> 14) & 0x3fff) + 1 }; }
+      if (tipo === 'VP8X') return { largura: buf.readUIntLE(24, 3) + 1, altura: buf.readUIntLE(27, 3) + 1 };
+      return null;
+    }
+    if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) { // JPEG: procura o marcador de início de quadro (SOF)
+      let i = 2;
+      while (i + 9 < buf.length) {
+        if (buf[i] !== 0xff) { i += 1; continue; }
+        const m = buf[i + 1];
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { largura: buf.readUInt16BE(i + 7), altura: buf.readUInt16BE(i + 5) };
+        i += 2 + buf.readUInt16BE(i + 2);
+      }
+    }
+  } catch { /* arquivo cortado */ }
+  return null;
+}
+
+/** 198: acrescenta largura e altura em cada imagem citada (o arquivo que faltar fica sem as medidas; o teste acusa). */
+function medirImagens(modulo, dir) {
+  const medir = (lista) => {
+    for (const img of Array.isArray(lista) ? lista : []) {
+      if (!img || !IMG_NOME.test(String(img.arquivo || ''))) continue;
+      try {
+        const fd = fs.openSync(path.join(dir, 'img', img.arquivo), 'r');
+        try { const buf = Buffer.alloc(4096); const n = fs.readSync(fd, buf, 0, 4096, 0); const d = dimensoesImagem(buf.subarray(0, n)); if (d) Object.assign(img, d); } finally { fs.closeSync(fd); }
+      } catch { /* sem o arquivo: a tela mostra só o texto alternativo */ }
+    }
+  };
+  for (const c of modulo.capitulos || []) { medir(c.imagens); for (const t of c.tarefas || []) medir(t.imagens); }
+  return modulo;
+}
 
 let cache = { dir: null, chave: '', manual: null };
 
@@ -42,7 +89,7 @@ export function carregarManual(dir = DIR_MANUAL) {
   const indice = ler('indice.json');
   const modulos = [];
   for (const id of indice.modulos || []) {
-    try { modulos.push(ler(`${id}.json`)); } catch (err) { console.error(`Manual: não foi possível ler ${id}.json:`, err.message); }
+    try { modulos.push(medirImagens(ler(`${id}.json`), dir)); } catch (err) { console.error(`Manual: não foi possível ler ${id}.json:`, err.message); }
   }
   const manual = { grupos: indice.grupos || [], modulos };
   cache = { dir, chave, manual };

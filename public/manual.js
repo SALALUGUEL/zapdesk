@@ -1,4 +1,7 @@
-// Frente 185 — 📘 MANUAL DA PLATAFORMA (dentro da própria plataforma). Só texto, só leitura, para qualquer pessoa logada.
+// Frente 185 — 📘 MANUAL DA PLATAFORMA (dentro da própria plataforma). Só leitura, para qualquer pessoa logada.
+//  - 198: IMAGENS das telas. Capítulo e tarefa aceitam "imagens": [{ arquivo, legenda, alt }] (arquivos em
+//    public/manual/img/, pedidos só quando chegam perto da tela — loading="lazy"). Clicar na imagem amplia numa janela
+//    simples (fecha com Esc, ✕ ou clique fora). Como capturar e nomear: docs/MANUAL.md.
 //  - Abre pelo cartão "Ajuda › Manual" (botão #btnManual do rail; computador e celular), pela busca da tela inicial
 //    (resultados do tipo "Manual") e pelo botão "❓ Manual" que aparece no cabeçalho de cada módulo aberto.
 //  - Nada pesa no carregamento do painel: o índice (GET /api/manual/indice) só é pedido quando o Manual abre ou quando
@@ -95,6 +98,45 @@
     return `<div class="ds-alert ok mn-selo mn-selo-sim" role="note"><span>✅ Você tem acesso</span>${alvo}</div>`;
   }
 
+  // ------------------------------------------------------------------ imagens das telas (198)
+  const IMG_OK = /^[a-z0-9][a-z0-9-]*\.(?:webp|jpg|png)$/; // só nome de arquivo da pasta public/manual/img/ (sem barra, sem "..")
+  /** Figuras de um capítulo ou de uma tarefa: imagem (texto alternativo obrigatório) + legenda; o clique amplia. */
+  function figuras(lista) {
+    const ok = (Array.isArray(lista) ? lista : []).filter((x) => x && IMG_OK.test(String(x.arquivo || '')) && String(x.alt || '').trim());
+    if (!ok.length) return '';
+    return `<div class="mn-figs">${ok.map((x) => {
+      const dim = x.largura > 0 && x.altura > 0 ? ` width="${Number(x.largura)}" height="${Number(x.altura)}"` : '';
+      return `<figure class="mn-fig"><button type="button" class="mn-fig-btn" data-mn-img="${esc(x.arquivo)}" data-mn-leg="${esc(semMarca(x.legenda || ''))}" title="Clique para ampliar" aria-label="Ampliar a imagem: ${esc(x.alt)}"><img src="/manual/img/${esc(x.arquivo)}" alt="${esc(x.alt)}" loading="lazy" decoding="async"${dim} /><span class="mn-fig-lupa" aria-hidden="true">🔍 Ampliar</span></button>${x.legenda ? `<figcaption>${fmt(x.legenda)}</figcaption>` : ''}</figure>`;
+    }).join('')}</div>`;
+  }
+  let zoom = null;
+  /** Janela de ampliar: um <dialog> por cima do Manual. Esc e ✕ fecham; clique fora da imagem também. */
+  function ampliar(botao) {
+    const img = botao.querySelector('img');
+    if (!img) return;
+    if (!zoom) {
+      zoom = document.createElement('dialog');
+      zoom.id = 'mnZoom';
+      zoom.className = 'mn-zoom';
+      zoom.setAttribute('aria-label', 'Imagem ampliada');
+      zoom.innerHTML = `<header class="mn-zoom-head"><span class="mn-zoom-leg"></span><button type="button" class="mn-zoom-x" data-mn-zoom-x aria-label="Fechar a imagem ampliada" title="Fechar (Esc)">✕</button></header>
+        <div class="mn-zoom-corpo"><img alt="" /></div>
+        <p class="mn-zoom-dica">Toque ou clique na imagem para alternar entre caber na tela e o tamanho real. Esc ou ✕ fecha.</p>`;
+      document.body.appendChild(zoom);
+      zoom.addEventListener('click', (e) => {
+        if (e.target === zoom || e.target.closest('[data-mn-zoom-x]')) return void zoom.close();
+        if (e.target.tagName === 'IMG') zoom.classList.toggle('mn-zoom-real');
+      });
+    }
+    zoom.classList.remove('mn-zoom-real');
+    const grande = zoom.querySelector('img');
+    grande.src = img.currentSrc || img.src;
+    grande.alt = img.alt;
+    zoom.querySelector('.mn-zoom-leg').textContent = botao.dataset.mnLeg || img.alt;
+    if (!zoom.open) zoom.showModal();
+    zoom.querySelector('[data-mn-zoom-x]').focus({ preventScroll: true });
+  }
+
   // ------------------------------------------------------------------ janela
   let dlg = null;
   function janela() {
@@ -133,6 +175,8 @@
     if (t.closest('[data-mn-print]')) return void window.print();
     if (t.closest('[data-mn-indice]')) { const ab = dlg.classList.toggle('mn-indice-aberto'); $('[data-mn-indice]', dlg).setAttribute('aria-expanded', ab ? 'true' : 'false'); return; }
     if (t.closest('[data-mn-abrir]')) return void abrirTela();
+    const fig = t.closest('[data-mn-img]');
+    if (fig) return void ampliar(fig);
     const a = t.closest('a[data-mn-ir]');
     if (a) {
       e.preventDefault();
@@ -205,6 +249,8 @@
     if (c.serve) h += `<section data-mn-a="serve"><h2 class="ds-h3">Para que serve</h2><p>${fmt(c.serve)}</p></section>`;
     const onde = ondeFica(mi, c);
     if (onde) h += `<section><h2 class="ds-h3">Onde fica</h2>${onde}</section>`;
+    const figs = figuras(c.imagens);
+    if (figs) h += `<section class="mn-sec-figs" data-mn-a="imagens"><h2 class="ds-h3">Como é a tela</h2>${figs}</section>`;
     if (c.links?.length) {
       h += `<section><h2 class="ds-h3">${esc(c.links_titulo || 'O que esta função normalmente usa')}</h2><ul class="mn-links">`;
       for (const [m2, c2] of c.links) {
@@ -217,7 +263,7 @@
     }
     if (c.tarefas?.length) {
       h += '<section><h2 class="ds-h3">Passo a passo</h2>';
-      c.tarefas.forEach((t, i) => { h += `<div class="mn-tarefa" data-mn-a="t${i}"><h3>${fmt(t.titulo)}</h3><ol>${(t.passos || []).map((p) => `<li>${fmt(p)}</li>`).join('')}</ol>${t.obs ? `<p class="mn-fraco">${fmt(t.obs)}</p>` : ''}</div>`; });
+      c.tarefas.forEach((t, i) => { h += `<div class="mn-tarefa" data-mn-a="t${i}"><h3>${fmt(t.titulo)}</h3><ol>${(t.passos || []).map((p) => `<li>${fmt(p)}</li>`).join('')}</ol>${figuras(t.imagens)}${t.obs ? `<p class="mn-fraco">${fmt(t.obs)}</p>` : ''}</div>`; });
       h += '</section>';
     }
     if (c.regras?.length) h += `<section data-mn-a="regras"><h2 class="ds-h3">Regras que você precisa saber</h2><ul>${c.regras.map((r) => `<li>${fmt(r)}</li>`).join('')}</ul></section>`;
@@ -428,7 +474,8 @@
     .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
 
   // impressão: só a página do Manual vai para o papel/PDF (public/css/manual.css, @media print)
-  window.addEventListener('beforeprint', () => { if (dlg?.open) document.body.classList.add('mn-imprimindo'); });
+  // 198: as imagens são pedidas só perto da tela (loading="lazy"); antes de imprimir, todas passam a carregar.
+  window.addEventListener('beforeprint', () => { if (dlg?.open) { document.body.classList.add('mn-imprimindo'); dlg.querySelectorAll('.mn-fig img[loading="lazy"]').forEach((i) => { i.loading = 'eager'; }); } });
   window.addEventListener('afterprint', () => document.body.classList.remove('mn-imprimindo'));
 
   // ------------------------------------------------------------------ botão do menu e endereço /#manual/...
