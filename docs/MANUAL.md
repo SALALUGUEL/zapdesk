@@ -55,8 +55,9 @@ quando o Manual é aberto e cada módulo só quando é lido (ou na primeira pesq
 }
 ```
 
-Campos opcionais: `sub` (subtela das Locações, com `"aba": "comRent"`), `dentro` (nome do botão/subtela dentro da
-aba), `botao` (quando o capítulo abre por outro botão, ex.: `"#btnNew"`), `onde` (`{ "pc": "…", "cel": "…" }`,
+Campos opcionais: `sub` (subtela das Locações, com `"aba": "comRent"`, ou sub-aba dos Contratos, com
+`"aba": "comContracts"` e o valor do `data-ct`), `dentro` (nome do botão/subtela dentro da aba, **igual ao rótulo da
+tela**: é por ele que o botão ❓ acha o capítulo de uma aba que não tem id, como a "📅 Tarifa por calendário"), `botao` (quando o capítulo abre por outro botão, ex.: `"#btnNew"`), `onde` (`{ "pc": "…", "cel": "…" }`,
 substitui o caminho calculado), `aviso` (faixa no alto), `links` (`[["modulo", "capitulo"], …]`) e `links_titulo`.
 `**texto**` vira negrito — use para **nomes de botões e abas, exatamente como estão na tela**.
 
@@ -91,6 +92,9 @@ continua passando pelas regras do próprio módulo, e ler um capítulo não libe
 - (a) todo botão de módulo (`public/menu-modulos.js` e barra lateral do `index.html`) e toda aba registrada
   (abas fixas do `index.html`, registro `ABAS_JS` de `src/busca-global.js`, abas injetadas pelos scripts de
   `public/`, subtelas `SUBS` de `public/rent.js`) têm capítulo;
+- (a, frente 188) as 7 abas do módulo Cadastros LOCAVIA (lista `TABS` de `public/locavia-186.js`, com o rótulo igual),
+  as sub-abas dos Contratos (`data-ct` do `index.html`: capítulo com `"aba": "comContracts"`, `"sub"` e `"dentro"`) e as
+  abas que um script acrescenta dentro de outra sem id próprio (hoje, `data-t183` — "📅 Tarifa por calendário");
 - (b) cada `btn`, `dlg`, `aba`, `sub`, `botao`, permissão e `links` de um capítulo existe;
 - (c) cada capítulo tem `serve`, ao menos uma tarefa com 2 passos, `chaves` e a declaração de acesso;
 - texto sem jargão e sem dado real; rotas só com login; qualquer perfil lê tudo; pesquisa sem acento/maiúscula;
@@ -98,6 +102,8 @@ continua passando pelas regras do próprio módulo, e ler um capítulo não libe
 
 Se uma aba nova for montada por um mecanismo que o teste ainda não enxerga, inclua-a no registro `ABAS_JS`
 (é a mesma lista que a busca da tela inicial usa) — assim ela entra na busca **e** na cobertura do Manual.
+Módulo cujas abas saem de uma lista em JS (como `TABS` do Cadastros LOCAVIA) ou aba sem id (botão só com o atributo,
+como `data-t183`): acrescente a leitura nas funções `abasLocavia()`, `subAbasContratos()` ou `abasDentro()` do teste.
 As listas `BOTOES_FORA` e `ABAS_FORA`, no começo do teste, guardam as exceções, cada uma com o motivo.
 
 ## Como a pesquisa funciona

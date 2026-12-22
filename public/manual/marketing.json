@@ -139,7 +139,7 @@
       "regras": [
         "Cada cliente indicador tem um código (IND-…). Quem chama no WhatsApp ou no chat do site com o código vira indicação automática.",
         "A indicação fica “convertida” quando o indicado tem contrato emitido. O benefício é aprovado por uma pessoa.",
-        "Regra da empresa: quem indica ganha 10% de desconto na próxima locação, limitado ao valor de uma diária da categoria."
+        "Regra definida pela direção: quem indica ganha 10% de desconto na próxima locação, **limitado ao valor de uma diária da categoria**. O percentual pode ser ajustado na configuração do programa; o limite de uma diária é aplicado pelo sistema quando o benefício é lançado na fatura ou na cobrança."
       ],
       "duvidas": [["Aparece “Nenhuma indicação”.", "Ainda não houve indicação registrada."]],
       "chaves": ["indicação", "indique e ganhe", "benefício", "código de indicação"]

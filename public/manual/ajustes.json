@@ -418,8 +418,8 @@
         {
           "titulo": "Dar ou tirar permissões",
           "passos": [
-            "Ache a pessoa na lista.",
-            "Marque ou desmarque as permissões dela (passe o mouse para ler o que cada uma libera).",
+            "Ache a pessoa na lista. Cada coluna da tabela é uma permissão (passe o mouse no título para ler o que ela libera).",
+            "Clique no botão da coluna, na linha da pessoa, para ligar (**✅ Sim**) ou desligar (**Não**). Vale na hora.",
             "Para aplicar um conjunto pronto, use **🛡️ Compliance › 👥 Perfis e acessos**."
           ]
         },
@@ -428,6 +428,14 @@
           "passos": [
             "Na linha da pessoa, clique em **Desativar**.",
             "Ela não entra mais, e o histórico dela continua guardado."
+          ]
+        },
+        {
+          "titulo": "Trocar a senha de uma pessoa",
+          "passos": [
+            "Na linha da pessoa, clique em **Senha**.",
+            "Digite a nova senha e clique em **Salvar**.",
+            "Avise a pessoa. Depois, ela mesma troca em **Minha senha**."
           ]
         }
       ],
@@ -440,11 +448,19 @@
       "duvidas": [
         [
           "A pessoa esqueceu a senha.",
-          "O administrador usa **Trocar senha** na linha da pessoa e define uma nova. Depois, a pessoa troca em **Minha senha**."
+          "O administrador clica em **Senha** na linha da pessoa e define uma nova. Depois, a pessoa troca em **Minha senha**."
         ],
         [
           "A pessoa está com “Sem acesso” no Manual.",
           "Falta a permissão daquela função. Marque aqui, se ela deve ter."
+        ],
+        [
+          "Como troco a minha própria senha?",
+          "Em **⚙️ Ajustes**, aba **Minha senha**. O sistema pede a senha atual."
+        ],
+        [
+          "Na linha do administrador aparece “sempre”.",
+          "O administrador tem todas as permissões; não há o que ligar ou desligar."
         ]
       ],
       "chaves": [

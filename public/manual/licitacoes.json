@@ -103,13 +103,13 @@
       "tarefas": [
         { "titulo": "Buscar e importar uma oportunidade", "passos": [
           "Abra **🏛️ Licitações** e clique na aba **🔎 PNCP**.",
-          "Preencha os filtros e clique em **🔎 Buscar no PNCP**.",
-          "Na oportunidade que interessa, use a opção de importar. Ela vira uma licitação em **Prospecção**, com órgão, objeto, valor estimado, link e prazo da proposta.",
-          "Abra a licitação criada e **confira com o edital**."
+          "Escolha o estado (UF), digite as palavras do que procura e clique em **🔎 Buscar no PNCP**.",
+          "Na linha da oportunidade que interessa, clique em **Importar**. Ela vira uma licitação em **Prospecção**, com órgão, objeto, valor estimado, link e prazo da proposta, e a licitação criada já abre na tela.",
+          "**Confira com o edital** antes de seguir. Oportunidade que já foi trazida aparece como “já importada”."
         ] }
       ],
       "regras": ["A consulta é só de leitura, no portal público. O sistema não envia proposta nem participa de nada sozinho."],
-      "duvidas": [["A busca não trouxe nada.", "Mude as palavras ou o período. O portal só mostra contratações com proposta em aberto."]],
+      "duvidas": [["A busca não trouxe nada.", "Mude as palavras ou o estado. O portal só mostra contratações com proposta em aberto."], ["Não vejo o botão Importar.", "Falta a permissão de editar licitações."]],
       "chaves": ["pncp", "oportunidade", "prospecção", "portal nacional de contratações"]
     }
   ]

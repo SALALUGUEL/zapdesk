@@ -14,7 +14,7 @@
   "capitulos": [
     {
       "id": "veiculos",
-      "titulo": "Veículos: cadastro, saída, devolução e vistoria",
+      "titulo": "Veículos: cadastro, saída, devolução e caução",
       "aba": "frList",
       "rotulo": "🚗 Veículos",
       "acesso": {
@@ -45,33 +45,36 @@
         {
           "titulo": "Registrar a saída do carro (entrega ao cliente)",
           "passos": [
-            "Abra a ficha do carro.",
+            "Abra a ficha do carro e clique na aba **🔑 Locação e uso**.",
             "Abra **🔑 Registrar saída ou reserva**.",
-            "Informe o cliente, o km de saída, a data e a devolução prevista. Se houver, ligue ao pedido de reserva.",
+            "Informe o tipo, a saída, a devolução prevista, o km na saída e o cliente. Se houver, ligue ao pedido de reserva.",
             "Clique em **Registrar**. O carro passa a **Locado**."
           ]
         },
         {
           "titulo": "Registrar a devolução",
           "passos": [
-            "Abra a ficha do carro que está locado.",
-            "Em **Registrar devolução**, informe o km de chegada, o combustível e a data.",
-            "Clique em **Registrar**. O carro volta a **Disponível** e o km dele é atualizado."
+            "Abra a ficha do carro que está com o cliente e clique na aba **🔑 Locação e uso**.",
+            "Em **Registrar devolução**, informe a **Data**, o **Km na devolução** e, em **Volta para**, se o carro fica **Disponível** ou vai para **Manutenção**.",
+            "Em **Observação**, anote avaria, combustível e limpeza. Se quiser, informe o **Valor da locação (R$)**, que alimenta a rentabilidade do carro.",
+            "Clique em **Registrar**. O km do carro é atualizado."
           ],
-          "obs": "Depois da devolução, o pedido aparece em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento** para a conferência dos valores."
+          "obs": "O combustível e o estado do carro ficam registrados na **vistoria de devolução** (veja o capítulo da vistoria). Depois da devolução, o pedido aparece em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento** para a conferência dos valores."
         },
         {
-          "titulo": "Fazer a vistoria com fotos",
+          "titulo": "Registrar a caução da locação",
           "passos": [
-            "Na ficha do carro, clique em **📸 Fazer vistoria**.",
-            "Marque os itens, anote as avarias e tire as fotos.",
-            "Clique em **Salvar vistoria**."
-          ]
+            "Com o carro com o cliente, abra a ficha, aba **🔑 Locação e uso**, e vá ao cartão **🔒 Caução**.",
+            "Abra **🔒 Registrar caução**, informe o **Valor (R$)** e a **Forma** (cartão com pré-autorização, dinheiro, Pix ou depósito).",
+            "Clique em **Registrar**.",
+            "Na devolução, quem é do financeiro decide no mesmo cartão: fica com o valor (total ou parte, com o motivo) ou libera para o cliente."
+          ],
+          "obs": "A caução no cartão depende da integração com o meio de pagamento. Enquanto ela não estiver ativa, essa forma aparece indisponível e a caução é registrada como dinheiro, Pix ou depósito."
         },
         {
           "titulo": "Lançar uma manutenção simples",
           "passos": [
-            "Na ficha do carro, abra **🔧 Lançar manutenção**.",
+            "Na ficha do carro, clique na aba **🔧 Manutenção** e abra **🔧 Lançar manutenção**.",
             "Informe o serviço, a data, o km e o valor e clique em **Lançar**.",
             "Quando o serviço for feito, clique em **marcar feita**."
           ]
@@ -81,7 +84,8 @@
         "O km do carro **só sobe**: ele é atualizado nas saídas, devoluções, manutenções e na importação da planilha.",
         "Carro **Sinistrado** ou em manutenção não aparece como disponível.",
         "Veículo não é apagado: quando sai da frota, é dada a baixa (aba **🏷️ Renovação e venda**).",
-        "Ações em vários carros de uma vez (em lote) exigem permissão própria."
+        "Ações em vários carros de uma vez (em lote) exigem permissão própria.",
+        "Registrar a caução: quem edita a Frota ou o Financeiro. Ficar com o valor ou liberar: só quem edita o Financeiro."
       ],
       "duvidas": [
         [
@@ -104,7 +108,169 @@
         "hodômetro",
         "check-in",
         "check-out",
-        "avaria"
+        "avaria",
+        "caução",
+        "locação e uso"
+      ],
+      "links": [
+        [
+          "frota",
+          "vistoria"
+        ],
+        [
+          "cadastros-locavia",
+          "frota"
+        ]
+      ]
+    },
+    {
+      "id": "vistoria",
+      "titulo": "Vistoria: fotos, assinatura do cliente, laudo em PDF e cobrança de avaria",
+      "aba": "frList",
+      "rotulo": "🚗 Veículos",
+      "onde": {
+        "pc": "abra **🚗 Frota**, clique no carro para abrir a ficha e clique em **📸 Fazer vistoria**. As vistorias já feitas ficam na aba **📸 Vistorias** da ficha.",
+        "cel": "toque em **☰ Módulos**, abra **🚗 Frota**, toque no carro e em **📸 Fazer vistoria**. As vistorias já feitas ficam na aba **📸 Vistorias** da ficha."
+      },
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "Ver as vistorias e baixar o laudo: ver a Frota. **Fazer a vistoria, colher a assinatura, enviar e gerar o rascunho de cobrança**: editar a Frota. **Informar os valores e confirmar a cobrança**: emitir faturas."
+      },
+      "serve": "Registrar o estado do carro na saída e na devolução, com checklist e fotos, colher a assinatura do cliente na tela, gerar o laudo em PDF e preparar a cobrança das avarias.",
+      "tarefas": [
+        {
+          "titulo": "Fazer a vistoria",
+          "passos": [
+            "Abra a ficha do carro e clique em **📸 Fazer vistoria** (no alto da ficha ou na aba **📸 Vistorias**).",
+            "Confira o **Tipo** (Saída, Devolução ou Vistoria avulsa: o sistema já sugere) e informe o **Km**, o **Combustível** e o **Cliente que acompanhou**.",
+            "No **Checklist**, marque cada item como **OK**, **Avaria** ou **Falta**. Em avaria ou falta, escreva onde e como. **marcar tudo OK** preenche os itens que ficaram em branco.",
+            "Em **Fotos**, toque em cada posição (frente, traseira, laterais, painel, interior, pneus…). No celular, abre a câmera.",
+            "Escreva as **Observações** e clique em **Salvar vistoria**."
+          ],
+          "obs": "A vistoria de devolução é comparada com a de saída da mesma locação: a tela mostra o que piorou, os km rodados, a diferença de combustível e as fotos lado a lado."
+        },
+        {
+          "titulo": "Colher a assinatura do cliente na tela",
+          "passos": [
+            "Com a vistoria de saída ou de devolução aberta, desça até **✍️ Assinatura do cliente**.",
+            "Mostre ao cliente a frase que aparece entre aspas.",
+            "Informe o **Nome de quem assina** (obrigatório) e, se quiser, o **CPF / documento**.",
+            "Peça ao cliente para assinar no quadro, com o dedo ou com o mouse. **Limpar** apaga o quadro para assinar de novo.",
+            "Clique em **✍️ Salvar assinatura**."
+          ]
+        },
+        {
+          "titulo": "Registrar que o cliente não assinou",
+          "passos": [
+            "No bloco **✍️ Assinatura do cliente**, clique em **Cliente não assinou**.",
+            "Escreva o **Motivo** (por exemplo: não quis assinar; saiu antes de terminar) e clique em **Registrar**."
+          ],
+          "obs": "Se depois o cliente resolver assinar, ainda dá para colher a assinatura na mesma vistoria."
+        },
+        {
+          "titulo": "Acrescentar observação ou foto depois da assinatura",
+          "passos": [
+            "Em **📝 Observações posteriores**, clique em **➕ Acrescentar observação**, escreva e clique em **Registrar**.",
+            "Para fotos novas, use **📷 Adicionar fotos**.",
+            "O que entra depois da assinatura fica marcado **após a assinatura**, com a data e o nome de quem registrou."
+          ]
+        },
+        {
+          "titulo": "Baixar ou enviar o laudo em PDF",
+          "passos": [
+            "Em **📄 Laudo da vistoria (PDF)**, clique em **⬇️ Baixar PDF**.",
+            "Para mandar ao cliente, clique em **📲 Enviar PDF pelo WhatsApp**, confira o número e confirme em **Enviar**.",
+            "Cada envio fica listado na vistoria, com data, quem enviou e o número."
+          ],
+          "obs": "O botão **📲 Enviar ao cliente no WhatsApp**, mais acima, manda o resumo da vistoria e até 10 fotos (sem o PDF)."
+        },
+        {
+          "titulo": "Gerar o rascunho de cobrança de avaria",
+          "passos": [
+            "Abra a vistoria de **devolução** que mostrou diferenças em relação à saída.",
+            "Em **💰 Cobrança de avaria**, clique em **💰 Gerar rascunho de cobrança de avaria** e confirme em **Gerar rascunho**.",
+            "O rascunho nasce com uma linha para cada item que piorou e o **valor em branco**."
+          ]
+        },
+        {
+          "titulo": "Informar os valores e confirmar a cobrança (quem emite faturas)",
+          "passos": [
+            "Abra a vistoria (os rascunhos pendentes ficam listados em **🚗 Frota › 📋 Checklist**).",
+            "Em **💰 Cobrança de avaria**, informe o **Valor (R$)** de cada item. Zero quer dizer “não cobrar”.",
+            "Confira **Quem paga** e o **CPF/CNPJ de quem paga**.",
+            "Clique em **✅ Confirmar cobrança** e confirme. Para desistir, clique em **Descartar rascunho** e escreva o motivo."
+          ],
+          "obs": "Cada item com valor vira uma cobrança avulsa de avaria em **🧾 Faturamento › 📥 A faturar**. Nada é faturado nem enviado ao cliente nesta tela."
+        }
+      ],
+      "regras": [
+        "**Depois da assinatura (ou da recusa) a vistoria não muda.** Fotos e observações novas entram marcadas “após a assinatura”.",
+        "Uma recusa pode ser trocada depois pela assinatura. Uma assinatura **não** pode ser trocada.",
+        "A assinatura aparece só na vistoria de saída e na de devolução. Vistoria avulsa não tem.",
+        "O sistema **nunca sugere valor** de avaria e nada é cobrado sozinho: uma pessoa gera o rascunho e outra, com a permissão de emitir faturas, informa os valores e confirma.",
+        "Um rascunho por vistoria. Rascunho descartado libera gerar outro.",
+        "**Locação com reserva:** as avarias já entram no fechamento da locação (**🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**). Nesse caso o botão de rascunho não aparece e a tela aponta para o fechamento, para não cobrar em dobro.",
+        "**📲 Enviar PDF pelo WhatsApp** só aparece quando a empresa tem o WhatsApp dela conectado. Sem isso, baixe o PDF e envie pelo seu canal.",
+        "O km do carro é atualizado pela vistoria quando o km informado é maior que o atual.",
+        "São até 30 fotos por vistoria. Só pessoas registram assinatura, recusa, observação e cobrança; o Lion não.",
+        "A frase que o cliente lê antes de assinar é definida em **🚗 Frota › 📋 Checklist**."
+      ],
+      "duvidas": [
+        [
+          "Não aparece o bloco de assinatura.",
+          "A vistoria é avulsa. A assinatura só existe na de saída e na de devolução."
+        ],
+        [
+          "Não aparece o botão de gerar o rascunho de cobrança.",
+          "A tela explica o motivo: a vistoria não é de devolução, não há vistoria de saída da mesma locação para comparar, nenhum item piorou, ou a locação tem reserva e as avarias são cobradas no fechamento."
+        ],
+        [
+          "O rascunho está parado.",
+          "Ele espera alguém com a permissão de emitir faturas informar os valores e confirmar."
+        ],
+        [
+          "Para que serve 🚨 Abrir sinistro?",
+          "Só abre o formulário de sinistro com o carro já preenchido. Nada é criado sozinho."
+        ],
+        [
+          "Não vejo o botão 📸 Fazer vistoria.",
+          "Você só tem a permissão de ver a Frota. Fazer vistoria exige a de editar."
+        ]
+      ],
+      "links": [
+        [
+          "frota",
+          "veiculos"
+        ],
+        [
+          "frota",
+          "checklist"
+        ],
+        [
+          "comercial",
+          "loc-fechamento"
+        ],
+        [
+          "faturamento",
+          "a-faturar"
+        ]
+      ],
+      "chaves": [
+        "vistoria",
+        "assinatura",
+        "assinatura do cliente",
+        "cliente não assinou",
+        "laudo",
+        "laudo em PDF",
+        "avaria",
+        "cobrança de avaria",
+        "rascunho de cobrança",
+        "fotos",
+        "checklist",
+        "check-in",
+        "check-out"
       ]
     },
     {
@@ -296,6 +462,10 @@
         [
           "O sistema não achou o cliente da multa.",
           "Não havia saída registrada para aquele carro na data da infração. Confira a data ou informe o responsável à mão."
+        ],
+        [
+          "Onde registro o recurso da multa e vejo as que vencem nos próximos dias?",
+          "No módulo **🗂️ Cadastros LOCAVIA**, aba **🚦 Multas**."
         ]
       ],
       "chaves": [
@@ -303,7 +473,14 @@
         "infração",
         "indicar condutor",
         "taxa administrativa",
-        "detran"
+        "detran",
+        "recurso"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "multas"
+        ]
       ]
     },
     {
@@ -347,6 +524,10 @@
         [
           "Não vejo esta aba.",
           "Você não tem a permissão de ver a manutenção."
+        ],
+        [
+          "Como imprimo a OS para levar à oficina?",
+          "No módulo **🗂️ Cadastros LOCAVIA**, aba **🖨️ Impressos**."
         ]
       ],
       "chaves": [
@@ -356,6 +537,12 @@
         "oficina",
         "orçamento",
         "revisão"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "impressos"
+        ]
       ]
     },
     {
@@ -594,6 +781,12 @@
         "plano de manutenção",
         "troca de óleo",
         "revisão programada"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "impressos"
+        ]
       ]
     },
     {
@@ -842,48 +1035,87 @@
     },
     {
       "id": "checklist",
-      "titulo": "Checklist do motorista",
+      "titulo": "Checklist de vistoria, frase da assinatura e rascunhos de avaria",
       "aba": "frChecklist",
       "rotulo": "📋 Checklist",
       "acesso": {
         "perms": [
           "frota.ver"
         ],
-        "nota": "Montar o checklist: permissão de editar a Frota. **Conferir** o checklist enviado: permissão de conferir checklists."
+        "nota": "**Montar o checklist e mudar a frase da assinatura**: permissão de configurar o checklist de vistoria (só de pessoas). **Conferir** o checklist enviado pelo motorista: permissão de editar a Frota."
       },
-      "serve": "Definir os itens que o motorista autorizado confere antes de sair com o carro e conferir o que ele enviou.",
+      "serve": "Definir os itens da vistoria da empresa, a frase que o cliente lê antes de assinar, conferir o checklist enviado pelo motorista e acompanhar os rascunhos de cobrança de avaria.",
       "tarefas": [
         {
-          "titulo": "Montar o checklist",
+          "titulo": "Montar o checklist da empresa",
           "passos": [
             "Abra **🚗 Frota** e clique na aba **📋 Checklist**.",
-            "Use **➕ Item** para incluir e **↑ ↓** para ordenar.",
+            "Em **📋 Checklist de vistoria da empresa**, use **➕ Item** para incluir e **↑ ↓** para ordenar.",
+            "Em cada item, marque se está **Ativo**, se é **Obrigatório** (a vistoria não salva sem resposta) e se o **Motorista vê** (entra no checklist do motorista no site).",
             "Clique em **💾 Salvar checklist**."
           ]
         },
         {
-          "titulo": "Conferir um checklist enviado",
+          "titulo": "Conferir um checklist enviado pelo motorista",
           "passos": [
-            "Em “aguardando conferência”, abra o checklist enviado pelo motorista e veja as fotos.",
+            "Em **📲 Checklists de retirada enviados pelos motoristas**, clique em **Conferir**.",
+            "Veja o km, o combustível, os itens e as fotos.",
             "Clique em **✅ Conferida (km passa a valer)** ou em **⚠️ Com divergência** (e escreva o que divergiu)."
+          ]
+        },
+        {
+          "titulo": "Mudar a frase que o cliente lê antes de assinar a vistoria",
+          "passos": [
+            "Na mesma aba, desça até **✍️ Texto da assinatura do cliente na vistoria**.",
+            "Altere a **Frase que o cliente lê antes de assinar**.",
+            "Clique em **💾 Salvar texto**. Para desfazer, clique em **Voltar ao texto padrão** e salve."
+          ]
+        },
+        {
+          "titulo": "Acompanhar os rascunhos de cobrança de avaria",
+          "passos": [
+            "Na mesma aba, veja **💰 Rascunhos de cobrança de avaria aguardando o financeiro**.",
+            "Clique na linha (placa e número da vistoria) para abrir a vistoria.",
+            "Quem tem a permissão de emitir faturas informa os valores e confirma, como explica o capítulo da vistoria."
           ]
         }
       ],
       "regras": [
+        "Sem configuração, vale o checklist padrão do sistema. Ao salvar pela primeira vez, ele vira o modelo inicial da empresa.",
+        "Item retirado fica inativo: some das vistorias novas e nada é apagado das antigas.",
         "O motorista autorizado marca o checklist e tira as fotos pelo celular, na Minha conta do site (🪪 Motorista).",
-        "O checklist enviado vira uma vistoria de saída **aguardando conferência**: não muda o km do carro até uma pessoa conferir."
+        "O checklist enviado vira uma vistoria de saída **aguardando conferência**: não muda o km do carro até uma pessoa conferir.",
+        "A frase da assinatura vale para as próximas assinaturas; as já feitas guardam o texto da época. É um registro de que o cliente acompanhou a vistoria, não um contrato. **O texto deve ser revisto pelo jurídico da empresa.**"
       ],
       "duvidas": [
         [
           "Aparece “Nenhum checklist aguardando”.",
           "Nenhum motorista enviou checklist ainda."
+        ],
+        [
+          "Não consigo alterar os itens nem a frase.",
+          "Falta a permissão de configurar o checklist de vistoria. Peça ao administrador."
+        ],
+        [
+          "Aparece “Nenhum rascunho aguardando”.",
+          "Não há cobrança de avaria esperando o financeiro."
         ]
       ],
       "chaves": [
         "checklist",
         "motorista",
         "vistoria de saída",
-        "conferência"
+        "conferência",
+        "frase da assinatura",
+        "texto da assinatura",
+        "rascunho de avaria",
+        "itens da vistoria"
+      ],
+      "links": [
+        [
+          "frota",
+          "vistoria"
+        ]
       ]
     },
     {
@@ -903,27 +1135,41 @@
           "titulo": "Consultar a rentabilidade",
           "passos": [
             "Abra **🚗 Frota** e clique na aba **📈 Rentabilidade**.",
-            "Escolha o período.",
-            "Leia, por carro, a receita, os custos e o resultado."
+            "Escolha o período (e a **Regional**, se a empresa tiver regionais).",
+            "Leia, por carro, a receita, os custos e o resultado.",
+            "Quando houver pagamento online de reserva ainda sem carro retirado, aparece o cartão **Adiantamento de clientes (fora da receita)**, com o total."
           ]
         }
       ],
       "regras": [
         "Receita = valor da locação lançado na saída do carro (dividido pelos dias do período) + cobranças do Financeiro com a placa.",
         "Custos = manutenções feitas + pagamentos a fornecedores com a placa + multas não cobradas + custo fixo + combustível e pedágios.",
-        "O pagamento **online** de uma reserva entra como receita do carro que foi usado; enquanto não há carro definido, fica como adiantamento do cliente (nunca conta em dobro)."
+        "**Adiantamento de clientes**: o pagamento online de uma reserva que ainda não teve o carro retirado não conta como receita de nenhum carro. Ele passa para o carro utilizado quando a saída é registrada (nunca conta em dobro)."
       ],
       "duvidas": [
         [
           "Aparece “Nenhum veículo no período”.",
           "Não houve movimento com os carros nas datas escolhidas."
+        ],
+        [
+          "O que é o Adiantamento de clientes?",
+          "É dinheiro já recebido pelo site de reservas cujo carro ainda não saiu. Fica separado da receita até a saída ser registrada."
         ]
       ],
       "chaves": [
         "rentabilidade",
         "lucro por carro",
         "custo por carro",
-        "receita por veículo"
+        "receita por veículo",
+        "adiantamento de clientes",
+        "pagamento online",
+        "regional"
+      ],
+      "links": [
+        [
+          "primeiros-passos",
+          "filtro-regional"
+        ]
       ]
     },
     {

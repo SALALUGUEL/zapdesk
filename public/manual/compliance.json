@@ -8,10 +8,9 @@
   "acesso": {
     "perms": [
       "compliance.ver",
-      "compliance.gerenciar",
-      "seguranca.ver",
-      "lgpd.atender"
-    ]
+      "compliance.gerenciar"
+    ],
+    "nota": "O botão **🛡️ Compliance** só aparece para quem tem a permissão de ver ou de gerenciar o Compliance (o administrador tem). Dentro dele, as abas de sessões, perfis, auditoria e integridade pedem também a de ver a Segurança, e a de pedidos LGPD pede a de atender pedidos LGPD."
   },
   "resumo": "Riscos, guarda de dados, incidentes, segurança das contas, perfis de acesso, auditoria e pedidos da LGPD.",
   "capitulos": [
@@ -138,8 +137,7 @@
       "acesso": {
         "perms": [
           "compliance.ver",
-          "compliance.gerenciar",
-          "seguranca.ver"
+          "compliance.gerenciar"
         ]
       },
       "serve": "Ver quantas pessoas ligaram a verificação em duas etapas e definir a política.",
@@ -177,7 +175,8 @@
       "acesso": {
         "perms": [
           "seguranca.ver"
-        ]
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
       },
       "serve": "Ver quem está conectado, encerrar sessões e definir a política de senha.",
       "tarefas": [
@@ -221,7 +220,8 @@
       "acesso": {
         "perms": [
           "seguranca.ver"
-        ]
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
       },
       "serve": "Ver as permissões de cada pessoa e aplicar um perfil pronto (atendente, comercial, financeiro, frota, gerente, diretoria).",
       "tarefas": [
@@ -261,7 +261,8 @@
       "acesso": {
         "perms": [
           "seguranca.ver"
-        ]
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
       },
       "serve": "Ver o registro de tudo o que foi feito no sistema: quem, quando e o quê.",
       "tarefas": [
@@ -299,9 +300,9 @@
       "rotulo": "🧪 Integridade",
       "acesso": {
         "perms": [
-          "compliance.ver",
-          "compliance.gerenciar"
-        ]
+          "seguranca.ver"
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
       },
       "serve": "Conferir se os módulos estão coerentes entre si (fatura × cobrança, carro × saída, fechamento × conta a receber).",
       "tarefas": [
@@ -337,7 +338,8 @@
       "acesso": {
         "perms": [
           "lgpd.atender"
-        ]
+        ],
+        "nota": "Para chegar a esta aba é preciso também ver o Compliance: sem isso, o botão do módulo não aparece."
       },
       "serve": "Atender o cliente que pede acesso, correção ou exclusão dos próprios dados.",
       "tarefas": [

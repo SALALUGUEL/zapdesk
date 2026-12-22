@@ -388,6 +388,11 @@
       if (!el) { window.dsToast?.('O módulo abriu, mas esta aba não está disponível para você.', 'info'); return; }
       if (!el.classList.contains('active')) el.click();
     }
+    // 188: aba acrescentada dentro de outra, sem id próprio (ex.: "📅 Tarifa por calendário"): acha pelo rótulo, só em barras de abas
+    if (cap?.aba && cap.dentro && !cap.sub) {
+      const el = await esperar(() => [...document.querySelectorAll('dialog[open]:not(#manualDlg) :is(.com-subtabs, .ds-tabs, .tabs, [role="tablist"]) button')].find((x) => x.getClientRects().length && x.textContent.trim() === cap.dentro), 4000);
+      if (el && !el.classList.contains('active')) el.click();
+    }
   }
 
   // ------------------------------------------------------------------ "❓ Manual" no cabeçalho de cada módulo (um ponto só)
@@ -396,7 +401,9 @@
   function capituloDaJanela(d, mi) {
     const ativos = [...d.querySelectorAll('button.active, button[aria-selected="true"]')].filter((b) => b.getClientRects().length).flatMap((b) => Object.entries(b.dataset).filter(([k]) => ABA_ATTR.test(k)).map(([, v]) => v));
     const comSub = mi.capitulos.find((c) => c.aba && c.sub && ativos.includes(c.aba) && ativos.includes(c.sub));
-    return comSub || mi.capitulos.find((c) => c.aba && !c.sub && ativos.includes(c.aba)) || null;
+    const rotulos = [...d.querySelectorAll('button.active')].filter((x) => x.getClientRects().length).map((x) => x.textContent.trim()); // 188: aba "dentro" de outra, sem id
+    const comDentro = mi.capitulos.find((c) => c.aba && !c.sub && c.dentro && ativos.includes(c.aba) && rotulos.includes(c.dentro));
+    return comSub || comDentro || mi.capitulos.find((c) => c.aba && !c.sub && ativos.includes(c.aba)) || null;
   }
   async function marcarJanela(d) {
     if (!d.id || d.id === 'manualDlg' || d.querySelector(':scope > .dlg-head [data-mn-ctx], :scope > header [data-mn-ctx]') || !eu()) return;

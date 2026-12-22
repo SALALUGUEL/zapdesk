@@ -167,6 +167,10 @@
         [
           "comercial",
           "loc-disponibilidade"
+        ],
+        [
+          "frota",
+          "vistoria"
         ]
       ],
       "links_titulo": "Capítulos mais importantes para você",
@@ -184,8 +188,8 @@
           "titulo": "O seu dia a dia",
           "passos": [
             "Confira o pedido e emita o contrato.",
-            "Registre a saída do carro em **🚗 Frota › 🚗 Veículos**, com a vistoria.",
-            "Na volta, registre a devolução (km e combustível) e a vistoria.",
+            "Registre a saída do carro em **🚗 Frota › 🚗 Veículos**, com a vistoria de saída e a assinatura do cliente.",
+            "Na volta, registre a devolução (km) e faça a vistoria de devolução (combustível, checklist, fotos e a assinatura do cliente).",
             "Faça o fechamento em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**.",
             "Bloqueie vagas quando um carro precisa ficar separado."
           ]

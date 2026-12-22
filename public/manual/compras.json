@@ -115,7 +115,7 @@
           "compras.gerenciar",
           "compras.aprovar"
         ],
-        "nota": "Pedir: permissão de solicitar compras. Cotar e emitir pedido: gerenciar compras. **Aprovar**: aprovar compras."
+        "nota": "Pedir: permissão de solicitar compras. Cotar e emitir pedido: gerenciar compras. **Aprovar**: aprovar compras. **Receber a mercadoria**: movimentar o estoque ou gerenciar compras."
       },
       "serve": "Pedir a compra de algo, cotar com fornecedores, aprovar e emitir o pedido.",
       "tarefas": [
@@ -124,29 +124,55 @@
           "passos": [
             "Abra **📦 Compras e estoque** e clique na aba **🛒 Requisições e pedidos**.",
             "Clique em **➕ Nova requisição**.",
-            "Informe o que precisa, a quantidade e a justificativa. Envie."
+            "Informe o que precisa, a quantidade e a justificativa. Salve."
           ]
         },
         {
-          "titulo": "Cotar, aprovar e emitir o pedido",
+          "titulo": "Cotar e mandar para aprovação (quem gerencia compras)",
           "passos": [
-            "Quem gerencia compras lança as cotações dos fornecedores e escolhe a melhor.",
-            "Quem aprova compras aprova (ou recusa) a requisição.",
-            "Com a aprovação, emite-se o pedido de compra ao fornecedor.",
-            "Quando a mercadoria chega, registre o recebimento: o estoque sobe e a conta a pagar fica em aberto no Financeiro."
+            "Abra a requisição.",
+            "Em **➕ Lançar cotação de um fornecedor**, informe o fornecedor e os preços e clique em **Salvar cotação**. Repita para cada fornecedor.",
+            "Clique em **Escolher** na cotação vencedora. Se ela não for a mais barata, o sistema pede a justificativa.",
+            "Clique em **📨 Enviar para aprovação**."
+          ]
+        },
+        {
+          "titulo": "Aprovar ou reprovar (quem aprova compras)",
+          "passos": [
+            "Abra a requisição que está aguardando aprovação.",
+            "Confira o fornecedor e o valor.",
+            "Clique em **✅ Aprovar compra** ou em **❌ Reprovar**."
+          ]
+        },
+        {
+          "titulo": "Emitir o pedido e receber a mercadoria",
+          "passos": [
+            "Com a requisição aprovada, em **📄 Emitir pedido de compra**, clique em **Emitir pedido**. O pedido ganha número e pode ser impresso.",
+            "Quando a mercadoria chegar, em **📦 Receber mercadoria**, informe quanto chegou de cada item.",
+            "Se quiser, marque para lançar a conta a pagar no Financeiro (ela fica em aberto).",
+            "Clique em **Registrar recebimento**. O estoque sobe; o que faltar continua pendente no pedido."
           ]
         }
       ],
       "regras": [
-        "Caminho: requisição → cotações (3 é o recomendado, não obrigatório) → escolha → aprovação → pedido → recebimento.",
-        "Quem pediu não aprova a própria requisição.",
+        "Caminho: requisição → cotações (3 é o recomendado, não obrigatório) → escolha → aprovação → pedido → recebimento total ou parcial.",
+        "**Quem pediu não aprova a própria requisição.** A exceção é o administrador, e a aprovação dele fica marcada para conferência.",
         "Com regra de alçada cadastrada, a aprovação segue as etapas da faixa de valor.",
-        "A conta a pagar nasce **em aberto**: o pagamento é feito por uma pessoa no Financeiro."
+        "A conta a pagar, quando lançada, nasce **em aberto**: o pagamento é feito por uma pessoa no Financeiro.",
+        "O Lion nunca aprova compra."
       ],
       "duvidas": [
         [
           "Não vejo o botão de aprovar.",
-          "Você não tem a permissão de aprovar compras."
+          "Você não tem a permissão de aprovar compras, ou a requisição ainda não foi enviada para aprovação."
+        ],
+        [
+          "O sistema diz que quem pediu não aprova.",
+          "É a segregação de funções: outra pessoa com a permissão precisa aprovar."
+        ],
+        [
+          "Chegou só parte da mercadoria.",
+          "Registre o que chegou. O pedido fica com o saldo pendente até o próximo recebimento."
         ]
       ],
       "chaves": [

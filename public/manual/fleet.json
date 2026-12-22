@@ -80,22 +80,28 @@
           "titulo": "Calcular e faturar o ciclo",
           "passos": [
             "Abra **📑 Fleet** e clique na aba **🧮 Faturar contrato master**.",
-            "Escolha o master e o período e clique em **Pesquisar**.",
+            "Filtre pelo número do contrato master, cliente, placa, término, empresa ou situação (ou marque **Só pendentes de faturar**) e clique em **Pesquisar**.",
             "Marque os contratos e clique em **Calcular**.",
             "Confira e clique em **Fechar** (trava o cálculo).",
             "Clique em **Faturar (gera rascunho)**. Se o cliente exige medição, clique em **Gerar medição**."
-          ]
+          ],
+          "obs": "**Faturar antecipado** gera o rascunho da fatura antes do fim do ciclo, para o cliente que paga adiantado."
         }
       ],
       "regras": [
         "**Calcular** monta os valores: locação proporcional aos dias, descontos, km excedente pela franquia, serviços e encerramento.",
         "**Faturar gera só o rascunho.** A fatura só existe quando uma pessoa com a permissão de aprovar aprova em **🧾 Rascunhos e faturas**.",
-        "**Reabrir** desfaz o fechamento para corrigir."
+        "**Reabrir** desfaz o fechamento para corrigir.",
+        "**Fatura cancelada reabre o ciclo.** Quando a fatura de um ciclo é cancelada no Faturamento, o ciclo volta para “a faturar” e o adiantamento abatido é devolvido. Nenhuma fatura nova é gerada sozinha: uma pessoa fatura de novo. Substituir a fatura ou cancelar por acordo de dívida não reabre o ciclo."
       ],
       "duvidas": [
         [
           "Não consigo faturar.",
           "O ciclo precisa estar calculado e fechado. Se o master exige medição, ela precisa estar aprovada."
+        ],
+        [
+          "Cancelei a fatura e o contrato voltou para a lista.",
+          "É a regra: fatura cancelada reabre o ciclo para faturar de novo. Fica registrado no histórico do contrato."
         ]
       ],
       "chaves": [
@@ -103,7 +109,10 @@
         "ciclo",
         "pró-rata",
         "km excedente",
-        "franquia"
+        "franquia",
+        "fatura cancelada",
+        "reabrir ciclo",
+        "faturar antecipado"
       ]
     },
     {
@@ -130,7 +139,8 @@
         }
       ],
       "regras": [
-        "Quem gerou o rascunho não é quem aprova: a aprovação é de uma pessoa com a permissão."
+        "Quem gerou o rascunho não é quem aprova: a aprovação é de uma pessoa com a permissão.",
+        "Cancelar a fatura emitida (no Faturamento) descarta o rascunho e devolve o ciclo para “a faturar”, na aba **🧮 Faturar contrato master**."
       ],
       "duvidas": [
         [

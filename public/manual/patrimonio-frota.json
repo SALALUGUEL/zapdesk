@@ -65,7 +65,7 @@
           "frota.alienacao"
         ]
       },
-      "serve": "Controlar os contratos de financiamento dos carros: banco, parcelas e saldo devedor.",
+      "serve": "Controlar os contratos de financiamento dos carros: banco, parcelas, quitação e saldo devedor.",
       "tarefas": [
         {
           "titulo": "Cadastrar um contrato de financiamento",
@@ -73,17 +73,51 @@
             "Abra **🏦 Patrimônio da frota** e clique na aba **🏦 Alienação**.",
             "Clique em **+ Novo contrato**.",
             "Informe o banco, os carros, o valor, as parcelas e os vencimentos. Salve.",
-            "Clique em **Relatório de endividamento** para ver o total devido."
+            "No contrato, clique em **Gerar pagamentos (rascunho)** para criar as parcelas como contas a pagar em rascunho."
+          ]
+        },
+        {
+          "titulo": "Registrar a quitação antecipada",
+          "passos": [
+            "Abra o contrato e clique em **Quitação antecipada**.",
+            "Informe a **Data da quitação**.",
+            "Informe o **Valor de quitação (R$)**. Se nada foi pago, digite 0: o campo não pode ficar vazio.",
+            "Se o sistema avisar que há parcelas já lançadas em aberto no Financeiro, cancele-as lá, se foram quitadas."
+          ]
+        },
+        {
+          "titulo": "Desfazer uma quitação (só o administrador)",
+          "passos": [
+            "Abra o contrato quitado e clique em **Desfazer quitação**.",
+            "Escreva o motivo (pelo menos 5 letras) e confirme.",
+            "A conta gerada pela quitação é cancelada e o contrato volta a ficar em aberto, com as parcelas de volta em rascunho."
+          ]
+        },
+        {
+          "titulo": "Ver o endividamento",
+          "passos": [
+            "Na aba **🏦 Alienação**, clique em **Relatório de endividamento**.",
+            "Leia o total devido por contrato."
           ]
         }
       ],
       "regras": [
-        "As parcelas viram contas a pagar em rascunho, que precisam de aprovação para entrar no Financeiro."
+        "As parcelas viram contas a pagar em rascunho, que precisam de aprovação para entrar no Financeiro.",
+        "**Desfazer quitação** é só do administrador, exige motivo e só funciona enquanto a conta da quitação **não foi paga**. Fica registrado.",
+        "Contrato quitado que ainda tem parcela em aberto no Financeiro continua aparecendo no relatório de endividamento."
       ],
       "duvidas": [
         [
           "Não vejo esta aba.",
           "Você não tem a permissão de alienação da frota."
+        ],
+        [
+          "Não vejo o botão Desfazer quitação.",
+          "Ele só aparece para o administrador, em contrato quitado."
+        ],
+        [
+          "O sistema não deixou desfazer a quitação.",
+          "A conta gerada pela quitação já foi paga no Financeiro."
         ]
       ],
       "chaves": [
@@ -91,7 +125,10 @@
         "financiamento",
         "endividamento",
         "parcela do carro",
-        "banco"
+        "banco",
+        "quitação",
+        "quitação antecipada",
+        "desfazer quitação"
       ]
     },
     {

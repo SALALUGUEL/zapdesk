@@ -38,24 +38,47 @@
           "Use **📲 Pedir pelo WhatsApp** para mandar ao cliente a lista do que falta."
         ] },
         { "titulo": "Gerar condutor, fornecedor ou contrato de balcão a partir do cliente", "passos": [
-          "Na ficha, clique em **🪪 Gerar condutor** para criar o condutor com os dados do cliente.",
-          "Clique em **🏭 Gerar fornecedor** quando o cliente também presta serviço à empresa.",
-          "Clique em **🧾 Contrato de balcão** para a locação feita direto no balcão."
-        ] }
+          "Na ficha, vá ao cartão **🗂️ Cadastro completo, situação e crédito**.",
+          "Clique em **🪪 Gerar condutor** para criar o condutor com os dados do cliente (só aparece para pessoa física).",
+          "Clique em **🏭 Gerar fornecedor** quando o cliente também presta serviço à empresa. O fornecedor nasce “em análise”.",
+          "Clique em **🧾 Contrato de balcão** para a locação feita direto no balcão: escolha o veículo, a retirada, a devolução, o pacote de km e a proteção e clique em **Emitir contrato**."
+        ], "obs": "O contrato de balcão cria o pedido, aprova e emite o contrato de uma vez. Por isso exige as três permissões: criar reservas, aprovar reservas e emitir contratos." },
+        { "titulo": "Registrar a análise de crédito e mudar a situação do cliente (quem analisa crédito)", "passos": [
+          "No cartão **🗂️ Cadastro completo, situação e crédito**, clique em **Registrar análise**.",
+          "Informe a data, o resultado, o limite, a validade e onde consultou (o sistema não consulta birô de crédito: digite a fonte). Salve.",
+          "Para mudar a situação do cadastro, clique em **Mudar situação**, escolha a situação e, se for bloqueio, o motivo.",
+          "Escreva a **Justificativa**: ela é obrigatória para bloquear e para desbloquear."
+        ], "obs": "Tirar o cliente de “bloqueado” ou “em débito” é só do administrador." },
+        { "titulo": "Mudar o débito automático ou os dias de atraso de um cliente (só o administrador)", "passos": [
+          "Na ficha, clique em **✏️ Dados complementares (RG, IE, estado civil…)**.",
+          "Altere **Em débito automático em caso de atraso** ou **Dias de atraso tolerados**. Vazio quer dizer “usar a regra da empresa”.",
+          "Escreva o **Motivo da mudança do débito automático / dias de atraso** (pelo menos 5 letras).",
+          "Salve. A mudança fica no registro de auditoria, com o valor de antes e o de depois."
+        ], "obs": "Quem só edita clientes continua gravando os outros campos desta janela; basta deixar esses dois como estão." },
+        { "titulo": "Cadastrar uma Tarifa Acordo (preço combinado com o cliente)", "passos": [
+          "No cartão **🗂️ Cadastro completo, situação e crédito**, clique em **➕ Tarifa Acordo**.",
+          "Informe o identificador, o tipo (diária fixa ou % de desconto sobre a diária de balcão), a categoria ou o modelo e a vigência.",
+          "Salve. Para encerrar um acordo, use o botão de desativar na linha dele e escreva o motivo."
+        ], "obs": "Exige a permissão de Tarifas Acordo." }
       ],
       "regras": [
         "Um cadastro por CPF/CNPJ: o sistema não deixa duplicar.",
         "**Cliente inadimplente fica bloqueado.** Quem tem cobrança vencida há mais de 3 dias passa para “em débito” sozinho. Em débito ou bloqueado, não se aprova reserva nem se emite contrato para ele.",
         "**Só o administrador desbloqueia** o cliente, com motivo, e isso fica registrado. O sistema nunca desbloqueia sozinho.",
+        "**Débito automático e dias de atraso de um cliente** só são alterados por quem pode desbloquear cliente (hoje, o administrador), sempre com o motivo. Quem tenta sem essa permissão recebe o aviso e nada desses dois campos é gravado.",
+        "**Tarifa Acordo passa pela alçada de desconto.** No acordo com diária fixa, o desconto é a diferença entre a diária de tabela e a diária combinada. Acima da sua alçada, só quem tem alçada maior grava. Sem diária de tabela para comparar, só o administrador grava.",
         "A **análise de crédito** (resultado, limite e validade) e a mudança de situação do cadastro são feitas por quem tem a permissão de analisar crédito, nos botões **Registrar análise** e **Mudar situação**.",
         "Cadastro não é apagado. Cliente que não compra mais fica **Inativo**."
       ],
       "duvidas": [
         ["Aparece que o CPF/CNPJ já existe.", "O cliente já está cadastrado. Procure por ele na busca e use o cadastro que já existe."],
         ["Por que não consigo editar?", "Você está só com a permissão de ver o CRM. Peça a de editar ao seu superior."],
-        ["Para que serve 🗂️ Tabelas e regras?", "Para o administrador ver e ajustar as regras do cadastro: cliente inadimplente, taxa administrativa e a alçada de desconto de cada grupo."]
+        ["Para que serve 🗂️ Tabelas e regras?", "Fica no alto da lista de clientes. Mostra as listas de apoio do cadastro (com **➕ Incluir** em cada uma), os condutores sem cadastro de cliente e as regras da empresa: cliente inadimplente, taxa administrativa e a alçada de desconto de cada grupo. Mudar as regras é do administrador."],
+        ["Mudei os dias de atraso e o sistema recusou.", "Só quem pode desbloquear cliente (o administrador) muda esse campo e o do débito automático, e com o motivo preenchido."],
+        ["Onde marco o condutor principal do cliente?", "No módulo **🗂️ Cadastros LOCAVIA**, aba **👥 Pessoas**."]
       ],
-      "chaves": ["cliente", "cadastro", "cpf", "cnpj", "lead", "ficha", "documentos", "cnh", "inadimplente", "bloqueado", "em débito", "crédito", "condutor"]
+      "chaves": ["cliente", "cadastro", "cpf", "cnpj", "lead", "ficha", "documentos", "cnh", "inadimplente", "bloqueado", "em débito", "crédito", "condutor", "débito automático", "dias de atraso", "tarifa acordo", "contrato de balcão", "análise de crédito"],
+      "links": [["cadastros-locavia", "pessoas"]]
     },
     {
       "id": "carteira",

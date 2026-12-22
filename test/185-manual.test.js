@@ -60,7 +60,27 @@ async function abasRegistradas() {
   }
   for (const arq of ['rh-pessoal.js', 'rh-gestao.js']) for (const m of ler('public', arq).matchAll(/\['(rh[A-Z]\w*)',\s*'/g)) add(m[1], `public/${arq}`);
   for (const m of ler('public', 'patrimonio-170.js').matchAll(/\['(rasc|alien|venda|nf|comp|cad)',\s*'/g)) add(m[1], 'public/patrimonio-170.js');
+  for (const [id] of abasLocavia()) add(id, 'public/locavia-186.js (TABS)'); // 188
   return s;
+}
+
+/** 188 — Abas do módulo Cadastros LOCAVIA (public/locavia-186.js, lista TABS): [id, rótulo]. */
+function abasLocavia() {
+  const m = ler('public', 'locavia-186.js').match(/const TABS = \[([\s\S]*?)\];/);
+  assert.ok(m, 'não achei a lista TABS em public/locavia-186.js (as abas do Cadastros LOCAVIA mudaram de lugar? ajuste este teste)');
+  return [...m[1].matchAll(/\['(\w+)',\s*'([^']+)'\]/g)].map((x) => [x[1], x[2]]);
+}
+/** 188 — Sub-abas dos Contratos (public/index.html, botões data-ct dentro de #ctTabs): [id, rótulo]. */
+function subAbasContratos() {
+  return [...html.matchAll(/<button[^>]*\sdata-ct="(\w+)"[^>]*>([^<]+)</g)].map((x) => [x[1], x[2].trim()]);
+}
+/** 188 — Abas que um script acrescenta DENTRO de outra aba, sem id próprio (botão só com o atributo): [arquivo, aba-mãe, rótulo]. */
+function abasDentro() {
+  const out = [];
+  const t183 = ler('public', 'frente183.js').match(/<button type="button" data-t183>([^<]+)<\/button>/);
+  assert.ok(t183, 'não achei o botão data-t183 (aba "Tarifa por calendário") em public/frente183.js; ajuste este teste');
+  out.push(['public/frente183.js', 'comPricing', t183[1].trim()]);
+  return out;
 }
 
 /** Subtelas da aba Locações (public/rent.js, lista SUBS). */
@@ -136,12 +156,35 @@ test('(a) toda subtela das Locações tem capítulo', () => {
   assert.deepEqual(faltam, [], `subtela(s) das Locações sem capítulo: ${faltam.join(', ')}`);
 });
 
+// 188 — telas que o registro geral não enxergava: abas do Cadastros LOCAVIA, sub-abas dos Contratos e abas "dentro" de outra aba
+test('(a) toda aba do módulo Cadastros LOCAVIA tem capítulo, com o rótulo igual ao da tela', () => {
+  const mod = modulos.find((m) => m.btn === '#btnLv186');
+  assert.ok(mod, 'falta o módulo do Manual para o botão #btnLv186 (Cadastros LOCAVIA)');
+  assert.equal(mod.dlg, 'lv186Dlg', 'o módulo precisa do "dlg" para ganhar o botão ❓ Manual');
+  const faltam = abasLocavia().filter(([id, rot]) => !mod.capitulos.some((c) => c.aba === id && c.rotulo === rot)).map(([id, rot]) => `${id} (${rot})`);
+  assert.deepEqual(faltam, [], `aba(s) do Cadastros LOCAVIA sem capítulo (ou com rótulo diferente do da tela): ${faltam.join(', ')}`);
+});
+
+test('(a) toda sub-aba dos Contratos tem capítulo', () => {
+  const subs = subAbasContratos();
+  assert.ok(subs.length >= 4, `achei só ${subs.length} sub-aba(s) dos Contratos em public/index.html; o teste deixou de enxergar?`);
+  const caps = capitulos.filter(({ c }) => c.aba === 'comContracts');
+  const faltam = subs.filter(([id, rot]) => !caps.some(({ c }) => c.sub === id && c.dentro === rot)).map(([id, rot]) => `${id} (${rot})`);
+  assert.deepEqual(faltam, [], `sub-aba(s) dos Contratos sem capítulo (use "aba": "comContracts", "sub": "<id>" e "dentro": "<rótulo da tela>"): ${faltam.join(', ')}`);
+});
+
+test('(a) toda aba acrescentada dentro de outra aba tem capítulo ("dentro" igual ao rótulo da tela)', () => {
+  const faltam = abasDentro().filter(([, aba, rot]) => !capitulos.some(({ c }) => c.aba === aba && c.dentro === rot)).map(([arq, aba, rot]) => `${rot} (${arq}, dentro de ${aba})`);
+  assert.deepEqual(faltam, [], `aba(s) sem capítulo no Manual: ${faltam.join(', ')}`);
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // (b) nenhum capítulo aponta para o que não existe
 // ---------------------------------------------------------------------------------------------------------------
 test('(b) capítulos só apontam para módulos, abas, janelas, permissões e capítulos que existem', async () => {
   const abas = await abasRegistradas();
   const subs = subtelasLocacoes();
+  const subsCt = new Set(subAbasContratos().map(([id]) => id)); // 188
   const erros = [];
   const perms = (a, onde) => { for (const p of a?.perms || []) if (!PERMISSIONS[p]) erros.push(`${onde}: permissão "${p}" não existe em src/core/permissions.js`); };
   for (const m of modulos) {
@@ -152,7 +195,7 @@ test('(b) capítulos só apontam para módulos, abas, janelas, permissões e cap
   for (const { m, c, onde } of capitulos) {
     if (c.aba && !abas.has(c.aba)) erros.push(`${onde}: aba "${c.aba}" não existe mais na tela`);
     if (c.aba && !m.btn && !c.botao) erros.push(`${onde}: capítulo com aba, mas nem o módulo (btn) nem o capítulo (botao) dizem qual botão a abre`);
-    if (c.sub && !(c.aba === 'comRent' && subs.has(c.sub))) erros.push(`${onde}: subtela "${c.sub}" não existe nas Locações`);
+    if (c.sub && !((c.aba === 'comRent' && subs.has(c.sub)) || (c.aba === 'comContracts' && subsCt.has(c.sub)))) erros.push(`${onde}: subtela "${c.sub}" não existe nas Locações nem nos Contratos`);
     if (c.botao && !idExiste(c.botao.replace('#', ''))) erros.push(`${onde}: botão ${c.botao} não existe na tela`);
     perms(c.acesso, onde);
     for (const [mod, cap] of c.links || []) if (!modulos.some((x) => x.id === mod && x.capitulos.some((y) => y.id === cap))) erros.push(`${onde}: link para ${mod}/${cap}, que não existe`);
@@ -236,6 +279,20 @@ test('pesquisa do Manual: ignora acento e maiúscula, acha por passo e por palav
   assert.deepEqual(M.buscarManual('xyzqwk inexistente'), []);
   assert.deepEqual(M.buscarManual('   '), []);
   assert.equal(M.semAcento('Devolução ÀS 10h'), 'devolucao as 10h');
+});
+
+test('188: a pesquisa acha os capítulos da vistoria (assinatura), do Cadastros LOCAVIA (feriado, voucher) e das regras de 22/12', () => {
+  const acha = (q, mod, cap) => assert.ok(M.buscarManual(q).some((x) => x.modulo === mod && x.capitulo === cap), `"${q}" deveria achar ${mod}/${cap}`);
+  acha('vistoria', 'frota', 'vistoria');
+  acha('ASSINATURA', 'frota', 'vistoria');
+  acha('feriado', 'cadastros-locavia', 'reservas');
+  acha('voucher', 'cadastros-locavia', 'reservas');
+  acha('km em lote', 'cadastros-locavia', 'frota');
+  acha('recurso de multa', 'cadastros-locavia', 'multas');
+  acha('desfazer quitacao', 'patrimonio-frota', 'alienacao');
+  acha('adiantamento de clientes', 'frota', 'rentabilidade');
+  acha('credito avulso', 'comercial', 'loc-fechamento');
+  acha('fatura cancelada', 'fleet', 'faturar');
 });
 
 test('busca da tela inicial devolve o grupo "Manual" para qualquer pessoa logada (inclusive sem a permissão da tela)', () => {
