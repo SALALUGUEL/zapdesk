@@ -461,10 +461,12 @@ function shape(cid, e, withPersist = true) {
   const lastLog = db.prepare('SELECT ok, message, at FROM integration_logs WHERE company_id = ? AND integration_key = ? ORDER BY at DESC, id DESC LIMIT 1').get(cid, e.key) || null;
   const errors24 = db.prepare('SELECT COUNT(*) FROM integration_logs WHERE company_id = ? AND integration_key = ? AND ok = 0 AND at >= ?').pluck().get(cid, e.key, now() - DAY);
   const health = errors24 || d.warning ? 'erro' : d.situation === 'ativa' ? 'ok' : d.situation;
+  const pend = d.situation === 'ativa' ? null : e.pending || null;
   return {
     key: e.key, name: e.name, category: e.category, category_label: CATEGORIES[e.category] || e.category,
     scope: e.scope, scope_label: SCOPES[e.scope], future: !!e.future, where: e.where || null,
-    pending: e.pending || null, pending_label: e.pending ? PENDENCIAS[e.pending] || null : null,
+    // 182: integração já ATIVA não mostra mais a pendência (ex.: P-05 depois de a chave do Asaas ser cadastrada)
+    pending: pend, pending_label: pend ? PENDENCIAS[pend] || null : null,
     situation: d.situation, situation_label: SITUATIONS[d.situation], detail: d.detail, warning: d.warning, aviso: d.aviso || null,
     last_at: maxTs(d.last_at, lastLog?.at), last_log: lastLog ? { ok: !!lastLog.ok, message: lastLog.message, at: lastLog.at } : null,
     errors_24h: errors24, health, notes, credentials: credentialsOf(cid, e),
