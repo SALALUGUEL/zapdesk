@@ -254,7 +254,11 @@ export function confirmClosing(companyId, actor, reservationId, input = {}) {
   const linesJson = JSON.stringify(p.lines.map(({ key, kind, label, qty, unit_cents, suggested_cents, amount_cents, note, reference_cents }) => ({ key, kind, label, qty, unit_cents, suggested_cents, amount_cents, note, reference_cents })));
   const sha = crypto.createHash('sha256').update(linesJson).digest('hex');
   const t = now();
+  const usosComAvaria = [...new Set(p.lines.filter((l) => /^avaria:\d+:/.test(l.key || '') && l.amount_cents > 0).map((l) => Number(l.key.split(':')[1])))];
   const id = db.transaction(() => {
+    // 195 (P-191a): consultas refeitas dentro da gravação (trava de escrita) — duas confirmações simultâneas não passam as duas
+    if (db.prepare("SELECT 1 FROM rent_closings WHERE company_id = ? AND reservation_id = ? AND status = 'fechado'").get(companyId, r.id)) throw fail('JA_FECHADA', 'Esta locação já foi fechada. Cancele o fechamento para refazer.', 409);
+    for (const useId of usosComAvaria) travarAvariaNoFechamento(companyId, useId, 'feche a locação com o valor 0 nas linhas de avaria');
     const cid = Number(db.prepare(`INSERT INTO rent_closings (company_id, reservation_id, contract_id, returned_at, days_contracted, days_charged, km_driven, franchise_km, lines_json,
         charges_cents, credits_cents, net_cents, contracted_cents, paid_cents, justification, sha256, due_date, closed_by, closed_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(companyId, r.id, p.contract?.id || null, p.returned_at, p.days_contracted, p.days_charged, p.km.driven, p.km.franchise,
@@ -276,7 +280,7 @@ export function confirmClosing(companyId, actor, reservationId, input = {}) {
     }
     audit(companyId, { type: 'user', id: actor.user.id }, 'locacao.fechamento', 'rent_closing', cid, { reserva: r.code, net_cents: p.net_cents, fin_entry: finId, sha256: sha });
     return cid;
-  })();
+  }).immediate();
   return closingDetail(companyId, id);
 }
 

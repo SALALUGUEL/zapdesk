@@ -408,13 +408,16 @@ export function createChargeDraft(cid, actor, id) {
   let draftId;
   try {
     draftId = db.transaction(() => {
+      // 195 (P-191a): consulta refeita dentro da gravação (trava de escrita): o contratinho pode ter sido encerrado com a avaria neste instante
+      const fmAgora = motivoAvariaNoFleet(cid, use.id);
+      if (fmAgora) throw Object.assign(fail('AVARIA_JA_COBRADA', fmAgora.motivo, 409), { onde: 'fleet', fm_contract_id: fmAgora.contrato.id });
       const nid = Number(db.prepare(`INSERT INTO fleet_inspection_charge_drafts (company_id, inspection_id, vehicle_id, plate, use_id, customer_id, customer_name, customer_doc, contract_ref, status, created_by, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'rascunho', ?, ?)`).run(cid, i.id, i.vehicle_id, base.plate, use.id, use.customer_id || null, use.customer_name || cust?.name || null,
         String(use.doc || cust?.doc || '').replace(/\D/g, '') || null, use.contract_ref || null, u.id, now()).lastInsertRowid);
       const ins = db.prepare('INSERT INTO fleet_inspection_charge_lines (draft_id, k, label, before_label, after_label, note, amount_cents) VALUES (?, ?, ?, ?, ?, ?, NULL)');
       for (const k of base.diffs) ins.run(nid, k.k, k.label, k.before, k.after, k.note || null);
       return nid;
-    })();
+    }).immediate();
   } catch (err) {
     if (/UNIQUE/i.test(err.message)) throw fail('JA_EXISTE', 'Esta vistoria já tem um rascunho de cobrança de avaria. Cada vistoria gera um só.', 409);
     throw err;
@@ -457,6 +460,9 @@ export function confirmChargeDraft(cid, actor, draftId, b = {}) {
   if (total > 0 && !doc) throw fail('DOCUMENTO', 'Informe o CPF/CNPJ de quem paga');
   if (total > 0 && !name) throw fail('NOME', 'Informe o nome de quem paga');
   db.transaction(() => {
+    // 195 (P-191a): consulta refeita dentro da gravação (trava de escrita) — confirmação simultânea com o encerramento do Fleet
+    const fmAgora = motivoAvariaNoFleet(cid, d.use_id);
+    if (fmAgora) throw Object.assign(fail('AVARIA_JA_COBRADA', `${fmAgora.motivo} Descarte este rascunho.`, 409), { onde: 'fleet', fm_contract_id: fmAgora.contrato.id });
     lines.forEach((l, n) => {
       let chargeId = null;
       if (values[n] > 0) {
@@ -468,7 +474,7 @@ export function confirmChargeDraft(cid, actor, draftId, b = {}) {
     const r = db.prepare("UPDATE fleet_inspection_charge_drafts SET status = 'confirmado', customer_doc = ?, customer_name = ?, note = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'rascunho'")
       .run(doc || d.customer_doc, name, txt(b.note, 500), u.id, now(), d.id);
     if (!r.changes) throw fail('SITUACAO', 'Este rascunho já foi confirmado ou descartado', 409);
-  })();
+  }).immediate();
   audit(cid, { type: 'user', id: u.id }, 'frota.vistoria_cobranca_confirmada', 'fleet_inspection', d.inspection_id, { rascunho: d.id, total_cents: total, cobrancas: values.filter((c) => c > 0).length });
   return draftView(db.prepare('SELECT * FROM fleet_inspection_charge_drafts WHERE id = ?').get(d.id));
 }

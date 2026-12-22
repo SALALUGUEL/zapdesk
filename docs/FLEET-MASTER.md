@@ -20,6 +20,12 @@ Módulo novo: **🚚 Fleet / CaaS** (barra lateral e menu de módulos › Comerc
    - **Avaria por um caminho só (frente 191, P-184d):** se a vistoria de devolução do carro já tem rascunho ou cobrança
      de avaria (Frota › Checklist), **Simular** e **Encerrar contrato** recusam a avaria com 409 dizendo onde ela está;
      e contratinho encerrado com avaria impede o rascunho pela vistoria. Detalhes em `docs/VISTORIA.md`.
+     **Carro substituído e confirmação simultânea (frente 195):** a troca de carro guarda a locação da Frota do carro
+     que saiu (`fm_substitutions.old_fleet_use_id`, migração `195_fleet_troca_locacao`, que também preenche as trocas
+     antigas pela anotação da locação); a trava olha **todas** as locações do contratinho, nos dois sentidos. Quem grava
+     (encerrar, gerar/confirmar o rascunho, fechar a locação) refaz a consulta dentro da própria gravação
+     (`BEGIN IMMEDIATE`) e o encerramento só vale com o contratinho ainda aberto: duas telas ou dois processos ao mesmo
+     tempo não passam os dois. Testes: `test/195-avaria-trava-troca.test.js`.
 3. **Cliente inadimplente fica bloqueado** para novo contrato e para novo ciclo.
    - Conta como inadimplência toda cobrança do cliente que esteja vencida e em aberto no Financeiro, pelo CPF/CNPJ.
    - Com o cliente bloqueado, "Gerar contratos" responde 409 `CLIENTE_BLOQUEADO`. A renovação automática também
