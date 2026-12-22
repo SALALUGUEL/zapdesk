@@ -65,7 +65,7 @@
       <p class="vi184-acoes"><a class="btn" href="/api/frota/vistorias/${x.id}/laudo.pdf?download=1" download>⬇️ Baixar PDF</a>
         ${p.pode_enviar && !semCanal ? `<button type="button" class="btn primary" data-vi184="pdf-wa">📲 Enviar PDF pelo WhatsApp</button>` : ''}</p>
       <p class="muted small-note">O laudo traz os dados, o checklist, as fotos, a assinatura${x.kind === 'devolucao' ? ' e a comparação com a saída' : ''}.${p.pode_enviar ? (semCanal ? ' O WhatsApp do sistema é da empresa principal: baixe o PDF e envie pelo canal desta empresa.' : (p.conectado ? ' O envio só acontece quando você clica.' : ' O WhatsApp não está conectado agora (Ajustes): dá para baixar o PDF.')) : ''}</p>
-      ${p.envios.length ? `<ul class="vi184-lista">${p.envios.map((e) => `<li><small class="muted">${fmtDT2(e.created_at)}${e.user_name ? ` · ${esc(e.user_name)}` : ''}</small> ${e.ok ? '<span class="ds-badge ok">enviado</span>' : '<span class="ds-badge danger">não enviado</span>'} ${esc(e.phone || '')}${e.ok ? '' : ` — ${esc(e.error || '')}`}</li>`).join('')}</ul>` : ''}</div>`;
+      ${p.envios.length ? `<ul class="vi184-lista">${p.envios.map((e) => `<li><small class="muted">${fmtDT2(e.created_at)}${e.user_name ? ` · ${esc(e.user_name)}` : ''}</small> ${e.ok ? '<span class="ds-badge ok">enviado</span>' : '<span class="ds-badge danger">não enviado</span>'} ${esc(fmtTel(e.phone))}${e.ok ? '' : ` — ${esc(e.error || '')}`}</li>`).join('')}</ul>` : ''}</div>`;
   }
   function blocoCobranca(x, ex) {
     const c = ex.cobranca; if (!c) return '';

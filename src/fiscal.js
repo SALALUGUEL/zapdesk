@@ -625,8 +625,8 @@ function simplesRate(table, rbt) {
 export function computeAssessment(cid, entityId, periodType = 'mensal', period = '') {
   const e = entityRow(cid, entityId);
   if (!PERIOD_TYPES[periodType]) throw fail('TIPO_PERIODO', 'Período: mensal ou trimestral');
-  if (periodType === 'mensal' && !MONTH_RE.test(period)) throw fail('PERIODO_INVALIDO', 'Mês inválido (AAAA-MM)');
-  if (periodType === 'trimestral' && !QUARTER_RE.test(period)) throw fail('PERIODO_INVALIDO', 'Trimestre inválido (AAAA-T1 a AAAA-T4)');
+  if (periodType === 'mensal' && !MONTH_RE.test(period)) throw fail('PERIODO_INVALIDO', 'Mês inválido (ex.: 11/2026)');
+  if (periodType === 'trimestral' && !QUARTER_RE.test(period)) throw fail('PERIODO_INVALIDO', 'Trimestre inválido (1º ao 4º trimestre do ano)');
   const months = periodType === 'mensal' ? [period] : quarterMonths(period);
   const start = `${months[0]}-01`; const end = monthEnd(months[months.length - 1]);
   const st = settingsOf(cid, e.id);
@@ -803,7 +803,7 @@ export function checkAssessment(cid, actor, id, b = {}) {
 export function listItems(cid, actor, b = {}) {
   viewer(actor);
   const e = entityRow(cid, b.entity_id);
-  if (!MONTH_RE.test(b.period || '')) throw fail('PERIODO_INVALIDO', 'Mês inválido (AAAA-MM)');
+  if (!MONTH_RE.test(b.period || '')) throw fail('PERIODO_INVALIDO', 'Mês inválido (ex.: 11/2026)');
   const types = typesMap(cid);
   return itemsOf(cid, e.id, b.period, settingsOf(cid, e.id).revenue_basis).map((it) => ({ ...it, revenue_type_name: types.get(it.revenue_type)?.name || it.revenue_type }));
 }
@@ -838,7 +838,7 @@ export function listRevenueHistory(cid, actor, { entity_id = '' } = {}) {
 export function saveRevenueHistory(cid, actor, b = {}) {
   const u = manager(actor);
   const e = entityRow(cid, b.entity_id);
-  if (!MONTH_RE.test(b.period || '')) throw fail('PERIODO_INVALIDO', 'Mês inválido (AAAA-MM)');
+  if (!MONTH_RE.test(b.period || '')) throw fail('PERIODO_INVALIDO', 'Mês inválido (ex.: 11/2026)');
   const amount = parseCents(b.amount, { label: 'Receita bruta' });
   if (amount == null) throw fail('SEM_VALOR', 'Informe a receita bruta do mês');
   const id = db.transaction(() => {
@@ -880,7 +880,7 @@ export function registerPayment(cid, actor, b = {}, file = null) {
   const e = entityRow(cid, b.entity_id);
   if (!TRIBUTOS[b.tributo]) throw fail('TRIBUTO_INVALIDO', 'Escolha o tributo');
   const comp = String(b.competence || '').trim().toUpperCase();
-  if (!validCompetence(comp)) throw fail('COMPETENCIA', 'Competência: AAAA-MM (mês), AAAA-T1 a T4 (trimestre) ou AAAA (ano)');
+  if (!validCompetence(comp)) throw fail('COMPETENCIA', 'Competência: informe o mês (ex.: 11/2026), o trimestre (ex.: 1º trimestre de 2026) ou o ano (ex.: 2026)');
   const amount = parseCents(b.amount, { label: 'Valor pago' });
   if (!amount || amount <= 0) throw fail('SEM_VALOR', 'Informe o valor pago');
   const paid = isoDate(b.paid_at);
@@ -1087,7 +1087,7 @@ export function markObligationDone(cid, actor, b = {}) {
   if (!isResp) manager(actor);
   const e = entityRow(cid, b.entity_id);
   const comp = String(b.competence || '').trim().toUpperCase();
-  if (!validCompetence(comp)) throw fail('COMPETENCIA', 'Competência: AAAA-MM (mês), AAAA-T1 a T4 (trimestre) ou AAAA (ano)');
+  if (!validCompetence(comp)) throw fail('COMPETENCIA', 'Competência: informe o mês (ex.: 11/2026), o trimestre (ex.: 1º trimestre de 2026) ou o ano (ex.: 2026)');
   const date = isoDate(b.done_date) || today();
   if (date > today()) throw fail('DATA_FUTURA', 'A data de cumprimento não pode ser no futuro');
   if (doneOf(cid, o.id, e.id, comp)) throw fail('JA_CUMPRIDA', 'Esta obrigação já está marcada como cumprida nesta competência');

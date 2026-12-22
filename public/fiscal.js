@@ -23,6 +23,8 @@
   const triSel = (name, cur) => `<select name="${name}"><option value=""${cur == null ? ' selected' : ''}>A definir</option><option value="1"${cur === 1 ? ' selected' : ''}>Sim</option><option value="0"${cur === 0 ? ' selected' : ''}>Não</option></select>`;
   const BANNER = () => `<div class="fin-notice" role="note"><div>⚠️ ${esc(fx.meta.disclaimer)}</div><small>🧾 ${esc(fx.meta.nfse.label)}: ${esc(fx.meta.nfse.msg)}</small></div>`;
   const act = async (fn, msg, then) => { try { const r = await fn(); if (msg) dsToast(msg); if (then) await then(r); return r; } catch (err) { dsToast(err.message, 'danger'); return null; } };
+  // 201 (P-200d): competência em leitura comum (11/2026, 1º trimestre de 2026); o servidor continua recebendo AAAA-MM / AAAA-Tn
+  const comp = (c) => (c ? window.fiscalCompBr(c) : '—');
   const lastMonth = () => { const [y, m] = fx.meta.today.split('-').map(Number); const t = y * 12 + m - 2; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`; };
   const quarters = () => { const [y, m] = fx.meta.today.split('-').map(Number); let q = Math.floor((m - 1) / 3) + 1; let yy = y; const out = []; for (let i = 0; i < 8; i++) { out.push(`${yy}-T${q}`); q--; if (!q) { q = 4; yy--; } } return out; };
 
@@ -48,7 +50,7 @@
         <label>Empresa (CNPJ) <select id="fisAE">${ents(m.entities[0]?.id)}</select></label>
         <label>Apuração <select id="fisAT">${opt(m.period_types, 'mensal')}</select></label>
         <label id="fisAPm">Mês <input type="month" id="fisAM" value="${lastMonth()}" /></label>
-        <label id="fisAPq" class="hidden">Trimestre <select id="fisAQ">${quarters().map((q) => `<option>${q}</option>`).join('')}</select></label>
+        <label id="fisAPq" class="hidden">Trimestre <select id="fisAQ">${quarters().map((q) => `<option value="${q}">${esc(comp(q))}</option>`).join('')}</select></label>
         <button type="button" class="btn primary" data-fis="calcular">🧮 Calcular (prévia)</button>
         ${can() ? '<button type="button" class="btn" data-fis="salvar">💾 Salvar como rascunho</button> <button type="button" class="btn" data-fis="itens">🏷️ Tipos dos itens das faturas</button>' : ''}
       </div>
@@ -62,16 +64,16 @@
   const apurArgs = () => ({ entity_id: $('#fisAE').value, period_type: $('#fisAT').value, period: $('#fisAT').value === 'trimestral' ? $('#fisAQ').value : $('#fisAM').value });
   function resultHtml(r, saved = null) {
     return `<div class="ds-card fin-card">
-      <h3 style="margin:4px 0">${esc(r.entity.name)} · ${esc(r.period_type === 'mensal' ? brDate(`${r.period}-01`).slice(3) : r.period)} ${tag(r.regime_label, 'fr-al-info')} ${saved ? tag(saved.status_label, saved.status === 'conferido' ? 'fr-al-info' : 'fr-al-soon') : tag('Prévia — não salva', 'fr-al-soon')}</h3>
+      <h3 style="margin:4px 0">${esc(r.entity.name)} · ${esc(r.period_type === 'mensal' ? brDate(`${r.period}-01`).slice(3) : comp(r.period))} ${tag(r.regime_label, 'fr-al-info')} ${saved ? tag(saved.status_label, saved.status === 'conferido' ? 'fr-al-info' : 'fr-al-soon') : tag('Prévia — não salva', 'fr-al-soon')}</h3>
       <p class="muted small-note">Base da receita: ${esc(r.revenue_basis_label)} · ${r.faturas} fatura(s) · calculado em ${brDate(r.calculado_em)}${saved?.checked_by_name ? ` · conferido por ${esc(saved.checked_by_name)}` : ''}</p>
       <div class="ds-toolbar"><div><small class="muted">Receita bruta</small><br><b>${brl(r.receita_bruta_cents)}</b></div><div><small class="muted">Fora da receita bruta</small><br>${brl(r.receita_excluida_cents)}</div>
         <div><small class="muted">Tipo "a definir" (fora do cálculo)</small><br>${brl(r.receita_a_definir_cents)}</div><div><small class="muted">Total ESTIMADO</small><br><b>${brl(r.total_estimado_cents)}</b></div>
         <div><small class="muted">Notas fiscais registradas (M06)</small><br>${r.notas_registradas.quantidade} · ${brl(r.notas_registradas.total_cents)}</div></div>
       ${r.receita.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Tipo de receita</th><th class="ds-num">Valor</th><th>Compõe a receita bruta</th></tr>${r.receita.map((x) => `<tr><td>${esc(x.name)}</td><td class="ds-num">${brl(x.cents)}</td><td>${x.in_gross === 1 ? 'Sim' : x.in_gross === 0 ? 'Não' : '⚠️ A definir'}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma fatura no período (receita zero).</p>'}
-      ${r.rbt12 ? `<details><summary>RBT12 (Simples): <b>${brl(r.rbt12.total_cents)}</b> — ${esc(r.rbt12.rule)}</summary><div class="ds-table-wrap"><table class="ds-table"><tr><th>Mês</th><th class="ds-num">Receita bruta</th><th>Origem</th></tr>${r.rbt12.months.map((x) => `<tr><td>${esc(x.period)}</td><td class="ds-num">${brl(x.gross_cents)}</td><td>${x.source === 'informado' ? 'informado à mão' : 'faturas'}</td></tr>`).join('')}</table></div></details>` : ''}
+      ${r.rbt12 ? `<details><summary>RBT12 (Simples): <b>${brl(r.rbt12.total_cents)}</b> — ${esc(r.rbt12.rule)}</summary><div class="ds-table-wrap"><table class="ds-table"><tr><th>Mês</th><th class="ds-num">Receita bruta</th><th>Origem</th></tr>${r.rbt12.months.map((x) => `<tr><td>${esc(comp(x.period))}</td><td class="ds-num">${brl(x.gross_cents)}</td><td>${x.source === 'informado' ? 'informado à mão' : 'faturas'}</td></tr>`).join('')}</table></div></details>` : ''}
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Tributo</th><th class="ds-num">Base</th><th>Alíquota (efetiva)</th><th class="ds-num">Valor ESTIMADO</th><th>Competência</th><th>Vencimento</th><th>Observação</th></tr>
         ${r.tributos.map((t) => `<tr${t.informativo ? ' class="muted"' : ''}><td><b>${esc(t.label)}</b></td><td class="ds-num">${brl(t.base_cents)}</td><td>${pctTxt(t.aliquota)}</td><td><b>${t.valor_cents == null ? '⚠️ não calculado' : brl(t.valor_cents)}</b></td>
-          <td>${esc(t.competence || '—')}</td><td>${t.vencimento ? brDate(t.vencimento) : '—'}</td><td><small>${esc(t.obs || '')}${(t.detalhe || []).filter((d) => !d.error).map((d) => `<br>${esc(d.name)} · Anexo ${esc(d.anexo)} · faixa ${d.faixa} · nominal ${pctTxt(d.nominal)} · efetiva ${pctTxt(d.efetiva)}${d.obs ? ` · ${esc(d.obs)}` : ''}`).join('')}</small></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum tributo calculado.</td></tr>'}</table></div>
+          <td>${esc(comp(t.competence))}</td><td>${t.vencimento ? brDate(t.vencimento) : '—'}</td><td><small>${esc(t.obs || '')}${(t.detalhe || []).filter((d) => !d.error).map((d) => `<br>${esc(d.name)} · Anexo ${esc(d.anexo)} · faixa ${d.faixa} · nominal ${pctTxt(d.nominal)} · efetiva ${pctTxt(d.efetiva)}${d.obs ? ` · ${esc(d.obs)}` : ''}`).join('')}</small></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum tributo calculado.</td></tr>'}</table></div>
       ${r.warnings.length ? `<ul class="small-note">${r.warnings.map((w) => `<li>⚠️ ${esc(w)}</li>`).join('')}</ul>` : ''}
       ${r.tabelas.length ? `<p class="muted small-note">Tabelas usadas: ${r.tabelas.map((t) => `${esc(t.kind_label)}${t.scope ? ` ${esc(t.scope)}` : ''} (vale de ${brDate(t.valid_from)}, ${t.status === 'conferido' ? 'conferida' : '⚠️ a conferir com o contador'})`).join('; ')}</p>` : ''}
       ${saved && saved.status === 'rascunho' && can() ? `<p><button type="button" class="btn primary" data-fis-conferir="${saved.id}">✅ Marcar como conferida</button> <small class="muted">Conferida = uma pessoa revisou com o contador. Não significa paga nem transmitida.</small></p>` : ''}
@@ -84,7 +86,7 @@
     try {
       const { list } = await api('/api/fiscal/apuracoes');
       $('#fisAList').innerHTML = list.length ? `<tr><th>CNPJ</th><th>Período</th><th>Regime</th><th class="ds-num">Receita bruta</th><th class="ds-num">Total estimado</th><th>Situação</th><th>Salva por</th><th></th></tr>${list.map((a) => `<tr>
-        <td><small>${esc(a.entity_name)}</small></td><td>${esc(a.period)}</td><td>${esc(a.regime_label)}</td><td class="ds-num">${brl(a.gross_cents)}</td><td class="ds-num">${brl(a.total_cents)}</td>
+        <td><small>${esc(a.entity_name)}</small></td><td>${esc(comp(a.period))}</td><td>${esc(a.regime_label)}</td><td class="ds-num">${brl(a.gross_cents)}</td><td class="ds-num">${brl(a.total_cents)}</td>
         <td>${tag(a.status_label, a.status === 'conferido' ? 'fr-al-info' : 'fr-al-soon')}${a.checked_by_name ? `<br><small class="muted">${esc(a.checked_by_name)}</small>` : ''}</td><td><small>${esc(a.created_by_name || '')}</small></td>
         <td><button type="button" class="btn small" data-fis-ver="${a.id}">Abrir</button>${a.status === 'rascunho' && can() ? ` <button type="button" class="btn small" data-fis-conferir="${a.id}">✅ Conferir</button>` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhuma apuração salva.</td></tr>';
@@ -96,7 +98,7 @@
     try {
       const { list } = await api('/api/fiscal/diferencas');
       $('#fisDiff').innerHTML = list.length ? `<tr><th>CNPJ</th><th>Tributo</th><th>Competência</th><th>Estimado</th><th class="ds-num">Pago (guias)</th><th>Diferença (pago − estimado)</th></tr>${list.map((d) => `<tr>
-        <td><small>${esc(d.entity_name)}</small></td><td>${esc(d.tributo_label)}</td><td>${esc(d.competence)}</td><td>${d.estimado_cents == null ? '<small class="muted">sem apuração salva</small>' : `${brl(d.estimado_cents)}<br><small class="muted">${esc(d.apuracao_status || '')}</small>`}</td>
+        <td><small>${esc(d.entity_name)}</small></td><td>${esc(d.tributo_label)}</td><td>${esc(comp(d.competence))}</td><td>${d.estimado_cents == null ? '<small class="muted">sem apuração salva</small>' : `${brl(d.estimado_cents)}<br><small class="muted">${esc(d.apuracao_status || '')}</small>`}</td>
         <td class="ds-num">${brl(d.pago_cents)} <small class="muted">(${d.guias} guia(s))</small></td><td>${d.diferenca_cents == null ? '—' : `<b>${brl(d.diferenca_cents)}</b>`}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nada para comparar ainda (salve uma apuração e registre as guias pagas).</td></tr>';
     } catch (err) { finRowError($('#fisDiff'), err); }
@@ -108,7 +110,7 @@
       const [{ list }, { list: types }] = await Promise.all([api(`/api/fiscal/itens?${qs({ entity_id: a.entity_id, period: a.period })}`), api('/api/fiscal/tipos-receita')]);
       fx.types = types;
       const tOpts = (cur) => types.filter((t) => t.active).map((t) => `<option value="${esc(t.key)}"${t.key === cur ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
-      el('fisAOut').innerHTML = `<div class="ds-card fin-card"><h3 style="margin:4px 0">🏷️ Itens das faturas de ${esc(a.period)}</h3>
+      el('fisAOut').innerHTML = `<div class="ds-card fin-card"><h3 style="margin:4px 0">🏷️ Itens das faturas de ${esc(comp(a.period))}</h3>
         <p class="muted small-note">Cada item conta para o tipo de receita escolhido (padrão: locação). A troca fica na auditoria. A fatura em si não muda.</p>
         ${list.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Fatura</th><th>Cliente</th><th>Item</th><th class="ds-num">Valor líquido</th><th>Tipo de receita</th></tr>${list.map((it) => `<tr><td>${it.number}</td><td><small>${esc(it.customer_name)}</small></td><td>${esc(it.description)}</td><td class="ds-num">${brl(it.net_cents)}</td>
           <td>${types.length ? `<select data-fis-item="${it.item_id}">${tOpts(it.revenue_type)}</select>` : esc(it.revenue_type_name)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum item de fatura neste mês.</p>'}
@@ -125,7 +127,7 @@
         <div class="ds-toolbar">
           <label>Empresa (CNPJ) * <select name="entity_id">${ents(m.entities[0]?.id)}</select></label>
           <label>Tributo * <select name="tributo">${opt(m.tributos, '', '— escolha —')}</select></label>
-          <label>Competência * <input name="competence" placeholder="AAAA-MM ou AAAA-T1" value="${lastMonth()}" maxlength="7" /></label>
+          <label>Competência * <input name="competence" placeholder="mm/aaaa ou 1º trimestre de aaaa" value="${comp(lastMonth())}" maxlength="24" title="Mês (ex.: 11/2026), trimestre (ex.: 1º trimestre de 2026) ou ano (ex.: 2026)" /></label>
           <label>Valor pago * <input name="amount" inputmode="decimal" placeholder="0,00" /></label>
           <label>Data do pagamento * <input type="date" name="paid_at" value="${m.today}" /></label>
           <label>Nº do documento <input name="doc_number" maxlength="80" /></label>
@@ -142,7 +144,7 @@
     try {
       const { list } = await api(`/api/fiscal/guias?${qs({ entity_id: $('#fisGE').value, all: $('#fisGAll').checked ? '1' : '' })}`);
       $('#fisGList').innerHTML = list.length ? `<tr><th>CNPJ</th><th>Tributo</th><th>Competência</th><th class="ds-num">Valor</th><th>Pago em</th><th>Documento</th><th>Comprovante</th><th></th></tr>${list.map((p) => `<tr${p.voided_at ? ' class="muted"' : ''}>
-        <td><small>${esc(p.entity_name)}</small></td><td>${esc(p.tributo_label)}</td><td>${esc(p.competence)}</td><td class="ds-num">${brl(p.amount_cents)}</td><td>${brDate(p.paid_at)}</td><td><small>${esc(p.doc_number || '')}${p.note ? `<br>${esc(p.note)}` : ''}</small></td>
+        <td><small>${esc(p.entity_name)}</small></td><td>${esc(p.tributo_label)}</td><td>${esc(comp(p.competence))}</td><td class="ds-num">${brl(p.amount_cents)}</td><td>${brDate(p.paid_at)}</td><td><small>${esc(p.doc_number || '')}${p.note ? `<br>${esc(p.note)}` : ''}</small></td>
         <td>${p.has_file ? `<a href="/api/fiscal/guias/${p.id}/arquivo?view=1" target="_blank" rel="noopener">📎 ${esc(p.file_name || 'arquivo')}</a>` : '—'}</td>
         <td>${p.voided_at ? `<small>Anulado: ${esc(p.void_reason || '')}</small>` : can() ? `<button type="button" class="btn small" data-fis-anular="${p.id}">Anular registro</button>` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhuma guia registrada.</td></tr>';
@@ -268,7 +270,7 @@
         <h4>Receita bruta de meses anteriores (para o RBT12)</h4>
         <p class="muted small-note">Para meses sem faturas no sistema (ex.: antes de usar a plataforma). O valor informado substitui as faturas daquele mês no RBT12; um valor novo substitui o anterior (fica guardado).</p>
         ${can() ? `<form class="ds-toolbar" id="fisHistForm" data-id="${id}" novalidate><label>Mês <input type="month" name="period" /></label><label>Receita bruta (R$) <input name="amount" inputmode="decimal" /></label><label style="flex:1">Observação <input name="note" maxlength="300" placeholder="ex.: conforme PGDAS-D do contador" /></label><button class="btn">➕ Informar</button></form>` : ''}
-        <div class="ds-table-wrap"><table class="ds-table">${list.length ? `<tr><th>Mês</th><th class="ds-num">Receita bruta</th><th>Observação</th><th>Por</th></tr>${list.map((h) => `<tr${h.active ? '' : ' class="muted"'}><td>${esc(h.period)}</td><td class="ds-num">${brl(h.amount_cents)}${h.active ? '' : ' <small>(substituído)</small>'}</td><td><small>${esc(h.note || '')}</small></td><td><small>${esc(h.created_by_name || '')}</small></td></tr>`).join('')}` : '<tr><td class="muted">Nenhum mês informado.</td></tr>'}</table></div>`;
+        <div class="ds-table-wrap"><table class="ds-table">${list.length ? `<tr><th>Mês</th><th class="ds-num">Receita bruta</th><th>Observação</th><th>Por</th></tr>${list.map((h) => `<tr${h.active ? '' : ' class="muted"'}><td>${esc(comp(h.period))}</td><td class="ds-num">${brl(h.amount_cents)}${h.active ? '' : ' <small>(substituído)</small>'}</td><td><small>${esc(h.note || '')}</small></td><td><small>${esc(h.created_by_name || '')}</small></td></tr>`).join('')}` : '<tr><td class="muted">Nenhum mês informado.</td></tr>'}</table></div>`;
     } catch (err) { el('fisCfg').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
 
@@ -293,7 +295,7 @@
           <div><small class="muted">IBS/CBS simulados</small><br><b>${brl(r.simulado_cents)}</b></div><div><small class="muted">Hoje (estimado)</small><br>${brl(r.atual_estimado_cents)}${r.atual_completo ? '' : ' ⚠️'}</div><div><small class="muted">Diferença</small><br><b>${brl(r.diferenca_cents)}</b></div></div>
         ${r.fonte ? `<p class="small-note muted">Tabela: vale de ${brDate(r.fonte.valid_from)} (${r.fonte.status === 'conferido' ? 'conferida' : 'a conferir com o contador'}). ${esc(r.fonte.nota || '')}<br>${esc(r.fonte.source || '')}</p>` : ''}
         <ul class="small-note">${[...r.avisos, ...r.atual_notas].map((a) => `<li>⚠️ ${esc(a)}</li>`).join('')}</ul>
-        <details><summary>Mês a mês</summary><div class="ds-table-wrap"><table class="ds-table"><tr><th>Mês</th><th class="ds-num">Receita bruta</th><th class="ds-num">Tributos de hoje (estimado)</th></tr>${r.meses.map((x) => `<tr><td>${esc(x.period)}</td><td class="ds-num">${brl(x.gross_cents)}</td><td class="ds-num">${brl(x.atual_cents)}</td></tr>`).join('')}</table></div></details>
+        <details><summary>Mês a mês</summary><div class="ds-table-wrap"><table class="ds-table"><tr><th>Mês</th><th class="ds-num">Receita bruta</th><th class="ds-num">Tributos de hoje (estimado)</th></tr>${r.meses.map((x) => `<tr><td>${esc(comp(x.period))}</td><td class="ds-num">${brl(x.gross_cents)}</td><td class="ds-num">${brl(x.atual_cents)}</td></tr>`).join('')}</table></div></details>
         <p class="muted small-note">${esc(r.disclaimer)}</p></div>`;
     } catch (err) { el('fisROut').innerHTML = `<p class="ds-card fin-card">${esc(err.message)}</p>`; }
   }
@@ -312,13 +314,13 @@
       $('#fisCalNote').textContent = cal.aviso;
       fx.cal = cal.list;
       const canDone = (c) => c.kind === 'obrigacao' && c.competence && ['vencendo', 'futura', 'atrasada', 'guia_registrada'].includes(c.status) && (can() || c.responsible_user_id === fx.meta.me);
-      $('#fisCal').innerHTML = cal.list.length ? `<tr><th>Vencimento</th><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Responsável</th><th>Situação</th><th></th></tr>${cal.list.map((c, i) => `<tr><td>${c.due ? brDate(c.due) : '—'}${c.due_sugestao_nota ? `<br><small class="muted" title="${esc(c.due_sugestao_nota)}">🗓️ ${c.due_sugerido ? `sugestão ${brDate(c.due_sugerido)}` : 'feriado'}</small>` : ''}</td><td>${esc(c.name)}${c.kind === 'retencao' ? ' <small class="muted">(retenção)</small>' : ''}</td><td><small>${esc(c.entity_name)}</small></td><td>${esc(c.competence || '—')}</td>
+      $('#fisCal').innerHTML = cal.list.length ? `<tr><th>Vencimento</th><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Responsável</th><th>Situação</th><th></th></tr>${cal.list.map((c, i) => `<tr><td>${c.due ? brDate(c.due) : '—'}${c.due_sugestao_nota ? `<br><small class="muted" title="${esc(c.due_sugestao_nota)}">🗓️ ${c.due_sugerido ? `sugestão ${brDate(c.due_sugerido)}` : 'feriado'}</small>` : ''}</td><td>${esc(c.name)}${c.kind === 'retencao' ? ' <small class="muted">(retenção)</small>' : ''}</td><td><small>${esc(c.entity_name)}</small></td><td>${esc(comp(c.competence))}</td>
         <td><small>${esc(c.responsible_name || '—')}</small></td>
         <td>${tag(c.status_label, c.status === 'atrasada' ? 'fr-al-late' : c.status === 'vencendo' ? 'fr-al-soon' : ['guia_registrada', 'cumprida'].includes(c.status) ? 'fr-al-info' : '')}${c.protocol ? `<br><small>protocolo ${esc(c.protocol)}</small>` : ''}</td>
         <td>${canDone(c) ? `<button type="button" class="btn small" data-fis-cumprir="${i}">✅ Cumprida</button>` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nada no período (cadastre as obrigações e o regime de cada CNPJ).</td></tr>';
       api('/api/fiscal/obrigacoes/cumpridas').then(({ list: dl }) => {
-        $('#fisDone').innerHTML = dl.length ? `<tr><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Cumprida</th><th>Protocolo</th><th></th></tr>${dl.map((d) => `<tr${d.undone_at ? ' class="muted"' : ''}><td>${esc(d.name)}</td><td><small>${esc(d.entity_name)}</small></td><td>${esc(d.competence)}</td>
+        $('#fisDone').innerHTML = dl.length ? `<tr><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Cumprida</th><th>Protocolo</th><th></th></tr>${dl.map((d) => `<tr${d.undone_at ? ' class="muted"' : ''}><td>${esc(d.name)}</td><td><small>${esc(d.entity_name)}</small></td><td>${esc(comp(d.competence))}</td>
           <td><small>${brDate(d.done_date)} · ${esc(d.done_by_name || '')}</small></td><td><small>${esc(d.protocol || '')}${d.note ? `<br>${esc(d.note)}` : ''}</small></td>
           <td>${d.undone_at ? `<small>Desfeito por ${esc(d.undone_by_name || '')}: ${esc(d.undo_reason || '')}</small>` : can() ? `<button type="button" class="btn small" data-fis-desfazer="${d.id}">Desfazer</button>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nada marcado como cumprido ainda.</td></tr>';
       }).catch(() => {});
@@ -412,7 +414,7 @@
       const { list } = await api(`/api/fiscal/retencoes/a-recolher?${qs({ entity_id: $('#fisRE').value })}`);
       const cls = { vencida: 'fr-al-late', a_recolher: 'fr-al-soon', parcial: 'fr-al-soon', recolhida: 'fr-al-info', aguardando: '' };
       $('#fisRPay').innerHTML = list.length ? `<tr><th>CNPJ</th><th>Tributo</th><th>Competência</th><th>Vencimento</th><th>Notas</th><th class="ds-num">Retido</th><th>Recolhido</th><th>Falta</th><th>Situação</th></tr>${list.map((r) => `<tr>
-        <td><small>${esc(r.entity_name)}</small></td><td>${esc(r.tributo_label)}</td><td>${esc(r.competence || '—')}</td><td>${r.due_date ? brDate(r.due_date) : '—'}</td><td>${r.notas}</td>
+        <td><small>${esc(r.entity_name)}</small></td><td>${esc(r.tributo_label)}</td><td>${esc(comp(r.competence))}</td><td>${r.due_date ? brDate(r.due_date) : '—'}</td><td>${r.notas}</td>
         <td class="ds-num">${brl(r.retido_cents)}</td><td class="ds-num">${brl(r.pago_cents)}</td><td class="ds-num">${brl(r.falta_cents)}</td><td>${tag(r.status_label, cls[r.status])}</td></tr>`).join('')}` : '<tr><td class="muted">Nada retido.</td></tr>';
     } catch (err) { finRowError($('#fisRPay'), err); }
   }
@@ -423,7 +425,7 @@
       const { list } = await api(`/api/fiscal/retencoes/notas?${qs(p)}`);
       $('#fisRNotes').innerHTML = list.length ? `<tr><th>Emissão</th><th>Nota</th><th>Prestador</th><th>Tomador</th><th>Bruto</th><th>Retenções</th><th>Líquido</th><th>Pagamento</th><th>Situação</th><th></th></tr>${list.map((n) => `<tr${n.status === 'cancelada' ? ' class="muted"' : ''}>
         <td>${brDate(n.issue_date)}</td><td>${esc(n.number)}${n.series ? `/${esc(n.series)}` : ''}${n.service_code ? `<br><small>serv. ${esc(n.service_code)}</small>` : ''}</td><td>${esc(n.supplier_name)}<br><small>${esc(n.supplier_doc_fmt)}</small></td><td><small>${esc(n.entity_name)}</small></td>
-        <td class="ds-num">${brl(n.gross_cents)}</td><td><small>${n.withholdings.map((w) => `${esc(w.tributo_label)} ${w.status === 'retido' ? brl(w.amount_cents) : esc(w.status_label)}${w.manual ? ' ✍️' : ''}${w.competence ? ` · comp. ${esc(w.competence)}` : w.status === 'retido' ? ' · aguarda pagamento' : ''}`).join('<br>') || '—'}</small></td>
+        <td class="ds-num">${brl(n.gross_cents)}</td><td><small>${n.withholdings.map((w) => `${esc(w.tributo_label)} ${w.status === 'retido' ? brl(w.amount_cents) : esc(w.status_label)}${w.manual ? ' ✍️' : ''}${w.competence ? ` · comp. ${esc(comp(w.competence))}` : w.status === 'retido' ? ' · aguarda pagamento' : ''}`).join('<br>') || '—'}</small></td>
         <td class="ds-num">${brl(n.net_cents)}</td><td>${n.paid_date ? brDate(n.paid_date) : '—'}</td><td>${esc(n.status_label)}${n.cancel_reason ? `<br><small>${esc(n.cancel_reason)}</small>` : ''}</td>
         <td>${can() && n.status === 'registrada' ? `<button type="button" class="btn small" data-ret-pago="${n.id}">📅 Pagamento</button> <button type="button" class="btn small" data-ret-cancelar="${n.id}">Cancelar</button>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhuma nota no filtro.</td></tr>';
     } catch (err) { finRowError($('#fisRNotes'), err); }
@@ -457,7 +459,7 @@
         ${r.withholdings.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Tributo</th><th class="ds-num">Base</th><th>Alíquota</th><th>Calculado</th><th class="ds-num">Valor (ajuste)</th><th>Competência / vencimento</th></tr>${r.withholdings.map((w) => `<tr>
           <td>${esc(w.tributo_label)}</td><td class="ds-num">${brl(w.base_cents)}</td><td>${esc(w.rate_pct)}%</td><td>${w.status === 'retido' ? brl(w.calc_cents) : esc(w.status_label)}</td>
           <td><input data-ret-ovr="${w.rule_id}" inputmode="decimal" style="width:90px" placeholder="${reais(w.calc_cents)}" /> <input data-ret-ovr-why="${w.rule_id}" placeholder="justificativa se mudar" style="width:180px" /></td>
-          <td><small>${w.competence ? `${esc(w.competence)} · vence ${w.due_date ? brDate(w.due_date) : 'a definir'}` : 'aguarda a data do pagamento'}</small></td></tr>`).join('')}</table></div>` : ''}
+          <td><small>${w.competence ? `${esc(comp(w.competence))} · vence ${w.due_date ? brDate(w.due_date) : 'a definir'}` : 'aguarda a data do pagamento'}</small></td></tr>`).join('')}</table></div>` : ''}
         <p><b>Retido: ${brl(r.withheld_cents)} · Líquido a pagar ao prestador: ${brl(r.net_cents)}</b></p>
         <p class="row"><button class="btn primary">💾 Registrar a nota</button></p>
         <p class="muted small-note">${esc(r.aviso)}</p>`;
@@ -508,7 +510,7 @@
     const ob = t.closest('[data-fis-obr]'); if (ob) return obrForm(fx.obrs.find((x) => x.id === Number(ob.dataset.fisObr)));
     const cu = t.closest('[data-fis-cumprir]'); if (cu) {
       const c = fx.cal[Number(cu.dataset.fisCumprir)];
-      const f = await window.finFormDlg({ titulo: `Marcar "${c.name}" (${c.competence}) como cumprida`, texto: `${c.entity_name}. Isto não transmite nada.`, confirmar: 'Marcar cumprida', corpo: `
+      const f = await window.finFormDlg({ titulo: `Marcar "${c.name}" (${comp(c.competence)}) como cumprida`, texto: `${c.entity_name}. Isto não transmite nada.`, confirmar: 'Marcar cumprida', corpo: `
         <label class="ds-field"><span>Data em que foi cumprida</span><input type="date" name="done_date" value="${fx.meta.today}" required /></label>
         <label class="ds-field"><span>Protocolo / número do recibo (opcional)</span><input name="protocol" maxlength="120" /></label>` });
       if (!f) return;
@@ -538,7 +540,13 @@
   });
   $('#fisDlg').addEventListener('submit', (ev) => {
     const f = ev.target; ev.preventDefault();
-    if (f.id === 'fisGForm') return act(() => api('/api/fiscal/guias', { method: 'POST', body: new FormData(f) }), 'Guia registrada', () => { f.reset(); loadGuias(); });
+    if (f.id === 'fisGForm') {
+      // 201 (P-200d): a pessoa digita 11/2026 ou "1º trimestre de 2026" (o formato antigo 2026-11 / 2026-T1 continua valendo)
+      const fd = new FormData(f); const c = window.fiscalCompIso(fd.get('competence'));
+      if (!c) return dsToast('Competência: informe o mês (ex.: 11/2026), o trimestre (ex.: 1º trimestre de 2026) ou o ano (ex.: 2026).', 'warn');
+      fd.set('competence', c);
+      return act(() => api('/api/fiscal/guias', { method: 'POST', body: fd }), 'Guia registrada', () => { f.reset(); loadGuias(); });
+    }
     if (f.id === 'fisTypeForm') return act(() => api('/api/fiscal/tipos-receita', { method: 'PUT', body: Object.fromEntries(new FormData(f)) }), 'Tipo de receita salvo', async () => { el('fisTForm').innerHTML = ''; await loadMeta(); await loadTypes(); });
     if (f.id === 'fisTableForm') return act(() => api('/api/fiscal/tabelas', { method: 'POST', body: tableBody(f) }), 'Versão salva (a conferir com o contador)', async () => { el('fisTForm').innerHTML = ''; await loadMeta(); await loadTables(); });
     if (f.id === 'fisCfgForm') return act(() => api(`/api/fiscal/empresas/${f.dataset.id}/config`, { method: 'PUT', body: Object.fromEntries(new FormData(f)) }), 'Configuração salva', loadCfg);

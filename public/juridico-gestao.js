@@ -213,7 +213,7 @@
         <label><input type="checkbox" name="confirmo" value="1" required /> Conferi o número e autorizo o envio</label>
         <button class="btn primary">Enviar agora</button></div>` : ''}
       <table class="table ds-table"><tr><th>Quando</th><th>Número</th><th>Situação</th><th>Id da mensagem</th><th>PDF (SHA-256)</th><th></th></tr>
-        ${w.sends.map((s) => `<tr><td>${brDT(s.sent_at || s.created_at)}</td><td>+${esc(s.phone)}</td><td>${ST[s.status] || esc(s.status)}${s.error ? `<br><small class="error">${esc(s.error)}</small>` : ''}<br><small>${esc(s.sent_by_name || '')}</small></td>
+        ${w.sends.map((s) => `<tr><td>${brDT(s.sent_at || s.created_at)}</td><td>${esc(fmtTel(s.phone))}</td><td>${ST[s.status] || esc(s.status)}${s.error ? `<br><small class="error">${esc(s.error)}</small>` : ''}<br><small>${esc(s.sent_by_name || '')}</small></td>
           <td><small>${esc(s.message_id || '—')}</small></td><td><small>${esc(String(s.pdf_sha256).slice(0, 16))}…</small></td>
           <td>${s.has_pdf ? `<a class="btn small" href="/api/juridico/notificacoes-envios/${s.id}/pdf?view=1" target="_blank" rel="noopener">PDF enviado</a>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum envio por WhatsApp.</td></tr>'}</table>
       <button type="button" class="btn" data-jg="n-fechar">Fechar</button></form>`;

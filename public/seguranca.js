@@ -106,7 +106,7 @@
     const all = [...pf.modelos, ...pf.proprios];
     const label = Object.fromEntries(m.permissions.map((p) => [p.key, p.label]));
     const pfCard = (p) => `<details class="bc-box"><summary><b>${esc(p.name)}</b>${p.custom ? ' <small class="muted">(da empresa)</small>' : ' <small class="muted">(modelo)</small>'} — ${esc(p.description || '')} <small class="muted">${p.permissions.length} permissão(ões) além do padrão</small></summary>
-      <ul class="small-note">${p.permissions.map((k) => `<li><code>${esc(k)}</code> ${esc(label[k] || '')}</li>`).join('') || '<li>Só as permissões padrão de todo atendente.</li>'}</ul>
+      <ul class="small-note">${p.permissions.map((k) => `<li title="código interno: ${esc(k)}">${esc(permNome(label[k] || k))}</li>`).join('') || '<li>Só as permissões padrão de todo atendente.</li>'}</ul>
       ${adm && p.custom ? `<button type="button" class="btn small" data-pf-edit="${p.id}">Editar</button> <button type="button" class="btn small" data-pf-arch="${p.id}">Arquivar</button>` : ''}
       ${adm && !p.custom ? `<button type="button" class="btn small" data-pf-copy="${p.key}">Copiar como perfil da empresa</button>` : ''}</details>`;
     const users = m.users.filter((u) => u.active && !u.admin);
@@ -125,7 +125,7 @@
       const ps = m.permissions.filter((p) => !q || p.key.includes(q) || p.label.toLowerCase().includes(q));
       const ic = { admin: '👑', avulsa: '✅', padrao: '☑️', '': '' };
       $('#mxT').innerHTML = `<tr><th>Permissão</th>${m.users.map((u) => `<th title="${esc(u.username)}">${esc(u.name)}${u.active ? '' : ' <small>(inativo)</small>'}<br><small class="muted">${esc(u.perfil || '')}</small></th>`).join('')}</tr>
-        ${ps.map((p) => `<tr><td title="${esc(p.label)}"><code>${esc(p.key)}</code>${p.human_only ? ' 🔒' : ''}</td>${m.users.map((u) => `<td style="text-align:center">${ic[u.cells[p.key]]}</td>`).join('')}</tr>`).join('')}`;
+        ${ps.map((p) => `<tr><td class="seg-perm-nome" title="código interno: ${esc(p.key)}">${esc(permNome(p.label))}${p.human_only ? ' 🔒' : ''}</td>${m.users.map((u) => `<td style="text-align:center">${ic[u.cells[p.key]]}</td>`).join('')}</tr>`).join('')}`;
     };
     drawMx();
     $('#mxQ').oninput = drawMx;
@@ -147,7 +147,7 @@
       const box = $('#pfForm');
       box.innerHTML = `<form id="pfF" class="grid pt-new"><label>Nome <input name="name" maxlength="60" value="${esc(p.name)}" required /></label>
         <label>Descrição <input name="description" maxlength="200" value="${esc(p.description || '')}" /></label>
-        <div style="columns:2;max-height:300px;overflow:auto">${m.permissions.map((x) => `<label style="display:block"><input type="checkbox" name="perm" value="${esc(x.key)}" ${p.permissions.includes(x.key) ? 'checked' : ''} /> <code>${esc(x.key)}</code> <small class="muted">${esc(x.label)}</small></label>`).join('')}</div>
+        <div style="columns:2;max-height:300px;overflow:auto">${m.permissions.map((x) => `<label style="display:block"><input type="checkbox" name="perm" value="${esc(x.key)}" ${p.permissions.includes(x.key) ? 'checked' : ''} /> <span title="código interno: ${esc(x.key)}">${esc(permNome(x.label))}</span></label>`).join('')}</div>
         <p class="row"><button class="btn primary">Salvar perfil</button> <button type="button" class="btn" data-pf-cancel>Cancelar</button></p></form>`;
       box.querySelector('[data-pf-cancel]').onclick = (e) => { e.stopPropagation(); box.innerHTML = ''; };
       $('#pfF').onsubmit = async (e) => {
@@ -160,6 +160,10 @@
   }
 
   // ======================================================== AUDITORIA
+  // 201: "Ação contém" mostra o nome do módulo; se o texto digitado for um desses nomes, vai o código (senão vai como foi digitado)
+  const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const audAcaoCodigo = (texto, fc) => { const n = semAcento(texto); const cod = Object.keys(fc?.acoes_label || {}).find((c) => semAcento(fc.acoes_label[c]) === n); return cod || String(texto || '').trim(); };
+  const audAcaoTela = (codigo, fc) => fc?.acoes_label?.[codigo] || codigo || '';
   async function renderAud() {
     const el = $('#cmpAud');
     let fc;
@@ -170,15 +174,16 @@
         <label>Até <input type="date" name="ate" value="${esc(q.ate || '')}" /></label>
         <label>Pessoa <select name="user_id"><option value="">Todas</option>${fc.usuarios.map((u) => `<option value="${u.id}"${String(u.id) === String(q.user_id || '') ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
         <label>Quem fez <select name="actor_type">${opt({ user: 'Pessoa', lion: 'Lion (IA)', system: 'Sistema', gateway: 'Gateway' }, q.actor_type, 'Todos')}</select></label>
-        <label>Ação contém <input name="acao" list="audAcoes" value="${esc(q.acao || '')}" placeholder="ex.: seguranca, lgpd, faturamento" /></label>
-        <datalist id="audAcoes">${fc.acoes.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
-        <label>Entidade <select name="entidade">${opt(Object.fromEntries(fc.entidades.map((e) => [e, e])), q.entidade, 'Todas')}</select></label>
-        <label>ID <input name="entidade_id" value="${esc(q.entidade_id || '')}" style="width:90px" /></label>
+        <label>Ação contém <input name="acao" list="audAcoes" value="${esc(audAcaoTela(q.acao, fc))}" placeholder="ex.: Frota, Segurança, Faturamento" /></label>
+        <datalist id="audAcoes">${fc.acoes.map((a) => `<option value="${esc(fc.acoes_label?.[a] || a)}">`).join('')}</datalist>
+        <label>Registro <select name="entidade">${opt(Object.fromEntries(fc.entidades.map((e) => [e, fc.entidades_label?.[e] || e]).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))), q.entidade, 'Todos')}</select></label>
+        <label>Nº do registro <input name="entidade_id" value="${esc(q.entidade_id || '')}" inputmode="numeric" style="width:90px" /></label>
         <button class="btn primary">Filtrar</button> <button type="button" class="btn" data-aud-exp="csv">⬇️ CSV</button> <button type="button" class="btn" data-aud-exp="xlsx">⬇️ Excel</button>
       </form><div id="audList"></div>
-      <p class="muted small-note">Horários de Cuiabá. A exportação traz até 10.000 linhas com os filtros escolhidos e fica registrada na própria auditoria. Senhas, códigos e documentos nunca são gravados aqui.</p>`;
+      <p class="muted small-note">Horários de Cuiabá. A exportação traz até 10.000 linhas com os filtros escolhidos (com as mesmas colunas em leitura comum e, no fim, as colunas técnicas) e fica registrada na própria auditoria. Senhas, códigos e documentos nunca são gravados aqui.</p>`;
     const f = $('#audF');
-    const read = () => { for (const k of ['de', 'ate', 'user_id', 'actor_type', 'acao', 'entidade', 'entidade_id']) q[k] = f[k].value; };
+    // 201: no campo "Ação contém" a pessoa escolhe o nome do módulo (ex.: Frota); o filtro continua indo com o código de sempre
+    const read = () => { for (const k of ['de', 'ate', 'user_id', 'actor_type', 'acao', 'entidade', 'entidade_id']) q[k] = f[k].value; q.acao = audAcaoCodigo(q.acao, fc); };
     f.onsubmit = (e) => { e.preventDefault(); read(); q.offset = 0; loadAud(); };
     f.querySelectorAll('[data-aud-exp]').forEach((b) => { b.onclick = () => { read(); location.href = `/api/seguranca/auditoria/exportar?${qs({ ...q, offset: '', formato: b.dataset.audExp })}`; }; });
     loadAud();
@@ -188,10 +193,18 @@
     let r;
     try { r = await api(`/api/seguranca/auditoria?${qs({ ...q, limit: window.sisItensPorPagina?.(100) || 100 })}`); } catch (e) { $('#audList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
     const ator = { user: '👤', lion: '🦁', system: '⚙️', gateway: '🔌' };
+    const quem = { user: 'Pessoa', lion: 'Lion (IA)', system: 'Sistema', gateway: 'Gateway' };
+    // 201 (P-200b): leitura comum — ação com nome de tela, registro com nome comum, detalhe em "Campo: valor"; o texto
+    // gravado (código da ação, tabela e JSON) fica recolhido em "Ver detalhe técnico". Nada muda no que é gravado.
+    const detalhe = (a) => {
+      const itens = Array.isArray(a.detail_itens) ? a.detail_itens : [];
+      const lista = itens.length ? `<ul class="aud-det">${itens.map((i) => `<li><b>${esc(i.rotulo)}:</b> ${esc(i.valor)}</li>`).join('')}</ul>` : '<span class="muted">—</span>';
+      return `${lista}<details class="aud-tec"><summary>Ver detalhe técnico</summary><div class="aud-tec-corpo"><div>Ação: <code>${esc(a.action)}</code></div>${a.entity ? `<div>Registro: <code>${esc(a.entity)}${a.entity_id ? ` #${esc(a.entity_id)}` : ''}</code></div>` : ''}${a.detail ? `<pre>${esc(String(a.detail).slice(0, 4000))}</pre>` : ''}</div></details>`;
+    };
     $('#audList').innerHTML = `<p class="muted">${r.total} registro(s)${r.total > r.limit ? ` — mostrando ${r.offset + 1} a ${Math.min(r.offset + r.limit, r.total)}` : ''}</p>
-      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr>
-      ${r.list.map((a) => `<tr><td><small>${dt(a.at)}</small></td><td>${ator[a.actor_type] || ''} ${esc(a.actor_name || (a.actor_id ? `#${a.actor_id}` : a.actor_type))}</td><td><code>${esc(a.action)}</code></td>
-        <td><small>${esc(a.entity || '')}${a.entity_id ? ` #${esc(a.entity_id)}` : ''}</small></td><td><small style="word-break:break-all">${esc(String(a.detail || '').slice(0, 300))}</small></td></tr>`).join('')}</table></div>
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table aud-tabela"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Registro</th><th>Detalhe</th></tr>
+      ${r.list.map((a) => `<tr><td data-l="Quando"><small>${esc(a.quando || dt(a.at))}</small></td><td data-l="Quem">${ator[a.actor_type] || ''} ${esc(a.actor_name || (a.actor_id && a.actor_type === 'user' ? `Pessoa nº ${a.actor_id}` : quem[a.actor_type] || 'Sistema'))}</td><td data-l="Ação"><b>${esc(a.action_label || 'Registro')}</b></td>
+        <td data-l="Registro"><small>${esc(a.entity_label || '')}${a.entity_id ? ` nº ${esc(a.entity_id)}` : ''}</small></td><td data-l="Detalhe" class="aud-det-cel">${detalhe(a)}</td></tr>`).join('')}</table></div>
       <p class="row">${r.offset > 0 ? '<button type="button" class="btn small" data-aud-pg="-1">← Anteriores</button>' : ''} ${r.offset + r.limit < r.total ? '<button type="button" class="btn small" data-aud-pg="1">Próximos →</button>' : ''}</p>`;
     $('#audList').querySelectorAll('[data-aud-pg]').forEach((b) => { b.onclick = () => { q.offset = Math.max(0, q.offset + Number(b.dataset.audPg) * r.limit); loadAud(); }; });
   }

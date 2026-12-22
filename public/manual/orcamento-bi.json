@@ -168,7 +168,8 @@
         "A unidade de cada registro é a mesma do módulo de origem: a da fatura ou da conta (ou a do carro da placa), a da conta bancária na movimentação de caixa, a do carro na frota, manutenção, sinistros, multas e combustível, a da compra (ou do local de entrega) e a do colaborador.",
         "Três relatórios não têm unidade e são **só da empresa toda**: prazos jurídicos, orçado × realizado e precificação. Quem é restrito às suas unidades não abre esses relatórios; a tela mostra o aviso \"é da empresa toda; seu acesso é restrito à(s) unidade(s) …\".",
         "Os filtros **Unidade** e **Regional** (a regional aparece quando a empresa tem regionais) valem em todos os relatórios que têm unidade. Nos três que não têm, o relatório mostra o selo **🏢 Empresa toda**: a regional não foi aplicada.",
-        "**☆ Favoritar** guarda o relatório com os filtros da tela, inclusive a regional. Ao abrir o favorito, os números continuam sendo só os das unidades que você pode ver."
+        "**☆ Favoritar** guarda o relatório com os filtros da tela, inclusive a regional. Ao abrir o favorito, os números continuam sendo só os das unidades que você pode ver.",
+        "Quando o relatório aberto, com os filtros da tela, já é um dos seus favoritos, o botão aparece como **★ Favorito**. Clicar nele oferece tirar dos favoritos; se você mudar o período ou outro filtro, ele volta a **☆ Favoritar**."
       ],
       "duvidas": [
         [

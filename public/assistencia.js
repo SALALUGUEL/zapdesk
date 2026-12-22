@@ -92,7 +92,7 @@
       const act = as.meta.can_act;
       $('#assPend').innerHTML = card(`<b>📥 Pedidos de assistência ainda sem chamado</b> <small class="muted">(o prazo já conta desde o pedido)</small>
         <div class="table-wrap"><table class="table com-table"><tr><th>Origem</th><th>Cliente</th><th>Carro</th><th>Problema</th><th>Local</th><th>Pedido</th><th></th></tr>${rows.map((r) => `
-          <tr><td>${r.origin === 'site' ? `🌐 ${esc(r.protocol)}` : `💬 ${esc(r.protocol || 'WhatsApp')}`}</td><td>${esc(r.name || '—')}<br><small class="muted">${esc(r.phone || '')}</small></td>
+          <tr><td>${r.origin === 'site' ? `🌐 ${esc(r.protocol)}` : `💬 ${esc(r.protocol || 'WhatsApp')}`}</td><td>${esc(r.name || '—')}<br><small class="muted">${esc(fmtTel(r.phone))}</small></td>
           <td>${esc(r.plate || '—')}</td><td>${esc(r.problem || '—')}${r.can_drive ? `<br><small class="muted">anda? ${esc(r.can_drive)}</small>` : ''}</td><td><small>${esc((r.location || '').slice(0, 100))}</small></td>
           <td><small>${brT(r.created_at)}</small><br><span class="fr-al ${r.late ? 'fr-al-late' : 'fr-al-soon'}">até ${brT(r.due_at)}</span></td>
           <td>${act ? `<button type="button" class="btn small primary" data-as="abrir-${r.origin}" data-id="${r.id}" data-me="1">🙋 Abrir e assumir</button> <button type="button" class="btn small" data-as="abrir-${r.origin}" data-id="${r.id}">Abrir chamado</button>` : ''}</td></tr>`).join('')}</table></div>`);
@@ -145,7 +145,7 @@
     const c = as.cur; const m = as.meta;
     const act = c.can_act && c.open;
     const next = c.next_status.map((s) => `<button type="button" class="btn small" data-as="mover" data-st="${s}">→ ${esc(m.status[s])}</button>`).join(' ');
-    const disp = c.dispatches.map((d) => `<tr><td><b>${esc(d.service_label)}</b><br>${esc(d.provider_name)} <a href="tel:${esc(d.provider_phone || '')}">${esc(d.provider_phone || '')}</a></td>
+    const disp = c.dispatches.map((d) => `<tr><td><b>${esc(d.service_label)}</b><br>${esc(d.provider_name)} <a href="tel:${esc(d.provider_phone || '')}">${esc(fmtTel(d.provider_phone))}</a></td>
       <td><span class="fr-al ${d.status === 'acionado' ? 'fr-al-soon' : d.status === 'cancelado' ? '' : 'fr-al-info'}">${esc(d.status_label)}</span>${d.cancel_reason ? `<br><small class="muted">${esc(d.cancel_reason)}</small>` : ''}</td>
       <td><small>acionado ${brT(d.called_at)}${d.eta_at ? `<br>previsão ${brT(d.eta_at)}` : ''}${d.arrived_at ? `<br>chegou ${brT(d.arrived_at)} (${d.minutes_to_arrive} min)` : ''}${d.finished_at ? `<br>concluído ${brT(d.finished_at)}` : ''}</small></td>
       <td>${brl(d.cost_cents)}</td>
@@ -158,7 +158,7 @@
       <p>${badge(c)} ${slaTxt(c.sla)} <small class="muted">prazo da 1ª resposta: ${brT(c.due_at)} (${c.sla_minutes} min)${c.first_response_at ? ` · respondido ${brT(c.first_response_at)}` : ''}</small></p>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px">
         <div>🚗 ${c.plate ? `<b>${esc(c.plate)}</b> ${esc(c.vehicle_label || '')}` : '<b>carro a confirmar</b>'}${c.contract_number ? `<br><small>contrato ${esc(c.contract_number)}</small>` : ''}${c.can_drive != null ? `<br><small>o carro ${c.can_drive ? 'anda' : '<b>não anda</b>'}</small>` : ''}</div>
-        <div>👤 ${esc(c.customer_name || '—')}${c.customer_phone ? `<br><a href="tel:${esc(c.customer_phone)}">${esc(c.customer_phone)}</a>` : ''}<br><small class="muted">${esc(c.source_label)}${c.portal_request ? ` · ${esc(c.portal_request.protocol)}` : ''}</small></div>
+        <div>👤 ${esc(c.customer_name || '—')}${c.customer_phone ? `<br><a href="tel:${esc(c.customer_phone)}">${esc(fmtTel(c.customer_phone))}</a>` : ''}<br><small class="muted">${esc(c.source_label)}${c.portal_request ? ` · ${esc(c.portal_request.protocol)}` : ''}</small></div>
         <div>📍 ${esc(c.location || '—')}${c.map_url ? `<br><a href="${esc(c.map_url)}" target="_blank" rel="noopener noreferrer">🗺️ Abrir o mapa</a>` : ''}</div>
         <div>🙋 Plantonista: <b>${esc(c.assigned_name || '—')}</b>${act ? `<br><select id="assPlant"><option value="">— ninguém —</option>${listOpt(m.staff, c.assigned_user_id)}</select> <button type="button" class="btn small" data-as="plantao">OK</button>${c.assigned_user_id !== m.me ? ' <button type="button" class="btn small" data-as="assumir">Assumir</button>' : ''}` : ''}</div>
       </div>
@@ -204,7 +204,7 @@
     const load = async () => {
       try {
         const { list } = await api(`/api/assistencia/prestadores?service=${encodeURIComponent($('#assSvc').value)}`);
-        $('#assSup').innerHTML = `<option value="">— digitar abaixo —</option>${list.map((s) => `<option value="${s.id}">${s.match ? '⭐ ' : ''}${esc(s.name)}${s.phone ? ` · ${esc(s.phone)}` : ' · sem telefone'}${s.status !== 'aprovado' ? ' (em análise)' : ''}</option>`).join('')}`;
+        $('#assSup').innerHTML = `<option value="">— digitar abaixo —</option>${list.map((s) => `<option value="${s.id}">${s.match ? '⭐ ' : ''}${esc(s.name)}${s.phone ? ` · ${esc(fmtTel(s.phone))}` : ' · sem telefone'}${s.status !== 'aprovado' ? ' (em análise)' : ''}</option>`).join('')}`;
       } catch { /* sem fornecedores */ }
     };
     $('#assSvc').addEventListener('change', load);

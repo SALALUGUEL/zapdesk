@@ -159,7 +159,7 @@
         <label class="ds-filter">Até <input type="date" id="biLT" value="${hoje()}" /></label>
         <button type="button" class="btn primary" id="biLVer">Ver</button></div>
         <div id="biLHead"></div><div id="biLOut"></div>
-        <p class="ds-rel-nota">Só contagens do registro do Lion (lion_assist_log, lion_routings) e dos pedidos de reserva criados por ele. Conversão = pedidos ÷ conversas que receberam cotação; confirmados = pedidos que viraram reserva confirmada (decisão sempre de uma pessoa).</p></div>`;
+        <p class="ds-rel-nota">Só contagens do registro do Lion (perguntas respondidas e conversas encaminhadas aos setores) e dos pedidos de reserva criados por ele. Conversão = pedidos ÷ conversas que receberam cotação; confirmados = pedidos que viraram reserva confirmada (decisão sempre de uma pessoa).</p></div>`;
       box.dataset.pronto = '1';
       el('biLVer').onclick = carregarBi;
     }

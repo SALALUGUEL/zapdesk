@@ -1121,3 +1121,15 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Horas úteis | Feriado estadual de MT conferido em fonte oficial (Lei Estadual 7.879/2002 — 20/11, já nacional); nada a cadastrar | ✅ | docs/HORAS-UTEIS.md |
 | Homologação | Fluxos das frentes 195–199 executados pela tela com administrador, restrita por carteira e restrita por unidade; cerca de 150 exportações conferidas | ✅ | test/200-homologacao.test.js |
 
+## Frente 201 — leitura comum nas telas (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Compliance | Auditoria em leitura comum (tela e exportação): ação com nome de tela, detalhe "Campo: valor", técnico recolhido; nada muda no que é gravado | ✅ | src/core/auditoria-leitura.js, public/seguranca.js, test/201-linguagem-de-tela.test.js |
+| Plataforma (UX) | Telefone com máscara em todas as telas e na busca global (formatador único) | ✅ | public/formato-201.js, src/core/formato-tela.js |
+| Plataforma (UX) | Pergunta padrão com data e hora, usada em prorrogar e trocar de categoria | ✅ | public/ds.js, public/rent.js |
+| Fiscal | Competência em mm/aaaa e "1º trimestre de aaaa" (digitar e exibir; formato antigo aceito) | ✅ | public/fiscal.js |
+| Relatórios | Estrela do hub reflete o favorito aberto e permite tirar | ✅ | public/orcamento.js |
+| Compliance / Alçadas / Governança | Permissão mostrada pelo nome; código só na dica e na exportação | ✅ | public/seguranca.js, public/alcadas.js, public/governanca.js |
+| Contabilidade | Origens de cobrança com nome de tela no de-para | ✅ | src/contabilidade.js |
+

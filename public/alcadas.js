@@ -103,10 +103,10 @@
     box.innerHTML = '<p class="muted">Carregando…</p>';
     try { ax.levels = (await api('/api/alcadas/niveis')).list; } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const rows = ax.levels.map((l) => `<tr${l.active ? '' : ' style="opacity:.55"'}><td><b>${esc(l.name)}</b></td><td><small>${l.users.map((u) => esc(u.name)).join(', ') || '—'}</small></td>
-      <td><small>${l.perm ? `${esc(l.perm)}<br><span class="muted">${esc(l.perm_label || '')}</span>` : '—'}</small></td><td>${l.active ? 'Ativo' : 'Inativo'}</td>
+      <td><small>${l.perm ? `<span title="código interno: ${esc(l.perm)}">${esc(permNome(l.perm_label || l.perm))}</span>` : '—'}</small></td><td>${l.active ? 'Ativo' : 'Inativo'}</td>
       <td>${manage() ? `<button class="btn small" data-alc-level="${l.id}">Editar</button> <button class="btn small" data-alc-level-toggle="${l.id}">${l.active ? 'Desativar' : 'Reativar'}</button>` : ''}</td></tr>`).join('');
     const cur = ax.levels.find((l) => l.id === ax.editLevel) || null;
-    const perms = Object.entries(ax.meta.permissions || {}).map(([k, v]) => `<option value="${k}"${cur?.perm === k ? ' selected' : ''}>${esc(k)} — ${esc(v.slice(0, 70))}</option>`).join('');
+    const perms = Object.entries(ax.meta.permissions || {}).map(([k, v]) => `<option value="${k}"${cur?.perm === k ? ' selected' : ''}>${esc(((n) => (n.length > 90 ? `${n.slice(0, 90)}…` : n))(permNome(v)))}</option>`).join('');
     const users = (ax.meta.users || []).map((u) => `<label style="display:inline-flex;gap:4px;margin-right:10px"><input type="checkbox" name="u" value="${u.id}"${cur?.user_ids.includes(u.id) ? ' checked' : ''} /> ${esc(u.name)}${u.role === 'admin' ? ' <small class="muted">(admin)</small>' : ''}</label>`).join('');
     box.innerHTML = `<p class="muted small-note">Um nível reúne quem pode cumprir uma etapa: as pessoas escolhidas e/ou quem tiver a permissão indicada.</p>
       ${ax.levels.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Nível</th><th>Pessoas</th><th>Ou quem tem a permissão</th><th>Situação</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhum nível cadastrado.</p>'}

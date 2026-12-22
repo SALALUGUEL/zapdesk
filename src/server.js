@@ -1799,6 +1799,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/locavia-186.js"', `src="/locavia-186.js?v=${BUILD}"`).replace('href="/css/186.css"', `href="/css/186.css?v=${BUILD}"`) // 186
   .replace('src="/carteira-196.js"', `src="/carteira-196.js?v=${BUILD}"`) // 196
   .replace('src="/locavia-187.js"', `src="/locavia-187.js?v=${BUILD}"`).replace('href="/css/187.css"', `href="/css/187.css?v=${BUILD}"`) // 187
+  .replace('src="/formato-201.js"', `src="/formato-201.js?v=${BUILD}"`).replace('href="/css/201.css"', `href="/css/201.css?v=${BUILD}"`) // 201: telefone com máscara, competência fiscal e leitura comum da auditoria
   .replace('href="/css/191.css"', `href="/css/191.css?v=${BUILD}"`) // 191: acabamentos (forma de pagamento no fechamento, Cadastros LOCAVIA no celular)
   .replace('src="/manual.js"', `src="/manual.js?v=${BUILD}"`).replace('href="/css/manual.css"', `href="/css/manual.css?v=${BUILD}"`) // 185: Manual da plataforma
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144

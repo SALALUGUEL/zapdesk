@@ -315,3 +315,11 @@ Resolvidas: P-195c (restou só a caução no cartão, que depende do Asaas), P-1
 - P-200f (QA): exportações não exercitadas por falta de dado (recibo, medição do Fleet, impressos de sinistro/venda, licenciamento devido, razão contábil) e caução no cartão com Asaas.
 - P-200g (dev, baixa): Assistência 24h abre chamado sem vínculo ao cadastro do cliente (só placa/telefone/nome); avaliar ligar ao cadastro, o que traria a regra de carteira junto.
 
+## Frente 201 — leitura comum nas telas (22/12/2026)
+Resolvidas: P-200b (Auditoria em leitura comum), P-200c (telefone com máscara nas telas), P-200d (códigos internos), P-200e (estrela do favorito e pergunta com data e hora).
+- P-201a (dono, baixa): "Ver detalhe técnico" da Auditoria aparece para todos com "Segurança: ver"; decidir se fica só para o administrador.
+- P-201b (dev, baixa): identificadores que continuam em tela por serem literais de integração ou modelo (eventos dos Webhooks de saída, variáveis dos modelos, escopos do Dropbox, coluna codigo_referencial); avaliar um nome comum ao lado.
+- P-201c (dev, baixa): exportações CSV/PDF com telefone sem máscara (Pessoas do LOCAVIA e outras) e rótulos de permissão com o número da frente na planilha da matriz.
+- P-201d (dev, baixa): ampliar o dicionário de ações da auditoria (ações sem nome próprio saem com texto derivado, às vezes sem concordância) e incluir o tipo data+hora no guia vivo.
+- P-201e (QA): o campo nativo de data e hora segue o idioma do aparelho; conferir em aparelho em português.
+

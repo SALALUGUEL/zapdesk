@@ -321,3 +321,23 @@ auditoria `seguranca.regras_senha` (antes e depois). Vale por empresa.
 Menu do usuário › 📄 Itens por página nas listas: 10, 25, 50, 100 ou "padrão de cada lista". É da pessoa (tabela `user_prefs`,
 migração `176_d`), vale em qualquer aparelho, nas listas que já têm páginas: **Auditoria** e **E-mail**. Rotas
 `GET|PUT /api/sistema-176/preferencias`. As demais listas não paginam (mostram tudo ou têm limite fixo) e não mudaram.
+
+## Auditoria em leitura comum (frente 201)
+
+A aba **📜 Auditoria** e a exportação mostram cada registro para quem não é programador. **Só a apresentação mudou**: a tabela
+`audit_log`, o que cada módulo grava nela e os filtros continuam iguais.
+
+- `src/core/auditoria-leitura.js` traduz: `acaoLegivel('frota.vistoria_assinada')` → "Frota · Vistoria assinada" (dicionário
+  `ACOES` para as mais vistas; as demais são derivadas do nome do módulo em `MODULOS` + as palavras do código com acento — nunca
+  o código cru); `entidadeLegivel('fleet_inspection')` → "Vistoria"; `detalheItens(detail)` → lista `[{ rotulo, valor }]` com
+  data em dd/mm/aaaa (e hh:mm de Cuiabá), valor em R$ (campos `*_cents`), percentual, sim/não e situação por extenso.
+- `GET /api/seguranca/auditoria` **acrescenta** a cada linha `action_label`, `entity_label`, `detail_itens` e `quando`; os campos
+  `action`, `entity`, `detail` e `at` continuam como eram. `GET /api/seguranca/auditoria/filtros` acrescenta `acoes_label` e
+  `entidades_label` (o valor enviado ao filtro continua sendo o código).
+- Tela (`public/seguranca.js`): Quando · Quem · Ação · Registro · Detalhe ("Campo: valor"). O código da ação, o nome técnico do
+  registro e o JSON gravado ficam recolhidos em **Ver detalhe técnico**. Em "Ação contém", escolher o nome do módulo (ex.: Frota)
+  envia o código de sempre; digitar um trecho do código continua funcionando.
+- Exportação (CSV/Excel): Quando, Quem, Tipo de ator, Ação, Registro, Nº do registro, Detalhe e, no fim, as três colunas técnicas
+  (Ação, Registro e Detalhe como gravados).
+- Ação nova num módulo: não precisa fazer nada (o nome é derivado). Para dar um nome melhor, acrescente a linha em `ACOES`; campo
+  novo no detalhe, em `CAMPOS`. `test/201-linguagem-de-tela.test.js` falha se alguma ação registrada no código sair como código.
