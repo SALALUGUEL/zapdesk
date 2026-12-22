@@ -165,7 +165,10 @@ export function getRequest(companyId, id) {
 /** Só conversa individual recebe a cotação: WhatsApp, @lid ou chat do site. Grupo, lista e canal não. */
 export const isIndividualChat = (id) => /^[^@\s]+@(s\.whatsapp\.net|lid|web)$/.test(String(id || ''));
 
-function cleanInput(b) {
+/** 187 (src/locavia-187-tarifas.js): quem pode escolher a tarifa de balcão. fn(corpo, ator, tarifa já gravada no pedido) → id ou null. Sem gancho = sem tarifa. */
+export const tariffInputHooks = [];
+function cleanInput(b, actor = null, keptTariff = null) {
+  const tariffId = tariffInputHooks.reduce((v, fn) => fn(b, actor, keptTariff) ?? v, null);
   const fees = (Array.isArray(b.fees) ? b.fees : []).filter((f) => f && f.code).map((f) => ({ code: String(f.code), qty: Math.max(1, Math.min(99, Number(f.qty) || 1)) }));
   return {
     model_id: Number(b.model_id), km_package: String(b.km_package ?? ''),
@@ -173,6 +176,7 @@ function cleanInput(b) {
     protection: b.protection ? String(b.protection) : null, fees,
     ...(Number(b.customer_id) > 0 ? { customer_id: Number(b.customer_id) } : {}), // 169: Tarifas Acordo do cliente (sem cliente = como sempre)
     ...(Number(b.gov_contract_id) > 0 ? { gov_contract_id: Number(b.gov_contract_id) } : {}), // 172 (P-61): valor contratado do contrato público
+    ...(tariffId ? { tariff_id: tariffId } : {}), // 187: tarifa de balcão nomeada (só existe quando uma pessoa escolheu)
   };
 }
 function customer(b) {
@@ -197,7 +201,7 @@ function nextCode(companyId) {
 /** Calcula uma cotação (qualquer ator com reservas.criar). */
 export function quote(companyId, actor, body) {
   requirePerm(actor, 'reservas.criar');
-  return quoteFromCatalog(companyId, cleanInput(body));
+  return quoteFromCatalog(companyId, cleanInput(body, actor));
 }
 
 // ---------- disponibilidade por CATEGORIA ----------
@@ -265,7 +269,7 @@ export function sweepExpired() {
 /** Cria um pedido de reserva. Pode ser feito por atendente ou pelo Lion — mas fica AGUARDANDO ANÁLISE HUMANA. */
 export function createRequest(companyId, actor, body) {
   requirePerm(actor, 'reservas.criar');
-  const input = cleanInput(body);
+  const input = cleanInput(body, actor);
   const q = quoteFromCatalog(companyId, input);
   if (!q.period.start_at || !q.period.end_at) throw new ReservationError('PERIODO_OBRIGATORIO', 'Informe a data e a hora de retirada e de devolução');
   const c = customer(body);
@@ -312,7 +316,7 @@ export function updateProposal(companyId, actor, id, body) {
   if (actor.type !== 'user' && OPEN_APPROVAL.includes(r.status)) {
     throw new PermissionError('O Lion não pode alterar uma proposta já aprovada. Encaminhe para um atendente.');
   }
-  const input = cleanInput({ ...JSON.parse(r.input_json), ...body });
+  const input = cleanInput({ ...JSON.parse(r.input_json), ...body }, actor, JSON.parse(r.input_json).tariff_id || null);
   const q = quoteFromCatalog(companyId, input);
   if (!q.period.start_at || !q.period.end_at) throw new ReservationError('PERIODO_OBRIGATORIO', 'Informe a data e a hora de retirada e de devolução');
   const hash = quoteHash(input, q);

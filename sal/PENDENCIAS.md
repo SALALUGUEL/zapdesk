@@ -217,3 +217,13 @@ Ordem do dono (22/12/2026): "Construa tudo que tem no LOCAVIA, e faça como voc�
 - P-186i (dev): 16 lacunas restantes que não dependem de ninguém — em construção na frente 187.
 - P-186j (não confirmado): relatórios de ativos e do sistema, aba Faturas do contrato, base do plano pela data da compra, "confirmar leitura" — precisam de print ou explicação do dono para saber o que a tela faz.
 
+## Frente 187 — as 16 lacunas restantes das telas do LOCAVIA (22/12/2026)
+- P-186i: ✅ resolvida pela frente 187 (16 itens construídos; docs/LOCAVIA-187.md).
+- P-187a (terceiro, SMTP P-10): enviar por e-mail a requisição de compra e a carta de multa direto do sistema. Hoje gera PDF e texto.
+- P-187b (dev, melhoria): levar o registro da forma de pagamento para dentro da própria tela de fechamento da locação (hoje fica em Cadastros LOCAVIA › Contratos e encerramento).
+- P-187c (dono, deploy do site): republicar o site pelo terminal da VPS; sem isso a aba "Requisições" do fornecedor não aparece na área do fornecedor.
+- P-187d (dono, opcional): aplicar tarifa de balcão por canal automaticamente ao Lion e ao site. Hoje só uma pessoa escolhe na cotação.
+- P-187e (dev): a tabela-resumo de docs/COMPARATIVO-LOCAVIA-SAL.md está 2 linhas abaixo da contagem real de "Coberto"; recontar.
+- P-187f (dono, aviso à oficina): "exigir etapas do orçamento" e "implemento acompanha o trator" entram LIGADAS (padrão LOCAVIA); o "Gerar compra" da OS passa a exigir as datas de orçamento solicitado e recebido. O administrador desliga em Cadastros LOCAVIA › Ordens de serviço.
+- P-187g (dev, corrigido antes de publicar): a frente 187 passou a entregar a área da aba a todas as abas do módulo e a aba Tabelas pedia uma tabela inexistente (404). Pego pelo QA de telas; corrigido em public/locavia-186.js. Falta um teste automático de tela para isso.
+

@@ -1017,3 +1017,26 @@ Comparativo reauditado linha a linha (274 linhas): Coberto 201 · Parcial 32 · 
 | Manutenção | OS em PDF; listagem de OS em PDF/CSV; preventiva e planos em PDF | 🟡 | envio por e-mail depende do SMTP |
 | Compras | Lista de NF de entrada em CSV/PDF | 🟡 | "Excel Contábil" depende do contador (P-186f) |
 
+## Frente 187 — as 16 lacunas restantes das telas do LOCAVIA (22/12/2026)
+
+Comparativo depois da frente: Coberto 216 · Parcial 17 · Falta 0 · Não confirmado 7 · Depende de terceiro/dono/contador 34 (274 linhas).
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Frota › Multas | Anexos do auto/notificação na própria multa | ✅ | src/locavia-187.js; test/187-a-registros.test.js |
+| Frota › Multas | Modelos editáveis de carta e e-mail (gera texto e PDF; envio depende de SMTP) | 🟡 | src/locavia-187-docs.js; test/187-d-documentos.test.js |
+| Frota › Taxas | Replicar taxa para outro exercício/placas | ✅ | src/locavia-187.js |
+| Frota › Modelos | Equipamentos/acessórios do modelo ligados ao estoque | ✅ | src/locavia-187-frota.js; test/187-b-frota-manutencao.test.js |
+| Frota › Implementos | Movimentação automática junto com o trator (opção da empresa) | ✅ | src/locavia-187-frota.js |
+| Manutenção › OS | Reabrir OS concluída e desfazer cancelamento | ✅ | src/locavia-187-frota.js |
+| Manutenção › OS | Etapas orçamento solicitado/recebido travando a compra | ✅ | src/locavia-187-frota.js |
+| Compras | Requisição em PDF antes do pedido (e-mail depende de SMTP) | 🟡 | src/locavia-187.js |
+| Compras | Mapa de cotação com itens de várias requisições | ✅ | src/locavia-187-compras.js; test/187-c-compras.test.js |
+| Compras | Pagamento/estorno de várias ordens de compra de uma vez (rascunho) | ✅ | src/locavia-187-compras.js |
+| Compras › Portal | Fornecedor lança requisição; pessoa de Compras aceita ou recusa | ✅ (site depende de republicação) | src/locavia-187-portal.js; test/187-f-portal-fornecedor.test.js |
+| CRM › Vendedores | Canal de venda e carteira de seminovos | ✅ | src/locavia-187.js |
+| Contratos | Observação livre no contrato emitido | ✅ | src/locavia-187.js |
+| Locações › Encerramento | Registro da forma de pagamento no fechamento | ✅ | src/locavia-187.js |
+| Faturamento › Relatórios | Comparativo por cliente e relatório de medições | ✅ | src/locavia-187-docs.js |
+| Precificação | Tarifas de balcão nomeadas, por canal, com km livre e ativa/inativa | ✅ | src/locavia-187-tarifas.js; test/187-e-tarifas-balcao.test.js |
+

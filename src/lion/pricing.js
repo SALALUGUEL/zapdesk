@@ -70,6 +70,8 @@ const int = (v) => (Number.isInteger(v) ? v : NaN);
  *                                        centésimos de %], dias: [{ data, pctBp, nome, tipo }] } da regra de calendário da empresa
  *                                        (fim de semana, feriado, data comemorativa). Só vem com a regra LIGADA e alguma diária com
  *                                        acréscimo. Sem ele, o cálculo e o resultado são exatamente os de sempre (nem chave nova).
+ * @param {boolean} [p.kmIncluded]        OPCIONAL (migração 187; src/locavia-187-tarifas.js): a tarifa de balcão escolhida já inclui km livre na
+ *                                        diária. Só dispensa o mínimo de diárias do km livre; sem ele, nada muda.
  */
 export function calculateQuote(p) {
   const days = Number(p.days);
@@ -80,7 +82,7 @@ export function calculateQuote(p) {
   const pkgKey = String(p.kmPackage);
   const pkg = KM_PACKAGES[pkgKey];
   if (!pkg) throw new PricingError('PACOTE_KM_INVALIDO', 'Pacote de quilometragem inválido');
-  if (pkgKey === 'livre' && days < KM_LIVRE_MIN_DAYS) {
+  if (pkgKey === 'livre' && days < KM_LIVRE_MIN_DAYS && !p.kmIncluded) { // 187: tarifa de balcão com km livre incluído na diária não tem mínimo
     throw new PricingError('KM_LIVRE_MINIMO', `Quilometragem livre só para locações a partir de ${KM_LIVRE_MIN_DAYS} diárias`);
   }
   // Km livre usa a tarifa do pacote de 1.000 km/dia como referência

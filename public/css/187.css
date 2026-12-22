@@ -1,0 +1,7 @@
+/* Frente 187 — abas novas de 🗂️ Cadastros LOCAVIA (public/locavia-187.js). Só encaixe; os componentes são os .ds-* */
+#lv186Body .lv187-linha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: var(--s2, 8px); margin-bottom: var(--s2, 8px); }
+#lv186Body .lv187-linha > * { min-width: 0; }
+#lv186Body select[multiple] { height: auto; min-height: 120px; }
+#lv186Body textarea.lv187-modelo { min-height: 220px; font-family: inherit; }
+#lv186Body .lv187-previa { white-space: pre-wrap; border: 1px solid var(--line, #d8dde3); border-radius: 8px; padding: var(--s3, 12px); max-height: 320px; overflow: auto; }
+@media (max-width: 640px) { #lv186Body .lv187-linha { grid-template-columns: minmax(0, 1fr); } }
