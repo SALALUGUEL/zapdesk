@@ -21,6 +21,12 @@ import { registrarTipo, ruleFor, checkAlcada, isAdmin } from './alcadas.js';
 export const DESCONTO_TIPO = 'desconto_comercial';
 export const BASE_KEY = 'desconto_alcada_base_bp';
 export const BASE_PADRAO_BP = 1000;
+// 178 (decisão delegada de 22/12/2026, P-171b): FAIXAS POR PERFIL. Com company_settings 'desconto_alcada_superior' =
+// 'admin', acima do limite da pessoa (base 10%, ou o do perfil dela em rac_discount_limits: gerentes 15%, Diretoria
+// 20%) SÓ o administrador concede — a "alçada superior do módulo" (ex.: fleet.aprovar) deixa de valer. Sem a chave
+// (ou 'modulo') nada muda. Regra cadastrada em Governança › Alçadas para o tipo continua valendo acima de tudo.
+export const SUPERIOR_KEY = 'desconto_alcada_superior';
+export const superiorSoAdmin = (cid) => companySetting(Number(cid), SUPERIOR_KEY, null) === 'admin';
 
 registrarTipo(DESCONTO_TIPO, {
   label: 'Desconto comercial acima da alçada (Fleet master, Faturamento, RAC e Tarifa Acordo)', perm: 'fleet.aprovar',
@@ -79,7 +85,7 @@ export function assertDesconto(cid, actor, { pct, valorCents = 0, origem, refId 
     if (auditAs) audit(Number(cid), { type: 'user', id: actor.user.id }, auditAs, origem, refId || null, { pct_e2: Math.round(p * 100), limite_e2: Math.round(lim * 100), via: 'regra' });
     return { ok: true, via: 'regra' };
   }
-  if (superior && superior(actor)) {
+  if (superior && !superiorSoAdmin(cid) && superior(actor)) {
     audit(Number(cid), { type: 'user', id: actor.user.id }, 'descontos.acima_alcada', origem, refId || null, { ...detail, via: 'superior' });
     if (auditAs) audit(Number(cid), { type: 'user', id: actor.user.id }, auditAs, origem, refId || null, { pct_e2: Math.round(p * 100), limite_e2: Math.round(lim * 100) });
     return { ok: true, via: 'superior' };

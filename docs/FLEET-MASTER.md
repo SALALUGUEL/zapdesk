@@ -92,19 +92,48 @@ Mais estas regras:
 - Escopo de unidade: o master pode ter unidade, e o funcionário restrito só vê as unidades dele.
 - Todas as operações sensíveis chamam `audit()`.
 
+## Franquia de km no mês quebrado (frente 178)
+
+Opção da empresa em **Fleet master › Configuração**: "Franquia de km no mês quebrado" (`km_franchise_partial` dentro
+de `fleet_master_config`), com dois valores:
+
+- **Proporcional aos dias cobrados** (padrão decidido em 22/12/2026): quando o período do contratinho é cobrado
+  pró-rata, a franquia do ciclo é `franquia × dias cobrados ÷ base`, com a **mesma base do valor** (30, ou os dias
+  do mês quando o tipo pró-rata é "dias do mês"). Vale para o mês quebrado da renovação mensal e para a devolução
+  antes do fim do período. Período cobrado inteiro usa a franquia inteira.
+- **Franquia inteira**: como era antes (o cliente tem a franquia toda mesmo pagando só parte do mês).
+
+**Arredondamento:** para o km inteiro mais próximo (meio km sobe), nunca acima da franquia do período. Exemplos:
+3.000 km com 20 dias na base 30 = 2.000 km; 1.000 km com 20 dias de um mês de 31 (base "dias do mês") = 645 km
+(645,16); 1.000 km com 11 dias na base 30 = 367 km (366,67). Conta em `franchiseForPeriod` (`src/fleet-master/calc.js`).
+
+O que **não muda**: ciclo já calculado e fechado, ou já faturado, não é recalculado — o cálculo fica guardado no
+contratinho (`calc_json`) e a franquia usada fica em `fm_contracts.franchise_km_eff` (migração
+`178_fleet_franquia_proporcional`). Ciclos anteriores à frente 178 ficam com esse campo vazio e contam pela franquia
+inteira, inclusive na soma de "cobrar km no encerramento". Reabrir e calcular de novo um ciclo é ato de pessoa e
+usa a opção em vigor. Com "acumular franquia", a sobra que passa ao ciclo seguinte é a da franquia proporcional. A
+linha da fatura mostra a conta ("franquia 2000 — proporcional a 20 de 30 dias, de 3000 km").
+
+A empresa que nunca gravou a opção continua na franquia inteira; o padrão "proporcional" é gravado pela frente 178
+(`src/decisoes-178.js`) nas empresas da SAL que ainda não escolheram — na publicação, em base já em uso, ou por
+`POST /api/decisoes-178/aplicar` (administrador). Empresa de licenciado não recebe.
+
 ## Pendências e regras que dependem do dono ou de terceiros
 
-- **P-167a**: atraso após o término cobra horas extras (padrão atual) ou diárias pró-rata? A opção já existe em
-  Configuração.
-- **P-167b**: no mês quebrado (renovação mensal), a franquia de km deve ser proporcional? Hoje é a franquia
-  inteira.
+- ~~P-167a~~ **decidida em 22/12/2026 (delegada), frente 178**: atraso após o término cobra **horas extras** (o
+  padrão que já valia, `CFG_DEFAULT.late_hours_rule`). A opção "diárias pró-rata" continua em Configuração.
+- ~~P-167b~~ **decidida em 22/12/2026 (delegada), frente 178**: no período cobrado pró-rata (mês quebrado da
+  renovação mensal ou devolução antes do fim), a **franquia de km é proporcional aos dias cobrados**. Ver "Franquia
+  de km no mês quebrado" abaixo.
 - **P-167c**: o tipo de pró-rata do LOCAVIA tem outras opções além de "30 dias" e "dias do mês"? Não confirmado
   pelos prints.
 - **P-167d**: recibo × nota de débito para locação. É preciso confirmar com o contador (Agilize) qual documento usar
   em cada caso.
 - ~~P-167e~~ **feito na frente 171**: o desconto acima da base usa o tipo comum de alçada `desconto_comercial`
   (`src/desconto-alcada.js`), o mesmo do RAC (169) e do Faturamento (168). Sem regra cadastrada, vale a alçada
-  superior (`fleet.aprovar` ou administrador), auditada.
+  superior (`fleet.aprovar` ou administrador), auditada. **Frente 178 (22/12/2026):** nas empresas com as faixas
+  por perfil aplicadas (10% quem atende, 15% gerentes, 20% Diretoria), acima do limite do perfil só o administrador
+  concede — `fleet.aprovar` deixa de ser alçada superior de desconto (`desconto_alcada_superior = admin`).
 - ~~P-167f~~ **feito na frente 171**: importação de contratos master e contratinhos (abertos entram operacionais, com
   o ciclo atual e o uso aberto na Frota; faturamento automático entra desligado) — `src/migracao-locavia.js`.
 - **171**: o rascunho de FATURA do master pode ir para o Faturamento (`POST /api/fleet-master/faturas/:id/enviar-faturamento`,

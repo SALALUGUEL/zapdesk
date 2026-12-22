@@ -106,6 +106,7 @@ import { horasUteisRouter } from './horas-uteis.js'; // 108 calendário de horas
 import { marketingBeneficiosRouter } from './marketing-beneficios.js'; // 109: benefício na fatura, origem/cupom no pedido
 import { startRecurring } from './fin-rotinas.js'; // 114: lançamentos recorrentes do Financeiro
 import * as decisoes172 from './decisoes-172.js'; // 172
+import { decisoes178Router } from './decisoes-178.js'; // 178
 import { reservas174Router } from './reservas-174.js'; import { faturamento174Router } from './faturamento-174.js'; import { crm174Router } from './crm/carteira-174.js'; // 174
 import { reservas175Router } from './reservas-175.js'; // 175: anexos, PDF e e-mail da reserva
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
@@ -1060,6 +1061,7 @@ app.use('/api/rh', rhGestaoRouter({ auth })); // 104
 app.use('/api/rh', rhMudancaFuncaoRouter({ auth })); // 112
 app.use('/api/juridico', auth, decisoes172.guardaJuridicoP55); // 172 (P-55): restrito às unidades não vê o Jurídico (registros sem unidade)
 app.use('/api/decisoes-172', decisoes172.decisoesRouter({ auth })); // 172: padrões das decisões de 21/12/2026, setores próprios, envio do pedido de compra
+app.use('/api/decisoes-178', decisoes178Router({ auth })); // 178: padrões das decisões delegadas de 22/12/2026 (conferência e aplicar)
 app.use('/api/reservas-174', reservas174Router({ auth })); app.use('/api/faturamento', faturamento174Router({ auth })); app.use('/api/crm-174', crm174Router({ auth })); // 174: mapa/kanban/veículo da reserva, substituir fatura/alterar empresa, carteira e anexos do condutor
 app.use('/api/reservas-175', reservas175Router({ auth })); // 175: anexos, PDF e e-mail da reserva (src/reservas-175.js)
 app.use('/api/juridico', juridicoRouter({ auth }));

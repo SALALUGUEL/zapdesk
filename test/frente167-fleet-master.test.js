@@ -89,7 +89,7 @@ test('167: permissões novas são só de pessoas e o Lion não faz nada no módu
   assert.equal((await call('GET', '/api/fleet-master/meta', 7)).status, 403);
   const meta = await call('GET', '/api/fleet-master/meta', 2);
   assert.equal(meta.status, 200);
-  assert.deepEqual(meta.data.config, { admin_fee_kind: 'pct', admin_fee_value: 2000, max_discount_pct_e2: 1000, late_hours_rule: 'hora_extra' }, 'padrões decididos pelo dono em 21/12/2026');
+  assert.deepEqual(meta.data.config, { admin_fee_kind: 'pct', admin_fee_value: 2000, max_discount_pct_e2: 1000, late_hours_rule: 'hora_extra', km_franchise_partial: 'inteira' }, 'padrões decididos pelo dono em 21/12/2026 (178: franquia inteira enquanto a empresa não tem a opção gravada)');
 });
 
 test('167: criar master (numeração do LOCAVIA, validações) e só com fleet.editar', async () => {

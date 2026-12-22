@@ -113,6 +113,7 @@ import '../decisoes-172.js'; // 172 (decisões delegadas de 21/12/2026 como conf
 import '../reservas-174.js'; import '../faturamento-174.js'; import '../crm/carteira-174.js'; // 174 (reservas: veículo/mapa/kanban/exportação; substituir fatura e alterar empresa; carteira de vendedores e anexos do condutor)
 import '../fleet-master/substituicao-175.js'; import '../reservas-175.js'; // 175 (fatura do master substituída herda o vínculo; anexos, PDF e e-mail da reserva)
 import { sweepExpired } from './reservations.js';
+import '../decisoes-178.js'; // 178 (decisões delegadas de 22/12/2026 como padrões; migração 178_decisoes_padrao)
 
 try {
   runMigrations();

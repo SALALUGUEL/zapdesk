@@ -476,8 +476,18 @@ function entityOf(cid, id) {
 // ------------------------------------------------------------------ configuração da empresa
 const CFG_KEY = 'fleet_master_config';
 /** Padrões decididos pelo dono em 21/12/2026: taxa administrativa 20% (editável pela equipe autorizada) e desconto
- *  de até 10% sem alçada superior. A regra de atraso (hora extra × diária) ainda espera confirmação (P-167a). */
-export const CFG_DEFAULT = { admin_fee_kind: 'pct', admin_fee_value: 2000, max_discount_pct_e2: 1000, late_hours_rule: 'hora_extra' };
+ *  de até 10% sem alçada superior. Decisões delegadas de 22/12/2026 (frente 178, docs/DECISOES-2026-12-21.md seções
+ *  7 e 8): atraso após o término = HORA EXTRA (P-167a, confirmado como padrão); franquia de km no período cobrado
+ *  pró-rata = 'inteira' enquanto a empresa não tiver a opção gravada (comportamento de antes) — o padrão decidido,
+ *  'proporcional', é gravado pela frente 178 (src/decisoes-178.js) nas empresas da SAL que ainda não escolheram. */
+export const CFG_DEFAULT = { admin_fee_kind: 'pct', admin_fee_value: 2000, max_discount_pct_e2: 1000, late_hours_rule: 'hora_extra', km_franchise_partial: 'inteira' };
+/** A empresa já tem a opção da franquia no mês quebrado gravada? (178: o padrão só é gravado onde não há escolha) */
+export const kmFranchisePartialSet = (cid) => json(companySetting(cid, CFG_KEY, null), {}).km_franchise_partial != null;
+/** 178: grava SÓ a opção da franquia (sem tocar no resto da configuração). Uso interno do aplicador de padrões. */
+export function setKmFranchisePartialDefault(cid, mode) {
+  if (!C.KM_FRANQUIA_QUEBRADO[mode]) throw fail('CAMPO_INVALIDO', 'Franquia no mês quebrado: inteira ou proporcional');
+  setCompanySetting(cid, CFG_KEY, JSON.stringify({ ...json(companySetting(cid, CFG_KEY, null), {}), km_franchise_partial: mode }));
+}
 export function getConfig(cid) { return { ...CFG_DEFAULT, ...json(companySetting(cid, CFG_KEY, null), {}), max_discount_pct_e2: baseDescontoBp(cid) }; } // 171: desconto base num lugar só
 export function setConfig(cid, actor, b = {}) {
   const u = P.aprovar(actor);
@@ -489,7 +499,9 @@ export function setConfig(cid, actor, b = {}) {
   const maxDisc = int(b.max_discount_pct_e2, cur.max_discount_pct_e2, 'Desconto máximo sem alçada', 10000);
   const late = b.late_hours_rule ?? cur.late_hours_rule;
   if (!['hora_extra', 'diaria'].includes(late)) throw fail('CAMPO_INVALIDO', 'Regra de atraso inválida');
-  const next = { admin_fee_kind: kind, admin_fee_value: val, max_discount_pct_e2: maxDisc, late_hours_rule: late };
+  const kmPart = b.km_franchise_partial ?? cur.km_franchise_partial;
+  if (!C.KM_FRANQUIA_QUEBRADO[kmPart]) throw fail('CAMPO_INVALIDO', 'Franquia de km no mês quebrado: inteira ou proporcional');
+  const next = { admin_fee_kind: kind, admin_fee_value: val, max_discount_pct_e2: maxDisc, late_hours_rule: late, km_franchise_partial: kmPart };
   setCompanySetting(cid, CFG_KEY, JSON.stringify(next));
   setBaseDescontoBp(cid, maxDisc); // 171: base única da alçada de desconto
   audit(cid, who(u), 'fleet.config', 'company', cid, next);
@@ -998,7 +1010,7 @@ export function updateContract(cid, actor, id, b = {}) {
     checkDiscount(cid, actor, pctTotal + (period > 0 ? Math.round((cents * 10000) / period) : 0), { entity: 'fm_contract', id: c.id });
   }
   if (!Object.keys(data).length) return contractDetail(cid, actor, c.id);
-  data.calc_json = null; data.calc_total_cents = null; data.calc_at = null; data.cycle_closed_at = null; data.updated_at = now();
+  data.calc_json = null; data.calc_total_cents = null; data.calc_at = null; data.franchise_km_eff = null; data.cycle_closed_at = null; data.updated_at = now();
   db.prepare(`UPDATE fm_contracts SET ${Object.keys(data).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(data), c.id);
   history(cid, m.id, 'contrato_editado', Object.keys(data).filter((k) => !/^calc|cycle|updated/.test(k)).join(', '), u.id, c.id);
   audit(cid, who(u), 'fleet.contrato_editado', 'fm_contract', c.id, { campos: Object.keys(data) });
@@ -1094,8 +1106,10 @@ export function computeContract(cid, c, m, { km = null } = {}) {
   // km
   let endKm = close?.return_km ?? (km != null ? Number(km) : null);
   if (endKm == null && c.vehicle_id) endKm = db.prepare('SELECT km FROM fleet_vehicles WHERE id = ?').pluck().get(c.vehicle_id) ?? null;
-  const kmr = C.kmCharge({ start_km: c.start_km, end_km: endKm, franchise_km: c.franchise_km, km_cents: c.km_cents, carry_in: c.km_carry_in, accumulate: !!m.accumulate_km, charge_excess: !!m.charge_km_excess, defer: !!m.km_on_close });
-  if (kmr.cents > 0) lines.push({ kind: 'locacao', description: `Km excedente: ${kmr.excess_km} km × ${brl(c.km_cents)} (rodou ${kmr.driven}, franquia ${kmr.franchise}${kmr.carry_in ? ` + ${kmr.carry_in} acumulados` : ''})`, cents: kmr.cents });
+  // 178 (P-167b): no período cobrado pró-rata a franquia acompanha os dias cobrados, se a empresa usa "proporcional"
+  const fr = C.franchiseForPeriod({ franchise_km: c.franchise_km, mode: getConfig(cid).km_franchise_partial, full: pc.full, days: pc.days, prorata_base: m.prorata_base, start_at: c.start_at });
+  const kmr = C.kmCharge({ start_km: c.start_km, end_km: endKm, franchise_km: fr.km, km_cents: c.km_cents, carry_in: c.km_carry_in, accumulate: !!m.accumulate_km, charge_excess: !!m.charge_km_excess, defer: !!m.km_on_close });
+  if (kmr.cents > 0) lines.push({ kind: 'locacao', description: `Km excedente: ${kmr.excess_km} km × ${brl(c.km_cents)} (rodou ${kmr.driven}, franquia ${kmr.franchise}${fr.proporcional ? ` — proporcional a ${fr.days} de ${fr.base_days} dias, de ${c.franchise_km} km` : ''}${kmr.carry_in ? ` + ${kmr.carry_in} acumulados` : ''})`, cents: kmr.cents });
   // serviços adicionais do item
   if (c.item_id) {
     for (const s of db.prepare('SELECT * FROM fm_item_services WHERE item_id = ?').all(c.item_id)) {
@@ -1125,12 +1139,13 @@ export function computeContract(cid, c, m, { km = null } = {}) {
     if (m.charge_km_excess && m.km_on_close && close.return_km != null) {
       // km no encerramento: total rodado desde o 1º contratinho desta placa no master × franquia somada dos ciclos
       // 177: contratinho importado (migração) não tem "veículo do item": a cadeia é a do MESMO CARRO — antes juntava todos os importados do master
+      // 178: ciclos anteriores valem pela franquia com que foram calculados (franchise_km_eff; vazio = inteira, como antes)
       const chain = c.item_vehicle_id != null
-        ? db.prepare("SELECT start_km, franchise_km FROM fm_contracts WHERE master_id = ? AND item_vehicle_id IS ? AND status <> 'cancelado' AND seq <= ? ORDER BY seq").all(m.id, c.item_vehicle_id, c.seq)
-        : db.prepare("SELECT start_km, franchise_km FROM fm_contracts WHERE master_id = ? AND item_vehicle_id IS NULL AND plate = ? AND status <> 'cancelado' AND seq <= ? ORDER BY seq").all(m.id, c.plate, c.seq);
+        ? db.prepare("SELECT id, start_km, franchise_km, franchise_km_eff FROM fm_contracts WHERE master_id = ? AND item_vehicle_id IS ? AND status <> 'cancelado' AND seq <= ? ORDER BY seq").all(m.id, c.item_vehicle_id, c.seq)
+        : db.prepare("SELECT id, start_km, franchise_km, franchise_km_eff FROM fm_contracts WHERE master_id = ? AND item_vehicle_id IS NULL AND plate = ? AND status <> 'cancelado' AND seq <= ? ORDER BY seq").all(m.id, c.plate, c.seq);
       const first = chain.find((x) => x.start_km != null);
       if (first) {
-        const allow = chain.reduce((s, x) => s + (x.franchise_km || 0), 0);
+        const allow = chain.reduce((s, x) => s + (x.id === c.id ? fr.km : (x.franchise_km_eff ?? x.franchise_km ?? 0)), 0);
         const driven = Math.max(0, close.return_km - first.start_km);
         const exc = allow > 0 ? Math.max(0, driven - allow) : 0;
         if (exc > 0) lines.push({ kind: 'locacao', description: `Km excedente no encerramento: ${exc} km × ${brl(c.km_cents)} (rodou ${driven}, franquia total ${allow})`, cents: Math.round(exc * c.km_cents) });
@@ -1149,7 +1164,7 @@ export function computeContract(cid, c, m, { km = null } = {}) {
   const advanceLeft = Math.max(0, (c.advance_cents || 0) - (c.advance_used_cents || 0));
   const useAdv = Math.min(advanceLeft, Math.max(0, gross));
   if (useAdv > 0) lines.push({ kind: 'adiantamento', description: 'Adiantamento (fatura antecipada) abatido', cents: -useAdv });
-  return { lines, total_cents: gross - useAdv, advance_used_cents: useAdv, period: pc, km: { ...kmr, end_km: endKm } };
+  return { lines, total_cents: gross - useAdv, advance_used_cents: useAdv, period: pc, km: { ...kmr, end_km: endKm, franchise_contract: Number(c.franchise_km) || 0, franchise_rule: fr.proporcional ? 'proporcional' : 'inteira', franchise_base_days: fr.base_days } };
 }
 
 /** Calcular (Faturar Contrato Master): grava o cálculo nos contratinhos escolhidos. */
@@ -1166,8 +1181,8 @@ export function calculate(cid, actor, b = {}) {
       if (c.billing_id) throw fail('RASCUNHO', `Contratinho ${m.number}/${c.seq} já tem rascunho de fatura`, 409);
       if (c.cycle_closed_at) throw fail('FECHADO', `Contratinho ${m.number}/${c.seq} está fechado para faturar: reabra para recalcular`, 409);
       const r = computeContract(cid, c, m, { km: kmBy[id] });
-      db.prepare('UPDATE fm_contracts SET calc_json = ?, calc_total_cents = ?, calc_at = ?, calc_by = ?, end_km = ?, km_carry_out = ?, updated_at = ? WHERE id = ?')
-        .run(JSON.stringify(r), r.total_cents, now(), u.id, r.km.end_km ?? null, r.km.carry_out ?? null, now(), c.id);
+      db.prepare('UPDATE fm_contracts SET calc_json = ?, calc_total_cents = ?, calc_at = ?, calc_by = ?, end_km = ?, km_carry_out = ?, franchise_km_eff = ?, updated_at = ? WHERE id = ?')
+        .run(JSON.stringify(r), r.total_cents, now(), u.id, r.km.end_km ?? null, r.km.carry_out ?? null, r.km.franchise, now(), c.id);
       history(cid, m.id, 'calculado', `${c.seq}: ${brl(r.total_cents)}`, u.id, c.id);
       out.push({ id: c.id, total_cents: r.total_cents, lines: r.lines });
     }
@@ -1243,8 +1258,8 @@ export function closeContract(cid, actor, id, b = {}) {
       if (open) frotaMod.endUse(cid, actor, open.id, { returned_at: close.returned_at.slice(0, 10), km_in: close.return_km, notes: `Encerramento contrato master ${m.number}/${c.seq}` });
     }
     db.prepare(`UPDATE fm_contracts SET status = 'fechado', returned_at = ?, return_km = ?, return_fuel = ?, close_json = ?, close_reason = ?, closed_at = ?, closed_by = ?,
-      calc_json = ?, calc_total_cents = ?, calc_at = ?, calc_by = ?, end_km = ?, km_carry_out = ?, cycle_closed_at = ?, cycle_closed_by = ?, updated_at = ? WHERE id = ?`)
-      .run(close.returned_at, close.return_km, close.return_fuel, JSON.stringify(close), close.reason, now(), u.id, JSON.stringify(r), r.total_cents, now(), u.id, close.return_km, r.km.carry_out ?? null, now(), u.id, now(), c.id);
+      calc_json = ?, calc_total_cents = ?, calc_at = ?, calc_by = ?, end_km = ?, km_carry_out = ?, franchise_km_eff = ?, cycle_closed_at = ?, cycle_closed_by = ?, updated_at = ? WHERE id = ?`)
+      .run(close.returned_at, close.return_km, close.return_fuel, JSON.stringify(close), close.reason, now(), u.id, JSON.stringify(r), r.total_cents, now(), u.id, close.return_km, r.km.carry_out ?? null, r.km.franchise, now(), u.id, now(), c.id);
   })();
   history(cid, m.id, 'encerrado', `${c.seq} — ${c.plate}: ${close.reason} (${brl(r.total_cents)})`, u.id, c.id);
   audit(cid, who(u), 'fleet.contrato_encerrado', 'fm_contract', c.id, { total_cents: r.total_cents, motivo: close.reason });
@@ -1256,7 +1271,7 @@ export function reopenContract(cid, actor, id) {
   const { c, m } = contractRow(cid, actor, id);
   if (c.status !== 'fechado') throw fail('SITUACAO', 'Só contratinho fechado (encerrado) pode ser reaberto', 409);
   if (c.billing_id || c.invoiced_at) throw fail('FATURADO', 'Já existe faturamento para este contratinho: não pode ser reaberto', 409);
-  db.prepare("UPDATE fm_contracts SET status = 'aberto', close_json = NULL, close_reason = NULL, closed_at = NULL, closed_by = NULL, calc_json = NULL, calc_total_cents = NULL, calc_at = NULL, cycle_closed_at = NULL, updated_at = ? WHERE id = ?").run(now(), c.id);
+  db.prepare("UPDATE fm_contracts SET status = 'aberto', close_json = NULL, close_reason = NULL, closed_at = NULL, closed_by = NULL, calc_json = NULL, calc_total_cents = NULL, calc_at = NULL, franchise_km_eff = NULL, cycle_closed_at = NULL, updated_at = ? WHERE id = ?").run(now(), c.id);
   history(cid, m.id, 'reaberto', String(c.seq), u.id, c.id);
   audit(cid, who(u), 'fleet.contrato_reaberto', 'fm_contract', c.id, null);
   return contractDetail(cid, actor, c.id);
@@ -1596,6 +1611,11 @@ function finalizeBilling(cid, u, x, m, { invoiceId = null, docNumber = null, htm
 }
 
 // ------------------------------------------------------------------ 171: rascunho pelo 🧾 Faturamento (createDraft da 168)
+// 178 (P-167b): franquia de km com que o ciclo foi CALCULADO (proporcional no período pró-rata, ou a inteira). Vazio =
+// ciclo calculado antes da frente 178 → vale a franquia inteira do contratinho, como sempre foi (nada é recalculado).
+migration('178_fleet_franquia_proporcional', (d) => {
+  if (!d.prepare('PRAGMA table_info(fm_contracts)').all().some((c) => c.name === 'franchise_km_eff')) d.exec('ALTER TABLE fm_contracts ADD COLUMN franchise_km_eff INTEGER');
+});
 migration('171_fleet_rascunho_168', (d) => {
   if (!d.prepare('PRAGMA table_info(fm_billings)').all().some((c) => c.name === 'draft168_id')) d.exec('ALTER TABLE fm_billings ADD COLUMN draft168_id INTEGER');
 });

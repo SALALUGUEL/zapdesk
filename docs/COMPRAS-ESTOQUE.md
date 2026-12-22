@@ -227,3 +227,16 @@ Desligada, a justificativa continua opcional. Ligada, escolher uma cotação de 
 
 ## Formulário no padrão visual (frente 144)
 O formulário de cadastro desta tela usa `.ds-form`/`.ds-field` (`window.fc` → `dsForm*` de `public/ds.js`): campos agrupados em seções, obrigatórios com *, e o erro aparece embaixo do campo (inclusive o que vem do servidor, quando a mensagem cita o campo). Só apresentação: as regras e as validações continuam no servidor. Ver docs/UX-PADRAO.md.
+
+## Envio do pedido de compra ao fornecedor: e-mail do setor (frentes 172 e 178)
+
+- Botão "📧 Enviar ao fornecedor" no pedido emitido (`POST /api/decisoes-172/compras/:id/enviar-fornecedor`, exige
+  `compras.gerenciar`; só pessoas). Remetente "Compras — SAL"; a resposta e a cópia vão para o e-mail do setor de
+  compras (`compras_email_setor`).
+- **Frente 178 (decisão de 22/12/2026, P-172a):** o dono informou o endereço do setor de compras da SAL,
+  `compras@aluguenasal.com.br`, gravado como padrão **só na empresa SAL** e só se o ajuste estava vazio.
+- Quando o ajuste está vazio (as outras empresas), a resposta e a cópia vão para o **e-mail de envio já configurado
+  no sistema** (Ajustes › Portal do site › E-mail), em vez de recusar. Nenhum endereço é inventado: sem e-mail do
+  setor e sem e-mail de envio configurado, o envio é recusado (409 `SEM_EMAIL_SETOR`) e nada sai.
+- O administrador (ou quem tem `compras.aprovar`) troca o endereço em `POST /api/decisoes-172/compras-email`.
+
