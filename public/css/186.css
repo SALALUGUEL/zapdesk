@@ -1,0 +1,4 @@
+/* Frente 186 — 🗂️ Cadastros LOCAVIA (public/locavia-186.js). Só ajustes de encaixe; os componentes são os .ds-* */
+#lv186Body > *, #lv186Body form, #lv186Body [id^="lv186"] { min-width: 0; max-width: 100%; }
+#lv186Body form > .ds-toolbar { margin-top: var(--s3, 12px); }
+#lv186Body .ds-alert { margin-bottom: var(--s2, 8px); }
