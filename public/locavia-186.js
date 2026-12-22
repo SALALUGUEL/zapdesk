@@ -35,11 +35,19 @@
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   const body = () => dlg.querySelector('#lv186Body');
   dlg.querySelectorAll('[data-lv186tab]').forEach((b) => (b.onclick = () => go(b.dataset.lv186tab)));
+  const EXT = {};
+  // 187: outra frente acrescenta abas neste mesmo módulo (public/locavia-187.js). fn(el) desenha a aba.
+  window.lv186 = { addTab(key, label, fn) {
+    if (EXT[key]) return; EXT[key] = fn;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ds-tab'; b.setAttribute('role', 'tab'); b.dataset.lv186tab = key; b.textContent = label; b.onclick = () => go(key);
+    dlg.querySelector('.ds-tabs').appendChild(b);
+  }, go: (tab) => open(tab), body };
   function go(tab) {
     S.tab = tab;
     dlg.querySelectorAll('[data-lv186tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.lv186tab === tab)));
     dsLoading(body());
-    ({ resv: tabResv, pes: tabPes, mul: tabMul, fro: tabFro, com: tabCom, imp: tabImp, tab: tabTab })[tab]().catch((x) => dsError(body(), x, () => go(tab)));
+    const fn = { resv: tabResv, pes: tabPes, mul: tabMul, fro: tabFro, com: tabCom, imp: tabImp, tab: tabTab }[tab] || EXT[tab]; // 187: abas acrescentadas por window.lv186.addTab
+    Promise.resolve().then(() => fn(body())).catch((x) => dsError(body(), x, () => go(tab)));
   }
   async function open(tab) {
     try { S.meta = await api(`${API}/meta`); } catch (x) { return err(x); }
@@ -324,7 +332,7 @@
     try {
       if (!state.me) return;
       const m = await api(`${API}/meta`);
-      btn.classList.toggle('hidden', !['reservas.ver', 'crm.ver', 'fornecedores.aprovar', 'frota.ver', 'juridico.ver', 'financeiro.ver', 'manutencao.ver', 'compras.nf_entrada'].some((p) => m.can[p]));
+      btn.classList.toggle('hidden', !['reservas.ver', 'crm.ver', 'fornecedores.aprovar', 'frota.ver', 'juridico.ver', 'financeiro.ver', 'manutencao.ver', 'compras.nf_entrada'].some((p) => m.can[p]) && !(window.lv187Visivel && window.lv187Visivel()));
       ligarPedido();
     } catch { btn.classList.add('hidden'); }
   }
