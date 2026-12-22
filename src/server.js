@@ -113,6 +113,7 @@ import { reservas175Router } from './reservas-175.js'; // 175: anexos, PDF e e-m
 import { sistema176Router, senhaExpiradaBloqueia, MSG_SENHA_EXPIRADA } from './sistema-176.js'; // 176: regras de senha, regionais, itens por página, logo por empresa
 import { filtroRegionalMiddleware, regional183Router } from './regional-183.js'; import { tarifaCalendarioRouter } from './tarifa-calendario-183.js'; // 183: filtro por regional e tarifa por calendário
 import { frente176Router, setReservaWhatsapp } from './reservas-176.js'; // 176: PDF da reserva pelo WhatsApp; parcela da apólice na lista do Financeiro
+import { locavia186Router } from './locavia-186.js'; // 186: lacunas das telas do LOCAVIA (docs/LOCAVIA-186.md)
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
 import { migracaoRouter } from './migracao.js'; // 118: migração de dados (M25)
@@ -1080,6 +1081,7 @@ app.use('/api/reservas-174', reservas174Router({ auth })); app.use('/api/faturam
 app.use('/api/reservas-175', reservas175Router({ auth })); // 175: anexos, PDF e e-mail da reserva (src/reservas-175.js)
 app.use('/api/regional-183', regional183Router({ auth })); app.use('/api/tarifa-calendario', tarifaCalendarioRouter({ auth })); // 183
 app.use('/api/sistema-176', sistema176Router({ auth })); app.use('/api/frente-176', frente176Router({ auth })); // 176: regras de senha, regionais, preferências, logo por empresa; PDF da reserva pelo WhatsApp; sugestão da apólice no Financeiro
+app.use('/api/locavia-186', locavia186Router({ auth })); // 186: cadastros e relatórios que faltavam das telas do LOCAVIA (src/locavia-186.js)
 setReservaWhatsapp({ // 176: o mesmo envio de mídia das conversas (ato de uma pessoa; nunca o Lion)
   connected: () => wa.getState().status === 'conectado',
   check: (phone) => wa.checkNumber(phone),
@@ -1787,6 +1789,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/175.css"', `href="/css/175.css?v=${BUILD}"`) // 175
   .replace('src="/frente176.js"', `src="/frente176.js?v=${BUILD}"`).replace('href="/css/176.css"', `href="/css/176.css?v=${BUILD}"`)
   .replace('src="/frente183.js"', `src="/frente183.js?v=${BUILD}"`).replace('href="/css/183.css"', `href="/css/183.css?v=${BUILD}"`) // 183 // 176
+  .replace('src="/locavia-186.js"', `src="/locavia-186.js?v=${BUILD}"`).replace('href="/css/186.css"', `href="/css/186.css?v=${BUILD}"`) // 186
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);
 // 144: CSP rígida de scripts no painel — só arquivos do próprio servidor, nenhum script nem handler inline (onclick=…).
