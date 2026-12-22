@@ -226,17 +226,29 @@
         }
       ],
       "regras": [
-        "Esta aba só completa telas que já existem; ela não cria ordem de serviço nem sinistro."
+        "Esta aba só completa telas que já existem; ela não cria ordem de serviço nem sinistro.",
+        "O botão **Gerar requisição de compra** da ordem de serviço só funciona depois que as duas etapas do orçamento da OS estão registradas (orçamento solicitado e orçamento recebido), em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**. O administrador pode desligar essa exigência lá."
       ],
       "duvidas": [
         [
           "Não sei o número interno.",
           "Ele aparece na tela de origem do registro (ordem de serviço, sinistro, plano ou compra)."
+        ],
+        [
+          "Cliquei em Gerar requisição de compra e o sistema pediu as etapas do orçamento.",
+          "Registre em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, botão **Etapas**, quando o orçamento foi solicitado à oficina e quando foi recebido. Depois clique de novo."
         ]
       ],
       "chaves": [
         "dados complementares",
-        "campos do sistema antigo"
+        "campos do sistema antigo",
+        "gerar requisição de compra"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "ordens-de-servico"
+        ]
       ]
     },
     {

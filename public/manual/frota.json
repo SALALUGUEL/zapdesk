@@ -95,6 +95,14 @@
         [
           "O sistema não aceita o km.",
           "O km informado é menor que o último registrado. Confira o hodômetro."
+        ],
+        [
+          "Como copio o IPVA ou o licenciamento para o ano seguinte, ou para outros carros?",
+          "No módulo **🗂️ Cadastros LOCAVIA**, aba **🧾 Taxas e equipamentos**, botão **Replicar**. A cópia nasce pendente e não cria conta a pagar; confira depois aqui, em **🧾 Taxas e movimentações**."
+        ],
+        [
+          "Onde cadastro os equipamentos e acessórios que vêm em cada modelo?",
+          "No módulo **🗂️ Cadastros LOCAVIA**, aba **🧾 Taxas e equipamentos**."
         ]
       ],
       "chaves": [
@@ -110,7 +118,11 @@
         "check-out",
         "avaria",
         "caução",
-        "locação e uso"
+        "locação e uso",
+        "taxa do veículo",
+        "IPVA",
+        "replicar taxa",
+        "equipamentos do modelo"
       ],
       "links": [
         [
@@ -120,6 +132,10 @@
         [
           "cadastros-locavia",
           "frota"
+        ],
+        [
+          "cadastros-locavia",
+          "taxas-equipamentos"
         ]
       ]
     },
@@ -466,6 +482,10 @@
         [
           "Onde registro o recurso da multa e vejo as que vencem nos próximos dias?",
           "No módulo **🗂️ Cadastros LOCAVIA**, aba **🚦 Multas**."
+        ],
+        [
+          "Onde guardo o auto de infração, a notificação e o boleto da multa?",
+          "No módulo **🗂️ Cadastros LOCAVIA**, aba **📎 Multa: anexos e cartas**. Lá também se gera a carta ou o texto de e-mail de aviso ao cliente (o sistema prepara o texto; o envio é feito por você)."
         ]
       ],
       "chaves": [
@@ -474,12 +494,18 @@
         "indicar condutor",
         "taxa administrativa",
         "detran",
-        "recurso"
+        "recurso",
+        "anexo da multa",
+        "carta de multa"
       ],
       "links": [
         [
           "cadastros-locavia",
           "multas"
+        ],
+        [
+          "cadastros-locavia",
+          "multa-anexos-cartas"
         ]
       ]
     },
@@ -518,7 +544,9 @@
         "Caminho da OS: aberta → orçamento (aguardando aprovação) → aprovada → em execução → concluída.",
         "O orçamento só segue com a aprovação de uma pessoa autorizada.",
         "Enquanto a OS está em execução, o carro fica como **Em manutenção** e não entra na disponibilidade.",
-        "As revisões que estão chegando aparecem nesta aba, calculadas pela última revisão e pelo intervalo de km/meses de cada carro."
+        "As revisões que estão chegando aparecem nesta aba, calculadas pela última revisão e pelo intervalo de km/meses de cada carro.",
+        "A OS só gera a **requisição de compra** depois que as duas **etapas do orçamento** estão registradas: quando o orçamento foi solicitado à oficina e quando foi recebido. As etapas são registradas em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**. O administrador pode desligar essa exigência na mesma aba.",
+        "OS concluída ou cancelada por engano pode voltar: **Reabrir** e **Desfazer cancelamento** ficam em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, pedem a permissão de aprovar a manutenção e um motivo."
       ],
       "duvidas": [
         [
@@ -528,6 +556,14 @@
         [
           "Como imprimo a OS para levar à oficina?",
           "No módulo **🗂️ Cadastros LOCAVIA**, aba **🖨️ Impressos**."
+        ],
+        [
+          "O sistema recusou gerar a requisição de compra da OS.",
+          "Faltam as etapas do orçamento. Registre em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, botão **Etapas**, quando o orçamento foi solicitado e quando foi recebido."
+        ],
+        [
+          "Concluí (ou cancelei) a OS errada. Como volto?",
+          "Em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, com **Reabrir** ou **Desfazer cancelamento**. A OS com conta já paga não reabre."
         ]
       ],
       "chaves": [
@@ -536,12 +572,18 @@
         "manutenção",
         "oficina",
         "orçamento",
-        "revisão"
+        "revisão",
+        "reabrir OS",
+        "etapas do orçamento"
       ],
       "links": [
         [
           "cadastros-locavia",
           "impressos"
+        ],
+        [
+          "cadastros-locavia",
+          "ordens-de-servico"
         ]
       ]
     },

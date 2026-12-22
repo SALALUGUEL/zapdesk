@@ -74,9 +74,10 @@
             "Abra **🦁 Comercial** e clique na aba **💰 Cotar**.",
             "Em **👤 Cliente**, procure em **🔎 Cliente já cadastrado?** (por nome, CPF/CNPJ, telefone ou e-mail). Escolher um cliente do cadastro preenche os campos e evita cadastro repetido. Se for cliente novo, preencha **Nome**, **WhatsApp**, **CPF / CNPJ** e **E-mail**.",
             "Em **🚗 Veículo e período**, escolha o **Veículo**, a **Retirada**, a **Devolução** e a **Quilometragem** (pacote de km por dia).",
+            "Se aparecer o campo **Tarifa**, escolha a tarifa de balcão que vale para este atendimento. Sem escolher, vale a **Tabela padrão**.",
             "Em **🛡️ Proteção**, marque **Sem proteção**, **Bronze**, **Prata** ou **Ouro**.",
             "Em **➕ Adicionais**, marque o que o cliente quer (cadeirinha, condutor adicional, entrega, retirada, motorista).",
-            "O valor aparece ao lado, calculado pela **Tabela de preços**."
+            "O valor aparece ao lado, calculado pela **Tabela de preços** (ou pela tarifa escolhida)."
           ]
         },
         {
@@ -89,10 +90,12 @@
         }
       ],
       "regras": [
-        "O preço **sempre** vem da Tabela de preços. Ninguém digita o preço da diária à mão na cotação.",
+        "O preço **sempre** vem da Tabela de preços ou de uma tarifa cadastrada. Ninguém digita o preço da diária à mão na cotação.",
         "**Desconto tem alçada**: até 10% quem atende concede; acima disso, só quem tem alçada maior (gerente, diretoria) e, acima de 20%, só o administrador. O sistema recusa o desconto acima da sua alçada.",
         "Gerar o pedido **não confirma nada** ao cliente e não cobra nada: o pedido ainda vai ser analisado por uma pessoa.",
-        "O Lion (assistente) pode montar cotação e pedido para o cliente, mas **nunca aprova** e nunca dá desconto."
+        "O Lion (assistente) pode montar cotação e pedido para o cliente, mas **nunca aprova** e nunca dá desconto.",
+        "O campo **Tarifa** só aparece para quem tem alguma **tarifa de balcão** disponível hoje: ativa, dentro da vigência e do seu canal de venda (ou de todos os canais). As tarifas são cadastradas em **🗂️ Cadastros LOCAVIA › 💲 Tarifas de balcão**.",
+        "Cliente com **Tarifa Acordo** continua com o preço do acordo, mesmo que outra tarifa seja escolhida. O Lion e o site **nunca escolhem** tarifa de balcão."
       ],
       "duvidas": [
         [
@@ -106,6 +109,14 @@
         [
           "O sistema não aceitou o desconto.",
           "O desconto pedido passa da sua alçada. Peça a quem tem alçada maior."
+        ],
+        [
+          "Não vejo o campo Tarifa.",
+          "Não há tarifa de balcão ativa para o seu canal de venda hoje. Sem o campo, a cotação usa a tabela padrão. Fale com quem cuida dos preços."
+        ],
+        [
+          "Escolhi uma tarifa e o preço não mudou.",
+          "A tarifa não tem preço para aquele veículo (vale a tabela padrão), ou o cliente tem Tarifa Acordo, que vale primeiro."
         ]
       ],
       "chaves": [
@@ -118,7 +129,15 @@
         "alçada",
         "proteção",
         "pedido de reserva",
-        "km"
+        "km",
+        "tarifa",
+        "tarifa de balcão"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "tarifas-balcao"
+        ]
       ]
     },
     {

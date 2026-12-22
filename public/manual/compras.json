@@ -152,6 +152,16 @@
             "Se quiser, marque para lançar a conta a pagar no Financeiro (ela fica em aberto).",
             "Clique em **Registrar recebimento**. O estoque sobe; o que faltar continua pendente no pedido."
           ]
+        },
+        {
+          "titulo": "Imprimir a requisição, comparar fornecedores e decidir o que veio do site",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **📦 Requisições**.",
+            "Para imprimir a requisição antes de ela virar pedido, clique em **⬇️ PDF** na linha dela.",
+            "Para comparar o preço de vários fornecedores em várias requisições ao mesmo tempo, use o **Mapa de cotação**: ao aplicar o mapa, as cotações aparecem aqui, na requisição, para você escolher.",
+            "Para ver o que um fornecedor propôs pelo site, use **Solicitações dos fornecedores (portal)**: a solicitação aceita aparece aqui como uma requisição aberta, em cotação."
+          ],
+          "obs": "O passo a passo completo está no capítulo **📦 Requisições** do módulo **🗂️ Cadastros LOCAVIA**."
         }
       ],
       "regras": [
@@ -159,7 +169,10 @@
         "**Quem pediu não aprova a própria requisição.** A exceção é o administrador, e a aprovação dele fica marcada para conferência.",
         "Com regra de alçada cadastrada, a aprovação segue as etapas da faixa de valor.",
         "A conta a pagar, quando lançada, nasce **em aberto**: o pagamento é feito por uma pessoa no Financeiro.",
-        "O Lion nunca aprova compra."
+        "O Lion nunca aprova compra.",
+        "O **mapa de cotação** só cria as cotações nas requisições. Escolher a cotação, enviar para aprovação, aprovar e emitir o pedido continuam sendo feitos aqui, por pessoas.",
+        "A requisição que nasce de uma **solicitação de fornecedor** aceita é uma requisição comum: o preço informado pelo fornecedor entra só como estimativa e ela segue o mesmo caminho das outras.",
+        "O PDF da requisição que ainda não virou pedido é um documento interno: **não autoriza o fornecedor a entregar**."
       ],
       "duvidas": [
         [
@@ -173,6 +186,14 @@
         [
           "Chegou só parte da mercadoria.",
           "Registre o que chegou. O pedido fica com o saldo pendente até o próximo recebimento."
+        ],
+        [
+          "Apareceu uma cotação que eu não lancei, com a observação “Cotação do mapa”.",
+          "Ela veio de um mapa de cotação aplicado em **🗂️ Cadastros LOCAVIA › 📦 Requisições**. Confira e escolha normalmente."
+        ],
+        [
+          "Apareceu uma requisição dizendo que foi lançada pelo fornecedor no portal.",
+          "Um fornecedor propôs o fornecimento pelo site e alguém de Compras aceitou. Trate como qualquer requisição: cote, escolha e envie para aprovação."
         ]
       ],
       "chaves": [
@@ -180,7 +201,16 @@
         "pedido de compra",
         "cotação",
         "fornecedor",
-        "ordem de compra"
+        "ordem de compra",
+        "mapa de cotação",
+        "requisição em PDF",
+        "solicitação do fornecedor"
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "requisicoes"
+        ]
       ]
     },
     {

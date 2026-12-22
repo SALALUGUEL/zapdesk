@@ -95,6 +95,10 @@ continua passando pelas regras do próprio módulo, e ler um capítulo não libe
 - (a, frente 188) as 7 abas do módulo Cadastros LOCAVIA (lista `TABS` de `public/locavia-186.js`, com o rótulo igual),
   as sub-abas dos Contratos (`data-ct` do `index.html`: capítulo com `"aba": "comContracts"`, `"sub"` e `"dentro"`) e as
   abas que um script acrescenta dentro de outra sem id próprio (hoje, `data-t183` — "📅 Tarifa por calendário");
+- (a, frente 190) as abas que **outro script** acrescenta ao Cadastros LOCAVIA por `window.lv186.addTab` (hoje, as 8 da
+  frente 187, em `public/locavia-187.js`): o teste lê **todo** arquivo de `public/` que chama `lv186.addTab` e exige um
+  capítulo com `"aba": "<chave>"` e o `"rotulo"` igual ao da tela; nas abas da 187, confere também que o `acesso`
+  declarado é a permissão que a aba exige;
 - (b) cada `btn`, `dlg`, `aba`, `sub`, `botao`, permissão e `links` de um capítulo existe;
 - (c) cada capítulo tem `serve`, ao menos uma tarefa com 2 passos, `chaves` e a declaração de acesso;
 - texto sem jargão e sem dado real; rotas só com login; qualquer perfil lê tudo; pesquisa sem acento/maiúscula;
@@ -104,6 +108,10 @@ Se uma aba nova for montada por um mecanismo que o teste ainda não enxerga, inc
 (é a mesma lista que a busca da tela inicial usa) — assim ela entra na busca **e** na cobertura do Manual.
 Módulo cujas abas saem de uma lista em JS (como `TABS` do Cadastros LOCAVIA) ou aba sem id (botão só com o atributo,
 como `data-t183`): acrescente a leitura nas funções `abasLocavia()`, `subAbasContratos()` ou `abasDentro()` do teste.
+Aba acrescentada por `lv186.addTab`: nada a fazer no teste se o arquivo usa uma das duas formas que ele já lê — a
+chamada direta `lv186.addTab('chave', 'Rótulo', função)` ou o registro em lote `T.chave = ['Rótulo', função]` percorrido
+no fim (como faz `public/locavia-187.js`). Outra forma de escrever faz o teste falhar pedindo o ajuste de
+`abasLocaviaExtras()` — ele nunca passa calado por uma aba que não conseguiu ler.
 As listas `BOTOES_FORA` e `ABAS_FORA`, no começo do teste, guardam as exceções, cada uma com o motivo.
 
 ## Como a pesquisa funciona

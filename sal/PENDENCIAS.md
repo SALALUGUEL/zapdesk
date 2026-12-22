@@ -227,3 +227,15 @@ Ordem do dono (22/12/2026): "Construa tudo que tem no LOCAVIA, e faça como voc�
 - P-187f (dono, aviso à oficina): "exigir etapas do orçamento" e "implemento acompanha o trator" entram LIGADAS (padrão LOCAVIA); o "Gerar compra" da OS passa a exigir as datas de orçamento solicitado e recebido. O administrador desliga em Cadastros LOCAVIA › Ordens de serviço.
 - P-187g (dev, corrigido antes de publicar): a frente 187 passou a entregar a área da aba a todas as abas do módulo e a aba Tabelas pedia uma tabela inexistente (404). Pego pelo QA de telas; corrigido em public/locavia-186.js. Falta um teste automático de tela para isso.
 
+## Manual da plataforma — frentes 185, 188 e 190 (22/12/2026)
+Ordem do dono (22/12/2026): Manual completo dentro da plataforma, com pesquisa, passo a passo de tudo, selo de "sem acesso" para quem não tem a permissão, e atualizado a cada melhoria.
+- P-185a (dev, regra permanente): toda frente que criar ou mudar aba, botão ou regra visível atualiza o capítulo em public/manual/ no mesmo commit e roda test/185-manual.test.js (o teste falha quando aba nova fica sem capítulo).
+- P-185b (QA/dono): fluxos escritos com os rótulos reais do código, mas não executados de ponta a ponta com dados — vistoria (assinar, recusar, rascunho de avaria, enviar PDF pelo WhatsApp), caução, decidir prorrogação e troca, lista de espera → pedido, contrato de balcão, quitação antecipada e desfazer, Fleet (calcular → fechar → faturar), compras (cotação → aprovação → pedido → recebimento), importar do PNCP, e as abas da frente 187 (anexar em multa, aplicar mapa de cotação, reabrir OS, replicar taxa). Revisar com alguém de cada área depois das férias.
+- P-185c (dev): Manual só em texto, sem imagens nem vídeos.
+- P-185d (jurídico): a frase da assinatura do cliente na vistoria precisa de revisão (o Manual avisa).
+- P-185e (dev): tela de Contratos — trocar de aba e sub-aba muito rápido pode gerar erro de JS (public/contratos-extra.js); o Manual contorna com espera de 0,5 s.
+- P-185f (dev): Cadastros LOCAVIA no celular — abas e tabelas dependem de rolagem lateral; avaliar cartões.
+- P-190a (QA): capítulo da área do fornecedor no site escrito pela leitura do código; conferir no navegador com fornecedor de teste aprovado.
+- P-190b (dev): Solicitações › Fornecedores ainda não remete ao capítulo "Área do fornecedor no site: requisições".
+- P-190c (dev): a lista de permissões do módulo Cadastros LOCAVIA no Manual é repetida à mão; ampliar o teste para conferir contra a lista do sistema.
+

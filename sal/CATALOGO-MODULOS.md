@@ -1040,3 +1040,14 @@ Comparativo depois da frente: Coberto 216 · Parcial 17 · Falta 0 · Não confi
 | Faturamento › Relatórios | Comparativo por cliente e relatório de medições | ✅ | src/locavia-187-docs.js |
 | Precificação | Tarifas de balcão nomeadas, por canal, com km livre e ativa/inativa | ✅ | src/locavia-187-tarifas.js; test/187-e-tarifas-balcao.test.js |
 
+## Manual da plataforma — frentes 185, 188 e 190 (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Manual | Módulo "📘 Manual": 38 módulos, 275 capítulos, 441 passo a passos; índice, primeiros passos, página por perfil, anterior/próximo, impressão | ✅ | public/manual/*.json; src/manual.js; public/manual.js; docs/MANUAL.md |
+| Manual | Pesquisa sem acento com destaque; também na busca da tela inicial | ✅ | test/185-manual.test.js |
+| Manual | Selo "Você tem acesso / Sem acesso" por capítulo, conforme a permissão de quem lê; todos leem tudo | ✅ | test/185-manual.test.js |
+| Manual | Botão "❓ Manual" em cada módulo abre o capítulo da aba ativa; "Abrir esta tela" | ✅ | public/manual.js |
+| Manual | Teste de cobertura: aba sem capítulo falha (inclui abas de lv186.addTab, sub-abas dos Contratos, Tarifa por calendário) | ✅ | test/185-manual.test.js (20 testes) |
+| Manual | Imagens e vídeos nos capítulos | ⬜ | P-185c |
+
