@@ -1049,7 +1049,7 @@ Comparativo depois da frente: Coberto 216 · Parcial 17 · Falta 0 · Não confi
 | Manual | Selo "Você tem acesso / Sem acesso" por capítulo, conforme a permissão de quem lê; todos leem tudo | ✅ | test/185-manual.test.js |
 | Manual | Botão "❓ Manual" em cada módulo abre o capítulo da aba ativa; "Abrir esta tela" | ✅ | public/manual.js |
 | Manual | Teste de cobertura: aba sem capítulo falha (inclui abas de lv186.addTab, sub-abas dos Contratos, Tarifa por calendário) | ✅ | test/185-manual.test.js (20 testes) |
-| Manual | Imagens e vídeos nos capítulos | ⬜ | P-185c |
+| Manual | Imagens nos capítulos mais usados (79 imagens); vídeos não | 🟡 | 198 public/manual/img/; vídeos: não previstos |
 
 ## Frente 189 — estabilidade da suíte de testes (22/12/2026)
 
