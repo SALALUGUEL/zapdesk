@@ -5,7 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const L = fs.readFileSync(new URL('../docs/COMPARATIVO-LOCAVIA-SAL.md', import.meta.url), 'utf8').split('\n');
+// docs/ NÃO entra na imagem do servidor (o Dockerfile copia só src/, public/ e test/): lá este teste é pulado —
+// sem isso o build falharia e a versão nova não entraria no ar.
+const DOC_191 = new URL('../docs/COMPARATIVO-LOCAVIA-SAL.md', import.meta.url);
+const TEM_DOC_191 = fs.existsSync(DOC_191);
+const L = TEM_DOC_191 ? fs.readFileSync(DOC_191, 'utf8').split('\n') : [];
 /** Células de uma linha de tabela; "|" dentro de `código` não separa coluna. */
 function cells(l) {
   const out = []; let cur = ''; let code = false;
@@ -38,7 +42,7 @@ function contar() {
   return by;
 }
 
-test('191: quadro-resumo do comparativo LOCAVIA × SAL bate com as linhas reais (por situação e por manual)', () => {
+test('191: quadro-resumo do comparativo LOCAVIA × SAL bate com as linhas reais (por situação e por manual)', { skip: TEM_DOC_191 ? false : 'docs fora da imagem' }, () => {
   const by = contar();
   assert.equal(Object.keys(by).length, 25, 'os 25 manuais têm tabela de detalhe');
   const soma = { C: 0, P: 0, F: 0, NC: 0, Dep: 0 };
