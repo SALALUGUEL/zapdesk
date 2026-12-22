@@ -186,6 +186,7 @@ test('204 auditoria em leitura comum: o envio de documento aparece com nome de g
   assert.equal(A.acaoLegivel('documento.email_enviado'), 'Documento · E-mail enviado');
   assert.equal(A.entidadeLegivel('doc_os'), 'Ordem de serviço (e-mail)');
   assert.equal(A.entidadeLegivel('doc_multa'), 'Carta de multa (e-mail)');
+  assert.equal(A.entidadeLegivel('ass_call'), 'Chamado da Assistência 24h', 'aparecia "Ass call" na Auditoria');
   for (const k of ['doc_fechamento', 'doc_contrato', 'doc_requisicao']) assert.doesNotMatch(A.entidadeLegivel(k), /^Doc /, k);
   assert.equal(A.moduloLegivel('usuario'), 'Usuários', 'os nomes dos módulos continuam iguais');
 });

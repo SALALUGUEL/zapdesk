@@ -616,6 +616,18 @@
         "enviar por e-mail",
         "enviar OS por e-mail",
         "enviar fechamento por e-mail"
+      ],
+      "imagens": [
+        {
+          "arquivo": "locavia-impressos.webp",
+          "legenda": "Em Impressos, cada documento tem o botão de imprimir e, ao lado, o Enviar por e-mail.",
+          "alt": "Aba Impressos dos Cadastros LOCAVIA com a lista de documentos e os botões Imprimir e Enviar por e-mail."
+        },
+        {
+          "arquivo": "locavia-enviar-email.webp",
+          "legenda": "A janela de envio: confira para quem vai, o assunto e a mensagem. O anexo é o mesmo PDF do botão de imprimir.",
+          "alt": "Janela Enviar por e-mail de uma ordem de serviço com os campos Para, Assunto e Mensagem, o aviso do anexo em PDF e o botão Enviar."
+        }
       ]
     },
     {

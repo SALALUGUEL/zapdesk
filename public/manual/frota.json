@@ -772,6 +772,13 @@
         "carro reserva",
         "cliente do cadastro",
         "ligar chamado ao cliente"
+      ],
+      "imagens": [
+        {
+          "arquivo": "frota-assistencia.webp",
+          "legenda": "A ficha do chamado: situação e prazo no alto, o carro, o cliente ligado ao cadastro, o local e os botões do atendimento.",
+          "alt": "Ficha de um chamado de pane na Assistência 24h com o carro, o cliente do cadastro, o local, os prestadores e as mensagens prontas."
+        }
       ]
     },
     {

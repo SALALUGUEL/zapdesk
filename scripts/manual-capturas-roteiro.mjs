@@ -74,6 +74,7 @@ export const ROTEIRO = [
   { arquivo: 'frota-vistoria-laudo', ir: async (A, D) => { await vistoriaDevolucao(3)(A, D); await A.rolarTopo(); } },
   { arquivo: 'frota-vistoria-assinatura', ir: async (A, D) => { await vistoriaDevolucao(3)(A, D); await A.rolarAteTexto('Fotos (', 'h4'); } },
   { arquivo: 'frota-avaria-cobranca', ir: async (A, D) => { await vistoriaDevolucao(3)(A, D); await A.rolarAteTexto('Laudo da vistoria', 'h4'); } },
+  { arquivo: 'frota-assistencia', ir: async (A) => { await tela('#btnFrota', 'frAss')(A); await A.pausa(600); await A.clicar('#assTable tr:nth-child(2)', { espera: 1300 }); await A.rolarTopo(); } },
   { arquivo: 'frota-multas', ir: tela('#btnFrota', 'frMultas') },
   { arquivo: 'frota-multa-ficha', ir: async (A) => { await tela('#btnFrota', 'frMultas')(A); await A.clicarTexto('AIT-EXEMPLO-001', { seletor: 'tr', espera: 1200 }); await A.rolarTopo(); } },
   { arquivo: 'frota-os', ir: tela('#btnFrota', 'frOS') },
@@ -84,6 +85,7 @@ export const ROTEIRO = [
 
   // ------------------------------------------------------------------ Clientes
   { arquivo: 'clientes-lista', ir: tela('#btnCrm', 'crmList') },
+  { arquivo: 'clientes-funil', ir: tela('#btnCrm', 'crmFunnel') },
   { arquivo: 'clientes-ficha', ir: async (A, D) => { await A.modulo('#btnCrm'); await A.clicar(`tr[data-cid="${D.clientes[0].id}"]`, { espera: 1200 }); await A.rolarTopo(); } },
   { arquivo: 'clientes-carteira', ir: async (A) => { await A.modulo('#btnCrm'); await A.clicar('#f174Carteira', { espera: 1200 }); } },
   { arquivo: 'clientes-carteira-restricao', ir: async (A) => { await A.modulo('#btnCrm'); await A.clicar('#f174Carteira', { espera: 1000 }); await A.clicarTexto('Restrição por carteira', { espera: 1200 }); } },
@@ -98,11 +100,13 @@ export const ROTEIRO = [
 
   // ------------------------------------------------------------------ Faturamento
   { arquivo: 'faturamento-faturas', ir: tela('#btnFat', 'ftList') },
+  { arquivo: 'faturamento-a-faturar', ir: tela('#btnFat', 'ftAFat') },
   { arquivo: 'faturamento-nova-fatura', ir: async (A) => { await tela('#btnFat', 'ftList')(A); await A.clicar('#ftNew', { espera: 1000 }); await A.preencher('#ftDlg [name=customer_doc]', '111.444.777-35'); await A.preencher('#ftDlg [name=customer_name]', 'Cliente Exemplo Dois'); await A.preencher('#ftDlg [name=plate]', 'EXE2B02'); await A.preencher('#ftDlg [name=it_desc]', 'Locação — 5 diárias, km e proteção'); await A.preencher('#ftDlg [name=it_qty]', '1'); await A.preencher('#ftDlg [name=it_unit]', '2.242,50'); await A.rolarAteTexto('Nova fatura', 'h4'); } },
   { arquivo: 'faturamento-fatura', ir: async (A, D) => { await tela('#btnFat', 'ftList')(A); await A.clicar(`tr[data-ft="${D.fatura.id}"]`, { espera: 1200 }); await A.rolarAteTexto('Fatura nº', 'h3, h4, strong, b'); } },
 
   // ------------------------------------------------------------------ Fleet
   { arquivo: 'fleet-contratos-master', ir: tela('#btnFleet', 'fmMasters') },
+  { arquivo: 'fleet-rascunhos', ir: tela('#btnFleet', 'fmRascunhos') },
   { arquivo: 'fleet-master', ir: async (A, D) => { await tela('#btnFleet', 'fmMasters')(A); await A.clicar(`[data-open="${D.master}"]`, { espera: 1300 }); await A.rolarTopo(); } },
   { arquivo: 'fleet-master-itens', ir: async (A, D) => { await tela('#btnFleet', 'fmMasters')(A); await A.clicar(`[data-open="${D.master}"]`, { espera: 1300 }); await A.clicar('[data-sub=itens]', { espera: 1000 }); await A.rolarTopo(); } },
   { arquivo: 'fleet-faturar', ir: async (A) => { await tela('#btnFleet', 'fmFaturar')(A); await A.clicar('#fmDlg tbody input[type=checkbox]', { n: 0, espera: 300 }); await A.clicar('#fmDlg tbody input[type=checkbox]', { n: 1, espera: 300 }); await A.rolarTopo(); } },
@@ -117,6 +121,9 @@ export const ROTEIRO = [
 
   // ------------------------------------------------------------------ Cadastros LOCAVIA
   { arquivo: 'locavia-reservas', ir: tela('#btnLv186', 'resv') },
+  { arquivo: 'locavia-impressos', ir: tela('#btnLv186', 'imp') },
+  { arquivo: 'locavia-enviar-email', alvo: '.f203-dlg', margem: 12, ir: async (A) => { await tela('#btnLv186', 'imp')(A); await A.clicar('[data-email203^="os:"]', { espera: 1300 }); } },
+  { arquivo: 'compliance-auditoria', ir: async (A) => { await tela('#btnCmp', 'cmpAud')(A); await A.pausa(1500); } },
   { arquivo: 'locavia-pessoas', ir: tela('#btnLv186', 'pes') },
   { arquivo: 'locavia-multas', ir: tela('#btnLv186', 'mul') },
   { arquivo: 'locavia-tabelas', ir: tela('#btnLv186', 'tab') },

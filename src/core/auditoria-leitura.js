@@ -168,6 +168,7 @@ const ENTIDADES = {
   bi_saved_report: 'Relatório salvo', saved_report: 'Relatório salvo', rent_extension: 'Prorrogação da locação', rent_swap: 'Troca de categoria',
   conversation: 'Conversa', message: 'Mensagem', task: 'Tarefa', document: 'Documento', supplier: 'Fornecedor', employee: 'Colaborador', session: 'Sessão',
   // 204: documentos enviados por e-mail (frente 203)
+  ass_call: 'Chamado da Assistência 24h',
   doc_os: 'Ordem de serviço (e-mail)', doc_fechamento: 'Fechamento da locação (e-mail)', doc_contrato: 'Contrato (e-mail)', doc_multa: 'Carta de multa (e-mail)', doc_requisicao: 'Requisição ou pedido de compra (e-mail)',
 };
 const PALAVRAS_EN = { vehicle: 'veículo', vehicles: 'veículos', customer: 'cliente', contract: 'contrato', contracts: 'contratos', payment: 'pagamento',

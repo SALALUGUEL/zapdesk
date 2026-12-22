@@ -14,6 +14,7 @@
 /* 204: cartas da multa enviadas por e-mail (ficha da multa) */
 .f203-envios { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); font-size: var(--fs-sm); }
 .f203-envios li { overflow-wrap: anywhere; }
+.f203-multa-envios { margin: var(--s3) 0; }
 
 .f203-cli { display: grid; gap: var(--s2); min-width: 0; margin: var(--s2) 0; }
 .f203-cli-rot { font-weight: 600; font-size: var(--fs-sm); }
