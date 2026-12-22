@@ -195,7 +195,7 @@ export const PERIODICITIES = { mensal: 'Mensal', trimestral: 'Trimestral', anual
 export const BUSINESS_RULES = { nenhuma: 'Não ajusta', antecipa: 'Antecipa para o dia útil anterior', posterga: 'Adia para o próximo dia útil' };
 export const BASES = { competencia: 'Competência (emissão ou competência da fatura)', caixa: 'Caixa (faturas pagas, pela data do pagamento)' };
 export const OBLIG_REGIMES = { todos: 'Todos os regimes', ...REGIMES };
-export const NFSE = { status: 'bloqueado', pendencia: 'P-11', label: 'NFS-e: bloqueado — P-11', msg: 'A emissão de NFS-e depende do certificado digital, do webservice da prefeitura e da confirmação do regime tributário (pendência P-11). Hoje só se REGISTRA a nota emitida fora do sistema, na fatura (🧾 Faturamento).' };
+export const NFSE = { status: 'bloqueado', pendencia: 'P-11', label: 'NFS-e: bloqueada — falta o certificado digital e o acesso à prefeitura', msg: 'A emissão de NFS-e depende do certificado digital, do webservice da prefeitura e da confirmação do regime tributário. Hoje só se REGISTRA a nota emitida fora do sistema, na fatura (🧾 Faturamento).' };
 const CONFERIR = 'Valor de referência — CONFERIR COM O CONTADOR antes de usar.';
 
 // ---------- carga de REFERÊNCIA (só por clique de uma pessoa; marcada "conferir com o contador") ----------

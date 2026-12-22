@@ -142,7 +142,7 @@ test('Testar: prazo esgotado vira ❌ "tempo esgotado" sem travar', async () => 
 test('Testar: SMTP só verifica (não envia); sem configuração → aguardando P-10', async () => {
   let r = await ig.testIntegration(1, admin, 'email_smtp');
   assert.equal(r.ok, false);
-  assert.match(r.message, /P-10/);
+  assert.match(r.message, /aguardando a senha do e-mail/); assert.doesNotMatch(r.message, /P-10/); // 195
   tt._resetLimites();
   let verificou = 0;
   deps({ mailConfigured: () => true, smtpVerify: async (ms) => { verificou += 1; assert.equal(ms, 10000); return { ok: true }; } });
@@ -175,7 +175,7 @@ test('Testar: caixas de e-mail só pelo estado gravado; Claude nunca chama a API
 test('Testar: Asaas sem chave → aguardando P-05; com chave → GET /v3/finance/balance, saldo e chave fora da resposta e do log', async () => {
   let r = await ig.testIntegration(1, admin, 'gateway_pagamento');
   assert.equal(r.ok, false);
-  assert.match(r.message, /P-05/);
+  assert.match(r.message, /aguardando o dono colar a chave/); assert.doesNotMatch(r.message, /P-05/); // 195
   assert.equal(chamadas.length, 0);
   ig.saveCredential(1, admin, 'gateway_pagamento', 'api_key', { value: CHAVE_ASAAS });
   tt._resetLimites();

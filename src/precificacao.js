@@ -661,7 +661,7 @@ export function companySummary(cid) {
 
 if (!REPORTS.some((r) => r.key === 'precificacao')) {
   REPORTS.push({
-    key: 'precificacao', module: 'Comercial', title: 'Precificação por categoria (custo, equilíbrio, piso, sugerida × atual)', perms: ['precos.ver', 'precos.aprovar'], needs: 'price_rules',
+    key: 'precificacao', module: 'Comercial', title: 'Precificação por categoria (custo, equilíbrio, piso, sugerida × atual)', perms: ['precos.ver', 'precos.aprovar'], needs: 'price_rules', semUnidade: true, // 195 (P-193a): custo e ocupação da frota inteira por categoria — dado da empresa toda
     columns: [['Categoria', 'text'], ['Custo mensal por carro', 'money'], ['Equilíbrio (diária)', 'money'], ['Piso', 'money'], ['Sugerida', 'money'], ['Atual', 'money'], ['Diferença', 'money'], ['Ocupação 30 dias', 'pct'], ['Ocupação 90 dias', 'pct'], ['Impacto estimado/mês', 'money'], ['Situação', 'text']],
     run(cid) {
       const ctx = makeCtx(cid);

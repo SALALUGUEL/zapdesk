@@ -137,7 +137,7 @@ export function setProbe(name, fn) { probes[name] = typeof fn === 'function' ? f
 const probe = (name) => { try { return probes[name] ? probes[name]() : null; } catch { return null; } };
 
 // ========================================================================== CATÁLOGO
-const pendText = (p) => `aguardando ${p}${PENDENCIAS[p] ? ` (${PENDENCIAS[p]})` : ''}`;
+const pendText = (p) => `aguardando: ${PENDENCIAS[p] || 'decisão do dono'}`; // 195: sem o código interno da pendência (P-xx) na tela
 const blocked = (pending, extra = '') => ({ situation: 'bloqueada', detail: `Bloqueada — ${pending ? pendText(pending) : 'aguardando decisão do dono'}. Nada é enviado nem simulado.${extra ? ` ${extra}` : ''}` });
 const credCount = (cid, key) => scalar('SELECT COUNT(*) FROM integration_credentials WHERE company_id = ? AND integration_key = ? AND value_enc IS NOT NULL', cid, key) || 0;
 /** 116: de onde vem uma credencial antiga (sem o valor). */
@@ -203,7 +203,7 @@ export const CATALOG = [
       const warning = last?.error || last?.dropbox === 'erro' ? 'Último backup com erro' : files?.errors ? 'Backup dos arquivos com erro' : null;
       // 159: aviso âmbar (não é erro) enquanto a cópia do banco sobe sem cifra
       const aviso = getSetting('backup_cifra_banco') !== '1' ? 'Cópia do banco sem cifra: baixe as chaves de recuperação e ligue a cifra em Ajustes › Backup' : last?.dropbox === 'ok' && last?.dropbox_cifrado === false ? 'Cópia do banco enviada sem cifra: configure a chave' : null;
-      return { situation: 'ativa', detail: `${banco}${arq} Guarde as chaves de recuperação fora do Dropbox (P-14).`, last_at, warning, aviso };
+      return { situation: 'ativa', detail: `${banco}${arq} Guarde as chaves de recuperação fora do Dropbox.`, last_at, warning, aviso };
     },
   },
   {
@@ -345,9 +345,9 @@ export const CATALOG = [
     fields: [{ field: 'api_key', label: 'Chave de API do Asaas' }, { field: 'webhook_secret', label: 'Token do webhook (o mesmo colado no painel do Asaas)' }],
     detect(cid) {
       const prov = companySetting(cid, 'payment_provider', 'desativado');
-      if (prov === 'demo') return { situation: 'inativa', detail: 'Modo DEMONSTRAÇÃO ligado (só testes: não cobra ninguém). Nenhum gateway real contratado (P-05).' };
+      if (prov === 'demo') return { situation: 'inativa', detail: 'Modo DEMONSTRAÇÃO ligado (só testes: não cobra ninguém). Nenhum gateway real ligado (falta a chave do Asaas).' };
       const tem = (f) => !!scalar('SELECT 1 FROM integration_credentials WHERE company_id = ? AND integration_key = ? AND field = ? AND value_enc IS NOT NULL', cid, 'gateway_pagamento', f);
-      if (!tem('api_key')) return blocked('P-05', 'Cole a chave em "Chave de API do Asaas" abaixo (passo a passo em docs/PAGAMENTOS.md).');
+      if (!tem('api_key')) return blocked('P-05', 'Cole a chave em "Chave de API do Asaas" abaixo (passo a passo no menu do seu nome › ❓ Ajuda › Pagamentos).');
       const amb = companySetting(cid, 'pagamentos_ambiente', 'sandbox') === 'producao' ? 'PRODUÇÃO' : 'SANDBOX (testes, não cobra de verdade)';
       const last_at = scalar('SELECT MAX(received_at) FROM gateway_events WHERE company_id = ?', cid);
       if (!tem('webhook_secret')) return { situation: 'pendente', detail: `Chave do Asaas guardada; ambiente ${amb}. Falta o token do webhook: sem ele a baixa automática não acontece.`, last_at };

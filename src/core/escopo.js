@@ -74,12 +74,21 @@ export function unidadesDaRegional(companyId, regionalId) {
       WHERE ru.company_id = ? AND ru.regional_id = ? AND r.ativo = 1 ORDER BY ru.unit_id`).pluck().all(Number(companyId), Number(regionalId));
   } catch { return []; }
 }
-function comRegional(scope, companyId) {
+function comRegional(scope0, companyId) {
   const f = filtroRegional.getStore();
+  // 195 (P-193a): limite extra de unidades na consulta (envio agendado do BI: o relatório roda com o escopo de quem
+  // agendou ∩ o de quem recebe). Como a regional, só ESTREITA: nunca devolve unidade que a pessoa não via.
+  const scope = Array.isArray(f?.limite) ? (scope0 ? scope0.filter((id) => f.limite.includes(Number(id))) : [...f.limite]) : scope0;
   if (!f?.regionalId) return scope;
   const units = unidadesDaRegional(companyId, f.regionalId);
   return scope ? scope.filter((id) => units.includes(Number(id))) : units;
 }
+/**
+ * 195: roda fn com um limite extra de unidades (lista de ids; null/ausente = sem limite, roda direto). Dentro dela,
+ * unitScope/scopeOf devolvem "escopo da pessoa ∩ limite" — inclusive para administrador e não restritos.
+ */
+export const comLimiteDeUnidades = (units, fn) => (Array.isArray(units)
+  ? filtroRegional.run({ ...(filtroRegional.getStore() || {}), limite: units.map(Number) }, fn) : fn());
 
 /** Escopo a partir do ator ({type:'user', user}); outros atores (Lion, sistema) não têm escopo. */
 export const scopeOf = (actor, companyId) => (actor?.type === 'user' ? unitScope(actor.user, companyId) : null);

@@ -1652,7 +1652,7 @@ export function completoMeta(cid, actor) {
     doc_types: DOC_TYPES, meios: MEIOS, weekend_rules: WEEKEND_RULES, origins: ORIGINS, charge_kinds: CHARGE_KINDS, categories: CATEGORIES, discount_categories: DISCOUNT_CATEGORIES,
     fee_modes: FEE_MODES, client_approvals: CLIENT_APPROVAL, methods: METHODS, company: companyParams(cid), is_admin: isAdminUser(actor),
     can_emit: can(actor, 'faturamento.emitir'), can_params: can(actor, 'faturamento.parametros'), can_fin: can(actor, 'financeiro.editar'),
-    nfse: { status: 'nao_disponivel', motivo: 'A emissão da NFS-e depende do certificado digital e do acesso à prefeitura (P-11). Os campos fiscais já ficam guardados na fatura.' },
+    nfse: { status: 'nao_disponivel', motivo: 'A emissão da NFS-e depende do certificado digital e do acesso à prefeitura, ainda não disponíveis. Os campos fiscais já ficam guardados na fatura.' },
   };
 }
 

@@ -81,7 +81,7 @@ const TESTERS = {
   },
   whatsapp_oficial: async (_cid, ctx) => {
     const prov = getSetting('wa_provider');
-    if (!OFICIAL.includes(prov)) return { ok: false, message: 'Canal oficial não ligado — aguardando P-09.' };
+    if (!OFICIAL.includes(prov)) return { ok: false, message: 'Canal oficial não ligado — aguardando a conta do WhatsApp oficial (Meta).' };
     const cs = ctx.probe('canal_oficial');
     if (!cs) return { ok: false, message: `Provedor "${prov}" ligado; estado ao vivo indisponível nesta execução.` };
     const ok = cs.estado === 'conectado' || cs.estado === 'coexistence_ativo';
@@ -98,7 +98,7 @@ const TESTERS = {
   dropbox_backup: () => dropboxConta(),
   dropbox_diagnostico: () => dropboxConta(),
   email_smtp: async () => {
-    if (!deps.mailConfigured()) return { ok: false, message: 'Não configurado — aguardando P-10.' };
+    if (!deps.mailConfigured()) return { ok: false, message: 'Não configurado — aguardando a senha do e-mail de saída (SMTP).' };
     await deps.smtpVerify(TIMEOUT_MS);
     return { ok: true, message: 'O servidor SMTP aceitou a conexão e o login (nenhum e-mail foi enviado).' };
   },
@@ -113,7 +113,7 @@ const TESTERS = {
   },
   gateway_pagamento: async (cid, ctx) => {
     const apiKey = ctx.readKey(cid, 'gateway_pagamento', 'api_key');
-    if (!apiKey) return { ok: false, message: 'Sem chave de API do Asaas — aguardando P-05.' };
+    if (!apiKey) return { ok: false, message: 'Sem chave de API do Asaas — aguardando o dono colar a chave.' };
     const ambiente = companySetting(cid, 'pagamentos_ambiente', 'sandbox') === 'producao' ? 'producao' : 'sandbox';
     await asaasCall({ apiKey, ambiente, fetch: deps.fetch, userAgent: 'SAL-Plataforma' }, 'GET', '/finance/balance');
     return { ok: true, message: `O Asaas aceitou a chave (ambiente ${ambiente === 'producao' ? 'PRODUÇÃO' : 'SANDBOX'}; consulta só de leitura).` };

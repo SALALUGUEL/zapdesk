@@ -28,7 +28,7 @@ export function regionalDaConsulta(cid, v) {
 }
 
 /** Roda fn com o filtro de regional aberto (scopeOf/unitScope passam a devolver "escopo ∩ unidades da regional"). Sem regional, roda direto. */
-export const comRegional193 = (reg, fn) => (reg ? filtroRegional.run({ regionalId: reg.id }, fn) : fn());
+export const comRegional193 = (reg, fn) => (reg ? filtroRegional.run({ ...(filtroRegional.getStore() || {}), regionalId: reg.id }, fn) : fn()); // 195: mantém o limite do envio agendado
 
 /** Escopo explícito: o da pessoa (null = vê tudo) ∩ as unidades da regional. Sem regional, o escopo de sempre. */
 export const escopoNaRegional = (scope, reg) => (!reg ? scope : (scope || reg.units).filter((u) => reg.units.includes(Number(u))));
@@ -43,5 +43,9 @@ export const RELATORIOS_COM_UNIDADE = new Set([
   'kpi_funil', 'kpi_funil_unidade', 'kpi_contratos_unidade',
   'kpi_clientes_mensal', 'kpi_clientes', 'kpi_inadimplencia', 'kpi_faturamento_unidade',
   'dre_mensal', 'tco_frota', 'aging_pagar',
+  // 195 (P-193a): os relatórios básicos passaram a ler o escopo de unidade (src/orcamento.js → unidadesDoRelatorio) e,
+  // com ele, a regional. Ficam de fora só os que não têm unidade (semUnidade: prazos jurídicos, orçado × realizado, precificação).
+  'faturamento', 'faturamento_cnpj', 'contas_receber', 'contas_pagar', 'fluxo_caixa', 'movimentacoes', 'centros_custo',
+  'rentabilidade', 'ocupacao', 'os_manutencao', 'compras', 'sinistros', 'multas', 'combustivel', 'rh_headcount', 'dre',
 ]);
 export const AVISO_SEM_UNIDADE = 'Este relatório não tem unidade: a regional não foi aplicada e os números são da empresa toda.';

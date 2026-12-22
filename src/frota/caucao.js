@@ -151,7 +151,7 @@ export function config(cid, actor) {
     gateway: { situacao: g.situacao, pronto: g.pronto, baixa_automatica: g.baixa_automatica, ambiente: g.ambiente, ambiente_label: g.ambiente_label },
     cartao_disponivel: g.pronto,
     aviso_cartao: g.pronto ? (g.ambiente === 'sandbox' ? 'Ambiente de TESTES (sandbox): a pré-autorização não vale de verdade.' : null)
-      : 'Caução no cartão aguardando P-05 (chave do Asaas na Central de integrações). Nada é gerado nem simulado; a caução manual (dinheiro/Pix/depósito) continua.',
+      : 'Caução no cartão aguardando a integração de pagamento (falta a chave do Asaas na Central de integrações). Nada é gerado nem simulado; a caução manual (dinheiro/Pix/depósito) continua.',
     valor_padrao_cents: Number(contractRules(cid).caucao) || 0,
     valor_padrao_origem: 'Comercial › Contratos › Dados da empresa › "Caução (pré-autorização no cartão)"',
     prazo_dias: prazoDias(cid), prazo: pre.PRAZO, alerta_horas: ALERTA_HORAS,
@@ -278,7 +278,7 @@ export async function gerarCartao(cid, actor, useId, b = {}) {
   const u = prepararSaida(cid, actor, useId);
   const valor = valorDe(cid, b);
   const st = gatewayEstado(cid);
-  if (!st.pronto) throw fail('SEM_CHAVE', 'Caução no cartão aguardando P-05: falta a chave do Asaas na Central de integrações. Nada foi gerado. Use a caução manual (dinheiro/Pix/depósito) se for o caso.', 409);
+  if (!st.pronto) throw fail('SEM_CHAVE', 'Caução no cartão aguardando a integração de pagamento: falta a chave do Asaas na Central de integrações. Nada foi gerado. Use a caução manual (dinheiro/Pix/depósito) se for o caso.', 409);
   const doc = String(u.doc || '').replace(/\D/g, '');
   if (doc.length !== 11 && doc.length !== 14) throw fail('DOCUMENTO', 'A saída está sem CPF/CNPJ válido do cliente: corrija a saída antes de gerar a caução no cartão');
   const cust = u.customer_id ? db.prepare('SELECT email FROM customers WHERE id = ? AND company_id = ?').get(u.customer_id, cid) : null;

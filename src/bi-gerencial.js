@@ -33,7 +33,8 @@ import { dreData, DRE_GROUPS } from './contabilidade.js';
 import { tco } from './frota/desmobilizacao.js';
 import { STATUS as VEHICLE_STATUS } from './frota/store.js';
 import { ENTRY_UNIT_SQL, openCents } from './financeiro.js';
-import { commercialUnits, createSaved, resolvePeriod, PERIOD_PRESETS } from './bi.js';
+import { commercialUnits, createSaved, resolvePeriod, PERIOD_PRESETS, nomeDaRegional } from './bi.js';
+import { regionalDaConsulta } from './regional-193.js'; // 195 (P-193b): o favorito guarda a regional
 
 migration('139_bi_favoritos', (d) => {
   if (!hasColumn('bi_saved_reports', 'favorite')) d.exec('ALTER TABLE bi_saved_reports ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0');
@@ -244,11 +245,12 @@ function viewer(actor) {
   return u;
 }
 const json = (s) => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
-function shapeFav(s, t = today()) {
+function shapeFav(s, t = today(), cid = s.company_id) {
   const cfg = json(s.config_json); const def = reportDef(s.report_key);
   const p = resolvePeriod(cfg, t);
   return { id: s.id, name: s.name, report_key: s.report_key, report_title: def?.title || s.report_key, module: def?.module || '', period: cfg.period, period_label: PERIOD_PRESETS[cfg.period] || '',
-    from: p.from, to: p.to, entity_id: cfg.entity_id || null, unit_id: cfg.unit_id || null };
+    from: p.from, to: p.to, entity_id: cfg.entity_id || null, unit_id: cfg.unit_id || null,
+    regional_id: cfg.regional || null, regional_name: cfg.regional ? nomeDaRegional(cid, cfg.regional) : null }; // 195 (P-193b)
 }
 /** Favoritos da pessoa (só os relatórios que ela ainda pode ver). */
 export function listFavorites(cid, actor) {
@@ -274,12 +276,13 @@ export function addFavorite(cid, actor, b = {}) {
   const period = from && to ? presetFor(from, to) : 'mes_atual';
   const name = String(b.name || '').trim().slice(0, 100) || def.title.slice(0, 100);
   const unitId = b.unit_id ? Number(b.unit_id) : null; const entityId = b.entity_id ? Number(b.entity_id) : null;
+  const regId = regionalDaConsulta(cid, b.regional)?.id || null; // 195 (P-193b): regional da tela (inválida → 400; inexistente/inativa → 404)
   // o mesmo relatório com os mesmos filtros já é favorito: devolve o que existe
   for (const s of db.prepare('SELECT * FROM bi_saved_reports WHERE company_id = ? AND owner_id = ? AND active = 1 AND favorite = 1 AND report_key = ?').all(cid, u.id, def.key)) {
     const c = json(s.config_json);
-    if (c.period === period && (c.entity_id || null) === entityId && (c.unit_id || null) === unitId && (period !== 'fixo' || (c.from === from && c.to === to))) return { ...shapeFav(s), already: true };
+    if (c.period === period && (c.entity_id || null) === entityId && (c.unit_id || null) === unitId && (c.regional || null) === regId && (period !== 'fixo' || (c.from === from && c.to === to))) return { ...shapeFav(s), already: true };
   }
-  const saved = createSaved(cid, actor, { name, report_key: def.key, period, from, to, entity_id: entityId || '', unit_id: unitId || '' }); // confere CNPJ e unidade (escopo)
+  const saved = createSaved(cid, actor, { name, report_key: def.key, period, from, to, entity_id: entityId || '', unit_id: unitId || '', regional: regId || '' }); // confere CNPJ, unidade (escopo) e regional
   db.prepare('UPDATE bi_saved_reports SET favorite = 1 WHERE id = ? AND company_id = ?').run(saved.id, cid);
   audit(cid, who(u), 'bi.relatorio_favoritado', 'bi_saved_report', saved.id, { relatorio: def.key, periodo: period });
   return shapeFav(db.prepare('SELECT * FROM bi_saved_reports WHERE id = ?').get(saved.id));

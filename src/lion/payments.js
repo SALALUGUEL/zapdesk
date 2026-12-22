@@ -114,13 +114,13 @@ export function providerFor(companyId) {
   const a = adapterNamed(configuredName(companyId));
   return a && a.enabled(companyId) ? a : null;
 }
-export const AVISO_P05 = 'Pagamento online aguardando P-05: falta a chave de API do Asaas na Central de integrações (docs/PAGAMENTOS.md). Até lá, o pagamento segue como hoje (combinado com a equipe).';
+export const AVISO_P05 = 'Pagamento online aguardando a integração de pagamento: falta a chave de API do Asaas na Central de integrações (docs/PAGAMENTOS.md). Até lá, o pagamento segue como hoje (combinado com a equipe).';
 export function paymentStatus(companyId) {
   const name = configuredName(companyId);
   const a = providerFor(companyId);
   const asaasPronto = asaasAdapter.enabled(companyId);
   return {
-    provider: a ? a.name : 'desativado', label: a ? a.label : name === 'asaas' && !asaasPronto ? 'Pagamento online aguardando P-05' : 'Nenhum gateway configurado — checkout desativado',
+    provider: a ? a.name : 'desativado', label: a ? a.label : name === 'asaas' && !asaasPronto ? 'Pagamento online aguardando a chave do Asaas' : 'Nenhum gateway configurado — checkout desativado',
     configured: name, demo: !!a && a.name === 'demo',
     aviso: a ? (a.name === 'asaas' && gatewayEstado(companyId).ambiente === 'sandbox' ? 'Asaas em ambiente de TESTES (sandbox): as cobranças não valem de verdade.' : null)
       : !asaasPronto ? AVISO_P05 : null,

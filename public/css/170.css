@@ -2,6 +2,8 @@
 .p170-dlg { width: min(1180px, 96vw); max-height: 92vh; }
 .p170-dlg .ds-tabs { position: sticky; top: 0; background: var(--panel, #fff); z-index: 1; }
 .p170-body { padding: var(--s3, 12px) var(--s4, 16px) var(--s5, 24px); display: grid; gap: var(--s3, 12px); }
+/* 195: os blocos da grade podem encolher — tabela larga rola dentro da própria moldura, sem empurrar a janela no celular */
+.p170-body > * { min-width: 0; }
 .p170-body .ds-toolbar { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); align-items: end; }
 .p170-body .ds-toolbar label { display: grid; gap: 4px; font-size: var(--fs-sm, 13px); }
 .p170-table td small { display: inline-block; margin-top: 2px; }

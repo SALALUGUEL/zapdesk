@@ -569,7 +569,7 @@ export function retentionReport(cid, actor) {
   }
   const sem = db.prepare("SELECT COUNT(*) FROM ged_documents WHERE company_id = ? AND retention_category IS NULL AND status = 'ativo'").pluck().get(cid);
   audit(cid, who(u), 'ged.retencao_relatorio', 'company', cid, null);
-  return { list: Object.values(groups), sem_categoria: sem, note: 'Relatório apenas informativo: nada foi apagado nem arquivado. Os prazos vêm das políticas de retenção do 🛡️ Compliance (P-17).' };
+  return { list: Object.values(groups), sem_categoria: sem, note: 'Relatório apenas informativo: nada foi apagado nem arquivado. Os prazos vêm das políticas de retenção do 🛡️ Compliance.' };
 }
 
 // ========================================================================== MODELOS

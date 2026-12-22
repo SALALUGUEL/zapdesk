@@ -23,6 +23,14 @@ venda de veículo (conta a receber) e cobranças de sinistro viram **rascunhos**
 | src/frota/sinistros-170.js | 170_sinistros | tipos de sinistro, local, vítima, condutor, terceiros e testemunhas, BO, seguradora, cobranças (rascunho), reabertura, recuperação de veículo, impressão |
 | src/compras-170.js | 170_compras | requisição/OC: tipo, grupo de despesa, contato/condições da cotação, pagamentos da OC, replicar, impressão; naturezas de operação; NF de entrada com itens, impostos por item (ICMS, IPI, PIS, COFINS, CSLL, IR, ISS) e retenções, CFOP, chave de acesso com DV, parcelas (rascunho), importação de XML NF-e local |
 
+## OS achada pelo número ou pela placa (frente 195)
+Na aba **🔧 OS · Sinistro · Plano · Compra**, a ordem de serviço é procurada pelo **número da OS** (`OS-00012`, `os 12`
+ou `12`) ou pela **placa** do carro (com ou sem traço; pelo menos 3 letras/números). Antes a tela pedia o número interno
+do registro. Uma OS encontrada abre direto; várias (a mesma placa) viram uma lista, das mais novas para as mais antigas.
+Rota: `GET /api/frota-patrimonio/os-busca?q=` (`searchOs` em `src/frota/os-170.js`; permissão `manutencao.ver`; devolve
+só OS de carros da unidade de quem procura; no máximo 20). A dica que mandava "usar a API" saiu da tela: formas de
+pagamento e itens completos são lançados na tela da OS, em 🔧 Manutenção. Teste: `test/195-relatorios-escopo.test.js`.
+
 ## Alienação: desfazer quitação (frente 182)
 
 Decisão delegada de 22/12/2026 (`docs/DECISOES-2026-12-21.md` § 9, item 5). **Desfazer quitação**

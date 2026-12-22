@@ -732,7 +732,7 @@ export async function npsLigarComOficial(cid, deps = {}) {
   db.prepare(`INSERT INTO mkt_nps_settings (company_id, enabled, enabled_at, updated_by, updated_at) VALUES (?, 1, ?, NULL, ?)
     ON CONFLICT(company_id) DO UPDATE SET enabled = 1, enabled_at = excluded.enabled_at, updated_at = excluded.updated_at`).run(cid, t, t);
   setCompanySetting(cid, 'mkt_nps_ligar_com_oficial', 'feito');
-  audit(cid, { type: 'system' }, 'marketing.nps_ligado_automatico', 'mkt_nps_settings', cid, { motivo: 'WhatsApp oficial ativo (decisão P-37 de 21/12/2026)' });
+  audit(cid, { type: 'system' }, 'marketing.nps_ligado_automatico', 'mkt_nps_settings', cid, { motivo: 'WhatsApp oficial ativo (decisão do dono de 21/12/2026)' });
   return true;
 }
 let npsNextAt = 0; // próximo envio permitido (ms): espaçamento aleatório entre convites

@@ -70,7 +70,8 @@ test('Integrações: catálogo traz as integrações reais e as da M24 bloqueada
   for (const [k, p] of Object.entries(esperado)) {
     assert.equal(by[k].situation, 'bloqueada', k);
     assert.equal(by[k].pending, p, k);
-    assert.match(by[k].detail, new RegExp(`aguardando ${p}`), k);
+    assert.match(by[k].detail, /aguardando: \S/, k); assert.doesNotMatch(by[k].detail, /P-\d+/, k); // 195: diz o que falta, sem o código interno
+    assert.ok(by[k].pending_label, k);
     assert.match(by[k].detail, /Nada é enviado nem simulado/);
   }
   assert.equal(by.plataformas_reserva.situation, 'bloqueada');

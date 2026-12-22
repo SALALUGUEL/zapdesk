@@ -80,7 +80,7 @@ test('Pagamentos: migração 077 e, SEM chave, nada é gerado nem simulado (bloq
   for (const t of ['gateway_charges', 'gateway_events']) assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t), t);
   const by = Object.fromEntries(ig.listIntegrations(1, admin).map((i) => [i.key, i]));
   assert.equal(by.gateway_pagamento.situation, 'bloqueada');
-  assert.match(by.gateway_pagamento.detail, /aguardando P-05/);
+  assert.match(by.gateway_pagamento.detail, /aguardando: falta a chave de API do Asaas/); assert.doesNotMatch(by.gateway_pagamento.detail, /P-05/); // 195
   assert.match(by.gateway_pagamento.detail, /chave/i);
   const f = nova();
   const before = fake.calls.length;
@@ -90,7 +90,7 @@ test('Pagamentos: migração 077 e, SEM chave, nada é gerado nem simulado (bloq
   const r = await call('GET', `/api/pagamentos/faturas/${f.id}/cobrancas`, 2);
   assert.equal(r.status, 200);
   assert.equal(r.json.gateway.situacao, 'bloqueada');
-  assert.match(r.json.gateway.aviso, /falta a chave.*P-05/);
+  assert.match(r.json.gateway.aviso, /falta a chave de API do Asaas/); assert.doesNotMatch(r.json.gateway.aviso, /P-05/); // 195
 });
 
 test('Pagamentos: a chave vai cifrada para o cofre e nunca volta pela API (nem pela config do gateway)', async () => {

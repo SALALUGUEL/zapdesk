@@ -41,7 +41,7 @@ import { createDraft as createDraft168, draftEmitHooks, draftDiscardHooks } from
 import { invoiceCancelHooks } from '../faturamento.js'; // 182: fatura do master cancelada reabre o ciclo
 import { situacaoInadimplencia, motivoTexto } from '../core/inadimplencia.js'; // 171: conceito único de inadimplente (168 + 169)
 import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
-import { travarAvariaNoFechamento } from '../frota/avaria-trava-191.js'; // 191 (P-184d): a mesma avaria não é cobrada pela vistoria e pelo encerramento
+import { travarAvariaNoContratinho } from '../frota/avaria-trava-191.js'; // 191 (P-184d): a mesma avaria não é cobrada pela vistoria e pelo encerramento
 
 migration('167_fleet_master', (d) => {
   d.exec(`
@@ -302,7 +302,7 @@ export const CHILDREN = {
   grupo: { table: 'fm_billing_group', parent: 'master_id', label: 'Grupo faturamento', fields: [
     F('name', 'Cliente', 'text', { required: true, max: 160 }), F('doc', 'CPF / CNPJ', 'doc', { required: true }),
   ] },
-  impostos: { table: 'fm_taxes', parent: 'master_id', label: 'Impostos (registro; retenção depende do contador — P-40)', fields: [
+  impostos: { table: 'fm_taxes', parent: 'master_id', label: 'Impostos (registro; retenção depende do contador)', fields: [
     F('tax', 'Imposto', 'enum', { options: { ISS: 'ISS', PIS: 'PIS', COFINS: 'COFINS', IRRF: 'IRRF', CSLL: 'CSLL', INSS: 'INSS', outro: 'Outro' }, required: true }),
     F('pct_e2', 'Percentual', 'pct', { required: true }), F('withhold', 'Reter imposto', YN),
   ] },
@@ -1073,8 +1073,9 @@ export function substituteVehicle(cid, actor, id, b = {}) {
       const open = db.prepare('SELECT id FROM fleet_uses WHERE id = ? AND returned_at IS NULL').get(c.fleet_use_id);
       if (open) frotaMod.endUse(cid, actor, open.id, { returned_at: at.slice(0, 10), km_in: oldKm ?? undefined, notes: `Substituído no contrato master ${m.number}/${c.seq}` });
     }
-    db.prepare('INSERT INTO fm_substitutions (company_id, contract_id, old_plate, old_vehicle_id, old_km, new_plate, new_vehicle_id, new_km, at, reason, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(cid, c.id, c.plate, c.vehicle_id, oldKm, plate, newVid, newKm, at, reason, u.id, now());
+    // 195 (P-191a): a troca guarda a locação da Frota do carro que sai — a trava de avaria em dobro continua enxergando a devolução dele
+    db.prepare('INSERT INTO fm_substitutions (company_id, contract_id, old_plate, old_vehicle_id, old_km, new_plate, new_vehicle_id, new_km, at, reason, created_by, created_at, old_fleet_use_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(cid, c.id, c.plate, c.vehicle_id, oldKm, plate, newVid, newKm, at, reason, u.id, now(), c.fleet_use_id || null);
     db.prepare('UPDATE fm_contracts SET plate = ?, vehicle_id = ?, start_km = ?, fleet_use_id = NULL, updated_at = ? WHERE id = ?').run(plate, newVid, startKm, now(), c.id);
     if (c.moved_out_at && newVid && frotaMod) moveOut(cid, actor, c.id, { at, km: newKm });
     if (c.item_vehicle_id) db.prepare('UPDATE fm_item_vehicles SET plate = ?, vehicle_id = ? WHERE id = ?').run(plate, newVid, c.item_vehicle_id);
@@ -1255,7 +1256,7 @@ function cleanClose(b, c) {
 }
 /** 191 (P-184d): avaria com valor no encerramento é recusada (409) quando a vistoria desta locação já tem rascunho ou cobrança de avaria. */
 function travaAvaria191(cid, c, close) {
-  if (c.fleet_use_id && (close.damages || []).some((d) => d.cents > 0)) travarAvariaNoFechamento(cid, c.fleet_use_id, 'encerre o contratinho');
+  if ((close.damages || []).some((d) => d.cents > 0)) travarAvariaNoContratinho(cid, c, 'encerre o contratinho'); // 195 (P-191a): todas as locações do contratinho (carro atual e substituídos)
 }
 /** Simular o encerramento (3º passo do manual 01): mostra o resumo sem gravar. */
 export function simulateClose(cid, actor, id, b = {}) {
@@ -1278,15 +1279,20 @@ export function closeContract(cid, actor, id, b = {}) {
   const closeDisc = close.discounts.reduce((s, x) => s + x.cents, 0);
   const gross = r.lines.filter((l) => l.cents > 0).reduce((s, l) => s + l.cents, 0);
   if (closeDisc > 0) checkDiscount(cid, actor, gross > 0 ? Math.round((closeDisc * 10000) / gross) : 10000, { entity: 'fm_contract', id: c.id });
+  // 195 (P-191a): gravação com trava de escrita (BEGIN IMMEDIATE) e a consulta da avaria REFEITA aqui dentro — se a
+  // vistoria confirmou a cobrança no mesmo instante (outra tela ou outro processo), este encerramento é recusado; e o
+  // UPDATE só vale se o contratinho ainda está aberto (dois encerramentos simultâneos: o segundo é recusado).
   db.transaction(() => {
+    travaAvaria191(cid, c, close);
     if (c.fleet_use_id && frotaMod) {
       const open = db.prepare('SELECT id FROM fleet_uses WHERE id = ? AND returned_at IS NULL').get(c.fleet_use_id);
       if (open) frotaMod.endUse(cid, actor, open.id, { returned_at: close.returned_at.slice(0, 10), km_in: close.return_km, notes: `Encerramento contrato master ${m.number}/${c.seq}` });
     }
-    db.prepare(`UPDATE fm_contracts SET status = 'fechado', returned_at = ?, return_km = ?, return_fuel = ?, close_json = ?, close_reason = ?, closed_at = ?, closed_by = ?,
-      calc_json = ?, calc_total_cents = ?, calc_at = ?, calc_by = ?, end_km = ?, km_carry_out = ?, franchise_km_eff = ?, cycle_closed_at = ?, cycle_closed_by = ?, updated_at = ? WHERE id = ?`)
+    const up = db.prepare(`UPDATE fm_contracts SET status = 'fechado', returned_at = ?, return_km = ?, return_fuel = ?, close_json = ?, close_reason = ?, closed_at = ?, closed_by = ?,
+      calc_json = ?, calc_total_cents = ?, calc_at = ?, calc_by = ?, end_km = ?, km_carry_out = ?, franchise_km_eff = ?, cycle_closed_at = ?, cycle_closed_by = ?, updated_at = ? WHERE id = ? AND status = 'aberto'`)
       .run(close.returned_at, close.return_km, close.return_fuel, JSON.stringify(close), close.reason, now(), u.id, JSON.stringify(r), r.total_cents, now(), u.id, close.return_km, r.km.carry_out ?? null, r.km.franchise, now(), u.id, now(), c.id);
-  })();
+    if (!up.changes) throw fail('SITUACAO', 'Este contratinho já foi encerrado por outra pessoa. Atualize a tela.', 409);
+  }).immediate();
   history(cid, m.id, 'encerrado', `${c.seq} — ${c.plate}: ${close.reason} (${brl(r.total_cents)})`, u.id, c.id);
   audit(cid, who(u), 'fleet.contrato_encerrado', 'fm_contract', c.id, { total_cents: r.total_cents, motivo: close.reason });
   return contractDetail(cid, actor, c.id);
@@ -1390,7 +1396,7 @@ export async function sendMeasurement(cid, actor, id, b = {}, { mailer = null } 
   const to = txt(b.to, 200) || m.customer_email;
   if (!to || !isEmail(to)) throw fail('EMAIL', 'Informe o e-mail do cliente');
   const mail = mailer || await import('../core/mailer.js');
-  if (!mail.mailConfigured()) throw fail('SMTP', 'E-mail do sistema não configurado (Ajustes › E-mail — pendência P-10): nada foi enviado', 409);
+  if (!mail.mailConfigured()) throw fail('SMTP', 'E-mail do sistema não configurado (Ajustes › E-mail): nada foi enviado', 409);
   const pdf = await measurementPdf(cid, actor, id);
   const em = entityOf(cid, m.entity_id); // 173: e-mail com a marca SAL só para emissor SAL
   await mail.sendMail({ companyId: cid, emissor: [em?.razao, em?.fantasia], to, subject: `Medição nº ${x.number} — contrato ${m.number}`, text: `Olá,\n\nSegue a medição nº ${x.number} do contrato ${m.number} (${brDt(x.period_from)} a ${brDt(x.period_to)}), total ${brl(x.total_cents)}.\n`, attachments: [{ filename: `medicao-${x.number}.pdf`, content: pdf, contentType: 'application/pdf' }] });
@@ -1657,6 +1663,24 @@ function finalizeBilling(cid, u, x, m, { invoiceId = null, docNumber = null, htm
 // ------------------------------------------------------------------ 171: rascunho pelo 🧾 Faturamento (createDraft da 168)
 // 178 (P-167b): franquia de km com que o ciclo foi CALCULADO (proporcional no período pró-rata, ou a inteira). Vazio =
 // ciclo calculado antes da frente 178 → vale a franquia inteira do contratinho, como sempre foi (nada é recalculado).
+// 195 (P-191a): a troca de carro guarda a locação da Frota do carro que SAIU (aditiva). As trocas antigas são
+// preenchidas pela anotação que a própria troca deixa na locação ("Substituído no contrato master Nº/seq").
+/** Preenche a locação do carro que saiu nas trocas gravadas sem ela (antes da 195). Devolve quantas preencheu. */
+export function preencherLocacaoDasTrocas(d = db) {
+  if (!d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_uses'").get()) return 0;
+  const rows = d.prepare(`SELECT s.id, s.old_vehicle_id, c.seq, m.number FROM fm_substitutions s JOIN fm_contracts c ON c.id = s.contract_id JOIN fm_masters m ON m.id = c.master_id
+    WHERE s.old_fleet_use_id IS NULL AND s.old_vehicle_id IS NOT NULL`).all();
+  const achar = d.prepare("SELECT id FROM fleet_uses WHERE vehicle_id = ? AND instr(COALESCE(notes, ''), ?) > 0 ORDER BY id DESC");
+  const set = d.prepare('UPDATE fm_substitutions SET old_fleet_use_id = ? WHERE id = ?');
+  let n = 0;
+  for (const s of rows) { const u = achar.get(s.old_vehicle_id, `Substituído no contrato master ${s.number}/${s.seq}`); if (u) { set.run(u.id, s.id); n += 1; } }
+  return n;
+}
+migration('195_fleet_troca_locacao', (d) => {
+  if (!d.prepare('PRAGMA table_info(fm_substitutions)').all().some((c) => c.name === 'old_fleet_use_id')) d.exec('ALTER TABLE fm_substitutions ADD COLUMN old_fleet_use_id INTEGER');
+  d.exec('CREATE INDEX IF NOT EXISTS idx_fm_subst_uso ON fm_substitutions(company_id, old_fleet_use_id)');
+  preencherLocacaoDasTrocas(d);
+});
 migration('178_fleet_franquia_proporcional', (d) => {
   if (!d.prepare('PRAGMA table_info(fm_contracts)').all().some((c) => c.name === 'franchise_km_eff')) d.exec('ALTER TABLE fm_contracts ADD COLUMN franchise_km_eff INTEGER');
 });
@@ -1843,7 +1867,7 @@ export async function sendDocEmail(cid, actor, kind, id, b = {}, { mailer = null
   const to = txt(b.to, 200) || m.customer_email;
   if (!to || !isEmail(to)) throw fail('EMAIL', 'Informe o e-mail do cliente');
   const mail = mailer || await import('../core/mailer.js');
-  if (!mail.mailConfigured()) throw fail('SMTP', 'E-mail do sistema não configurado (Ajustes › E-mail — pendência P-10): nada foi enviado', 409);
+  if (!mail.mailConfigured()) throw fail('SMTP', 'E-mail do sistema não configurado (Ajustes › E-mail): nada foi enviado', 409);
   const html = kind === 'master' ? masterPrintPage(cid, actor, id) : contractPrintPage(cid, actor, id);
   const em = entityOf(cid, m.entity_id); // 173
   await mail.sendMail({ companyId: cid, emissor: [em?.razao, em?.fantasia], to, subject: kind === 'master' ? `Contrato master nº ${m.number}` : `Contrato ${m.number}/${d.seq}`, text: 'Segue o contrato em anexo (abra no navegador para imprimir).', attachments: [{ filename: 'contrato.html', content: html, contentType: 'text/html' }] });

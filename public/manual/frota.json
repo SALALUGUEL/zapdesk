@@ -70,7 +70,7 @@
             "Abra **🔒 Registrar caução**, informe o **Valor (R$)** e a **Forma** (cartão com pré-autorização, dinheiro, Pix ou depósito).",
             "Clique em **Registrar**.",
             "Para devolver o valor, quem é do financeiro clica em **✅ Devolver ao cliente** no mesmo cartão e confirma (a observação é opcional). A caução fica **Devolvida ao cliente**.",
-            "Para ficar com o valor, clique em **💳 Reter (total ou parte)**: informe quanto fica com a empresa, escolha o motivo (avaria, multa, combustível…), descreva e confirme. O que sobrar volta para o cliente e a caução fica **Retida (total)** ou **Retida em parte**."
+            "Para ficar com o valor, clique em **💳 Reter (total ou parte)**: informe quanto fica com a empresa, escolha o motivo (avaria, multa, combustível…), descreva e confirme. O que sobrar volta para o cliente e a caução fica **Retida (total)** ou **Retida em parte** (a tela confirma “Caução retida”; “Caução capturada” aparece só na caução do cartão)."
           ],
           "obs": "A caução no cartão depende da integração com o meio de pagamento. Enquanto ela não estiver ativa, essa forma aparece indisponível e a caução é registrada como dinheiro, Pix ou depósito."
         },

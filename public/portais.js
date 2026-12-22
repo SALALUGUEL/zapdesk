@@ -48,7 +48,7 @@
     try { o = await api(`/api/portal/proprietario/veiculos/${v.id}`); } catch { box.innerHTML = ''; return; }
     box.innerHTML = `<h4 class="dash-h">🤝 Proprietário / investidor</h4>
       <p>${o.owner ? `<b>${esc(o.owner.name)}</b> ${esc(fmtDocJs(o.owner.doc))} · parceria desde ${brDate(o.owner_since)} · portal do proprietário ${o.portal_active ? '✅ ligado' : '⚪ desligado (ligue no cadastro do CRM)'}` : '<span class="muted">Carro próprio da SAL (sem proprietário/investidor).</span>'}</p>
-      <p class="small-note muted">O proprietário vê no site a rentabilidade dos carros dele, "o que seria devido" pela regra cadastrada abaixo (estimativa, não gera pagamento; sem regra = a definir, P-19) e os documentos que você liberar.</p>
+      <p class="small-note muted">O proprietário vê no site a rentabilidade dos carros dele, "o que seria devido" pela regra cadastrada abaixo (estimativa, não gera pagamento; sem regra = a definir) e os documentos que você liberar.</p>
       ${canEdit ? `<form class="rep-filters fr-form" data-pt-owner>
         <label>CPF/CNPJ do proprietário (cadastro do CRM) <input name="doc" inputmode="numeric" value="${o.owner ? esc(fmtDocJs(o.owner.doc)) : ''}" placeholder="vazio = sem proprietário" /></label>
         <label>Início da parceria <input type="date" name="since" value="${esc(o.owner_since || '')}" /></label>
@@ -70,7 +70,7 @@
     let r; let d;
     try { [r, d] = await Promise.all([api(`/api/portal/proprietario/veiculos/${v.id}/repasse`), api(`/api/portal/proprietario/veiculos/${v.id}/documentos`)]); } catch { return; }
     const g = r.regra;
-    div.innerHTML = `<p><b>Regra da parceria:</b> ${g ? `${String(g.owner_percent).replace('.', ',')}% da ${esc(g.base_label.toLowerCase())}${g.notes ? ` · ${esc(g.notes)}` : ''}` : '<span class="muted">a definir (P-19) — cadastre conforme o contrato deste carro</span>'}</p>
+    div.innerHTML = `<p><b>Regra da parceria:</b> ${g ? `${String(g.owner_percent).replace('.', ',')}% da ${esc(g.base_label.toLowerCase())}${g.notes ? ` · ${esc(g.notes)}` : ''}` : '<span class="muted">a definir — cadastre conforme o contrato deste carro</span>'}</p>
       ${canEdit ? `<form class="rep-filters fr-form" data-pt-regra>
         <label>Base <select name="base"><option value="">— sem regra —</option>${Object.entries(r.bases).map(([k, l]) => `<option value="${k}"${g?.base === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         <label>% do proprietário <input name="owner_percent" inputmode="decimal" value="${g ? String(g.owner_percent).replace('.', ',') : ''}" style="width:80px" /></label>

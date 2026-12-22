@@ -28,7 +28,9 @@ const inline = (s) => esc(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*
 
 /** Tira do título/tópico o que é só de controle interno: "(migração 102)", "(Missão M20)", "(M12)", "— src/…". */
 export const tidy = (h) => String(h).replace(/\s*\([^()]*(src|public|test)\/[^()]*\)/g, '').replace(/\s*[—-]\s*(src|public)\/.*$/, '').replace(/\s*\((?:[^()]*\b(?:migra[cç](?:[aã]o|[oõ]es)|miss[aã]o)\b[^()]*|M\d{1,2})\)/gi, '')
-  .replace(/,?\s*migra[cç](?:[aã]o|[oõ]es)\s+`?\d{3}[^,)]*/gi, '').replace(/\s{2,}/g, ' ').trim();
+  .replace(/,?\s*migra[cç](?:[aã]o|[oõ]es)\s+`?\d{3}[^,)]*/gi, '')
+  // 195: códigos internos de pendência ("P-53", "(P-11 / P-18)") não vão para a tela de ajuda
+  .replace(/\s*\((?:pend[êe]ncias?\s+)?P-\d+[a-z]?(?:\s*[\/,e]\s*P-\d+[a-z]?)*\)/g, '').replace(/\s*(?:,|\be|[—–-])\s*P-\d+[a-z]?\b/g, '').replace(/\s{2,}/g, ' ').trim();
 function cleanParagraph(p) {
   if (/^\s*(\||```|<)/.test(p)) return '';
   const flat = p.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/^\s*>\s?/gm, '').replace(/\s+/g, ' ').trim().replace(/[`*]*docs\/([A-Z0-9-]+)\.md[`*]*/g, (_, n) => `[[${n.toLowerCase()}]]`); // vira link para o tópico (buildHelpHtml)

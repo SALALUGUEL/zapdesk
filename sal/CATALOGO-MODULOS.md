@@ -1083,3 +1083,13 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | CRM | Esconder clientes de outra carteira (leitura), inclusive dados de origem da migração | ⬜ | P-196a |
 | Sinistros | Cobrança do cliente no fluxo antigo respeita o escopo de unidade (P-181f conferida) | ✅ | test/196-sinistro-cobranca-escopo.test.js |
 
+## Frente 195 — escopo de unidade nos relatórios, textos de tela e trava de avaria (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| BI / Relatórios | Todos os relatórios do hub (tela, CSV, Excel, PDF, favorito, salvo, agendado) respeitam a unidade de quem pede; relatório sem unidade é recusado ao restrito com mensagem; envio agendado roda com o escopo de quem agendou limitado pelo do destinatário | ✅ | src/orcamento.js; src/bi.js; test/195-relatorios-escopo.test.js; test/195-bi-agendado-escopo.test.js |
+| BI | Favorito, relatório salvo e envio agendado guardam a regional | ✅ | src/bi.js; src/bi-gerencial.js |
+| Fleet / Vistoria | Trava da avaria em dobro cobre o carro substituído e a confirmação simultânea | ✅ | src/frota/avaria-trava-191.js; test/195-avaria-trava-troca.test.js |
+| Patrimônio da frota | OS achada pelo número da OS ou pela placa, com escopo de unidade | ✅ | src/frota/os-170.js |
+| Geral | Telas sem código interno de pendência nem nome técnico de permissão; caução com títulos e avisos certos; justificativa obrigatória no Decidir | ✅ | test/195-textos-de-tela.test.js |
+

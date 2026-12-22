@@ -52,7 +52,7 @@ test('sem regra: tudo "a definir (P-19)", nenhum valor inventado e nenhuma conta
   const finAntes = db.prepare('SELECT COUNT(*) FROM fin_entries').pluck().get();
   const r = rp.ownerRepasse(contaO, mesAtual());
   assert.deepEqual(r.list.map((x) => x.plate).sort(), ['OWN1A11', 'OWN2B22'], 'só os carros dela');
-  assert.ok(r.list.every((x) => x.regra === null && x.devido_cents === null && /P-19/.test(x.observacao)));
+  assert.ok(r.list.every((x) => x.regra === null && x.devido_cents === null && /a definir/i.test(x.observacao) && !/P-19/.test(x.observacao)));
   assert.equal(r.total_devido_cents, null);
   assert.equal(r.sem_regra, 2);
   assert.match(r.aviso, /Não é pagamento/);

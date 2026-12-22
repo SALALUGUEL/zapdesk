@@ -89,7 +89,7 @@ test('Baixa: venda com ganho gera RASCUNHO balanceado (custo, depreciação acum
   assert.ok(p.pending.some((x) => /conta do bem/.test(x)));
   assert.ok(p.pending.some((x) => /ganho/.test(x)));
   assert.ok(p.pending.some((x) => /valor recebido/.test(x)));
-  assert.match(p.p18, /P-18/);
+  assert.match(p.p18, /conferir com o contador/);
   assert.throws(() => pat.disposalEntry(1, contador, a.id, {}), (e) => e.code === 'PENDENTE');
   // a pessoa escolhe as contas na categoria e a conta do valor recebido
   pat.updateCategory(1, admin, cat, { asset_account_id: accBem, gain_account_id: accGanho, loss_account_id: accPerda });

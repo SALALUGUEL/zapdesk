@@ -9,11 +9,37 @@
 // fleet_use_id. Quando um caminho já tem a cobrança (ou o rascunho pendente), o outro recusa com 409 e diz onde ela
 // está — mesmo modelo da trava do sinistro (P-180e). Nada aqui cobra, cancela ou altera valor: só consulta.
 // Este arquivo só lê o banco (sem importar os módulos), para não criar dependência circular.
+//
+// Frente 195 (P-191a):
+//   • CARRO SUBSTITUÍDO: a troca de carro do contratinho zera fleet_use_id e a saída do carro novo grava outro. A
+//     devolução do carro que saiu (com a vistoria e o rascunho dela) fica na locação ANTIGA. A troca passa a guardar
+//     essa locação (fm_substitutions.old_fleet_use_id) e a trava olha TODAS as locações do contratinho, nos dois sentidos.
+//   • CONFIRMAÇÃO SIMULTÂNEA: quem grava (encerrar o contratinho, gerar/confirmar o rascunho, fechar a locação) refaz a
+//     consulta DENTRO da própria transação de gravação, aberta com trava de escrita (BEGIN IMMEDIATE) — duas telas ou
+//     dois processos confirmando ao mesmo tempo não passam os dois; e o UPDATE do encerramento só vale se o contratinho
+//     ainda está aberto (condição no próprio UPDATE).
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
 
 const fail = (code, message, status = 409) => Object.assign(new Error(message), { code, status });
 const tem = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+const temColuna = (t, c) => tem(t) && db.prepare(`SELECT 1 FROM pragma_table_info('${t}') WHERE name = ?`).get(c) != null;
+const temTroca = () => temColuna('fm_substitutions', 'old_fleet_use_id');
+
+/**
+ * 195 (P-191a): todas as locações da Frota de um contratinho do Fleet — a atual (fleet_use_id) e as dos carros que
+ * foram substituídos nele (fm_substitutions.old_fleet_use_id). c: linha de fm_contracts ({ id, fleet_use_id }).
+ */
+export function locacoesDoContratinho(cid, c) {
+  const ids = new Set();
+  if (c?.fleet_use_id) ids.add(Number(c.fleet_use_id));
+  if (c?.id && temTroca()) for (const u of db.prepare('SELECT old_fleet_use_id FROM fm_substitutions WHERE company_id = ? AND contract_id = ? AND old_fleet_use_id IS NOT NULL ORDER BY id').pluck().all(cid, Number(c.id))) ids.add(Number(u));
+  return [...ids];
+}
+/** 195 (P-191a): encerramento do contratinho com avaria — recusa quando a vistoria de QUALQUER locação dele (carro atual ou substituído) já tem a cobrança. */
+export function travarAvariaNoContratinho(cid, c, ondeEstou) {
+  for (const useId of locacoesDoContratinho(cid, c)) travarAvariaNoFechamento(cid, useId, ondeEstou);
+}
 
 /**
  * Rascunho de avaria "vivo" da locação da Frota: pendente (aguardando o financeiro) ou confirmado com ao menos uma
@@ -49,8 +75,10 @@ export function travarAvariaNoFechamento(cid, useId, ondeEstou) {
 /** Contratinho do Fleet já encerrado (ou faturado) COM avaria lançada para esta locação da Frota. */
 export function avariaNoEncerramentoFleet(cid, useId) {
   if (!useId || !tem('fm_contracts')) return null;
+  // 195 (P-191a): também o contratinho em que esta locação é a do carro SUBSTITUÍDO (a troca tirou o fleet_use_id dele)
   const rows = db.prepare(`SELECT c.id, c.seq, c.plate, c.status, c.close_json, m.number FROM fm_contracts c JOIN fm_masters m ON m.id = c.master_id
-    WHERE c.company_id = ? AND c.fleet_use_id = ? AND c.status IN ('fechado', 'faturado') AND c.close_json IS NOT NULL ORDER BY c.id`).all(cid, Number(useId));
+    WHERE c.company_id = ? AND (c.fleet_use_id = ?${temTroca() ? ' OR c.id IN (SELECT s.contract_id FROM fm_substitutions s WHERE s.company_id = c.company_id AND s.old_fleet_use_id = ?)' : ''})
+      AND c.status IN ('fechado', 'faturado') AND c.close_json IS NOT NULL ORDER BY c.id`).all(...(temTroca() ? [cid, Number(useId), Number(useId)] : [cid, Number(useId)]));
   for (const c of rows) {
     let close = null;
     try { close = JSON.parse(c.close_json); } catch { close = null; }

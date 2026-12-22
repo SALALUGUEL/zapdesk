@@ -273,3 +273,10 @@ Resolvidas: P-184d (trava de avaria em dobro), P-187b (forma de pagamento na tel
 - P-196e (dev): feriado estadual de MT sem ato oficial conferido (src/core/horas-uteis.js); conferir fonte oficial e cadastrar.
 - P-196f (dev, baixa): política de estilos sem "unsafe-inline" (grande, baixo ganho).
 
+## Frente 195 — escopo de unidade nos relatórios, textos de tela e trava de avaria (22/12/2026)
+Resolvidas: P-193a (relatórios do BI respeitam a unidade de quem pede; relatório sem unidade é recusado ao restrito com mensagem), P-193b (favorito, salvo e agendado guardam a regional), P-192c/d/e (códigos internos fora da tela, caução, Decidir, busca da OS), P-191a (trava de avaria cobre carro substituído e confirmação simultânea).
+- P-195a (dono, média): o painel do gestor e o cartão-resumo de orçamento somam a empresa toda para o usuário restrito nos cartões de jurídico, contabilidade, fiscal, orçamento e precificação (regra explícita antiga no código). Manter ou bloquear como nos relatórios?
+- P-195b (dono, baixa): com carro substituído no Fleet, a trava de avaria é por contratinho (um rascunho de avaria de qualquer carro do contratinho impede avaria no encerramento). Passar a ser por carro?
+- P-195c (dev, baixa): conferir pela tela o que a frente não exercitou — favorito com regional, Decidir da troca, caução no cartão (depende do Asaas), aviso de fornecedor repetido; confirmar que os registros de decisões (src/decisoes-172.js / 178) não aparecem em tela com código interno.
+- P-195d (dev): o QA automático de telas não percorre mais as 15 abas do Cadastros LOCAVIA no celular (viraram seletor); ajustar o roteiro.
+

@@ -252,7 +252,7 @@ export function getOptions(cid, actor) {
     can_except: can(actor, 'licenciamento.gerenciar') && (actor.user.role === 'admin' || !!actor.user.is_superadmin),
     rotas_modulo: ROTAS_MODULO.map(([p, m, only]) => ({ rota: p, modulo: m, modulo_label: MODULES[m], so_alteracoes: only === 'escrita' })),
     rotas_limite: ROTAS_LIMITE.map(([p, r]) => ({ rota: `POST ${p}`, recurso: RESOURCES[r] })),
-    note: 'Opções desligadas por padrão. O modelo comercial (exclusividade, suspensão, limites) depende da decisão da SAL (P-22).',
+    note: 'Opções desligadas por padrão. O modelo comercial (exclusividade, suspensão, limites) depende da decisão da SAL.',
   };
 }
 export function setOptions(cid, actor, b = {}) {

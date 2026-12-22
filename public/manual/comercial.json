@@ -923,7 +923,7 @@
           "titulo": "Decidir a prorrogação (quem aprova reservas)",
           "passos": [
             "Abra **🗓️ Locações › ⏩ Prorrogações** e clique em **Decidir** na linha do pedido (o mesmo botão aparece no cartão **🗓️ Locação** do pedido).",
-            "Escolha **Aprovar** ou **Rejeitar**, confirme e escreva a justificativa, que é obrigatória.",
+            "Escolha **Aprovar** ou **Rejeitar**, confirme e escreva a justificativa, que é obrigatória. Se o campo ficar vazio, a tela avisa “Preencha este campo para continuar” e a janela continua aberta.",
             "Ao aprovar, o sistema pergunta se lança a cobrança em aberto no Financeiro e, quando o pedido já tem contrato, se emite o aditivo de prazo (para quem tem essas permissões)."
           ]
         }
@@ -978,7 +978,7 @@
           "titulo": "Decidir a troca (quem aprova reservas)",
           "passos": [
             "Abra **🗓️ Locações › 🔁 Trocas** e clique em **Decidir**.",
-            "Escolha **Aprovar** ou **Rejeitar** e escreva a justificativa.",
+            "Escolha **Aprovar** ou **Rejeitar** e escreva a justificativa, que é obrigatória. Se o campo ficar vazio, a tela avisa “Preencha este campo para continuar” e a janela continua aberta.",
             "Ao aprovar com diferença de valor, confirme o valor decidido. O sistema pergunta se emite o aditivo de troca de veículo e se lança a cobrança em aberto no Financeiro."
           ],
           "obs": "Se o carro já está com o cliente, a troca do carro em si é registrada na **🚗 Frota**: registre a devolução do carro que volta e, na saída do carro novo, escolha o pedido no grupo **Troca de carro ou substituto (pedido que já teve saída)**, marcado com 🔁."

@@ -77,8 +77,8 @@ test('sem a chave do Asaas: nada muda para o cliente e a equipe vê "pagamento o
   const st = pay.paymentStatus(1);
   assert.equal(st.provider, 'desativado');
   assert.equal(st.configured, 'asaas', 'padrão: Asaas (só liga com a chave)');
-  assert.match(st.label, /aguardando P-05/);
-  assert.match(st.aviso, /P-05/);
+  assert.match(st.label, /aguardando a chave do Asaas/);
+  assert.match(st.aviso, /aguardando a integração de pagamento/); assert.doesNotMatch(st.aviso, /P-05/); // 195
   const r = aprovado();
   await assert.rejects(() => pay.createCheckout(1, gerente, r.id), { code: 'SEM_GATEWAY' });
   assert.equal(asaasCalls(), 0, 'nenhuma chamada ao Asaas');

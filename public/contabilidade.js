@@ -322,13 +322,13 @@
         ${m.can_close ? '<button type="button" class="btn primary" data-ctb="fechar">🔒 Fechar o mês</button>' : ''}
       </div>
       <h3>🗓️ Fechamento do mês</h3>
-      <p class="muted small-note">Depreciação, provisões e encerramento do resultado viram <b>rascunhos</b>: uma pessoa revisa e lança na aba 📝 Lançamentos. Percentuais, vida útil, residual e contas são os informados pela empresa (nada vem pré-preenchido) — conferir com o contador (P-18).</p>
+      <p class="muted small-note">Depreciação, provisões e encerramento do resultado viram <b>rascunhos</b>: uma pessoa revisa e lança na aba 📝 Lançamentos. Percentuais, vida útil, residual e contas são os informados pela empresa (nada vem pré-preenchido) — conferir com o contador.</p>
       <div id="ctbFMOut"></div>
       <h3>🔒 Bloqueio do mês</h3>
       <p class="muted small-note">Mês fechado não aceita lançar, estornar nem gerar rascunho com data nele. Antes de fechar, lance ou descarte os rascunhos do mês. Reabrir: só o administrador, com motivo (fica registrado).</p>
       <div id="ctbFOut"></div>
       <h3>📦 Lote mensal ao escritório de contabilidade</h3>
-      <p>Um <b>.zip</b> por CNPJ e mês com os lançamentos <b>lançados</b> (CSV e Excel), o plano de contas, o balancete, a DRE, as retenções das notas de serviços tomados (se houver) e um LEIA-ME com os totais e o código de conferência (SHA-256) de cada arquivo. O lote fica registrado: dá para baixar igual de novo e marcar quando foi enviado. Layout genérico (docs/CONTABILIDADE.md); o layout do sistema do escritório ainda precisa ser confirmado (P-18). <b>O sistema não envia nada</b>: você baixa e envia.</p>
+      <p>Um <b>.zip</b> por CNPJ e mês com os lançamentos <b>lançados</b> (CSV e Excel), o plano de contas, o balancete, a DRE, as retenções das notas de serviços tomados (se houver) e um LEIA-ME com os totais e o código de conferência (SHA-256) de cada arquivo. O lote fica registrado: dá para baixar igual de novo e marcar quando foi enviado. Layout genérico (docs/CONTABILIDADE.md); o layout do sistema do escritório ainda precisa ser confirmado com o contador. <b>O sistema não envia nada</b>: você baixa e envia.</p>
       <div id="ctbLoteOut"></div>
       <details><summary>📤 Arquivos avulsos (qualquer período)</summary>
       <p>Lançamentos <b>lançados</b> do período (uma linha por partida: data, lançamento, CNPJ, conta, código do contador, débito, crédito, histórico, documento, origem) e o plano de contas.</p>
@@ -373,7 +373,7 @@
       const s = r.settings; const P = r.can_post;
       const encTag = (mo) => `<span class="fr-al ${mo.encerramento === 'encerrado' ? 'fr-al-info' : mo.encerramento === 'aberto' ? '' : 'fr-al-soon'}">${esc(mo.encerramento_label)}</span>`;
       const models = r.models.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Modelo</th><th>Tipo</th><th>Débito / Crédito</th><th>% ou valor</th><th>Reverte no mês seguinte?</th><th>Falta</th><th></th></tr>${r.models.map((m) => `
-        <tr class="${m.active ? '' : 'inactive'}"><td><b>${esc(m.name)}</b>${m.unit_name ? `<br><small>🏬 ${esc(m.unit_name)}</small>` : ''}${m.legal_ref ? `<br><small class="muted">${esc(m.legal_ref)} — conferir com o contador (P-18)</small>` : ''}</td><td><small>${esc(m.kind_label)}</small></td>
+        <tr class="${m.active ? '' : 'inactive'}"><td><b>${esc(m.name)}</b>${m.unit_name ? `<br><small>🏬 ${esc(m.unit_name)}</small>` : ''}${m.legal_ref ? `<br><small class="muted">${esc(m.legal_ref)} — conferir com o contador</small>` : ''}</td><td><small>${esc(m.kind_label)}</small></td>
         <td><small>D ${esc(m.debit_label || '—')}<br>C ${esc(m.credit_label || '—')}</small></td>
         <td class="ds-num">${m.kind === 'valor_fixo' ? brl(m.amount_cents) : m.rate_pct != null ? `${esc(m.rate_pct)}%` : '—'}${m.kind === 'recebiveis_vencidos' ? `<br><small>vencidos há mais de ${m.overdue_days ?? '—'} dia(s)</small>` : ''}</td>
         <td>${m.reverse_next ? 'Sim' : 'Não'}</td><td><small>${m.missing.length ? `⚠️ ${esc(m.missing.join(', '))}` : '✅'}</small></td>
@@ -396,10 +396,10 @@
           <label>Começa <select name="veic_start" ${P ? '' : 'disabled'}>${opt(r.vehicle_start, s.veic_start, '— escolha —')}</select></label>
           ${P ? '<button class="btn small">💾 Salvar ajustes</button> <button type="button" class="btn small" data-cfm="veic-previa">🔎 Prévia do mês</button>' : ''}
         </form>
-        <p class="muted small-note">Vida útil, residual e início: a empresa informa e confere com o contador (P-18). Nenhum prazo ou taxa fiscal vem pré-preenchido.</p>
+        <p class="muted small-note">Vida útil, residual e início: a empresa informa e confere com o contador. Nenhum prazo ou taxa fiscal vem pré-preenchido.</p>
         <div id="ctbVeicOut"></div>
         <h4>🏷️ Baixa dos carros vendidos/baixados</h4>
-        <p class="muted small-note">Com a data e o valor da venda registrados na Frota, o sistema propõe o rascunho da baixa: tira o custo do carro do imobilizado e a depreciação acumulada até a venda; a diferença vai para o custo dos veículos vendidos (o valor da venda entra como receita pelo Financeiro/caixa) <b>ou</b> para ganho/perda de capital — o modo é escolha da empresa com o contador (P-18). Gere antes a depreciação do mês da venda.</p>
+        <p class="muted small-note">Com a data e o valor da venda registrados na Frota, o sistema propõe o rascunho da baixa: tira o custo do carro do imobilizado e a depreciação acumulada até a venda; a diferença vai para o custo dos veículos vendidos (o valor da venda entra como receita pelo Financeiro/caixa) <b>ou</b> para ganho/perda de capital — o modo é escolha da empresa com o contador. Gere antes a depreciação do mês da venda.</p>
         <form id="ctbBaixaForm" class="ds-toolbar" novalidate>
           <label>Imobilizado — veículos <select name="veic_asset_account_id" ${P ? '' : 'disabled'}>${accOpts(s.veic_asset_account_id, '— escolha —')}</select></label>
           <label>Modo da baixa <select name="veic_baixa_modo" ${P ? '' : 'disabled'}>${opt(r.disposal_modes || {}, s.veic_baixa_modo, '— escolha —')}</select></label>
@@ -448,7 +448,7 @@
         <label>Vencidos há mais de (dias) <input name="overdue_days" inputmode="numeric" style="width:80px" value="${m?.overdue_days ?? ''}" placeholder="informe" /></label>
         <label><input type="checkbox" name="reverse_next" value="1"${m?.reverse_next ? ' checked' : ''} /> reverter no mês seguinte</label>
         ${(cx.meta.units || []).length ? `<label title="Opcional (115): o rascunho leva a unidade; em recebíveis vencidos, a base é só a da unidade">Unidade <select name="unit_id"><option value="">CNPJ inteiro (sem unidade)</option>${cx.meta.units.map((u) => `<option value="${u.id}"${m?.unit_id === u.id ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>` : ''}
-        <label style="flex:1">Referência (lei/norma, se houver) <input name="legal_ref" maxlength="300" value="${esc(m?.legal_ref || '')}" placeholder="conferir com o contador (P-18)" /></label>
+        <label style="flex:1">Referência (lei/norma, se houver) <input name="legal_ref" maxlength="300" value="${esc(m?.legal_ref || '')}" placeholder="conferir com o contador" /></label>
         ${m ? `<label>Situação <select name="active"><option value="1"${m.active ? ' selected' : ''}>Ativo</option><option value="0"${m.active ? '' : ' selected'}>Inativo</option></select></label>` : ''}
       </div>
       <p class="row"><button class="btn primary">💾 Salvar</button> <button type="button" class="btn" data-cfm="fecha-modelo">Cancelar</button></p>

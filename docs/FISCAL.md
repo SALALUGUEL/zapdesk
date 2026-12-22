@@ -4,7 +4,7 @@
 >
 > Tudo neste módulo é **ESTIMATIVA GERENCIAL** para o dono e o contador conferirem. **Não é guia, não é declaração e não substitui a apuração do contador.** O valor devido é sempre o que o contador apurar.
 >
-> - O sistema **não emite NFS-e**. A emissão está **bloqueada pela pendência P-11** (certificado digital, webservice da prefeitura e confirmação do regime tributário de cada CNPJ). Hoje só se **registra** a nota emitida fora do sistema, na fatura (🧾 Faturamento, M06).
+> - O sistema **não emite NFS-e**. A emissão está **bloqueada** até a SAL ter o que falta (certificado digital, webservice da prefeitura e confirmação do regime tributário de cada CNPJ). Hoje só se **registra** a nota emitida fora do sistema, na fatura (🧾 Faturamento, M06).
 > - O sistema **não gera DAS nem DARF** e **não transmite nada** ao governo (nem PGDAS-D, DCTFWeb, EFD, ECF ou qualquer outra declaração).
 > - As tabelas de referência foram preenchidas a partir da lei citada em cada registro e ficam marcadas **"a conferir com o contador"**. Onde não havia certeza, o campo ficou **em branco** — e o que está em branco **não é calculado**.
 > - O Lion (IA) **não vê, não calcula e não confere** nada do Fiscal. Apuração só é "conferida" por uma pessoa com permissão, e **nunca** vira "paga" no sistema.

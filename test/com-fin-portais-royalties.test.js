@@ -85,8 +85,8 @@ test('sem base informada: royalty "informe a base"; plano vazio "definir (P-22)"
   assert.equal(a.royalty_text, 'informe a base do mês');
   assert.equal(a.complete, false);
   const b = r.list.find((x) => x.id === ids.B);
-  assert.equal(b.monthly_fee_text, 'definir (P-22)');
-  assert.equal(b.royalty_text, 'definir (P-22)');
+  assert.equal(b.monthly_fee_text, 'a definir pela SAL');
+  assert.equal(b.royalty_text, 'a definir pela SAL');
   assert.equal(b.adhesion_fee_text, '—');
   assert.equal(b.total_cents, 0);
   assert.equal(r.total_cents, 600000);
@@ -108,7 +108,7 @@ test('base informada pela equipe: royalty = % × base, auditado; limpar volta a 
   const csv = await call('GET', `/api/licenciamento/devido.csv?mes=${mes()}`, 4);
   assert.equal(csv.status, 200);
   assert.match(csv.body, /Alfa Licenciada Ltda;Com valores;1000,00;5000,00;4;faturamento bruto de locação;250000,00;10000,00;16000,00/);
-  assert.match(csv.body, /definir \(P-22\)/);
+  assert.match(csv.body, /a definir pela SAL/);
   R.saveBase(1, gestor, ids.A, mes(), { base: '' });
   assert.equal(R.monthlyDue(1, leitor, mes()).list.find((x) => x.id === ids.A).royalty_text, 'informe a base do mês');
 });
