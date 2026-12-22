@@ -49,6 +49,25 @@ export function fixarRelogio(iso) {
   return alvo;
 }
 
+/**
+ * Afasta o relógio da VIRADA DO DIA (meia-noite de Cuiabá, UTC-4): se faltam menos de `margemMin` minutos para a
+ * meia-noite, atrasa o relógio em `margemMin` minutos — continua o MESMO dia, só que longe da virada. Fora dessa meia hora
+ * não faz nada (devolve 0). Para os testes de ponta a ponta, que guardam o "hoje" no começo do arquivo e depois conversam
+ * com o servidor por vários segundos: se o dia virasse no meio, o servidor passava a responder com o dia seguinte
+ * ("vencimento antes da emissão", "previsão de retorno antes da entrada") e o arquivo inteiro falhava.
+ */
+export function afastarDaViradaDoDia(margemMin = 30) {
+  if (process.env.ZAPDESK_TESTE_RELOGIO_MS) return 0; // já há um relógio fixado (por este processo ou pelo pai)
+  const segDoDia = (((Math.floor(REAL.now() / 1000) - 4 * 3600) % 86400) + 86400) % 86400;
+  if (86400 - segDoDia > margemMin * 60) return 0;
+  const off = -margemMin * 60 * 1000;
+  instalar(off);
+  process.env.ZAPDESK_TESTE_RELOGIO_MS = String(off);
+  const imp = `--import ${JSON.stringify(pathToFileURL(fileURLToPath(import.meta.url)).href)}`;
+  if (!(process.env.NODE_OPTIONS || '').includes(imp)) process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} ${imp}`.trim();
+  return off;
+}
+
 /** Volta ao relógio do sistema (neste processo; não afeta filhos já no ar). */
 export function soltarRelogio() {
   globalThis.Date = REAL;

@@ -40,8 +40,10 @@ test('quem recebe: devolução amanhã, revisão do carro locado, CNH, aniversá
   f.startUse(1, ACTOR, v.id, { customer_name: 'maria souza', phone: '65 99999-1234', start_date: day(-3), end_date: day(1), km_out: 49500 });
   const t = Math.floor(Date.now() / 1000);
   db.prepare(`INSERT INTO customers (company_id, type, name, phone, cnh_expires, birth_date, created_at, updated_at) VALUES
-    (1, 'pf', 'JOSÉ LIMA', '5565988881111', ?, '1980-01-01', ?, ?), (1, 'pf', 'Ana Paula', '5565977770001', NULL, ?, ?, ?), (1, 'pf', 'Sem Zap', '5565911110000', ?, NULL, ?, ?)`)
-    .run(day(10), t, t, `1990-${today().slice(5)}`, t, t, day(5), t, t);
+    (1, 'pf', 'JOSÉ LIMA', '5565988881111', ?, ?, ?, ?), (1, 'pf', 'Ana Paula', '5565977770001', NULL, ?, ?, ?), (1, 'pf', 'Sem Zap', '5565911110000', ?, NULL, ?, ?)`)
+    // 189: o José NÃO faz aniversário hoje em nenhum dia do ano (nasceu num dia a 180 dias de hoje). Era '1980-01-01' fixo:
+    // em todo 1º de janeiro ele também recebia o aviso de aniversário e o teste falhava o dia inteiro.
+    .run(day(10), `1980-${day(180).slice(5)}`, t, t, `1990-${today().slice(5)}`, t, t, day(5), t, t);
   db.prepare(`INSERT INTO portal_requests (company_id, protocol, audience, type, status, name, phone, access_key_hash, created_at, updated_at, last_public_at)
     VALUES (1, 'SOL-AV0001', 'cliente', 'segunda_via', 'aguardando_cliente', 'Carlos', '65988882222', 'x', ?, ?, ?)`).run(t - 10 * 86400, t - 5 * 86400, t - 5 * 86400);
   const list = await av.pending();

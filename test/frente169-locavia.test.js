@@ -265,7 +265,7 @@ test('em débito automático: ligado para todos por padrão; vencida além da to
 test('análise de crédito: registro manual com resultado, limite e validade; Lion e quem não tem permissão ficam de fora', () => {
   assert.throws(() => pes.addCreditAnalysis(1, lion, cust.id, { result: 'aprovado' }), /Lion nunca/);
   assert.throws(() => pes.addCreditAnalysis(1, atendente, cust.id, { result: 'aprovado' }), (e) => e.status === 403);
-  const r = pes.addCreditAnalysis(1, gerente, cust.id, { result: 'aprovado', limit: '20.000,00', valid_until: '2027-12-31', source: 'Consulta manual' });
+  const r = pes.addCreditAnalysis(1, gerente, cust.id, { result: 'aprovado', limit: '20.000,00', valid_until: addDays(today(), 365), source: 'Consulta manual' }); // 189: validade relativa (era '2027-12-31' fixo: a partir de 01/01/2028 a análise era recusada e o teste falhava)
   assert.equal(r.analyses[0].limit_cents, 2000000);
   assert.equal(crm.getCustomer(1, cust.id).credit_limit_cents, 2000000);
   assert.throws(() => pes.addCreditAnalysis(1, gerente, cust2.id, { result: 'aprovado' }), (e) => e.code === 'NAO_ENCONTRADO');

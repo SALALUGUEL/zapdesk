@@ -6,6 +6,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { subirServidor } from './apoio-servidor.js';
+import { afastarDaViradaDoDia } from './apoio-relogio.js';
+
+// 189: os testes de ponta a ponta guardam o "hoje" no começo e falam com o servidor por vários segundos. Na última meia
+// hora do dia (Cuiabá) o relógio deste processo e do servidor é atrasado 30 minutos (mesmo dia, longe da virada), para o
+// dia não virar no meio do arquivo. Roda aqui, na carga do módulo, antes de o arquivo de teste calcular qualquer data.
+afastarDaViradaDoDia();
 import Database from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
 

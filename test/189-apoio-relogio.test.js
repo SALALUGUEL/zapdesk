@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { fixarRelogio, soltarRelogio } from './apoio-relogio.js';
+import { fixarRelogio, soltarRelogio, afastarDaViradaDoDia } from './apoio-relogio.js';
 
 const RealDate = Date;
 const realAntes = Date.now();
@@ -51,4 +51,29 @@ test('soltarRelogio: volta ao relógio do sistema e os próximos filhos também'
   const r = spawnSync(process.execPath, ['-e', 'console.log(Date.now())'], { encoding: 'utf8', env: { ...process.env } });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(Math.abs(Number(r.stdout) - Date.now()) < 600000, 'filho sem deslocamento');
+});
+
+test('afastarDaViradaDoDia: só mexe na última meia hora do dia de Cuiabá; atrasa 30 min, fica no mesmo dia e vale para os filhos', () => {
+  const diaCuiaba = () => new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 16);
+  // 12:00 em Cuiabá: nada a fazer (com um relógio fixado, também não mexe)
+  fixarRelogio('2027-01-31T12:00:00-04:00');
+  assert.equal(afastarDaViradaDoDia(), 0, 'relógio já fixado: não mexe');
+  soltarRelogio();
+  // simula o relógio do SISTEMA perto da meia-noite: troca a fonte de tempo que o apoio usa
+  const real = globalThis.__zapdeskDateReal;
+  const originalNow = real.now;
+  const em = (iso) => { const off = RealDate.parse(iso) - originalNow(); real.now = () => originalNow() + off; };
+  try {
+    em('2027-01-31T23:20:00-04:00');
+    assert.equal(afastarDaViradaDoDia(), 0, '40 minutos antes da virada: não mexe');
+    assert.equal(Date, RealDate);
+    em('2027-01-31T00:00:05-04:00');
+    assert.equal(afastarDaViradaDoDia(), 0, 'logo depois da virada: não mexe');
+    em('2027-01-31T23:59:50-04:00');
+    assert.equal(afastarDaViradaDoDia(), -30 * 60 * 1000);
+    assert.equal(diaCuiaba(), '2027-01-31T23:29', 'mesmo dia, 30 minutos antes');
+    const r = spawnSync(process.execPath, ['-e', 'console.log(process.env.ZAPDESK_TESTE_RELOGIO_MS)'], { encoding: 'utf8', env: { ...process.env } });
+    assert.equal(r.stdout.trim(), '-1800000', 'o filho recebe o mesmo atraso');
+  } finally { real.now = originalNow; soltarRelogio(); }
+  assert.equal(Date, RealDate);
 });
