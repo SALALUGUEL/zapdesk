@@ -25,6 +25,16 @@ Frota › aba **📈 Rentabilidade**. Aparece para administradores e para quem t
 
 Alertas: ocupação abaixo de 50%, prejuízo no período e manutenção acima de 40% da receita. Avisa quando um carro ficou locado sem valor lançado e quando falta o custo fixo. A ficha do carro avisa "Revise o custo fixo mensal" quando o carro tem custo fixo e documento de seguro/IPVA com valor (até alguém confirmar "Já revisei").
 
+## Reserva paga online (frente 183, P-54 — decisão do dono de 22/12/2026)
+
+- O pagamento online de uma reserva (lançamento `reserva_online` do Financeiro) entra como **receita do carro utilizado na reserva**: o carro da primeira saída (`locacao`) ligada ao pedido.
+- Enquanto a reserva **não tem carro retirado**, o valor aparece como **"Adiantamento de clientes"** — cartão e aviso próprios na tela, `totals.adiantamento_clientes_cents` e a lista `adiantamentos` na API — e **não conta como receita de nenhum carro**.
+- **Sem contar em dobro:** do valor pago sai o que já entra por outro caminho da mesma reserva — o valor da locação lançado nas saídas do pedido e as faturas do pedido/contrato cuja cobrança tem placa. Só a diferença (nunca negativa) entra pelo pagamento. A placa copiada para o lançamento pela decisão anterior (gatilhos da 172) não soma de novo: o lançamento `reserva_online` é tratado só por esta regra.
+- **Estorno** do pagamento no gateway cancela o lançamento e ele sai da receita e do adiantamento.
+- Funcionário restrito (ou filtro de regional): vê os adiantamentos das suas unidades (unidade do lançamento).
+- **Só leitura:** nenhum lançamento financeiro ou contábil é criado ou alterado. A classificação contábil do adiantamento (passivo até a retirada) é do contador — pendência.
+- Código: `reservaOnline()` em `src/frota/rentabilidade.js`. Testes: `test/183-reserva-online-rentabilidade.test.js`.
+
 ## O que preencher
 - Veículo › Editar dados › **Custos**: valor e data de compra e **custo fixo mensal** (parcela + rastreador + outros; **sem** seguro e IPVA, que vêm dos documentos do carro desde a 149).
 - Detalhe do carro › 📄 Documentos: **seguro** com valor e vigência; **IPVA** (e licenciamento com valor) com valor e exercício.

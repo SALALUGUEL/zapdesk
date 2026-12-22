@@ -112,6 +112,7 @@ import { decisoes178Router } from './decisoes-178.js'; // 178
 import { reservas174Router } from './reservas-174.js'; import { faturamento174Router } from './faturamento-174.js'; import { crm174Router } from './crm/carteira-174.js'; // 174
 import { reservas175Router } from './reservas-175.js'; // 175: anexos, PDF e e-mail da reserva
 import { sistema176Router, senhaExpiradaBloqueia, MSG_SENHA_EXPIRADA } from './sistema-176.js'; // 176: regras de senha, regionais, itens por página, logo por empresa
+import { filtroRegionalMiddleware, regional183Router } from './regional-183.js'; import { tarifaCalendarioRouter } from './tarifa-calendario-183.js'; // 183: filtro por regional e tarifa por calendário
 import { frente176Router, setReservaWhatsapp } from './reservas-176.js'; // 176: PDF da reserva pelo WhatsApp; parcela da apólice na lista do Financeiro
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
@@ -189,6 +190,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 app.use(rastreioAjustes()); // 137: grava audit_log das rotas antigas de usuários/ajustes/disparos (só depois de responder com sucesso)
+app.use(filtroRegionalMiddleware()); // 183: ?regional=<id> nas consultas de relatórios e painéis (src/regional-183.js); sem o parâmetro nada muda
 app.use(painelTempoReal()); // 142: avisa as telas do painel principal da empresa quando um módulo muda algo (só depois de responder com sucesso)
 
 // ---------- autenticação ----------
@@ -1077,6 +1079,7 @@ app.use('/api/decisoes-172', decisoes172.decisoesRouter({ auth })); // 172: padr
 app.use('/api/decisoes-178', decisoes178Router({ auth })); // 178: padrões das decisões delegadas de 22/12/2026 (conferência e aplicar)
 app.use('/api/reservas-174', reservas174Router({ auth })); app.use('/api/faturamento', faturamento174Router({ auth })); app.use('/api/crm-174', crm174Router({ auth })); // 174: mapa/kanban/veículo da reserva, substituir fatura/alterar empresa, carteira e anexos do condutor
 app.use('/api/reservas-175', reservas175Router({ auth })); // 175: anexos, PDF e e-mail da reserva (src/reservas-175.js)
+app.use('/api/regional-183', regional183Router({ auth })); app.use('/api/tarifa-calendario', tarifaCalendarioRouter({ auth })); // 183
 app.use('/api/sistema-176', sistema176Router({ auth })); app.use('/api/frente-176', frente176Router({ auth })); // 176: regras de senha, regionais, preferências, logo por empresa; PDF da reserva pelo WhatsApp; sugestão da apólice no Financeiro
 setReservaWhatsapp({ // 176: o mesmo envio de mídia das conversas (ato de uma pessoa; nunca o Lion)
   connected: () => wa.getState().status === 'conectado',
@@ -1776,7 +1779,8 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/css/174.css"', `href="/css/174.css?v=${BUILD}"`) // 174
   .replace('src="/frente175.js"', `src="/frente175.js?v=${BUILD}"`) // 175: anexos/PDF/e-mail da reserva, fatura do master substituída
   .replace('href="/css/175.css"', `href="/css/175.css?v=${BUILD}"`) // 175
-  .replace('src="/frente176.js"', `src="/frente176.js?v=${BUILD}"`).replace('href="/css/176.css"', `href="/css/176.css?v=${BUILD}"`) // 176
+  .replace('src="/frente176.js"', `src="/frente176.js?v=${BUILD}"`).replace('href="/css/176.css"', `href="/css/176.css?v=${BUILD}"`)
+  .replace('src="/frente183.js"', `src="/frente183.js?v=${BUILD}"`).replace('href="/css/183.css"', `href="/css/183.css?v=${BUILD}"`) // 183 // 176
   .replace('src="/manual.js"', `src="/manual.js?v=${BUILD}"`).replace('href="/css/manual.css"', `href="/css/manual.css?v=${BUILD}"`) // 185: Manual da plataforma
   .replace('href="/css/formularios.css"', `href="/css/formularios.css?v=${BUILD}"`) // 144
   .replace('src="/app.js"', `src="/app.js?v=${BUILD}"`);

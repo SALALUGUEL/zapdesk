@@ -974,3 +974,16 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | CRM | Restrição de carteira (cada pessoa só vê os clientes dela) | ⛔ | não existe a regra no sistema; depende de definição do dono (P-182a) |
 | Integrações | Integração ativa não mostra mais a pendência do dono (P-05 com a chave do Asaas cadastrada) | ✅ | test/182-integracao-pendencia.test.js |
 
+## Frente 183 — regional, receita de reserva e tarifa por calendário (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| SAL FLEET | Receita de reserva paga online na rentabilidade do carro (carro utilizado; antes da retirada = adiantamento de clientes) | ✅ | src/frota/rentabilidade.js; test/183-reserva-online-rentabilidade.test.js |
+| Sistema | Filtro por regional em Faturamento, Financeiro, Frota, Rentabilidade, Reservas e Painel do gestor | ✅ | src/regional-183.js, src/core/escopo.js; test/183-regional-filtro.test.js |
+| Sistema | Filtro por regional na Diretoria | 🟡 | só o bloco da Frota (P-183a) |
+| Sistema | Filtro por regional no painel principal e no BI | ⬜ | P-183a |
+| Comercial | Tarifa por calendário: acréscimo por fim de semana, feriado e data comemorativa (padrão do dono 15/25/50%, ligada em todas as empresas) | ✅ | src/tarifa-calendario-183.js, src/lion/pricing.js; test/183-tarifa-calendario.test.js |
+| Comercial | Tarifa por calendário: tela do administrador com prévia e auditoria | ✅ | public/frente183.js |
+| Comercial | Acréscimo de calendário discriminado na cotação, no texto ao cliente e na proposta | ✅ | src/contracts/store.js, src/lion/agent.js |
+| Site | Acréscimo de calendário discriminado no site público | ⬜ | o site só mostra o total (P-183h) |
+

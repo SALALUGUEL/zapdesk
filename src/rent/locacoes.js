@@ -23,6 +23,7 @@ import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { calculateQuote, countDays, KM_PACKAGES } from '../lion/pricing.js';
 import { pricingSettings, seasonDaysFor } from '../lion/catalog.js';
+import { calendarioDaCotacao } from '../tarifa-calendario-183.js'; // 183: acréscimo de calendário nas diárias novas da prorrogação
 import { companySetting } from '../core/tenancy.js';
 import * as resv from '../lion/reservations.js';
 import { createEntry } from '../financeiro.js';
@@ -269,16 +270,36 @@ export function frozenTotal(companyId, q, days, ctx = {}) {
   const pkg = String(q.km?.package ?? '');
   const priceKey = pkg === 'livre' ? '1000' : pkg;
   const season = companySetting(companyId, 'rent_temporada_cotacao', '0') === '1' ? frozenSeason(companyId, q, days, ctx) : undefined;
+  const calendar = q.agreement ? undefined : frozenCalendar(companyId, q, days, ctx); // 183 (nunca com Tarifa Acordo)
   const base = { dailyCents: q.rental?.dailyCents, kmPackage: pkg, kmPrices: { [priceKey]: q.km?.perDayCents }, maxDiscountPct: pricingSettings(companyId).max_discount_pct,
     fees: (q.fees || []).filter((f) => f.perDay).map((f) => ({ code: f.code, name: f.name, cents: f.unitCents, perDay: true, qty: f.qty })),
     periodRates: q.rental?.periodRates || undefined, // 102: tarifa semanal/mensal congelada na proposta (só existe se a opção estava ligada)
-    ...(season ? { season } : {}) };
+    ...(season ? { season } : {}),
+    ...(calendar ? { calendar } : {}) }; // 183: só com acréscimo de calendário (congelado na proposta ou das diárias novas)
   // km livre exige 3 diárias no motor; para a conta proporcional usamos o preço de referência (1.000 km/dia)
   const calc = calculateQuote({ ...base, kmPackage: pkg === 'livre' && days < 3 ? '1000' : pkg, days });
   const prot = q.protection?.cents && q.days ? Math.round((q.protection.cents * days) / q.days) : 0;
   const out = { totalCents: calc.totalCents + prot, subtotalCents: calc.subtotalCents, feesCents: calc.feesCents, protectionCents: prot, discountPct: calc.discount.pct };
   if (calc.rental.season) out.season = { cents: calc.rental.season.cents, dayPcts: calc.rental.season.dayPcts, hits: calc.rental.season.hits };
+  if (calc.rental.calendar) out.calendar = { cents: calc.rental.calendar.cents, dayPctBp: calc.rental.calendar.dayPctBp }; // 183
   return out;
+}
+
+/**
+ * 183: acréscimo de calendário de cada diária para o cálculo congelado (mesma ideia de frozenSeason). As diárias JÁ
+ * cobertas pela proposta usam o % CONGELADO nela (q.rental.calendar.dayPctBp; proposta sem acréscimo = 0, mesmo que a
+ * regra tenha sido ligada ou mudada depois — reserva aprovada e proposta emitida não mudam). As diárias A MAIS
+ * (prorrogação) são venda nova: usam a regra de calendário da empresa de agora (desligada = sem acréscimo).
+ * Nenhuma diária com acréscimo → undefined (nada muda).
+ */
+function frozenCalendar(companyId, q, days, { startAt = null } = {}) {
+  const frozen = Array.isArray(q.rental?.calendar?.dayPctBp) ? q.rental.calendar.dayPctBp : [];
+  const dias = Array.isArray(q.rental?.calendar?.dias) ? q.rental.calendar.dias : [];
+  const qDays = Number.isInteger(q.days) && q.days > 0 ? q.days : 0;
+  const extra = days > qDays && startAt ? calendarioDaCotacao(companyId, startAt + qDays * 86400, days - qDays) : undefined;
+  const dayPctBp = Array.from({ length: days }, (_, i) => (i < qDays ? Number(frozen[i]) || 0 : Number(extra?.dayPctBp?.[i - qDays]) || 0));
+  if (!dayPctBp.some((x) => x)) return undefined;
+  return { dayPctBp, dias: Array.from({ length: days }, (_, i) => (i < qDays ? dias[i] || null : extra?.dias?.[i - qDays] || null)) };
 }
 
 /**

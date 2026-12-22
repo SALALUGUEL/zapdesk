@@ -21,7 +21,7 @@ import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { writeXlsx } from './core/xlsx.js';
-import { scopeOf } from './core/escopo.js';
+import { scopeOf, unidadesDaRegional } from './core/escopo.js'; // 183: filtro por regional no bloco da Frota
 import { REPORTS, compare as orcCompare, toCsv, headerRows } from './orcamento.js';
 import { dreData } from './contabilidade.js';
 import { projection } from './caixa.js';
@@ -129,17 +129,26 @@ function filtros(cid, actor, f) {
     if (!unit) throw fail('NAO_ENCONTRADO', 'Unidade não encontrada', 404);
     if (scope && !scope.includes(unit.id)) throw fail('FORA_DA_UNIDADE', 'Esta unidade não é das suas', 403);
   }
+  // 183: regional (padrão: todas). Filtra os carros pelas unidades da regional, sempre dentro do que a pessoa já vê
+  // (unidade escolhida e escopo do restrito). Os blocos consolidados do grupo não têm unidade e ficam sem este filtro.
+  let regional = null; let regUnits = null;
+  if (f.regional && f.regional !== 'todas') {
+    regional = has('regionais') ? db.prepare('SELECT id, nome FROM regionais WHERE id = ? AND company_id = ? AND ativo = 1').get(Number(f.regional), cid) : null;
+    if (!regional) throw fail('NAO_ENCONTRADO', 'Regional não encontrada', 404);
+    regUnits = unidadesDaRegional(cid, regional.id);
+  }
   // carros visíveis: unidade escolhida e/ou escopo do funcionário restrito (null = todos)
   let only = null;
-  if (has('fleet_vehicles') && hasCol('fleet_vehicles', 'unit_id') && (unit || scope)) {
-    const units = unit ? [unit.id] : scope;
+  if (has('fleet_vehicles') && hasCol('fleet_vehicles', 'unit_id') && (unit || scope || regional)) {
+    let units = unit ? [unit.id] : scope;
+    if (regUnits) units = (units || regUnits).filter((u) => regUnits.includes(u));
     only = new Set(units.length ? db.prepare(`SELECT id FROM fleet_vehicles WHERE company_id = ? AND unit_id IN (${units.map(() => '?').join(',')})`).pluck().all(cid, ...units) : []);
   }
   return {
-    scope, entity, unit, only, restrito: !!scope,
+    scope, entity, unit, only, restrito: !!scope, regional,
     entity_id: entity ? entity.id : '',
     entity_name: entity ? `${entity.fantasia || entity.razao} · ${fmtDoc(entity.cnpj)}` : 'Grupo todo (todos os CNPJs)',
-    unit_name: unit ? unit.name : (scope ? 'Suas unidades' : 'Todas as unidades'),
+    unit_name: `${unit ? unit.name : (scope ? 'Suas unidades' : 'Todas as unidades')}${regional ? ` · regional: ${regional.nome} (só no bloco da Frota)` : ''}`,
   };
 }
 const restrictedBlock = () => ({ permitido: false, motivo: 'Você está restrito às suas unidades: os números consolidados do grupo não aparecem (só a frota das suas unidades).' });
@@ -351,7 +360,8 @@ export function painel(cid, actor, f = {}) {
   const safe = (key, fn) => { try { return fn(); } catch (err) { if (err.status === 403 || err.code === 'SEM_PERMISSAO') return denied(key, err.message); console.error(`Diretoria (${key}):`, err.message); return { permitido: true, sem_dados: true, erro: true, nota: 'Não foi possível calcular este bloco agora.' }; } };
   return {
     periodo: p,
-    filtros: { entity_id: F.entity_id || null, entity_name: F.entity_name, unit_id: F.unit ? F.unit.id : null, unit_name: F.unit_name, restrito: F.restrito },
+    filtros: { entity_id: F.entity_id || null, entity_name: F.entity_name, unit_id: F.unit ? F.unit.id : null, unit_name: F.unit_name, restrito: F.restrito,
+      regional_id: F.regional ? F.regional.id : null, regional_name: F.regional ? F.regional.nome : null }, // 183: a regional filtra só o bloco da Frota
     blocos: {
       faturamento: safe('faturamento', () => blocoFaturamento(cid, actor, p, F)),
       caixa_realizado: safe('caixa_realizado', () => blocoCaixaRealizado(cid, actor, p, F)),

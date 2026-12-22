@@ -66,6 +66,10 @@ const int = (v) => (Number.isInteger(v) ? v : NaN);
  *                                        das temporadas/feriados da Precificação. Só vem quando a empresa liga a opção
  *                                        rent_temporada_cotacao (src/rent/config.js) E alguma diária cai numa temporada.
  *                                        Sem ele (ou tudo zero), o cálculo e o resultado são exatamente os de sempre.
+ * @param {object} [p.calendar]           OPCIONAL (migração 183; src/tarifa-calendario-183.js): { dayPctBp: [acréscimo de cada diária em
+ *                                        centésimos de %], dias: [{ data, pctBp, nome, tipo }] } da regra de calendário da empresa
+ *                                        (fim de semana, feriado, data comemorativa). Só vem com a regra LIGADA e alguma diária com
+ *                                        acréscimo. Sem ele, o cálculo e o resultado são exatamente os de sempre (nem chave nova).
  */
 export function calculateQuote(p) {
   const days = Number(p.days);
@@ -89,7 +93,9 @@ export function calculateQuote(p) {
   const period = periodTier(p.periodRates, days);                  // null = regra de sempre (diária × dias)
   const rentalBase = period?.cents ?? daily * days;
   const season = seasonAdjustment(p.season, rentalBase, days);     // null = sem temporada (regra de sempre)
-  const rentalCents = rentalBase + (season?.cents || 0);
+  // 183: acréscimo de calendário só na locação cobrada POR DIÁRIA (com tarifa semanal/mensal o preço é o do período)
+  const calendar = !period || period.tier === 'diaria' ? calendarSurcharge(p.calendar, daily, days) : null;
+  const rentalCents = rentalBase + (season?.cents || 0) + (calendar?.cents || 0);
   const kmCents = kmPerDayCents * days;
   const discountPct = progressiveDiscountPct(days, p.maxDiscountPct ?? MAX_DISCOUNT_PCT);
   // ÚNICA base do desconto. Com tarifa semanal/mensal (opção da empresa), a locação já tem preço próprio
@@ -129,6 +135,7 @@ export function calculateQuote(p) {
     rental: {
       ...(period ? { dailyCents: daily, cents: rentalCents, tier: period.tier, periodRates: period.rates } : { dailyCents: daily, cents: rentalCents }),
       ...(season ? { baseCents: rentalBase, season } : {}), // 110: só existe com temporada aplicada
+      ...(calendar ? { baseCents: rentalBase, calendar } : {}), // 183: só existe com acréscimo de calendário aplicado
     },
     discount: { pct: discountPct, baseCents: discountBase, cents: discountCents },
     subtotalCents: rentalCents + kmCents - discountCents,   // locação + km já com desconto
@@ -170,6 +177,31 @@ export function seasonAdjustment(season, rentalCents, days) {
   if (!sum) return null;
   const cents = Math.max(-rentalCents, Math.round((rentalCents * sum) / (100 * days)));
   return { dayPcts: pcts, avgPct: Math.round((sum / days) * 100) / 100, cents, hits: Array.isArray(season.hits) ? season.hits : [] };
+}
+
+/**
+ * 183 — ACRÉSCIMO DE CALENDÁRIO (fim de semana, feriado, data comemorativa). FUNÇÃO ÚNICA do cálculo: cotação do site,
+ * do Lion, do painel e a prévia da tela do administrador passam todas por aqui.
+ * Cada diária recebe UM percentual (o maior aplicável àquele dia — quem escolhe é src/tarifa-calendario-183.js; aqui nunca
+ * se soma um sobre o outro): acréscimo da diária = diária × % ÷ 100, em centavos, arredondado meio para cima POR DIÁRIA;
+ * o acréscimo da locação é a soma das diárias. pctBp = centésimos de % (15% = 1500), inteiro ≥ 0.
+ * Sem calendar, sem dayPctBp ou tudo zero → null (nada muda).
+ */
+export function calendarSurcharge(calendar, dailyCents, days) {
+  if (!calendar || !Array.isArray(calendar.dayPctBp)) return null;
+  const bps = Array.from({ length: days }, (_, i) => { const x = Number(calendar.dayPctBp[i]); return Number.isInteger(x) && x > 0 ? x : 0; });
+  if (!bps.some((x) => x)) return null;
+  const dayCents = bps.map((bp) => roundHalfUp((dailyCents * bp) / 10000));
+  const info = Array.isArray(calendar.dias) ? calendar.dias : [];
+  const dias = bps.map((bp, i) => ({ dia: i + 1, data: info[i]?.data || null, pctBp: bp, cents: dayCents[i], nome: bp ? (info[i]?.nome || null) : null, tipo: bp ? (info[i]?.tipo || null) : null }));
+  return { label: 'Acréscimo de calendário', cents: dayCents.reduce((s, c) => s + c, 0), dayPctBp: bps, dias };
+}
+
+/** 183: "Fim de semana +15% em 2 diária(s); Natal +50% em 1 diária(s)". */
+export function calendarLabel183(c) {
+  const m = new Map();
+  for (const d of c?.dias || []) { if (!d.pctBp) continue; const k = `${d.nome || 'Data'}|${d.pctBp}`; m.set(k, (m.get(k) || 0) + 1); }
+  return [...m].map(([k, n]) => { const [nome, bp] = k.split('|'); return `${nome} +${String(Number(bp) / 100).replace('.', ',')}% em ${n} diária(s)`; }).join('; ') || 'ajuste';
 }
 
 /** A data (AAAA-MM-DD) cai na temporada? Igual a seasonHits da Precificação (src/precificacao.js; teste confere). */
