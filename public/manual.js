@@ -90,7 +90,7 @@
   const cadeado = (a) => (temAcesso(a) ? '' : '<span class="mn-cad" title="Sem acesso: você ainda não tem acesso a esta função" aria-label="Sem acesso">🔒</span>');
   function selo(a, mod, cap) {
     if (a?.info) return '';
-    if (!temAcesso(a)) return `<div class="ds-alert warn mn-selo mn-selo-nao" role="note">${esc(SEM_ACESSO)}</div>`;
+    if (!temAcesso(a)) return `<div class="ds-alert warn mn-selo mn-selo-nao" role="note"><div>${esc(SEM_ACESSO)}</div></div>`;
     const alvo = (cap?.botao || mod?.btn) ? `<button type="button" class="btn primary small" data-mn-abrir>Abrir esta tela</button>` : '';
     return `<div class="ds-alert ok mn-selo mn-selo-sim" role="note"><span>✅ Você tem acesso</span>${alvo}</div>`;
   }
@@ -201,7 +201,7 @@
     const acesso = c.acesso || mi.acesso;
     let h = comTitulo ? `<h1 class="ds-h1">${esc(c.titulo)}</h1>` : `<h2 class="ds-h2 mn-cap-h" id="mn-cap-${esc(c.id)}">${esc(c.titulo)}</h2>`;
     h += selo(acesso, mi, c);
-    if (c.aviso) h += `<div class="ds-alert mn-aviso">${fmt(c.aviso)}</div>`;
+    if (c.aviso) h += `<div class="ds-alert mn-aviso"><div>${fmt(c.aviso)}</div></div>`;
     if (c.serve) h += `<section data-mn-a="serve"><h2 class="ds-h3">Para que serve</h2><p>${fmt(c.serve)}</p></section>`;
     const onde = ondeFica(mi, c);
     if (onde) h += `<section><h2 class="ds-h3">Onde fica</h2>${onde}</section>`;
@@ -231,7 +231,7 @@
     const me = eu();
     let h = `<div class="mn-inicio"><h1 class="ds-h1">📘 Manual da plataforma</h1>
       <p class="ds-sub">${me?.name ? `${esc(me.name.split(' ')[0])}, aqui` : 'Aqui'} está o passo a passo de cada tela do sistema. Use a pesquisa no alto ou escolha um assunto.</p>
-      <div class="ds-alert mn-aviso">Você pode ler <b>todos</b> os capítulos, mesmo os das telas que ainda não usa. Onde aparecer <b>🔒 Sem acesso</b>, a tela existe mas ainda não está liberada para você: peça ao seu superior ou ao administrador. Onde aparecer <b>✅ Você tem acesso</b>, o botão <b>Abrir esta tela</b> leva direto para lá.</div>`;
+      <div class="ds-alert mn-aviso"><div>Você pode ler <b>todos</b> os capítulos, mesmo os das telas que ainda não usa. Onde aparecer <b>🔒 Sem acesso</b>, a tela existe mas ainda não está liberada para você: peça ao seu superior ou ao administrador. Onde aparecer <b>✅ Você tem acesso</b>, o botão <b>Abrir esta tela</b> leva direto para lá.</div></div>`;
     for (const g of ind.grupos) {
       const ms = ind.modulos.filter((m) => m.grupo === g.id);
       if (!ms.length) continue;
@@ -340,7 +340,7 @@
       if (!mi) desenharInicio();
       else if (!E.rota.cap || E.rota.cap === 'tudo') await desenharModulo(mi, E.rota.cap === 'tudo');
       else await desenharCapitulo(mi, E.rota.cap);
-    } catch (err) { pagina().innerHTML = `<div class="ds-alert danger"><strong>Não foi possível abrir este capítulo.</strong> ${esc(err.message)}</div>`; return; }
+    } catch (err) { pagina().innerHTML = `<div class="ds-alert danger"><div><strong>Não foi possível abrir este capítulo.</strong> ${esc(err.message)}</div></div>`; return; }
     const pg = pagina();
     if (termo) realcar(pg, termo);
     const alvo = ancora && pg.querySelector(`[data-mn-a="${ancora}"]`);
@@ -362,7 +362,7 @@
     if (!eu()) return;
     const d = janela();
     if (!d.open) { d.showModal(); pagina().innerHTML = '<p class="mn-msg"><span class="ds-spinner" aria-hidden="true"></span> Abrindo o Manual…</p>'; }
-    try { await carregarIndice(); } catch (err) { pagina().innerHTML = `<div class="ds-alert danger"><strong>O Manual não abriu.</strong> ${esc(err.message)}</div>`; return; }
+    try { await carregarIndice(); } catch (err) { pagina().innerHTML = `<div class="ds-alert danger"><div><strong>O Manual não abriu.</strong> ${esc(err.message)}</div></div>`; return; }
     await ir(mod, cap, opts);
     if (!celular()) pagina().focus({ preventScroll: true });
   }
