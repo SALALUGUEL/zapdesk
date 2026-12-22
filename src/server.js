@@ -114,7 +114,7 @@ import { sistema176Router, senhaExpiradaBloqueia, MSG_SENHA_EXPIRADA } from './s
 import { filtroRegionalMiddleware, regional183Router } from './regional-183.js'; import { tarifaCalendarioRouter } from './tarifa-calendario-183.js'; // 183: filtro por regional e tarifa por calendário
 import { frente176Router, setReservaWhatsapp } from './reservas-176.js'; // 176: PDF da reserva pelo WhatsApp; parcela da apólice na lista do Financeiro
 import { locavia186Router } from './locavia-186.js'; // 186: lacunas das telas do LOCAVIA (docs/LOCAVIA-186.md)
-import { locavia187Router } from './locavia-187-index.js'; // 187: as 16 lacunas restantes das telas do LOCAVIA (docs/LOCAVIA-187.md)
+import { locavia187Router, osQuoteGuard } from './locavia-187-index.js'; // 187: as 16 lacunas restantes das telas do LOCAVIA (docs/LOCAVIA-187.md)
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
 import { migracaoRouter } from './migracao.js'; // 118: migração de dados (M25)
@@ -1185,6 +1185,7 @@ app.use('/api/financeiro', financeiroRouter({
     sendFile: sendFileWa('Financeiro'),
   },
 }));
+app.use('/api/frota-patrimonio', osQuoteGuard({ auth, companyOf })); // 187: "Gerar compra" da OS exige as etapas do orçamento (opção da empresa)
 app.use('/api/frota-patrimonio', frotaPatrimonioRouter({ auth })); // 170
 app.use('/api/frota', cadastroFrotaRouter({ auth })); // 169: cadastro LOCAVIA, movimentações, autorizações de saída, taxas do veículo
 app.use('/api/frota', frotaRouter({

@@ -173,6 +173,78 @@
     }));
   }];
 
+  // ------------------------------------------------------------------ opções da empresa (14, 11)
+  const opcao = (o, key) => { const x = o.options[key]; return `<div class="ds-alert ${x.on ? 'ok' : 'warn'}"><b>${e(x.label)}:</b> ${x.on ? 'ligado' : 'desligado'}. <span class="ds-hint">${e(x.hint)}</span> ${o.can_change ? `<button type="button" class="btn small" data-opcao="${key}" data-on="${x.on ? 0 : 1}">${x.on ? 'Desligar' : 'Ligar'}</button>` : '<span class="ds-hint">Só o administrador muda.</span>'}</div>`; };
+  const ligarOpcoes = (el, aba) => el.querySelectorAll('[data-opcao]').forEach((b) => (b.onclick = async () => {
+    const ok = await dsConfirm({ titulo: b.dataset.on === '1' ? 'Ligar esta opção?' : 'Desligar esta opção?', texto: 'Vale para toda a empresa a partir de agora.' });
+    if (!ok) return;
+    try { await api(`${API}/opcoes/${b.dataset.opcao}`, { method: 'PUT', body: { on: b.dataset.on === '1' } }); dsToast('Opção salva'); reabrir(aba); } catch (z) { err(z); }
+  }));
+
+  // ------------------------------------------------------------------ equipamentos do modelo (8) e implemento automático (14), na aba de taxas
+  T.t187.extra = async (el) => {
+    const [modelos, impl, o] = await Promise.all([api(`${API}/modelos`), api(`${API}/implementos`), api(`${API}/opcoes`)]);
+    const eq = el.querySelector('#lv187EQ');
+    eq.innerHTML = `${sec('Equipamentos e acessórios do modelo', 'O que vem de série e os acessórios de cada modelo, com o material do estoque que repõe cada um. Clique em "Abrir" para ver também os carros do modelo.')}
+      ${table(['Modelo', 'Ano', 'Equipamentos', 'Carros na frota', ''], modelos.map((m) => `<tr><td>${e(`${m.brand} ${m.model}${m.version ? ` ${m.version}` : ''}`)}${m.active ? '' : ' (inativo)'}</td><td>${e(m.year || '—')}</td><td>${m.equipment}</td><td>${m.vehicles}</td><td><button type="button" class="btn small ghost" data-mod="${m.id}">Abrir</button></td></tr>`), 'Nenhum modelo. Cadastre em Comercial › Tabela de preços.')}<div id="lv187EX"></div>`;
+    const abrir = async (id) => {
+      const x = await api(`${API}/modelos/${id}/equipamentos`); const box = eq.querySelector('#lv187EX');
+      box.innerHTML = `${sec(`${e(x.model.brand)} ${e(x.model.model)} — equipamentos`)}
+        ${table(['Tipo', 'Equipamento', 'Qtde', 'Material do estoque', 'Saldo', 'Observação', ''], x.items.map((i) => `<tr${i.active ? '' : ' class="ds-muted"'}><td>${e(i.kind_label)}</td><td>${e(i.name)}${i.active ? '' : ' (desativado)'}</td><td>${i.qty}</td><td>${e(i.stock_label || '—')}</td><td>${i.stock_balance == null ? '—' : `${String(i.stock_balance).replace('.', ',')} ${e(i.stock_unit || '')}`}</td><td>${e(i.notes || '')}</td>
+          <td>${x.can_edit ? `<button type="button" class="btn small ghost" data-eqa="${i.id}" data-on="${i.active ? 0 : 1}">${i.active ? 'Desativar' : 'Reativar'}</button>` : ''}</td></tr>`), 'Nenhum equipamento cadastrado para este modelo.')}
+        ${x.can_edit ? `<form class="ds-form" id="lv187EF">${campo('Tipo', `<select name="kind">${opts(x.kinds, 'serie', null)}</select>`)}${campo('Equipamento ou acessório', inp('name', { req: true, ph: 'ex.: Triângulo, estepe, cadeirinha' }), { obrigatorio: true })}${campo('Quantidade', inp('qty', { mode: 'numeric', v: 1 }))}
+          ${campo('Material do estoque', `<select name="stock_item_id">${rowOpts(x.stock_items, '', 'Sem ligação com o estoque', (s) => `${s.code} — ${s.description}`)}</select>`, { dica: x.stock_items.length ? 'O item do estoque usado para repor.' : can('estoque.ver') ? 'Ainda não há itens cadastrados no estoque.' : 'A lista aparece para quem tem "Ver o estoque".' })}
+          ${campo('Observação', inp('notes'), { cheio: true })}<div class="ds-form-actions"><button class="btn primary">Incluir</button></div></form>` : ''}
+        ${sec(`Carros deste modelo (${x.vehicles.length})`)}${table(['Placa', 'Ano', 'Cor', 'Situação', 'Km'], x.vehicles.map((v) => `<tr><td>${e(v.plate)}</td><td>${e(v.year || '—')}</td><td>${e(v.color || '—')}</td><td>${e(v.status)}</td><td>${dsNum(v.km)}</td></tr>`), 'Nenhum carro deste modelo na frota.')}`;
+      const f = box.querySelector('#lv187EF');
+      if (f) f.onsubmit = async (ev) => { ev.preventDefault(); try { await api(`${API}/modelos/${id}/equipamentos`, { method: 'POST', body: read(f) }); dsToast('Equipamento incluído'); abrir(id); } catch (z) { err(z); } };
+      box.querySelectorAll('[data-eqa]').forEach((b) => (b.onclick = async () => { try { await api(`${API}/modelos/${id}/equipamentos/${b.dataset.eqa}`, { method: 'PUT', body: { active: b.dataset.on === '1' } }); abrir(id); } catch (z) { err(z); } }));
+      box.scrollIntoView({ block: 'nearest' });
+    };
+    eq.querySelectorAll('[data-mod]').forEach((b) => (b.onclick = () => abrir(b.dataset.mod).catch(err)));
+    const im = el.querySelector('#lv187IM');
+    im.innerHTML = `${sec('Implemento junto com o trator', 'Carreta, reboque e outros implementos engatados acompanham a situação do veículo trator.')}${opcao(o, 'lv187_implemento_auto')}
+      ${table(['Trator', 'Situação', 'Implemento', 'Situação', 'Engatado em'], impl.coupled.map((c) => `<tr><td>${e(c.tractor_plate)}</td><td>${e(c.tractor_status)}</td><td>${e(c.implement_plate)}</td><td>${e(c.implement_status)}${c.implement_status !== c.tractor_status ? ` ${dsBadge('diferente', 'warn')}` : ''}</td><td>${d8(c.coupled_date)}</td></tr>`), 'Nenhum implemento engatado. O engate é feito em Frota › veículo › Implementos.')}
+      ${impl.moves.length ? `${sec('Últimas movimentações automáticas')}${table(['Quando', 'Trator', 'Implemento', 'De', 'Para'], impl.moves.map((m) => `<tr><td>${dia(m.at)}</td><td>${e(m.tractor_plate)}</td><td>${e(m.implement_plate)}</td><td>${e(m.status_before)}</td><td>${e(m.status_after)}</td></tr>`))}` : ''}`;
+    ligarOpcoes(im, 't187');
+  };
+
+  // ------------------------------------------------------------------ 🔧 ordens de serviço: reabrir / desfazer cancelamento (7) e etapas do orçamento (11)
+  T.o187 = ['🔧 Ordens de serviço', async (el, q = {}) => {
+    await meta();
+    if (!can('manutencao.ver')) return sem(el, 'Esta aba precisa de "Ver as ordens de serviço de manutenção".');
+    const [enc, etapas, o] = await Promise.all([api(`${API}/os/encerradas?${qs(q)}`), api(`${API}/os/etapas`), api(`${API}/opcoes`)]);
+    el.innerHTML = `${sec('Etapas do orçamento (atendimento ao fornecedor)', 'Registre quando o orçamento foi pedido à oficina e quando chegou. Com a opção ligada, o botão "Gerar compra" da OS só funciona depois das duas etapas.')}${opcao(o, 'lv187_os_orcamento_etapas')}
+      ${table(['OS', 'Placa', 'Serviço', 'Oficina', 'Situação', 'Solicitado', 'Recebido', ''], etapas.map((w) => `<tr><td>${e(w.code)}</td><td>${e(w.plate)}</td><td>${e(w.problem)}</td><td>${e(w.supplier_name || '—')}</td><td>${e(w.status_label)}</td><td>${w.requested_on ? d8(w.requested_on) : dsBadge('falta', 'warn')}</td><td>${w.received_on ? `${d8(w.received_on)}${w.received_cents != null ? ` · ${money(w.received_cents)}` : ''}` : dsBadge('falta', 'warn')}</td>
+        <td>${can('manutencao.editar') ? `<button type="button" class="btn small" data-et="${w.id}">Etapas</button>` : ''}</td></tr>`), 'Nenhuma OS em andamento.')}<div id="lv187OE"></div>
+      ${sec('Reabrir OS concluída e desfazer cancelamento', 'Precisa de "Aprovar orçamentos de manutenção" e de um motivo. OS com conta a pagar já paga não reabre; com conta em aberto, o Financeiro cancela a conta antes.')}
+      <form class="ds-toolbar" id="lv187OF"><label>Placa, nº ou serviço <input name="q" value="${e(q.q)}"></label><button class="btn">Procurar</button></form>
+      ${table(['OS', 'Placa', 'Serviço', 'Situação', 'Concluída em', 'Custo final', ''], enc.list.map((w) => `<tr><td>${e(w.code)}</td><td>${e(w.plate)}</td><td>${e(w.problem)}</td><td>${e(w.status_label)}${w.cancel_reason ? `<br><span class="ds-hint">${e(w.cancel_reason)}</span>` : ''}</td><td>${d8(w.finished_date)}</td><td>${w.final_cost_cents == null ? '—' : money(w.final_cost_cents)}</td>
+        <td>${!enc.can_reopen ? '' : w.block ? `<span class="ds-hint">Não reabre: ${e(w.block)}</span>` : w.status === 'concluida' ? `<button type="button" class="btn small" data-reab="${w.id}" data-cod="${e(w.code)}">Reabrir</button>` : `<button type="button" class="btn small" data-desf="${w.id}" data-cod="${e(w.code)}">Desfazer cancelamento</button>`}</td></tr>`), 'Nenhuma OS concluída ou cancelada.')}
+      ${enc.history.length ? `${sec('Histórico de reaberturas')}${table(['Quando', 'OS', 'Placa', 'O que foi feito', 'Motivo', 'Quem'], enc.history.map((h) => `<tr><td>${dia(h.at)}</td><td>${e(h.code)}</td><td>${e(h.plate)}</td><td>${h.action === 'reabrir' ? 'Reaberta' : 'Cancelamento desfeito'}</td><td>${e(h.reason)}</td><td>${e(h.user_name || '—')}</td></tr>`))}` : ''}`;
+    ligarOpcoes(el, 'o187');
+    el.querySelector('#lv187OF').onsubmit = (ev) => { ev.preventDefault(); T.o187[1](el, read(ev.target)).catch(err); };
+    const acao = (attr, rota, titulo, texto, feito) => el.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = async () => {
+      const reason = await dsPrompt({ titulo: `${titulo} ${b.dataset.cod}`, texto, rotulo: 'Motivo', min: 5 });
+      if (!reason) return;
+      try { await api(`${API}/os/${b.getAttribute(attr)}/${rota}`, { method: 'POST', body: { reason } }); dsToast(feito); reabrir('o187'); } catch (z) { err(z); }
+    }));
+    acao('data-reab', 'reabrir', 'Reabrir a', 'A OS volta para "Em execução", o carro volta para a oficina e o custo da conclusão anterior sai do histórico do carro. Nenhuma conta é criada.', 'OS reaberta');
+    acao('data-desf', 'desfazer-cancelamento', 'Desfazer o cancelamento da', 'A OS volta para "Aprovada" (ou "Aberta", se o orçamento precisa de nova aprovação). A entrada na oficina é registrada de novo.', 'Cancelamento desfeito');
+    el.querySelectorAll('[data-et]').forEach((b) => (b.onclick = async () => {
+      try {
+        const x = await api(`${API}/os/${b.dataset.et}/etapas`); const box = el.querySelector('#lv187OE');
+        box.innerHTML = `<form class="ds-form" id="lv187OEF">${sec(`Etapas do orçamento da ${e(x.code)} · ${e(x.plate)}`, x.supplier_name ? `Oficina: ${e(x.supplier_name)}` : '')}
+          ${campo('Orçamento solicitado em', inp('requested_on', { type: 'date', v: x.requested_on }), { dica: x.requested_by_name ? `Registrado por ${e(x.requested_by_name)}` : '' })}${campo('Como foi solicitado', inp('requested_note', { v: x.requested_note, ph: 'ex.: por WhatsApp, com fotos' }))}
+          ${campo('Orçamento recebido em', inp('received_on', { type: 'date', v: x.received_on }), { dica: x.received_by_name ? `Registrado por ${e(x.received_by_name)}` : '' })}${campo('Valor do orçamento (R$)', inp('received_value', { mode: 'decimal', v: x.received_cents == null ? '' : (x.received_cents / 100).toFixed(2).replace('.', ',') }))}
+          ${campo('Observação do recebimento', inp('received_note', { v: x.received_note }), { cheio: true })}<div class="ds-form-actions"><button class="btn primary">Salvar etapas</button></div></form>`;
+        const f = box.querySelector('#lv187OEF');
+        f.onsubmit = async (ev) => { ev.preventDefault(); try { await api(`${API}/os/${x.work_order_id}/etapas`, { method: 'PUT', body: read(f) }); dsToast('Etapas salvas'); reabrir('o187'); } catch (z) { err(z); } };
+        box.scrollIntoView({ block: 'nearest' });
+      } catch (z) { err(z); }
+    }));
+  }];
+
   window.lv187 = { T, API, S, e, err, can, d8, dia, opts, rowOpts, table, campo, inp, read, qs, sem, money, sec, meta, marcados, reabrir };
   const registrar = () => { for (const [k, [rot, fn]] of Object.entries(T)) window.lv186.addTab(k, rot, (el) => fn(el)); };
   // as partes seguintes (locavia-187 blocos B–D, no mesmo arquivo) acrescentam abas em T antes do registro
