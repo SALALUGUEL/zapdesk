@@ -36,6 +36,7 @@ import { buildPdf } from '../ged/pdf.js';
 import { marcaPdf } from '../core/marca.js';
 import { lerImagem, imagemPdf } from '../sistema-176.js';
 import { createCharge } from '../faturamento-completo.js';
+import { motivoAvariaNoFleet } from './avaria-trava-191.js'; // 191 (P-184d): o encerramento do Fleet já lançou a avaria → não gera outra aqui
 import { cents } from './p170-base.js';
 import { getInspection, photo, KINDS } from './vistoria.js';
 
@@ -379,6 +380,9 @@ function chargeBasis(cid, i) {
     return { ok: false, code: 'USE_O_FECHAMENTO', status: 409, caminho: 'fechamento', reservation_id: reservationId, reservation_code: code, diffs,
       motivo: `Esta devolução é da locação${code ? ` ${code}` : ''}: as avarias dela já entram no fechamento da locação (Comercial › Locações › Fechamento), onde a pessoa informa o valor de cada uma. Não gere outra cobrança aqui, para não cobrar em dobro.` };
   }
+  // 191 (P-184d): contratinho do Fleet desta locação já encerrado COM avaria → a cobrança está lá
+  const fm = motivoAvariaNoFleet(cid, use.id);
+  if (fm) return { ok: false, code: 'AVARIA_JA_COBRADA', status: 409, caminho: 'fleet', fm_contract_id: fm.contrato.id, diffs, motivo: fm.motivo };
   if (!diffs.length) return { ok: false, code: 'SEM_DIFERENCAS', motivo: 'Nenhum item virou Avaria ou Falta da saída para a devolução: não há o que cobrar.' };
   return { ok: true, use, diffs, plate: x.vehicle.plate };
 }
@@ -434,6 +438,9 @@ export function confirmChargeDraft(cid, actor, draftId, b = {}) {
   const u = pessoa(actor, 'faturamento.emitir', 'Só uma pessoa do financeiro (permissão de emitir faturas) confirma a cobrança de avaria. O Lion e as rotinas não.');
   const d = draftRow(cid, actor, draftId);
   if (d.status !== 'rascunho') throw fail('SITUACAO', d.status === 'confirmado' ? 'Este rascunho já foi confirmado' : 'Este rascunho foi descartado', 409);
+  // 191 (P-184d): entre gerar e confirmar, o contratinho do Fleet pode ter sido encerrado com a avaria
+  const fm = motivoAvariaNoFleet(cid, d.use_id);
+  if (fm) throw Object.assign(fail('AVARIA_JA_COBRADA', `${fm.motivo} Descarte este rascunho.`, 409), { onde: 'fleet', fm_contract_id: fm.contrato.id });
   const lines = db.prepare('SELECT * FROM fleet_inspection_charge_lines WHERE draft_id = ? ORDER BY id').all(d.id);
   const given = new Map((Array.isArray(b.lines) ? b.lines : []).map((l) => [Number(l?.id), l?.amount]));
   const values = lines.map((l) => {

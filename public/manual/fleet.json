@@ -46,12 +46,17 @@
       "regras": [
         "Cliente inadimplente fica **bloqueado** para novo contrato ou novo ciclo. Só o administrador desbloqueia (**Desbloquear (administrador)**), com motivo.",
         "Desconto acima do limite segue a alçada de desconto.",
+        "**Avaria não é cobrada duas vezes.** Em **Encerrar contrato**, se a vistoria de devolução daquele carro já tem rascunho ou cobrança de avaria (**🚗 Frota › 📋 Checklist**), o sistema recusa a avaria no encerramento (já no **Simular**) e diz o número do rascunho e onde ele está. Encerre sem a avaria, ou descarte o rascunho (ou cancele as cobranças avulsas no Faturamento) antes de lançar a avaria no encerramento.",
         "Nada é apagado sem registro: as exclusões ficam no histórico do contrato."
       ],
       "duvidas": [
         [
           "Aparece “Nenhum contrato master”.",
           "Cadastre o primeiro contrato master."
+        ],
+        [
+          "Ao encerrar, o sistema diz que a avaria já tem cobrança pela vistoria.",
+          "A vistoria de devolução gerou um rascunho de cobrança de avaria. Cobre por um caminho só: tire a avaria do encerramento, ou descarte o rascunho antes."
         ]
       ],
       "chaves": [

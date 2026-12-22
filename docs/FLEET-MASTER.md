@@ -17,6 +17,9 @@ Módulo novo: **🚚 Fleet / CaaS** (barra lateral e menu de módulos › Comerc
    - Também pode definir uma taxa própria para um cliente, na aba Operações do contrato master: percentual, valor
      fixo ou isento.
    - No encerramento, a taxa incide sobre as avarias e sobre os repasses de custo (multas, guincho etc.).
+   - **Avaria por um caminho só (frente 191, P-184d):** se a vistoria de devolução do carro já tem rascunho ou cobrança
+     de avaria (Frota › Checklist), **Simular** e **Encerrar contrato** recusam a avaria com 409 dizendo onde ela está;
+     e contratinho encerrado com avaria impede o rascunho pela vistoria. Detalhes em `docs/VISTORIA.md`.
 3. **Cliente inadimplente fica bloqueado** para novo contrato e para novo ciclo.
    - Conta como inadimplência toda cobrança do cliente que esteja vencida e em aberto no Financeiro, pelo CPF/CNPJ.
    - Com o cliente bloqueado, "Gerar contratos" responde 409 `CLIENTE_BLOQUEADO`. A renovação automática também

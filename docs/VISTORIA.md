@@ -80,6 +80,7 @@ Na vistoria de **devolução** com diferenças em relação à saída, **Gerar r
 - **Um rascunho por vistoria**: tentar gerar de novo devolve aviso (409). Um rascunho descartado (com motivo) libera gerar outro.
 - O rascunho fica ligado à vistoria, ao veículo e à locação/cliente.
 - **Locação do balcão (RAC) com reserva/contrato:** as avarias já entram no **fechamento da locação**; nesse caso o botão não gera rascunho e aponta para o fechamento, para não cobrar duas vezes.
+- **Carro de contrato Fleet (frente 191, P-184d):** a avaria é cobrada por um caminho só, e quem chega depois recebe **409** dizendo onde está a cobrança. A ligação é a locação da Frota (`fleet_uses.id` = `use_id` do rascunho = `fleet_use_id` do contratinho). (a) Vistoria com rascunho pendente, ou confirmado com cobrança avulsa não cancelada → **Simular/Encerrar contrato** do Fleet com avaria é recusado (`AVARIA_JA_COBRADA`); encerrar sem avaria continua normal; rascunho descartado ou cobranças canceladas liberam. (b) Contratinho encerrado (ou faturado) com avaria → a vistoria não gera nem confirma rascunho; reabrir o contratinho libera. (c) O fechamento da locação do balcão recusa linha de avaria **com valor** quando a vistoria daquela saída já tem rascunho (com 0 fecha). Código: `src/frota/avaria-trava-191.js`; teste: `test/191-avaria-trava.test.js`.
 - Os rascunhos pendentes aparecem em **Frota › Checklist**.
 - **Abrir sinistro** só abre o formulário de sinistro com o carro preenchido; nada é criado sozinho.
 
