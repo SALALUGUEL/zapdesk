@@ -24,6 +24,8 @@ SMTP), do contador/jurídico ou de decisão do dono — não conta como coberto.
 | Depende de terceiro/dono | — | 34 |
 | **Total de telas e etapas** | **274** | **274** |
 
+> **Recontagem (frente 191, P-187e):** o quadro acima e o quadro por manual abaixo foram recontados contra as linhas reais das tabelas de detalhe (partes A, B e C) e **conferem**: 216 Coberto, 17 Parcial, 0 Falta, 7 Não confirmado, 34 Depende de terceiro/dono = 274; os 25 manuais batem um a um. A diferença de 2 linhas apontada antes vinha de contar também os cabeçalhos dos dois quadros antigos "Totais … (desatualizado)", que têm uma coluna chamada "Coberto". O teste `test/191-comparativo-locavia.test.js` refaz a conta a cada `npm test`: quem mudar a situação de uma linha atualiza os dois quadros.
+
 | Manual | Telas | Antes C/P/F/NC | Agora C/P/F/NC/Dep | Ainda falta (interno) | Depende de terceiro/dono | Não confirmado |
 |---|---|---|---|---|---|---|
 | 01 Encerramento de Contrato Fleet | 5 | 0/4/1/0 | 4/0/0/0/1 | — | 5º passo — Contrato Master (CaaS/Fleet): Alterar Situação | — |
