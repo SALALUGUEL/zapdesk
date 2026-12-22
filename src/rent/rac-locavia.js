@@ -33,6 +33,7 @@ import * as contracts from '../contracts/store.js';
 import * as resv from '../lion/reservations.js';
 import { closingLineHooks, confirmClosingHooks } from './fechamento.js';
 import { CUSTOMER_REFS, getCustomer } from '../crm/customers.js';
+import { conferirCarteira } from '../crm/carteira-196.js'; // 196: restrição por carteira (desligada por padrão)
 import { scopeOf, reservationVisible } from '../core/escopo.js'; // 181: pessoas do contrato só da reserva das unidades de quem consulta
 import { assertDesconto, limiteDescontoPct } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
@@ -182,6 +183,7 @@ export function setCustomerAdminFee(companyId, actor, customerId, pct) {
   humano(actor);
   requirePerm(actor, 'precos.acordos');
   const c = getCustomer(companyId, customerId);
+  conferirCarteira(companyId, actor, c, 'a taxa administrativa deste cliente'); // 196
   const n = pct === '' || pct == null ? null : Number(String(pct).replace(',', '.'));
   if (n != null && (!Number.isFinite(n) || n < 0 || n > 100)) throw fail('VALOR_INVALIDO', 'Taxa administrativa: de 0 a 100% (vazio = a da empresa)');
   db.prepare('UPDATE customers SET admin_fee_pct = ?, updated_at = ? WHERE id = ?').run(n, now(), c.id);
@@ -205,6 +207,7 @@ export function saveAgreement(companyId, actor, id, b = {}) {
   if (cur && !cur.active) throw fail('INATIVA', 'Tarifa Acordo desativada não muda: cadastre outra');
   const v = { ...(cur || {}), ...b };
   const customerId = cur ? cur.customer_id : getCustomer(companyId, b.customer_id).id;
+  conferirCarteira(companyId, actor, customerId, 'a Tarifa Acordo deste cliente'); // 196
   const modelId = Number(v.model_id) || null;
   const categoryId = modelId ? null : (Number(v.category_id) || null);
   if (modelId && !db.prepare('SELECT 1 FROM vehicle_models WHERE id = ? AND company_id = ?').get(modelId, companyId)) throw fail('NAO_ENCONTRADO', 'Modelo não encontrado', 404);
@@ -243,6 +246,7 @@ export function deactivateAgreement(companyId, actor, id, reason) {
   requirePerm(actor, 'precos.acordos');
   const a = agreementRow(companyId, id);
   if (!a.active) return agreementView(a);
+  conferirCarteira(companyId, actor, a.customer_id, 'a Tarifa Acordo deste cliente'); // 196
   const why = txt(reason, 300);
   if (!why || why.length < 5) throw fail('JUSTIFICATIVA_OBRIGATORIA', 'Escreva o motivo (mín. 5 letras)');
   db.prepare('UPDATE rac_tariff_agreements SET active = 0, deactivated_reason = ?, deactivated_by = ?, deactivated_at = ?, updated_at = ? WHERE id = ?').run(why, actor.user.id, now(), now(), a.id);

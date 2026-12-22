@@ -227,6 +227,9 @@ API (`/api/crm/pessoas`): `GET /meta`, `GET|POST /tabelas`, `PUT /tabelas/:id`, 
 
 ## Carteira de vendedores e anexos do condutor (174)
 
+> **Restrição por carteira (196):** regra opcional da empresa, desligada por padrão, em que a pessoa marcada só altera
+> clientes da própria carteira (ficha, Tarifa Acordo, taxa administrativa). Ver `docs/CARTEIRA-RESTRICAO.md`.
+
 Arquivos: `src/crm/carteira-174.js` (migração `174_c_crm_carteira_anexos`: `crm_owner_transfers`, `crm_driver_documents`,
 só acrescenta), `public/frente174.js`. Testes: `test/174-crm.test.js`.
 
