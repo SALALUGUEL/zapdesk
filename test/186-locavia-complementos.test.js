@@ -252,3 +252,74 @@ test('186 dinheiro digitado: "80.000" é oitenta mil, "130,16" e "1.200,00"', ()
   assert.equal(L.cents('80.000'), 8000000); assert.equal(L.cents('130,16'), 13016); assert.equal(L.cents('1.200,00'), 120000); assert.equal(L.cents('150.50'), 15050);
   assert.equal(L.cents(''), null); assert.equal(code(() => L.cents('abc')), 'VALOR_INVALIDO');
 });
+
+// ---------------------------------------------------------------- impressos (bloco 2)
+const pdfOk = (f) => f.content.subarray(0, 4).toString() === '%PDF';
+
+test('186 impresso do fechamento da locação: PDF, permissão, unidade, outra empresa e Lion', async () => {
+  const crypto = await import('node:crypto');
+  const lines = JSON.stringify([{ key: 'km', kind: 'cobranca', label: 'Km excedente', amount_cents: 5000 }, { key: 'c', kind: 'credito', label: 'Devolução antecipada', amount_cents: 1000 }]);
+  const mk = (r, company = 1) => Number(db.prepare(`INSERT INTO rent_closings (company_id, reservation_id, status, returned_at, days_contracted, days_charged, lines_json, charges_cents, credits_cents, net_cents, sha256, closed_by, closed_at)
+    VALUES (?, ?, 'fechado', ?, 2, 2, ?, 5000, 1000, 4000, ?, 1, ?)`).run(company, r, now(), lines, crypto.createHash('sha256').update(lines).digest('hex'), now()).lastInsertRowid);
+  const a = mk(rid); const b = mk(ridB); const o = mk(ridOutra, 2);
+  const f = L.closingPdf(1, admin, a);
+  assert.ok(pdfOk(f)); assert.match(f.filename, /^fechamento-.*\.pdf$/);
+  assert.ok(pdfOk(L.closingPdf(1, restrito, a)));
+  assert.equal(stat(() => L.closingPdf(1, restrito, b)), 404, 'fechamento de reserva de outra unidade');
+  assert.equal(stat(() => L.closingPdf(1, admin, o)), 404, 'fechamento de outra empresa');
+  assert.equal(stat(() => L.closingPdf(1, semNada, a)), 403);
+  assert.equal(stat(() => L.closingPdf(1, lion, a)), 403);
+});
+
+test('186 impresso da OS e listagem de OS: PDF/CSV, permissão, unidade e outra empresa', async () => {
+  const ORD = await import('../src/frota/ordens.js');
+  const mec = U(1, 'admin');
+  const wa = ORD.createOrder(1, mec, { vehicle_id: carA, kind: 'corretiva', km: '90000', problem: '=Troca de pastilhas', supplier_name: 'Oficina LTDA' });
+  const wb = ORD.createOrder(1, mec, { vehicle_id: carB, kind: 'corretiva', km: '90000', problem: 'Alinhamento' });
+  const frotista = U(6, 'agent', 1, '["manutencao.ver"]'); // restrito à unidade A
+  assert.ok(pdfOk(L.orderPdf(1, admin, wa.id)));
+  assert.ok(pdfOk(L.orderPdf(1, frotista, wa.id)));
+  assert.equal(stat(() => L.orderPdf(1, frotista, wb.id)), 404, 'OS de carro de outra unidade');
+  assert.equal(stat(() => L.orderPdf(2, outra, wa.id)), 404, 'OS de outra empresa');
+  assert.equal(stat(() => L.orderPdf(1, atendente, wa.id)), 403);
+  assert.equal(stat(() => L.orderPdf(1, lion, wa.id)), 403);
+  const csv = L.ordersFile(1, admin, {}, 'csv').content;
+  assert.match(csv, /'=Troca de pastilhas/, 'fórmula neutralizada');
+  assert.match(csv, /Alinhamento/);
+  assert.doesNotMatch(L.ordersFile(1, frotista, {}, 'csv').content, /Alinhamento/, 'restrito não leva OS de outra unidade');
+  assert.ok(pdfOk(L.ordersFile(1, admin, {}, 'pdf')));
+  assert.equal(stat(() => L.ordersFile(1, atendente, {}, 'csv')), 403);
+});
+
+test('186 lista de NF de entrada (CSV/PDF), preventiva e planos em PDF: permissão e empresa', () => {
+  const t = now();
+  const nf = (company, num) => db.prepare(`INSERT INTO p170_nf_entries (company_id, entry_date, issue_date, bookkeeping_date, number, series, supplier_doc, supplier_name, doc_cents, created_at, updated_at)
+    VALUES (?, '2026-12-20', '2026-12-18', '2026-12-20', ?, '1', '11222333000181', 'Autopeças Exemplo', 48000, ?, ?)`).run(company, num, t, t);
+  nf(1, '1234'); nf(2, '9999');
+  const csv = L.nfFile(1, admin, {}, 'csv').content;
+  assert.match(csv, /1234;1;Autopeças Exemplo;11\.222\.333\/0001-81;20\/12\/2026;18\/12\/2026;[^;]*;480,00/);
+  assert.doesNotMatch(csv, /9999/);
+  assert.ok(pdfOk(L.nfFile(1, admin, {}, 'pdf')));
+  assert.equal(stat(() => L.nfFile(1, atendente, {}, 'csv')), 403);
+  assert.equal(stat(() => L.nfFile(1, lion, {}, 'csv')), 403);
+  assert.ok(pdfOk(L.pmAgendaPdf(1, admin, { days: 30 })));
+  assert.ok(pdfOk(L.pmPlansPdf(1, admin)));
+  assert.equal(stat(() => L.pmAgendaPdf(1, semNada, {})), 403);
+  assert.equal(stat(() => L.pmPlansPdf(1, lion)), 403);
+});
+
+test('186 multas a vencer em 5 dias: só não pagas, com vencimento, da unidade e da empresa', () => {
+  const d = (n) => new Date(Date.now() - 4 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+  db.prepare('UPDATE fleet_fines SET payment_due = ?, amount_cents = 13016 WHERE id = ?').run(d(3), fineA);
+  db.prepare('UPDATE fleet_fines SET payment_due = ?, amount_cents = 20000 WHERE id = ?').run(d(-2), fineB);
+  const r = L.finesDueSoon(1, admin);
+  assert.deepEqual(r.list.map((f) => [f.id, f.overdue]).sort(), [[fineA, false], [fineB, true]].sort());
+  assert.equal(r.total_cents, 33016);
+  assert.deepEqual(L.finesDueSoon(1, restrito).list.map((f) => f.id), [fineA]);
+  db.prepare("UPDATE fleet_fines SET paid_at = '2026-12-01' WHERE id = ?").run(fineA);
+  assert.equal(L.finesDueSoon(1, admin).list.some((f) => f.id === fineA), false);
+  db.prepare('UPDATE fleet_fines SET payment_due = ? WHERE id = ?').run(d(30), fineB);
+  assert.equal(L.finesDueSoon(1, admin).list.length, 0);
+  assert.equal(L.finesDueSoon(2, outra).list.length, 0);
+  assert.equal(stat(() => L.finesDueSoon(1, semNada)), 403);
+});

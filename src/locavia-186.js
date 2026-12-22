@@ -39,6 +39,10 @@ import { createCustomer } from './crm/customers.js';
 import { RESTRICTIONS } from './frota/cadastro-locavia.js';
 import { buildPdf } from './ged/pdf.js';
 import { marcaPdf } from './core/marca.js';
+import { closingDetail } from './rent/fechamento.js';
+import { orderDetail, listOrders } from './frota/ordens.js';
+import { listNf } from './compras-170.js';
+import { pmAgenda, listPlans } from './frota/gestao.js';
 
 migration('186_locavia_complementos', (d) => {
   const has = (t, c) => d.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
@@ -596,11 +600,108 @@ export function openPayablesFile(cid, actor, f = {}, fmt = 'csv') {
   return fmt === 'pdf' ? pdfFile(cid, 'pagamentos-abertos-por-fornecedor', 'Pagamentos abertos por fornecedor', sub, PAY_COLS, r.list) : csvFile('pagamentos-abertos-por-fornecedor', PAY_COLS, r.list);
 }
 
+// ---------------------------------------------------------------- impressos (manuais 08, 14, 18, 21, 23)
+// Só leitura: cada impresso usa a consulta que a tela já usa (mesma permissão e mesma unidade) e monta o PDF/CSV.
+const docPdf = (cid, name, title, blocks) => ({ filename: `${name}.pdf`, content: buildPdf([{ kind: 'title', text: title }, ...blocks.filter((b) => b && b.text)], { footer: title, ...marcaPdf(cid) }) });
+const exported = (cid, actor, relatorio, formato, linhas) => audit(cid, actor, 'locavia186.relatorio_exportado', 'report', null, { relatorio, formato, linhas });
+const dt = (tsec) => (tsec ? br(localDate(tsec)) : '');
+
+/** Resumo do fechamento da locação (RAC) para imprimir e entregar ao cliente. Os valores são os já gravados. */
+export function closingPdf(cid, actor, id) {
+  person(actor); requirePerm(actor, 'reservas.ver');
+  const c = closingDetail(cid, id);
+  reservation(cid, actor, c.reservation_id); // unidade do usuário restrito
+  const lines = (c.lines || []).filter((l) => l.amount_cents);
+  const blocks = [
+    { kind: 'subtitle', text: `Reserva ${c.reservation_code} · ${c.customer_name || ''}` },
+    { kind: 'p', text: `Situação: ${c.status === 'fechado' ? 'Fechado' : 'Cancelado'} · Devolução: ${br(c.returned_at)} · Diárias contratadas: ${c.days_contracted ?? '—'} · Diárias cobradas: ${c.days_charged ?? '—'}${c.km_driven != null ? ` · Km rodado: ${c.km_driven}` : ''}${c.franchise_km != null ? ` · Franquia: ${c.franchise_km} km` : ''}` },
+    { kind: 'subtitle', text: 'Cobranças e créditos do fechamento' },
+    ...(lines.length ? lines.map((l) => ({ kind: 'p', text: `${l.kind === 'credito' ? '(−) ' : ''}${l.label}: R$ ${brl(l.amount_cents)}${l.note ? ` — ${l.note}` : ''}` })) : [{ kind: 'p', text: 'Sem cobranças nem créditos no fechamento.' }]),
+    { kind: 'p', text: `Cobranças: R$ ${brl(c.charges_cents)} · Créditos: R$ ${brl(c.credits_cents)} · Saldo do fechamento: R$ ${brl(c.net_cents)}` },
+    { kind: 'small', text: `Fechado por ${c.closed_by_name || '—'} em ${dt(c.closed_at)}.${c.intact ? '' : ' ATENÇÃO: o registro deste fechamento foi alterado depois de gravado.'}` },
+    { kind: 'small', text: 'Este resumo não é nota fiscal nem recibo de pagamento.' },
+  ];
+  exported(cid, actor, 'fechamento_locacao', 'pdf', lines.length);
+  return docPdf(cid, `fechamento-${c.reservation_code}`, 'Fechamento da locação', blocks);
+}
+
+/** Ordem de serviço para imprimir e levar à oficina. */
+export function orderPdf(cid, actor, id) {
+  person(actor);
+  const o = orderDetail(cid, actor, id); // exige ver manutenção
+  const scope = scopeOf(actor, cid);
+  if (scope && !vehicleInScope(cid, scope, o.vehicle_id)) throw notFound();
+  const blocks = [
+    { kind: 'subtitle', text: `${o.code} · ${o.plate} ${o.vehicle_label}` },
+    { kind: 'p', text: `Tipo: ${o.kind_label} · Situação: ${o.status_label}${o.km != null ? ` · Km: ${o.km}` : ''}${o.expected_return ? ` · Previsão de volta: ${br(o.expected_return)}` : ''}` },
+    { kind: 'p', text: `Fornecedor: ${o.supplier_name || '—'}` },
+    { kind: 'p', text: `Problema / serviço pedido: ${o.problem || '—'}` },
+    { kind: 'subtitle', text: 'Itens' },
+    ...(o.items.length ? o.items.map((i) => ({ kind: 'p', text: `${i.kind_label}: ${i.description || i.name || ''} · ${i.qty} × R$ ${brl(i.unit_cents)} = R$ ${brl(i.total_cents ?? Math.round((i.qty_milli * (i.unit_cents || 0)) / 1000))}` })) : [{ kind: 'p', text: 'Sem itens lançados.' }]),
+    { kind: 'p', text: `Total: R$ ${brl(o.total_cents ?? o.items.reduce((sum, i) => sum + (i.total_cents ?? Math.round((i.qty_milli * (i.unit_cents || 0)) / 1000)), 0))}` },
+    { kind: 'small', text: `Aberta por ${o.created_by_name || '—'}${o.approved_by_name ? ` · Aprovada por ${o.approved_by_name}` : ''}` },
+    { kind: 'p', text: ' ' }, { kind: 'p', text: 'Recebido pela oficina: ______________________________   Data: ____/____/______' },
+  ];
+  exported(cid, actor, 'ordem_servico', 'pdf', o.items.length);
+  return docPdf(cid, `os-${o.code}`, 'Ordem de serviço', blocks);
+}
+const OS_COLS = [['code', 'OS'], ['plate', 'Placa'], ['vehicle_label', 'Carro'], ['kind_label', 'Tipo'], ['status_label', 'Situação'], ['supplier_name', 'Fornecedor'], ['problem', 'Problema'], ['previsao', 'Previsão de volta'], ['total', 'Total (R$)']];
+export function ordersFile(cid, actor, f = {}, fmt = 'csv') {
+  person(actor);
+  const rows = listOrders(cid, actor, { status: String(f.status || 'abertas'), q: String(f.q || '') }).map((o) => ({ ...o, previsao: br(o.expected_return), total: brl(o.total_cents) }));
+  exported(cid, actor, 'ordens_servico', fmt, rows.length);
+  return fmt === 'pdf' ? pdfFile(cid, 'ordens-de-servico', 'Ordens de serviço', `${rows.length} ordem(ns) · filtro: ${String(f.status || 'abertas')}`, OS_COLS, rows) : csvFile('ordens-de-servico', OS_COLS, rows);
+}
+const NF_COLS = [['number', 'Número'], ['series', 'Série'], ['fornecedor', 'Fornecedor'], ['documento', 'CPF/CNPJ'], ['entrada', 'Entrada'], ['emissao', 'Emissão'], ['status_label', 'Situação'], ['valor', 'Valor (R$)'], ['impostos', 'Impostos (R$)'], ['access_key', 'Chave de acesso']];
+/** Lista de notas fiscais de entrada. NÃO é o "Excel Contábil": o layout contábil é do contador. */
+export function nfFile(cid, actor, f = {}, fmt = 'csv') {
+  person(actor);
+  const rows = listNf(cid, actor, { status: String(f.status || ''), q: String(f.q || ''), from: String(f.from || ''), to: String(f.to || '') })
+    .map((n) => ({ ...n, fornecedor: n.supplier_name, documento: fmtDoc(n.supplier_doc) || n.supplier_doc, entrada: br(n.entry_date), emissao: br(n.issue_date), valor: brl(n.doc_cents), impostos: brl(n.taxes_cents) }));
+  exported(cid, actor, 'nf_entrada', fmt, rows.length);
+  return fmt === 'pdf' ? pdfFile(cid, 'notas-de-entrada', 'Notas fiscais de entrada', `${rows.length} nota(s)`, NF_COLS, rows) : csvFile('notas-de-entrada', NF_COLS, rows);
+}
+const PM_COLS = [['plate', 'Placa'], ['carro', 'Carro'], ['plan', 'Plano'], ['name', 'Item'], ['level_label', 'Situação'], ['km', 'Km atual'], ['due_km', 'Km previsto'], ['prevista', 'Data prevista']];
+/** Relatório de manutenção preventiva (agenda dos próximos dias) em PDF. */
+export function pmAgendaPdf(cid, actor, f = {}) {
+  person(actor);
+  const a = pmAgenda(cid, actor, { days: f.days, level: String(f.level || '') });
+  const rows = a.list.map((x) => ({ ...x, carro: [x.brand, x.model].filter(Boolean).join(' '), prevista: br(x.predicted_date || x.due_date) }));
+  exported(cid, actor, 'preventiva_agenda', 'pdf', rows.length);
+  return pdfFile(cid, 'manutencao-preventiva', 'Manutenção preventiva', `Até ${br(a.until)} · vencidos: ${a.summary.vencidos} · chegando: ${a.summary.chegando} · previstos: ${a.summary.previstos} · carros sem plano: ${a.summary.sem_plano}`, PM_COLS, rows);
+}
+/** Planos de manutenção preventiva (itens, intervalo e carros de cada plano) em PDF. */
+export function pmPlansPdf(cid, actor) {
+  person(actor);
+  const plans = listPlans(cid, actor).list;
+  const blocks = [];
+  for (const p of plans) {
+    blocks.push({ kind: 'subtitle', text: `${p.name}${p.active ? '' : ' (inativo)'}` });
+    for (const i of p.items) blocks.push({ kind: 'p', text: `${i.kind_label}: ${i.name}${i.every_km ? ` · a cada ${i.every_km} km` : ''}${i.every_months ? ` · a cada ${i.every_months} mês(es)` : ''}${i.active ? '' : ' (inativo)'}` });
+    if (!p.items.length) blocks.push({ kind: 'p', text: 'Plano sem itens.' });
+    blocks.push({ kind: 'small', text: `Carros neste plano: ${p.vehicles.length ? p.vehicles.map((v) => v.plate).join(', ') : 'nenhum'}` });
+  }
+  if (!plans.length) blocks.push({ kind: 'p', text: 'Nenhum plano de manutenção cadastrado.' });
+  exported(cid, actor, 'preventiva_planos', 'pdf', plans.length);
+  return docPdf(cid, 'planos-de-manutencao', 'Planos de manutenção preventiva', blocks);
+}
+/** Multas com vencimento nos próximos dias e ainda não pagas ao órgão (cartão "pagamentos nos próximos 5 dias"). */
+export function finesDueSoon(cid, actor, days = 5) {
+  requirePerm(actor, 'frota.ver');
+  const n = Math.min(60, Math.max(1, Number(days) || 5));
+  const from = today(); const to = localDate(now() + n * 86400);
+  const scope = scopeOf(actor, cid);
+  const rows = db.prepare(`SELECT id, plate, vehicle_id, ait, organ, payment_due, amount_cents, status FROM fleet_fines
+    WHERE company_id = ? AND paid_at IS NULL AND status NOT IN ('cancelada') AND payment_due IS NOT NULL AND payment_due <= ? ORDER BY payment_due, id LIMIT 300`).all(cid, to)
+    .filter((f) => !scope || vehicleInScope(cid, scope, f.vehicle_id)).map((f) => ({ ...f, overdue: f.payment_due < from }));
+  return { days: n, from, to, list: rows, total_cents: rows.reduce((sum, f) => sum + (f.amount_cents || 0), 0), overdue: rows.filter((f) => f.overdue).length };
+}
+
 // ---------------------------------------------------------------- rotas
 export function meta(cid, actor) {
   const p = (k) => can(actor, k);
   return {
-    can: Object.fromEntries(['reservas.ver', 'reservas.criar', 'locacoes.gerenciar', 'crm.ver', 'crm.editar', 'fornecedores.aprovar', 'compras.gerenciar', 'frota.ver', 'frota.editar', 'juridico.ver', 'juridico.gerenciar', 'financeiro.ver'].map((k) => [k, p(k)])),
+    can: Object.fromEntries(['reservas.ver', 'reservas.criar', 'locacoes.gerenciar', 'crm.ver', 'crm.editar', 'fornecedores.aprovar', 'compras.gerenciar', 'frota.ver', 'frota.editar', 'juridico.ver', 'juridico.gerenciar', 'financeiro.ver', 'manutencao.ver', 'compras.nf_entrada'].map((k) => [k, p(k)])),
     lookup_kinds: LOOKUP_KINDS, occ_kinds: OCC_KINDS, person_types: PERSON_TYPES, people_kinds: PEOPLE_KINDS, severities: SEVERITIES,
     appeal_instances: APPEAL_INSTANCES, appeal_results: APPEAL_RESULTS, restrictions: RESTRICTIONS, item_kinds: ITEM_KINDS,
   };
@@ -623,6 +724,14 @@ export function locavia186Router({ auth }) {
   };
   const A = (req) => [cid(req), actor(req)];
   r.get('/meta', auth, wrap((req) => meta(...A(req))));
+  const only = (want, fn) => file((req, fmt) => { if (fmt !== want) throw fail('NAO_ENCONTRADO', 'Formato não disponível', 404); return fn(req); });
+  r.get('/impressos/fechamento/:id.:fmt', auth, only('pdf', (req) => closingPdf(...A(req), req.params.id)));
+  r.get('/impressos/os/:id.:fmt', auth, only('pdf', (req) => orderPdf(...A(req), req.params.id)));
+  r.get('/impressos/os.:fmt', auth, file((req, fmt) => ordersFile(...A(req), req.query || {}, fmt)));
+  r.get('/impressos/nf-entrada.:fmt', auth, file((req, fmt) => nfFile(...A(req), req.query || {}, fmt)));
+  r.get('/impressos/preventiva.:fmt', auth, only('pdf', (req) => pmAgendaPdf(...A(req), req.query || {})));
+  r.get('/impressos/planos-preventiva.:fmt', auth, only('pdf', (req) => pmPlansPdf(...A(req))));
+  r.get('/multas-a-vencer', auth, wrap((req) => finesDueSoon(...A(req), req.query.days)));
   r.get('/tabelas/:kind', auth, wrap((req) => listLookups(...A(req), req.params.kind)));
   r.post('/tabelas/:kind', auth, wrap((req) => saveLookup(...A(req), req.params.kind, null, req.body || {})));
   r.put('/tabelas/:kind/:id', auth, wrap((req) => saveLookup(...A(req), req.params.kind, req.params.id, req.body || {})));

@@ -1,7 +1,8 @@
 // 🗂️ Cadastros LOCAVIA (frente 186): telas das funções do LOCAVIA que faltavam, sobre /api/locavia-186.
 // Abas: Reservas (origem, voucher, feriado, ocorrências negativas) · Pessoas (fornecedor PF/PJ, condutor principal,
 // relatório) · Multas (infrações e recursos) · Frota (km em lote, histórico de km, restrição em lote) ·
-// Compras (itens do contrato com fornecedor, pagamentos abertos por fornecedor) · Tabelas.
+// Compras (itens do contrato com fornecedor, pagamentos abertos por fornecedor) · Impressos (fechamento da locação,
+// OS, preventiva, notas de entrada) · Tabelas.
 // Também mostra, dentro do pedido de reserva, o aviso de feriado e a origem/voucher.
 // Usa api/esc/state de app.js e o padrão visual de public/ds.js. Documentação: docs/LOCAVIA-186.md
 (() => {
@@ -26,7 +27,7 @@
   const dlg = document.createElement('dialog');
   dlg.id = 'lv186Dlg';
   dlg.className = 'dlg com-dlg p170-dlg';
-  const TABS = [['resv', '🧭 Reservas'], ['pes', '👥 Pessoas'], ['mul', '🚦 Multas'], ['fro', '🚗 Frota'], ['com', '🛒 Compras'], ['tab', '🗂️ Tabelas']];
+  const TABS = [['resv', '🧭 Reservas'], ['pes', '👥 Pessoas'], ['mul', '🚦 Multas'], ['fro', '🚗 Frota'], ['com', '🛒 Compras'], ['imp', '🖨️ Impressos'], ['tab', '🗂️ Tabelas']];
   dlg.innerHTML = `<header class="dlg-head"><strong>🗂️ Cadastros LOCAVIA</strong><button class="icon" type="button" data-close aria-label="Fechar">✕</button></header>
     <nav class="ds-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" class="ds-tab" role="tab" data-lv186tab="${k}">${l}</button>`).join('')}</nav>
     <div class="p170-body" id="lv186Body"></div>`;
@@ -38,7 +39,7 @@
     S.tab = tab;
     dlg.querySelectorAll('[data-lv186tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.lv186tab === tab)));
     dsLoading(body());
-    ({ resv: tabResv, pes: tabPes, mul: tabMul, fro: tabFro, com: tabCom, tab: tabTab })[tab]().catch((x) => dsError(body(), x, () => go(tab)));
+    ({ resv: tabResv, pes: tabPes, mul: tabMul, fro: tabFro, com: tabCom, imp: tabImp, tab: tabTab })[tab]().catch((x) => dsError(body(), x, () => go(tab)));
   }
   async function open(tab) {
     try { S.meta = await api(`${API}/meta`); } catch (x) { return err(x); }
@@ -141,10 +142,13 @@
   async function tabMul(q = '') {
     const el = body();
     if (!can('frota.ver')) return sem(el, 'Esta aba precisa de "Ver a frota".');
-    const [inf, multas] = await Promise.all([api(`${API}/infracoes`), api(`/api/frota/multas?q=${encodeURIComponent(q)}`).catch(() => ({ list: [] }))]);
+    const [inf, multas, venc] = await Promise.all([api(`${API}/infracoes`), api(`/api/frota/multas?q=${encodeURIComponent(q)}`).catch(() => ({ list: [] })), api(`${API}/multas-a-vencer`)]);
     const fines = (multas.list || multas.fines || []).slice(0, 100);
     const edita = can('frota.editar');
-    el.innerHTML = `${dsFormSecao('Recurso e órgão autuador de uma multa', 'Escolha a multa para registrar o recurso (datas, protocolo e resultado) e ligar o órgão ao cadastro de fornecedores.')}
+    const cartao = `${dsFormSecao('Pagamentos nos próximos 5 dias', 'Multas ainda não pagas ao órgão, com vencimento até ' + d8(venc.to) + ' (as vencidas também aparecem).')}
+      ${venc.list.length ? `<p class="ds-hint">${venc.list.length} multa(s) · total ${dsMoney(venc.total_cents)}${venc.overdue ? ` · ${venc.overdue} vencida(s)` : ''}</p>` : ''}
+      ${table(['Placa', 'AIT', 'Órgão', 'Vencimento', 'Valor'], venc.list.map((m) => `<tr><td>${e(m.plate)}</td><td>${e(m.ait || '—')}</td><td>${e(m.organ || '—')}</td><td>${d8(m.payment_due)} ${m.overdue ? dsBadge('vencida', 'danger') : ''}</td><td>${m.amount_cents == null ? '—' : dsMoney(m.amount_cents)}</td></tr>`), 'Nenhuma multa a pagar nos próximos 5 dias.')}`;
+    el.innerHTML = `${cartao}${dsFormSecao('Recurso e órgão autuador de uma multa', 'Escolha a multa para registrar o recurso (datas, protocolo e resultado) e ligar o órgão ao cadastro de fornecedores.')}
       <form class="ds-toolbar" id="lv186MQ"><label>Placa, AIT ou cliente <input name="q" value="${e(q)}"></label><button class="btn">Buscar</button></form>
       ${table(['Placa', 'AIT', 'Data', 'Órgão', 'Situação', ''], fines.map((m) => `<tr><td>${e(m.plate)}</td><td>${e(m.ait || '—')}</td><td>${d8(m.infraction_date)}</td><td>${e(m.organ || '—')}</td><td>${e(m.status_label || m.status)}</td><td><button type="button" class="btn small ghost" data-fine="${m.id}">Recurso e órgão</button></td></tr>`), 'Nenhuma multa encontrada.')}<div id="lv186MX"></div>
       ${dsFormSecao('Tabela de infrações', 'Código, descrição, pontos e valor de referência digitados pela empresa. A multa acha a infração pelo código.')}
@@ -252,6 +256,31 @@
     el.querySelectorAll('[data-ct]').forEach((b) => (b.onclick = () => itens(b.dataset.ct).catch(err)));
   }
 
+  // ------------------------------------------------------------------ impressos
+  async function tabImp(f = {}) {
+    const el = body();
+    const verR = can('reservas.ver'); const verM = can('manutencao.ver'); const verNf = can('compras.nf_entrada') || can('compras.gerenciar') || can('financeiro.ver'); const verF = can('frota.ver');
+    if (!verR && !verM && !verNf && !verF) return sem(el, 'Esta aba precisa de acesso a reservas, manutenção, notas de entrada ou frota.');
+    const pdf = (url, rot = '⬇️ PDF') => `<a class="btn small ghost" href="${API}/impressos/${url}" download>${rot}</a>`;
+    const [fech, os] = await Promise.all([verR ? api('/api/rent/fechamentos').catch(() => ({ list: [] })) : { list: [] }, verM ? api(`/api/manutencao/os?${qs({ status: f.status || 'abertas', q: f.q })}`).catch(() => ({ list: [] })) : { list: [] }]);
+    const ordens = (Array.isArray(os) ? os : os.list || os.orders || []).slice(0, 100);
+    el.innerHTML = `${verR ? `${dsFormSecao('Fechamento da locação', 'Resumo do encerramento (cobranças, créditos e saldo) para imprimir e entregar ao cliente. Não é nota fiscal nem recibo.')}
+      ${table(['Reserva', 'Cliente', 'Fechado em', 'Situação', 'Saldo', ''], (fech.list || []).slice(0, 100).map((c) => `<tr><td>${e(c.reservation_code)}</td><td>${e(c.customer_name)}</td><td>${c.closed_at ? dsDate(c.closed_at) : '—'}</td><td>${c.status === 'fechado' ? 'Fechado' : 'Cancelado'}</td><td>${dsMoney(c.net_cents)}</td><td>${pdf(`fechamento/${c.id}.pdf`, '🖨️ Imprimir')}</td></tr>`), 'Nenhum fechamento ainda.')}` : ''}
+      ${verM ? `${dsFormSecao('Ordens de serviço', 'Imprima a OS para levar à oficina, ou baixe a lista filtrada.')}
+      <form class="ds-toolbar" id="lv186OS"><label>Situação <select name="status">${opts({ abertas: 'Abertas', atrasadas: 'Atrasadas', concluida: 'Concluídas', cancelada: 'Canceladas' }, f.status || 'abertas', 'Todas')}</select></label><label>Placa, nº ou fornecedor <input name="q" value="${e(f.q)}"></label><button class="btn">Filtrar</button>
+        <a class="btn small ghost" href="${API}/impressos/os.csv?${qs({ status: f.status || 'abertas', q: f.q })}" download>⬇️ CSV (Excel)</a> ${pdf(`os.pdf?${qs({ status: f.status || 'abertas', q: f.q })}`)}</form>
+      ${table(['OS', 'Placa', 'Tipo', 'Situação', 'Fornecedor', ''], ordens.map((o) => `<tr><td>${e(o.code)}</td><td>${e(o.plate)}</td><td>${e(o.kind_label)}</td><td>${e(o.status_label)}</td><td>${e(o.supplier_name || '—')}</td><td>${pdf(`os/${o.id}.pdf`, '🖨️ Imprimir')}</td></tr>`), 'Nenhuma OS com esses filtros.')}` : ''}
+      ${verF ? `${dsFormSecao('Manutenção preventiva', 'Relatório do que vence nos próximos dias e a lista dos planos, em PDF.')}
+      <div class="ds-toolbar">${pdf('preventiva.pdf?days=30', '⬇️ Próximos 30 dias')} ${pdf('preventiva.pdf?days=60', '⬇️ Próximos 60 dias')} ${pdf('preventiva.pdf?days=60&level=vencido', '⬇️ Só vencidos')} ${pdf('planos-preventiva.pdf', '⬇️ Planos de manutenção')}</div>` : ''}
+      ${verNf ? `${dsFormSecao('Notas fiscais de entrada', 'Lista das notas lançadas, em CSV ou PDF. Não é o "Excel Contábil": esse layout depende do contador.')}
+      <form class="ds-toolbar" id="lv186NF"><label>Entrada de <input type="date" name="from"></label><label>até <input type="date" name="to"></label><label>Fornecedor ou número <input name="q"></label>
+        <button class="btn" data-fmt="csv">⬇️ CSV (Excel)</button><button class="btn" data-fmt="pdf">⬇️ PDF</button></form>` : ''}`;
+    const fo = el.querySelector('#lv186OS');
+    if (fo) fo.onsubmit = (ev) => { ev.preventDefault(); tabImp(read(fo)).catch(err); };
+    const nf = el.querySelector('#lv186NF');
+    if (nf) nf.onsubmit = (ev) => { ev.preventDefault(); const fmt = ev.submitter?.dataset.fmt || 'csv'; const a = document.createElement('a'); a.href = `${API}/impressos/nf-entrada.${fmt}?${qs(read(nf))}`; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); };
+  }
+
   // ------------------------------------------------------------------ tabelas
   async function tabTab(kind = 'origem_reserva') {
     const el = body();
@@ -295,7 +324,7 @@
     try {
       if (!state.me) return;
       const m = await api(`${API}/meta`);
-      btn.classList.toggle('hidden', !['reservas.ver', 'crm.ver', 'fornecedores.aprovar', 'frota.ver', 'juridico.ver', 'financeiro.ver'].some((p) => m.can[p]));
+      btn.classList.toggle('hidden', !['reservas.ver', 'crm.ver', 'fornecedores.aprovar', 'frota.ver', 'juridico.ver', 'financeiro.ver', 'manutencao.ver', 'compras.nf_entrada'].some((p) => m.can[p]));
       ligarPedido();
     } catch { btn.classList.add('hidden'); }
   }

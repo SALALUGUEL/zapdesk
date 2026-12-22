@@ -19,6 +19,7 @@ dentro do pedido de reserva, em Comercial (bloco de documentos do pedido).
 | 🚦 Multas | Tabela de infrações (código, descrição, gravidade, pontos, valor); recurso da multa (instância, entrada, limite, protocolo, resultado); órgão autuador ligado a um fornecedor | Ver a frota | Editar a frota |
 | 🚗 Frota | Km em lote, histórico de km de cada carro, restrição aplicada ou removida em vários carros | Ver a frota | Editar a frota |
 | 🛒 Compras | Itens do contrato com fornecedor (material/serviço, unidade, quantidade, valor unitário); pagamentos abertos por fornecedor com CSV e PDF | Ver o Jurídico (contratos); Ver o financeiro (pagamentos) | Gerenciar o Jurídico |
+| 🖨️ Impressos | Fechamento da locação em PDF; OS em PDF (para a oficina) e listagem de OS em PDF/CSV; manutenção preventiva e planos em PDF; lista de notas de entrada em CSV/PDF | Ver pedidos de reserva; Ver manutenção; Ver a frota; Notas de entrada/Compras/Financeiro | — (só leitura) |
 | 🗂️ Tabelas | Origens da reserva e motivos de ocorrência negativa | Ver pedidos de reserva | Gerenciar locações |
 
 ## Regras
@@ -38,6 +39,11 @@ dentro do pedido de reserva, em Comercial (bloco de documentos do pedido).
   fornecedores). "Gerar cliente" cria o cliente no CRM ou liga ao que já existe com o mesmo CPF/CNPJ.
 - **Aviso de feriado** usa o calendário de Ajustes › Horas úteis (feriados nacionais e de Cuiabá, quando ligados) e
   os feriados cadastrados pela empresa. Só avisa: não impede a reserva.
+- **Pagamentos nos próximos 5 dias** (aba Multas): multas ainda não pagas ao órgão com vencimento em até 5 dias; as
+  já vencidas também aparecem, marcadas.
+- **Impressos** são só leitura e usam a mesma permissão e a mesma unidade da tela de origem. O fechamento impresso
+  não é nota fiscal nem recibo. A lista de notas de entrada **não** é o "Excel Contábil" (layout do contador). Envio
+  por e-mail não existe aqui (depende do SMTP, P-10).
 - CSV com separador `;` e fórmulas neutralizadas; PDF com a marca da empresa.
 
 ## Rotas
@@ -49,4 +55,6 @@ dentro do pedido de reserva, em Comercial (bloco de documentos do pedido).
 `PUT /infracoes/:id` · `GET /multas/:id`, `PUT /multas/:id/orgao`, `POST /multas/:id/recursos`,
 `PUT /multas/:id/recursos/:aid` · `GET /frota/carros`, `GET /frota/carros/:id/km`, `POST /frota/km-lote`,
 `POST /frota/restricao-lote` · `GET /contratos-fornecedor`, `GET|POST /contratos-fornecedor/:id/itens`,
-`PUT /contratos-fornecedor/:id/itens/:iid` · `GET /pagamentos-abertos`, `GET /pagamentos-abertos.csv|.pdf`.
+`PUT /contratos-fornecedor/:id/itens/:iid` · `GET /pagamentos-abertos`, `GET /pagamentos-abertos.csv|.pdf` · `GET /multas-a-vencer` ·
+`GET /impressos/fechamento/:id.pdf`, `/impressos/os/:id.pdf`, `/impressos/os.csv|.pdf`, `/impressos/nf-entrada.csv|.pdf`,
+`/impressos/preventiva.pdf`, `/impressos/planos-preventiva.pdf`.
