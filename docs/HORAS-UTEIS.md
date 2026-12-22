@@ -33,6 +33,12 @@ ordem e sem sobreposição. Dia sem faixa = sem expediente. Fuso de Cuiabá (UTC
    planalto.gov.br, consultada em 19/12/2026), Lei 6.802/1980 (12/10) e Lei 14.759/2023 (20/11, a partir de 2024).
    Carnaval, Sexta-feira Santa e Corpus Christi **não** entram (não são feriado nacional do expediente comum por lei
    federal): a empresa cadastra se valerem na sua cidade.
+   **Feriado estadual de Mato Grosso (frente 200, P-196e; conferido em 22/12/2026):** o único é o 20 de novembro — Lei
+   Estadual nº 7.879, de 27/12/2002, art. 1º (al.mt.gov.br). Desde 2024 a mesma data é feriado nacional (Lei 14.759/2023),
+   então já está na lista acima e **nenhuma data estadual a mais foi cadastrada**. Os decretos anuais do Estado (nº
+   1.787/2025 para 2026 e nº 2.376/2026 para 2027, Diário Oficial de MT) só trazem feriados nacionais e pontos
+   facultativos; ponto facultativo não é feriado e não entra. O acréscimo de tarifa por feriado (docs do calendário de
+   tarifa) não muda: continua só com os feriados nacionais de data fixa definidos pelo dono.
 2. **Feriados da empresa** (estaduais/municipais, dias sem expediente): gravados na **mesma tabela do Jurídico**
    (`legal_holidays`, migração 063) com a coluna nova `expediente`:
    - `0` — só prazos do Jurídico (padrão; todas as linhas que já existiam);

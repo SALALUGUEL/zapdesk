@@ -66,7 +66,8 @@
     const month = $('#frMonth')?.value || new Date().toISOString().slice(0, 7);
     try {
       const r = await api('/api/financeiro/recorrentes/gerar', { method: 'POST', body: { month, ...(id ? { id } : {}) } });
-      dsToast(r.created ? `${r.created} cobrança(s) criada(s) para ${month}` : `Nada a criar em ${month} (já criadas ou fora do período)`);
+      const mesBr = month.split('-').reverse().join('/'); // 200 (P-199c): 12/2026, não 2026-12
+      dsToast(r.created ? `${r.created} cobrança(s) criada(s) para ${mesBr}` : `Nada a criar em ${mesBr} (já criadas ou fora do período)`);
       renderRec();
       if (typeof window.loadFin === 'function') window.loadFin();
     } catch (err) { fail(err); }

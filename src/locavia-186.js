@@ -609,6 +609,12 @@ export function openPayablesFile(cid, actor, f = {}, fmt = 'csv') {
 const docPdf = (cid, name, title, blocks) => ({ filename: `${name}.pdf`, content: buildPdf([{ kind: 'title', text: title }, ...blocks.filter((b) => b && b.text)], { footer: title, ...marcaPdf(cid) }) });
 const exported = (cid, actor, relatorio, formato, linhas) => audit(cid, actor, 'locavia186.relatorio_exportado', 'report', null, { relatorio, formato, linhas });
 const dt = (tsec) => (tsec ? br(localDate(tsec)) : '');
+/** 200 (P-199c): data que pode vir como AAAA-MM-DD ou como instante em segundos (a devolução do fechamento é um instante): sempre dd/mm/aaaa, com a hora de Cuiabá quando houver. */
+const quando = (v) => {
+  if (v == null || v === '') return '—';
+  if (typeof v === 'number' || /^\d{9,}$/.test(String(v))) { const d = new Date((Number(v) - 4 * 3600) * 1000); const p2 = (n) => String(n).padStart(2, '0'); return `${dt(Number(v))} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
+  return br(v);
+};
 
 /** Resumo do fechamento da locação (RAC) para imprimir e entregar ao cliente. Os valores são os já gravados. */
 export function closingPdf(cid, actor, id) {
@@ -618,7 +624,7 @@ export function closingPdf(cid, actor, id) {
   const lines = (c.lines || []).filter((l) => l.amount_cents);
   const blocks = [
     { kind: 'subtitle', text: `Reserva ${c.reservation_code} · ${c.customer_name || ''}` },
-    { kind: 'p', text: `Situação: ${c.status === 'fechado' ? 'Fechado' : 'Cancelado'} · Devolução: ${br(c.returned_at)} · Diárias contratadas: ${c.days_contracted ?? '—'} · Diárias cobradas: ${c.days_charged ?? '—'}${c.km_driven != null ? ` · Km rodado: ${c.km_driven}` : ''}${c.franchise_km != null ? ` · Franquia: ${c.franchise_km} km` : ''}` },
+    { kind: 'p', text: `Situação: ${c.status === 'fechado' ? 'Fechado' : 'Cancelado'} · Devolução: ${quando(c.returned_at)} · Diárias contratadas: ${c.days_contracted ?? '—'} · Diárias cobradas: ${c.days_charged ?? '—'}${c.km_driven != null ? ` · Km rodado: ${c.km_driven}` : ''}${c.franchise_km != null ? ` · Franquia: ${c.franchise_km} km` : ''}` },
     { kind: 'subtitle', text: 'Cobranças e créditos do fechamento' },
     ...(lines.length ? lines.map((l) => ({ kind: 'p', text: `${l.kind === 'credito' ? '(−) ' : ''}${l.label}: R$ ${brl(l.amount_cents)}${l.note ? ` — ${l.note}` : ''}` })) : [{ kind: 'p', text: 'Sem cobranças nem créditos no fechamento.' }]),
     { kind: 'p', text: `Cobranças: R$ ${brl(c.charges_cents)} · Créditos: R$ ${brl(c.credits_cents)} · Saldo do fechamento: R$ ${brl(c.net_cents)}` },

@@ -3675,6 +3675,8 @@ $('#clConc').addEventListener('click', (e) => { const a = e.target.closest('[dat
 
 const DEC_BTNS = [['aprovar', '✅ Aprovar', 'primary'], ['pedir_documentos', '📄 Pedir documentos', ''], ['pedir_correcao', '✏️ Pedir correção', ''], ['devolver_revisao', '↩️ Devolver para revisão', ''], ['rejeitar', '✖️ Rejeitar', 'danger']];
 const ACTION_LABEL = { criado: 'Pedido criado', proposta_alterada: 'Proposta alterada (nova versão)', dados_cliente_alterados: 'Dados do cliente alterados', decisao_aprovar: '✅ Aprovou', decisao_rejeitar: '✖️ Rejeitou', decisao_pedir_documentos: '📄 Pediu documentos', decisao_pedir_correcao: '✏️ Pediu correção', decisao_devolver_revisao: '↩️ Devolveu para revisão', cancelado: 'Cancelou', checkout_liberado: '💳 Liberou o pagamento', pagamento_confirmado: '💰 Pagamento confirmado pelo gateway', reembolsado: '↩️ Estorno recebido do gateway', expirada: '⌛ Aprovação venceu', pagamento_a_conciliar: '⚠️ Pagamento chegou sem pedido ativo', pagamento_conciliado: '💰 Pagamento conciliado (com nota)', local_alterado: '📍 Local de entrega/retirada' };
+/** 200 (P-195c): registro do histórico sem nome cadastrado sai em palavras ("troca_de_carro" → "Troca de carro"), nunca como código interno. */
+function acaoRotulo(a) { const s = ACTION_LABEL[a] || String(a || '').replace(/_/g, ' ').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : '—'; }
 async function openComDetail(id) {
   com.detail = id;
   const d = await api(`/api/lion/reservations/${id}`);
@@ -3729,7 +3731,7 @@ async function openComDetail(id) {
         ${['aprovada', 'aguardando_pagamento'].includes(d.status) && canEdit ? '<p class="muted small-note">Alterar a proposta agora cancela a aprovação e exige nova aprovação.</p>' : ''}
         </div>
         ${com.perms.has('contratos.ver') ? '<div class="com-card" id="cdContract"><b>📄 Contrato</b> <span class="muted">carregando…</span></div>' : ''}
-        <div class="com-card"><b>Histórico</b><ul class="com-hist">${d.events.map((ev) => `<li><small class="muted">${fmtDT2(ev.at)} · v${ev.version}</small><br><b>${esc(ev.actor_name || ev.actor_type)}</b> — ${esc(ACTION_LABEL[ev.action] || ev.action)}${ev.justification ? `<br><i>“${esc(ev.justification)}”</i>` : ''}</li>`).join('')}</ul></div>
+        <div class="com-card"><b>Histórico</b><ul class="com-hist">${d.events.map((ev) => `<li><small class="muted">${fmtDT2(ev.at)} · v${ev.version}</small><br><b>${esc(ev.actor_name || ev.actor_type)}</b> — ${esc(acaoRotulo(ev.action))}${ev.justification ? `<br><i>“${esc(ev.justification)}”</i>` : ''}</li>`).join('')}</ul></div>
         <div class="com-card"><b>Versões da proposta</b><ul class="com-hist">${d.versions.map((v) => `<li>v${v.version} — ${money(v.total_cents)} <small class="muted">${fmtDT2(v.created_at)} · ${v.created_by_type === 'lion' ? 'Lion' : v.created_by_type === 'user' ? (state.users?.find((u) => String(u.id) === v.created_by_id)?.name || 'funcionário') : v.created_by_type}${v.version === d.approved_version ? ' · ✅ aprovada' : ''}</small></li>`).join('')}</ul></div>
       </div>
     </div>`;

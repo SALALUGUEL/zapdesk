@@ -296,6 +296,25 @@
       const r = await api('/api/compras/opcoes');
       host.innerHTML = Object.entries(r.opcoes).map(([k, o]) => `<label class="check"><input type="checkbox" data-ce-opt="${k}" ${o.on ? 'checked' : ''} ${o.can_change ? '' : 'disabled'} /> ${esc(o.label)}</label>`).join('<br>')
         + '<p class="muted">Desligada, a justificativa continua opcional. A mudança fica na auditoria.</p>';
+      // 200 (P-199d): e-mail do setor de compras (antes só por chamada técnica). Quem vê este bloco já tem a permissão que o servidor exige.
+      try {
+        const em = await api('/api/decisoes-172/compras-email');
+        host.insertAdjacentHTML('beforeend', `<form id="ceEmailSetor" novalidate style="margin-top:12px;max-width:640px">
+          <label for="ceEmailSetorIn" style="display:block;margin-bottom:4px"><b>E-mail do setor de compras</b></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input type="email" id="ceEmailSetorIn" name="email" inputmode="email" autocomplete="off" maxlength="160" placeholder="compras@suaempresa.com.br" value="${esc(em.compras_email_setor || '')}" style="flex:1;min-width:220px" />
+            <button type="submit" class="btn primary">💾 Salvar e-mail</button>
+          </div>
+          <p class="muted">O pedido de compra enviado ao fornecedor sai como "${esc(em.remetente || 'Compras')}", e a resposta e a cópia vão para este endereço. ${em.compras_email_setor ? '' : '<b>Ainda não cadastrado:</b> sem ele, a resposta e a cópia vão para o e-mail de envio do sistema. '}Deixe em branco para apagar. A mudança fica na auditoria.</p>
+        </form>`);
+        const f = el('ceEmailSetor');
+        f.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const email = f.email.value.trim();
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { dsToast('E-mail inválido. Confira o endereço (ex.: compras@suaempresa.com.br).', 'warn'); f.email.focus(); return; }
+          try { const r = await api('/api/decisoes-172/compras-email', { method: 'POST', body: { email } }); toast(r.compras_email_setor ? 'E-mail do setor de compras salvo' : 'E-mail do setor de compras apagado'); renderOptions(); } catch (err) { fail(err); }
+        });
+      } catch { /* sem permissão para o e-mail: o bloco não aparece */ }
       host.querySelectorAll('[data-ce-opt]').forEach((c) => c.addEventListener('change', async () => {
         try { await api('/api/compras/opcoes', { method: 'PUT', body: { key: c.dataset.ceOpt, on: c.checked } }); toast('Opção salva'); await loadMeta(); } catch (err) { c.checked = !c.checked; fail(err); }
       }));

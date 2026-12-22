@@ -1109,5 +1109,15 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | CRM › Restrição por carteira | Trocar o cliente de reserva existente passa pela conferência (recusa nomeada + auditoria) | ✅ | src/crm/carteira-197.js; test/199-carteira-vinculos.test.js |
 | CRM › Restrição por carteira | Vínculo de cliente por código em sinistros, assistência, carro reservado, contrato master e indicação de marketing | ✅ | docs/CARTEIRA-RESTRICAO.md; test/199-carteira-vinculos.test.js |
 | Tarefas | Tarefa criada pelo sistema sem código interno na tela | ✅ | public/tarefas.js, src/decisoes-172.js; test/199-textos-decisoes.test.js |
-| Compras | Tela para cadastrar o e-mail do setor de compras | ⬜ | P-199d |
+| Compras | Tela para cadastrar o e-mail do setor de compras (Requisições e pedidos › Opções de compras; validado e auditado) | ✅ | 200 public/compras.js; test/200-homologacao.test.js |
+
+## Frente 200 — homologação pela tela das frentes 195–199 (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Locações | Prorrogar e trocar de categoria recebem a data em dd/mm/aaaa hh:mm; histórico do pedido sem código interno | ✅ | public/rent.js; test/200-homologacao.test.js |
+| Faturamento / Patrimônio / Cadastros LOCAVIA | CSV de faturas, CSV de OS e PDF do fechamento com datas em dd/mm/aaaa | ✅ | src/faturamento-completo.js; src/frota/os-170.js; src/locavia-186.js |
+| Orçamento e BI | Relatório só da empresa toda mostra explicação própria para quem é restrito por unidade | ✅ | public/orcamento.js |
+| Horas úteis | Feriado estadual de MT conferido em fonte oficial (Lei Estadual 7.879/2002 — 20/11, já nacional); nada a cadastrar | ✅ | docs/HORAS-UTEIS.md |
+| Homologação | Fluxos das frentes 195–199 executados pela tela com administrador, restrita por carteira e restrita por unidade; cerca de 150 exportações conferidas | ✅ | test/200-homologacao.test.js |
 

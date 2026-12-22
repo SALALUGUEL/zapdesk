@@ -13,6 +13,24 @@
   const toLocal = (ts) => (ts ? new Date((ts - 4 * 3600) * 1000).toISOString().slice(0, 16) : ''); // Cuiabá
   const todayIso = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
   const brDay = (iso) => String(iso || '').split('-').reverse().join('/');
+  // 200 (P-199c): data e hora que a pessoa digita vão no formato brasileiro (dd/mm/aaaa hh:mm); o servidor recebe AAAA-MM-DDTHH:MM.
+  const brDataHora = (ts) => { const l = toLocal(ts); return l ? `${l.slice(8, 10)}/${l.slice(5, 7)}/${l.slice(0, 4)} ${l.slice(11, 16)}` : ''; };
+  /** "25/12/2026 13:00" (ou só a data; aceita também o formato antigo AAAA-MM-DD HH:MM) → "2026-12-25T13:00"; texto que não é data → null. */
+  const lerDataHora = (txt) => {
+    const t = String(txt || '').trim(); const p2 = (n) => String(n).padStart(2, '0');
+    let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[\s,]+(?:às\s+)?(\d{1,2})[:h](\d{2}))?$/i);
+    if (m) return `${m[3]}-${p2(m[2])}-${p2(m[1])}T${p2(m[4] ?? 0)}:${m[5] ?? '00'}`;
+    m = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[\sT]+(\d{1,2}):(\d{2}))?$/);
+    return m ? `${m[1]}-${m[2]}-${m[3]}T${p2(m[4] ?? 0)}:${m[5] ?? '00'}` : null;
+  };
+  window.rentLerDataHora = lerDataHora; // para o teste da tela
+  // 200 (P-195c): o histórico do pedido mostrava o código interno destes registros ("troca_categoria_pedida"…)
+  if (typeof ACTION_LABEL === 'object') Object.assign(ACTION_LABEL, {
+    prorrogacao_pedida: '⏩ Pediu prorrogação', prorrogacao_aprovada: '⏩ Prorrogação aprovada', prorrogacao_rejeitada: '⏩ Prorrogação rejeitada', prorrogacao_cancelada: '⏩ Prorrogação cancelada',
+    troca_categoria_pedida: '🔁 Pediu troca de categoria', troca_categoria_aprovada: '🔁 Troca de categoria aprovada', troca_categoria_rejeitada: '🔁 Troca de categoria rejeitada', troca_categoria_cancelada: '🔁 Troca de categoria cancelada',
+    locacao_fechada: '🧾 Locação fechada', locacao_fechamento_cancelado: '🧾 Fechamento da locação cancelado', unidade_informada: '🏢 Unidade do pedido', importado_migracao: '📥 Importado na migração',
+    aprovado_ciente_aviso: '✅ Aprovou (ciente do aviso)', pagamento_desconhecido: '⚠️ Pagamento não identificado',
+  });
   const reais = (c) => (c == null ? '' : (Number(c) / 100).toFixed(2).replace('.', ','));
   const parseMoney = (v) => {
     const s = String(v ?? '').replace(/[R$\s]/g, '');
@@ -403,9 +421,10 @@
       const catOf = (id) => (com.cat?.categories || []).find((c) => c.id === id)?.name || '';
       const i = Number(await cxEscolher({ titulo: 'Trocar de categoria', rotulo: 'Trocar para qual veículo (outra categoria)?', opcoes: models.map((x, k) => ({ value: String(k + 1), label: `${catOf(x.category_id)}: ${x.brand} ${x.model}${x.year ? ` ${x.year}` : ''}` })), valor: '1' }));
       const to = models[i - 1]; if (!to) return;
-      const when = (await cxPrompt({ titulo: 'Locações', texto: 'A partir de quando? (AAAA-MM-DD HH:MM, horário de Cuiabá; em branco = agora ou a retirada)', rotulo: 'Resposta', valor: '' }));
+      const when = (await cxPrompt({ titulo: 'Trocar de categoria', texto: 'A partir de quando? Em branco = agora (ou a retirada, se o carro ainda não saiu).', rotulo: 'Data e hora (dd/mm/aaaa hh:mm, horário de Cuiabá)', placeholder: 'ex.: 27/12/2026 13:00', tipo: 'text', valor: '' }));
       if (when === null) return;
-      const effective_at = when.trim() ? when.trim().replace(' ', 'T') : undefined;
+      const effective_at = when.trim() ? lerDataHora(when) : undefined;
+      if (effective_at === null) return dsToast('Data não reconhecida. Escreva como 27/12/2026 13:00.', 'warn');
       try {
         const sim = await api(`/api/rent/reservas/${d.id}/trocas/simular`, { method: 'POST', body: { model_id: to.id, effective_at } });
         const vaga = sim.availability.ok ? 'há carro livre da categoria nova' : `SEM carro livre da categoria nova (${sim.availability.occupied} reservado(s), ${sim.availability.blocked} bloqueado(s) de ${sim.availability.capacity})`;
@@ -416,9 +435,10 @@
       } catch (err) { fail(err); }
     });
     box.querySelector('[data-rx-ext]')?.addEventListener('click', async () => {
-      const v = (await cxPrompt({ titulo: 'Locações', rotulo: 'Nova data e hora de devolução (AAAA-MM-DD HH:MM, horário de Cuiabá):', valor: toLocal(d.end_at + 86400).replace('T', ' ') }));
+      const v = (await cxPrompt({ titulo: 'Prorrogar a locação', rotulo: 'Nova data e hora de devolução (dd/mm/aaaa hh:mm, horário de Cuiabá)', tipo: 'text', valor: brDataHora(d.end_at + 86400) }));
       if (!v) return;
-      const new_end_at = v.trim().replace(' ', 'T');
+      const new_end_at = lerDataHora(v);
+      if (!new_end_at) return dsToast('Data não reconhecida. Escreva como 30/12/2026 13:00.', 'warn');
       try {
         const sim = await api(`/api/rent/reservas/${d.id}/prorrogacoes/simular`, { method: 'POST', body: { new_end_at } });
         const vaga = sim.availability.ok ? 'há carro livre no período a mais' : `SEM carro livre no período a mais (${sim.availability.occupied} reservado(s), ${sim.availability.blocked} bloqueado(s) de ${sim.availability.capacity})`;

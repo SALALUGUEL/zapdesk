@@ -305,3 +305,13 @@ Resolvidas: P-198a (Período em dd/mm/aaaa; varredura de datas cruas em telas e 
 - P-199e (registro): a migração 199_tarefas_decisao_texto reescreve a descrição de até 6 tarefas criadas pelo sistema em produção (só as não editadas; texto anterior guardado na auditoria).
 - P-199f (dev, baixa): o campo "carro reservado para cliente" não tem tela; a regra de carteira vale só pela API.
 
+## Frente 200 — homologação pela tela das frentes 195–199 (22/12/2026)
+Resolvidas: P-195c (restou só a caução no cartão, que depende do Asaas), P-199c, P-199d (tela do e-mail do setor de compras), P-196e (feriado estadual de MT conferido: Lei Estadual 7.879/2002 — 20/11, que já é nacional; nada a cadastrar).
+- P-200a (dono): Sinistro — o formulário preenche sozinho o CPF de quem está com o carro; se esse cliente é de outra carteira, o servidor recusa o vínculo e a pessoa restrita precisa apagar o CPF. Aceitar esse vínculo herdado ou continuar recusando?
+- P-200b (dev, baixa): Compliance › Auditoria (tela e exportação) mostra o detalhe em formato técnico, com datas AAAA-MM-DD e nomes internos; traduzir para leitura comum.
+- P-200c (dev, baixa): telefones sem máscara em Cadastros LOCAVIA › Pessoas, detalhe do pedido e busca global.
+- P-200d (dev, baixa): códigos internos restantes em tela — "rent_fechamento" (Contabilidade › Gerar do Financeiro), nomes de tabela na nota da gestão do Lion, "aguardando_qr" (Transmissão); Fiscal pede competência como "AAAA-MM".
+- P-200e (dev, baixa): pergunta com campo de data e hora no padrão de janelas; estrela "☆ Favoritar" não reflete o favorito aberto no hub de relatórios.
+- P-200f (QA): exportações não exercitadas por falta de dado (recibo, medição do Fleet, impressos de sinistro/venda, licenciamento devido, razão contábil) e caução no cartão com Asaas.
+- P-200g (dev, baixa): Assistência 24h abre chamado sem vínculo ao cadastro do cliente (só placa/telefone/nome); avaliar ligar ao cadastro, o que traria a regra de carteira junto.
+

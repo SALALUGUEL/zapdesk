@@ -279,7 +279,7 @@
       box.onclick = async (ev) => {
         const t = ev.target; let call = null;
         const d = t.closest('[data-rh-troca]'); if (d) call = [`/api/rh/trocas-cargo/${d.dataset.rhTroca}/risco`, 'PUT', { risk_change: d.dataset.v, note: await dsPrompt({ titulo: TITULO_DLG, texto: 'Observação (opcional, ex.: conforme PCMSO):', rotulo: 'Observação', obrigatorio: false }) || '' }];
-        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = await dsPrompt({ titulo: TITULO_DLG, texto: 'Data da troca (AAAA-MM-DD):', rotulo: 'Data', tipo: 'date' }); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
+        const dt = t.closest('[data-rh-troca-data]'); if (dt) { const v = await dsPrompt({ titulo: TITULO_DLG, texto: 'Data da troca:', rotulo: 'Data', tipo: 'date' }); if (!v) return; call = [`/api/rh/trocas-cargo/${dt.dataset.rhTrocaData}/data`, 'PUT', { change_date: v }]; }
         const x = t.closest('[data-rh-troca-x]'); if (x) { const reason = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento do registro:', rotulo: 'Motivo' }); if (!reason) return; call = [`/api/rh/trocas-cargo/${x.dataset.rhTrocaX}/cancelar`, 'POST', { reason }]; }
         if (!call) return;
         try { await api(call[0], { method: call[1], body: call[2] }); toast('Salvo'); trocasCargo(id); } catch (err) { fail(err); }

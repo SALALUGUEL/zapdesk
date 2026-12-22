@@ -92,8 +92,8 @@ export const TAREFAS = [
   { ref: 'P-46-temporada', title: 'Ligar as temporadas na cotação (junto com a tarifa por período)', desc: 'Decisão de 21/12/2026: ligar as temporadas na cotação junto com a tarifa semanal/mensal, depois da importação das tarifas do LOCAVIA. Peça ao administrador do sistema para ligar a opção.' },
   { ref: 'P-71-frota', title: 'Ligar a disponibilidade pela frota real (após importar a frota do LOCAVIA)', desc: 'Decisão de 21/12/2026: quando a frota estiver completa (importada do LOCAVIA), ligar Comercial › Locações › Opções › "Mapa de disponibilidade pela Frota". Hoje a Tabela de preços diz 100 carros por modelo.' },
   { ref: 'P-27-fidelidade', title: 'Definir os níveis da fidelidade (3 meses de dados na SAL)', desc: 'Decisão de 21/12/2026: a fidelidade continua desligada até haver 3 meses de dados na plataforma. Revisar os níveis em Clientes › Relacionamento.', due: '2027-03-22' },
-  { ref: 'P-68-email', title: 'Cadastrar o e-mail do setor de compras', desc: 'Decisão de 21/12/2026: o pedido de compra vai ao fornecedor pelo e-mail do setor de compras (remetente "Compras — SAL"). Informe o endereço ao administrador do sistema, que faz o cadastro.' },
-  { ref: 'P-44-mt', title: 'Conferir feriado estadual de Mato Grosso com fonte oficial', desc: 'Decisão de 21/12/2026: os feriados de Cuiabá foram cadastrados com as leis municipais. Nenhum feriado ESTADUAL foi cadastrado porque não houve ato oficial do Estado conferido; se houver, cadastre em Empresas › Horas úteis com a fonte.' },
+  { ref: 'P-68-email', title: 'Cadastrar o e-mail do setor de compras', desc: 'Decisão de 21/12/2026: o pedido de compra vai ao fornecedor pelo e-mail do setor de compras (remetente "Compras — SAL"). Cadastre o endereço em Compras › Requisições › ⚙️ Opções de compras › "E-mail do setor de compras" (administrador ou quem aprova compras).' },
+  { ref: 'P-44-mt', title: 'Conferir feriado estadual de Mato Grosso com fonte oficial', desc: 'Decisão de 21/12/2026: os feriados de Cuiabá foram cadastrados com as leis municipais. Feriado ESTADUAL conferido em 22/12/2026: o único é o 20 de novembro (Lei Estadual nº 7.879/2002), que desde 2024 também é feriado nacional (Lei nº 14.759/2023) e já está no calendário. Não há mais nada a cadastrar: pode concluir esta tarefa.' },
 ];
 /** 199 (P-195c): textos como foram gravados pela 172 (tinham código interno de pendência e nome técnico de opção). Só para a migração 199 achar a tarefa que ninguém editou. */
 export const TAREFAS_TEXTO_ANTIGO = {
@@ -103,6 +103,12 @@ export const TAREFAS_TEXTO_ANTIGO = {
   'P-27-fidelidade': 'Decisão P-27: a fidelidade continua desligada até haver 3 meses de dados na plataforma. Revisar os níveis em Clientes › Relacionamento.',
   'P-68-email': 'Decisão P-68: o pedido de compra vai ao fornecedor pelo e-mail do setor de compras (remetente "Compras — SAL"). Cadastre o endereço na configuração compras_email_setor (POST /api/decisoes-172/compras-email).',
   'P-44-mt': 'Decisão P-44: os feriados de Cuiabá foram cadastrados com as leis municipais. Nenhum feriado ESTADUAL foi cadastrado porque não houve ato oficial do Estado conferido; se houver, cadastre em Empresas › Horas úteis com a fonte.',
+};
+
+/** 200 (P-199d e P-196e): textos como a 199 deixou nestas duas tarefas (mandava "informar ao administrador do sistema"; dizia que o feriado estadual não tinha sido conferido). Só para a migração 200 achar a tarefa que ninguém editou. */
+export const TAREFAS_TEXTO_199 = {
+  'P-68-email': 'Decisão de 21/12/2026: o pedido de compra vai ao fornecedor pelo e-mail do setor de compras (remetente "Compras — SAL"). Informe o endereço ao administrador do sistema, que faz o cadastro.',
+  'P-44-mt': 'Decisão de 21/12/2026: os feriados de Cuiabá foram cadastrados com as leis municipais. Nenhum feriado ESTADUAL foi cadastrado porque não houve ato oficial do Estado conferido; se houver, cadastre em Empresas › Horas úteis com a fonte.',
 };
 
 // ===================================================================== migração
@@ -132,6 +138,22 @@ migration('199_tarefas_decisao_texto', (d) => {
     for (const row of d.prepare("SELECT id, company_id FROM tasks WHERE link_type = 'decisao_172' AND link_ref = ? AND description = ?").all(t.ref, antigo)) {
       d.prepare('UPDATE tasks SET description = ? WHERE id = ?').run(t.desc, row.id);
       audit(row.company_id, { type: 'system' }, 'tarefas.texto_ajustado', 'task', row.id, { motivo: 'texto de tela sem código interno (199)', descricao_anterior: antigo });
+    }
+  }
+});
+
+// 200 (P-199d e P-196e): o e-mail do setor de compras ganhou tela (Compras › Requisições › ⚙️ Opções de compras) e o feriado
+// estadual de MT foi conferido na lei. Troca o texto das duas tarefas SÓ onde ele ainda é exatamente o da 172 ou o da 199
+// (o que alguém editou fica como está); o texto anterior fica na auditoria. Não apaga, não cria nem conclui tarefa.
+migration('200_tarefas_decisao_texto', (d) => {
+  if (!tableOk('tasks')) return;
+  for (const t of TAREFAS) {
+    for (const antigo of [TAREFAS_TEXTO_199[t.ref], TAREFAS_TEXTO_199[t.ref] && TAREFAS_TEXTO_ANTIGO[t.ref]]) {
+      if (!antigo || antigo === t.desc) continue;
+      for (const row of d.prepare("SELECT id, company_id FROM tasks WHERE link_type = 'decisao_172' AND link_ref = ? AND description = ?").all(t.ref, antigo)) {
+        d.prepare('UPDATE tasks SET description = ? WHERE id = ?').run(t.desc, row.id);
+        audit(row.company_id, { type: 'system' }, 'tarefas.texto_ajustado', 'task', row.id, { motivo: 'e-mail de compras com tela; feriado estadual conferido (200)', descricao_anterior: antigo });
+      }
     }
   }
 });
@@ -287,7 +309,7 @@ export function situacao(cid) {
       rent_tarifa_periodo: v('rent_tarifa_periodo'), rent_temporada_cotacao: v('rent_temporada_cotacao'), rent_capacidade_frota: v('rent_capacidade_frota'),
     },
     tarefas,
-    pendentes: ['P-68: e-mail do setor de compras (dono)', 'P-44: feriado estadual de MT com fonte oficial', 'P-09: WhatsApp oficial (liga o NPS e a cópia do pedido de compra)', 'P-25: jurídico conferir a cláusula de multa/juros', 'P-35 (alçada do inventário): frente 171'],
+    pendentes: [...(v('compras_email_setor') ? [] : ['P-68: e-mail do setor de compras (cadastre em Compras › Requisições › Opções de compras)']), /* 200: P-44 (feriado estadual de MT) conferido — Lei Estadual 7.879/2002, já nacional */ 'P-09: WhatsApp oficial (liga o NPS e a cópia do pedido de compra)', 'P-25: jurídico conferir a cláusula de multa/juros', 'P-35 (alçada do inventário): frente 171'],
   };
 }
 
@@ -320,6 +342,12 @@ export async function enviarPedidoFornecedor(cid, actor, id, b = {}) {
   db.prepare('INSERT INTO purchase_events (purchase_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(p.id, actor.user.id, `📧 Pedido ${p.po_code} enviado ao fornecedor (${to}) por e-mail, remetente "${nome}", cópia para ${setor}`, now());
   audit(cid, { type: 'user', id: actor.user.id }, 'compras.pedido_enviado_fornecedor', 'purchase', p.id, { po: p.po_code, para: to, copia: setor, copia_origem: setorOrigem, canal: 'email' });
   return { ok: true, enviado_para: to, copia: setor, copia_origem: setorOrigem, remetente: nome };
+}
+const podeEmailCompras = (actor) => actor?.type === 'user' && !!actor.user?.id && (actor.user.role === 'admin' || !!actor.user.is_superadmin || can(actor, 'compras.aprovar'));
+/** 200 (P-199d): o e-mail do setor de compras para a tela (Compras › Requisições › ⚙️ Opções de compras). Mesma permissão de quem grava. */
+export function emailCompras(cid, actor) {
+  if (!podeEmailCompras(actor)) throw new PermissionError('Sem permissão: administrador ou "Compras: aprovar"');
+  return { compras_email_setor: String(companySetting(cid, 'compras_email_setor', '') || '').trim() || null, remetente: companySetting(cid, 'compras_remetente_nome', 'Compras — SAL') || 'Compras — SAL' /* o mesmo nome que enviarPedidoFornecedor usa */ };
 }
 export function salvarEmailCompras(cid, actor, email) {
   if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só uma pessoa muda o e-mail do setor de compras.');
@@ -371,6 +399,7 @@ export function decisoesRouter({ auth }) {
   }));
   r.get('/setores', auth, wrap((req) => ({ setores: setoresDaEmpresa(cid(req)) })));
   r.post('/setores', auth, wrap((req) => criarSetor(cid(req), actor(req), req.body?.name)));
+  r.get('/compras-email', auth, wrap((req) => emailCompras(cid(req), actor(req))));
   r.post('/compras-email', auth, wrap((req) => salvarEmailCompras(cid(req), actor(req), req.body?.email)));
   r.post('/compras/:id/enviar-fornecedor', auth, wrap((req) => enviarPedidoFornecedor(cid(req), actor(req), req.params.id, req.body || {})));
   return r;
