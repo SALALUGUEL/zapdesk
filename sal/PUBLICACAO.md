@@ -2,6 +2,8 @@
 
 ## Janelas (horário de Cuiabá, UTC−4)
 
+> **Férias (desde 22/12/2026, ordem do dono): janelas SUSPENSAS.** A empresa está em férias e a publicação está liberada a qualquer hora, enquanto `sal/infra/janelas-suspensas.json` disser `"suspensas": true`. Os testes no build, o QA e o rollback continuam valendo. Quando o dono avisar que as férias acabaram, trocar para `false`; aí voltam as janelas abaixo.
+
 | Período | Publicação |
 |---|---|
 | 00h00 – 07h00 | ✅ permitida |
