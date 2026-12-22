@@ -189,6 +189,16 @@
           ]
         },
         {
+          "titulo": "Cadastrar o e-mail do setor de compras (administrador ou quem aprova compras)",
+          "passos": [
+            "Abra **📦 Compras e estoque** e clique na aba **🛒 Requisições e pedidos**.",
+            "No fim da tela, clique em **⚙️ Opções de compras**.",
+            "Em **E-mail do setor de compras**, escreva o endereço de e-mail do setor e clique em **💾 Salvar e-mail**.",
+            "Para apagar o endereço, deixe o campo em branco e clique em **💾 Salvar e-mail**."
+          ],
+          "obs": "O pedido de compra enviado ao fornecedor sai com a resposta e a cópia para este endereço. Sem ele, vão para o e-mail de envio do sistema. O sistema recusa endereço escrito errado, e a troca fica na auditoria. Quem não é administrador nem aprova compras não vê este campo."
+        },
+        {
           "titulo": "Imprimir a requisição, comparar fornecedores e decidir o que veio do site",
           "passos": [
             "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **📦 Requisições**.",

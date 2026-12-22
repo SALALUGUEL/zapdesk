@@ -297,7 +297,12 @@
   async function loadReport() {
     const key = $('#orcRK').value; if (!key) return;
     const out = $('#orcROut'); out.style.opacity = '.55';
-    try { ox.report = await api(`/api/orcamento/relatorios/${key}?${qs(relConsulta())}`); } catch (err) { out.style.opacity = ''; dsError(out, err, loadReport); return; }
+    try { ox.report = await api(`/api/orcamento/relatorios/${key}?${qs(relConsulta())}`); } catch (err) {
+      out.style.opacity = '';
+      // 200 (P-195c): relatório que só existe para a empresa toda não é falha de carregamento — explica e não oferece "Tentar de novo"
+      if (err.data?.code === 'FORA_DA_UNIDADE') { ox.report = null; dsEmpty(out, { icone: '🏢', titulo: 'Relatório só da empresa toda', texto: `${err.message} Escolha outro relatório ou peça este a quem vê a empresa inteira.` }); return; }
+      dsError(out, err, loadReport); return;
+    }
     out.style.opacity = '';
     const r = ox.report; const LIM = 300; const xq = qs({ ...relConsulta(), cabecalho: 1 });
     out.innerHTML = `<div class="ds-rel"><div id="orcRHead"></div>

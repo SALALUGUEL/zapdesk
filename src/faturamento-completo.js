@@ -1640,7 +1640,7 @@ export function exportCsv(cid, actor, q = {}) {
   const head = ['Número', 'Tipo', 'CNPJ emissor', 'Cliente', 'CPF/CNPJ', 'Emissão', 'Vencimento', 'Situação', 'Total', 'Recebido', 'Saldo', 'Contrato', 'Placa'];
   const lines = list.map((x) => {
     const t = db.prepare('SELECT doc_type FROM invoice_ext WHERE invoice_id = ?').pluck().get(x.id) || 'fatura';
-    return [x.number, DOC_TYPES[t], x.entity_cnpj, x.customer_name, x.customer_doc, x.issue_date, x.due_date, x.status_label, (x.total_cents / 100).toFixed(2).replace('.', ','),
+    return [x.number, DOC_TYPES[t], x.entity_cnpj, x.customer_name, x.customer_doc, brDate(x.issue_date), brDate(x.due_date), x.status_label /* 200 (P-199c): datas em dd/mm/aaaa na planilha, como na tela */, (x.total_cents / 100).toFixed(2).replace('.', ','),
       (x.received_cents / 100).toFixed(2).replace('.', ','), (x.balance_cents / 100).toFixed(2).replace('.', ','), x.contract_number, x.plate].map(csvCell).join(';');
   });
   return `\ufeff${head.join(';')}\n${lines.join('\n')}\n`;

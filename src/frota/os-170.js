@@ -438,7 +438,7 @@ export function reportCsv(cid, actor, { from = '', to = '' } = {}) {
   const rows = db.prepare(`SELECT w.*, (SELECT COALESCE(SUM(CASE WHEN reimbursable = 1 THEN COALESCE(reimburse_cents, total_cents) END), 0) FROM fleet_work_order_items i WHERE i.work_order_id = w.id AND i.removed_at IS NULL) AS reemb
     FROM fleet_work_orders w WHERE w.company_id = ? AND w.opened_date BETWEEN ? AND ? ORDER BY w.number`).all(cid, f, t).filter((w) => vehicleInScope(cid, scope, w.vehicle_id));
   const head = ['OS', 'Abertura', 'Placa', 'Tipo', 'Interna/Externa', 'Situação', 'Oficina', 'Nº documento', 'Nº doc. fiscal', 'Total orçamento', 'Custo final', 'Reembolsável', 'Liberada p/ faturamento'];
-  const lines = rows.map((w) => [os.osNumber(w.number), w.opened_date, w.plate, os.KINDS[w.kind], w.maint_type, os.STATUS[w.status], w.supplier_name, w.doc_number, w.fiscal_doc_number,
+  const lines = rows.map((w) => [os.osNumber(w.number), String(w.opened_date || '').slice(0, 10).split('-').reverse().join('/') /* 200 (P-199c): dd/mm/aaaa */, w.plate, os.KINDS[w.kind], w.maint_type, os.STATUS[w.status], w.supplier_name, w.doc_number, w.fiscal_doc_number,
     (w.total_cents / 100).toFixed(2).replace('.', ','), w.final_cost_cents == null ? '' : (w.final_cost_cents / 100).toFixed(2).replace('.', ','), (w.reemb / 100).toFixed(2).replace('.', ','), w.billing_released_at ? 'sim' : 'não'].map(csvCell).join(';'));
   return `\ufeff${head.join(';')}\n${lines.join('\n')}\n`;
 }

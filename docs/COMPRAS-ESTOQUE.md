@@ -238,5 +238,8 @@ O formulário de cadastro desta tela usa `.ds-form`/`.ds-field` (`window.fc` →
 - Quando o ajuste está vazio (as outras empresas), a resposta e a cópia vão para o **e-mail de envio já configurado
   no sistema** (Ajustes › Portal do site › E-mail), em vez de recusar. Nenhum endereço é inventado: sem e-mail do
   setor e sem e-mail de envio configurado, o envio é recusado (409 `SEM_EMAIL_SETOR`) e nada sai.
-- O administrador (ou quem tem `compras.aprovar`) troca o endereço em `POST /api/decisoes-172/compras-email`.
+- O administrador (ou quem tem `compras.aprovar`) troca o endereço **pela tela** (frente 200, P-199d): Compras e estoque ›
+  🛒 Requisições e pedidos › ⚙️ Opções de compras › "E-mail do setor de compras" (`GET`/`POST /api/decisoes-172/compras-email`,
+  mesma permissão nos dois; e-mail validado na tela e no servidor; em branco apaga; auditoria `compras.email_setor` com o
+  antes e o depois). A tarefa "Cadastrar o e-mail do setor de compras" em ✅ Tarefas aponta para esse caminho.
 

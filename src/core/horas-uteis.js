@@ -70,8 +70,17 @@ export function easterDate(year) {
  *    (https://www.planalto.gov.br/ccivil_03/leis/l9093.htm).
  * Datas móveis: Sexta-feira da Paixão = Páscoa − 2 dias; Corpus Christi = Páscoa + 60 dias.
  * Carnaval e Quarta-feira de Cinzas NÃO entram: são ponto facultativo nos decretos da Prefeitura (não feriado).
- * Mato Grosso: nenhum feriado ESTADUAL adicional foi cadastrado — não foi conferido um ato oficial do Estado nesta
- * versão (o 20 de novembro já é nacional pela Lei 14.759/2023). Pendência registrada (docs/DECISOES-2026-12-21.md).
+ * Mato Grosso — feriado ESTADUAL (200, P-196e; fontes oficiais consultadas em 22/12/2026):
+ *  - Lei Estadual nº 7.879, de 27/12/2002 (D.O. 27/12/2002), art. 1º — "Fica instituído o dia 20 de novembro, data do
+ *    aniversário da morte de Zumbi dos Palmares e Dia Nacional da Consciência Negra, como feriado estadual."
+ *    (Assembleia Legislativa de MT: https://www.al.mt.gov.br/norma-juridica/urn:lex:br;mato.grosso:estadual:lei.ordinaria:2002-12-27;7879);
+ *  - Decreto Estadual nº 1.787, de 17/12/2025 (feriados de 2026) e Decreto nº 2.376, de 15/12/2026 (feriados de 2027),
+ *    Diário Oficial de MT (iomat.mt.gov.br): só listam feriados nacionais e pontos facultativos; o 20/11 aparece como
+ *    "feriado nacional" e o 8 de abril (aniversário de Cuiabá) é municipal.
+ *  Conclusão: o único feriado estadual é o 20/11, que desde 2024 já é nacional (Lei 14.759/2023) e por isso já entra em
+ *  nationalFixedHolidays — NENHUMA data estadual a mais foi cadastrada (cadastrar de novo só duplicaria o dia). Ponto
+ *  facultativo do Estado (Carnaval, Servidor Público, vésperas) não é feriado e não entra. Nada disto mexe no acréscimo
+ *  de tarifa (src/tarifa-calendario.js), que segue só com os feriados nacionais de data fixa definidos pelo dono.
  */
 export function cuiabaHolidays(year) {
   const p = easterDate(year);

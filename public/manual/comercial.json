@@ -1000,7 +1000,7 @@
           "titulo": "Pedir a prorrogação",
           "passos": [
             "Abra o pedido (aba **📋 Pedidos**) e vá ao cartão **🗓️ Locação**.",
-            "Clique em **⏩ Prorrogar** e informe a nova data e hora de devolução, no formato **AAAA-MM-DD HH:MM** (exemplo: 2026-12-27 10:00). A tela já sugere um dia a mais. Em seguida, escreva o motivo, se quiser.",
+            "Clique em **⏩ Prorrogar** e informe a nova data e hora de devolução, no formato **dd/mm/aaaa hh:mm** (exemplo: 27/12/2026 10:00). A tela já sugere um dia a mais; se o texto não for uma data, ela avisa “Data não reconhecida”. Em seguida, escreva o motivo, se quiser.",
             "O pedido de prorrogação aparece no próprio cartão e em **🗓️ Locações › ⏩ Prorrogações**."
           ]
         },
@@ -1055,7 +1055,7 @@
           "titulo": "Pedir uma troca de categoria",
           "passos": [
             "Abra o pedido e, no cartão **🗓️ Locação**, clique em **🔁 Trocar categoria**.",
-            "Escolha o veículo da outra categoria e a partir de quando vale a troca.",
+            "Escolha o veículo da outra categoria e a partir de quando vale a troca, no formato **dd/mm/aaaa hh:mm** (exemplo: 27/12/2026 13:00). Em branco, vale a partir de agora (ou da retirada, se o carro ainda não saiu).",
             "O sistema mostra a diferença de valor e se há carro livre. Confirme para pedir a troca."
           ]
         },

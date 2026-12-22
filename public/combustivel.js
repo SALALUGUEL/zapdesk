@@ -244,7 +244,7 @@
       if (!ids.length) return dsWarn('Marque os pedágios (do mesmo cliente e da mesma placa) que vão para a conta a receber.');
       const doc = await dsPrompt({ titulo: TITULO_DLG, texto: 'CPF/CNPJ do cliente (deixe em branco para usar o da saída da Frota):', rotulo: 'CPF/CNPJ', tipo: 'text', obrigatorio: false });
       if (doc === null) return;
-      const due = await dsPrompt({ titulo: TITULO_DLG, texto: 'Vencimento (AAAA-MM-DD, opcional):', rotulo: 'Data', tipo: 'date', obrigatorio: false });
+      const due = await dsPrompt({ titulo: TITULO_DLG, texto: 'Vencimento (opcional):', rotulo: 'Data', tipo: 'date', obrigatorio: false });
       if (due === null) return;
       if (!await dsSure(`Lançar UMA conta a receber em aberto com ${ids.length} pedágio(s)? Ela fica oculta na Minha conta e não é cobrada sozinha.`)) return;
       try { const r = await api('/api/combustivel/pedagios/repassar', { method: 'POST', body: { ids, doc: doc || undefined, due_date: due || '' } }); toast(`Conta a receber nº ${r.fin_entry.id} lançada (${brl(r.fin_entry.amount_cents)})`); loadToll(); cards(); } catch (err) { dsFail(err.message); }
