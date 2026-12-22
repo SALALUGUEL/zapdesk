@@ -657,8 +657,11 @@ function existingReceivable(cid, finEntryId, doc, total) {
   return f;
 }
 
+/** 182 (decisão delegada de 22/12/2026, P-180b): ganchos do cancelamento MANUAL da fatura, dentro da transação —
+ *  fn(cid, actor, fatura, motivo). Ex.: o contrato master reabre o ciclo. Não rodam na substituição (a nova herda o vínculo). */
+export const invoiceCancelHooks = [];
 /** Cancela: o número continua da fatura (não volta para a fila). A cobrança ainda aberta no Financeiro é cancelada junto. */
-export function cancelInvoice(cid, actor, id, reason) {
+export function cancelInvoice(cid, actor, id, reason, opts = {}) {
   const u = issuer(actor);
   const x = invoiceRow(cid, id, scopeOf(actor, cid));
   const why = txt(reason, 500);
@@ -671,6 +674,7 @@ export function cancelInvoice(cid, actor, id, reason) {
     db.prepare("UPDATE invoices SET status = 'cancelada', cancel_reason = ?, cancelled_by = ?, cancelled_at = ?, updated_at = ? WHERE id = ?").run(why, u.id, now(), now(), x.id);
     if (benefitHook) benefitHook.release(cid, actor, x.id, why); // 109: o benefício lançado volta a ficar disponível
     if (ext?.onCancel) ext.onCancel(cid, actor, x, why); // 168: parcelas canceladas, origens liberadas, cobranças substituídas reabertas
+    if (!opts.substituicao) for (const h of invoiceCancelHooks) h(cid, actor, x, why); // 182: ciclo do contrato master volta para "a faturar"
     if (x.fin_entry_id) {
       const fin = db.prepare('SELECT status, source FROM fin_entries WHERE id = ? AND company_id = ?').get(x.fin_entry_id, cid);
       // 120: a cobrança que já existia (fechamento, prorrogação…) continua: só a criada pela fatura é cancelada junto

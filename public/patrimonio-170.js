@@ -91,7 +91,7 @@
       ${types.length ? '' : '<p class="ds-alert">Cadastre antes um tipo de alienação na aba Cadastros (ex.: CDC, Leasing).</p>'}
       ${table(['Nº', 'Tipo', 'Instituição', 'Veículos', 'Situação', ''], list.map((c) => `<tr><td>${esc(c.number)}</td><td>${esc(c.type_name)}</td><td>${esc(c.supplier_name || '—')}</td><td>${esc(c.plates || '—')}</td><td>${dsBadge(c.status_label)}</td><td><button class="btn small" type="button" data-al="${c.id}">Abrir</button></td></tr>`), 'Nenhum contrato.')}`;
     el.querySelector('#p170AlNew').onclick = () => alienForm(null, types);
-    el.querySelector('#p170AlRel').onclick = async () => { try { const r = await api(`${API}/alienacao/relatorio`); dsAlert({ titulo: 'Endividamento', texto: (r.list || r).map((x) => `${x.number} · ${x.supplier_name || ''}: rascunho ${money(x.rascunho_cents)} · em aberto ${money(x.em_aberto_cents)} · pago ${money(x.pago_cents)}`).join('\n') || 'Sem contratos.' }); } catch (e) { err(e); } };
+    el.querySelector('#p170AlRel').onclick = async () => { try { const r = await api(`${API}/alienacao/relatorio`); dsAlert({ titulo: 'Endividamento', texto: (r.rows || r.list || []).map((x) => `${x.number}${x.status === 'quitado' ? ' (quitado, com parcela em aberto)' : ''} · ${x.supplier_name || ''}: rascunho ${money(x.rascunho_cents)} · em aberto ${money(x.em_aberto_cents)} · pago ${money(x.pago_cents)}`).join('\n') || 'Sem contratos.' }); } catch (e) { err(e); } };
     el.querySelectorAll('[data-al]').forEach((b) => (b.onclick = () => alienDetail(b.dataset.al, types)));
   }
   const AL_FIELDS = (types) => [
@@ -123,7 +123,7 @@
     const t = c.simulation.totals;
     const act = (k, l, cls = 'ghost') => `<button class="btn ${cls}" type="button" data-alact="${k}">${l}</button>`;
     el.innerHTML = `<div class="ds-toolbar"><button class="btn ghost" type="button" data-back>← Contratos</button>
-      ${c.status === 'aberto' ? act('edit', 'Editar') + act('gerar', 'Gerar pagamentos (rascunho)', '') + act('cancelar', 'Cancelar') : ''}${c.status === 'pagamento_gerado' ? act('reabrir', 'Reabrir contrato') + act('encerrar', 'Encerrar') : ''}${['aberto', 'pagamento_gerado'].includes(c.status) ? act('quitar', 'Quitação antecipada') : ''}</div>
+      ${c.status === 'aberto' ? act('edit', 'Editar') + act('gerar', 'Gerar pagamentos (rascunho)', '') + act('cancelar', 'Cancelar') : ''}${c.status === 'pagamento_gerado' ? act('reabrir', 'Reabrir contrato') + act('encerrar', 'Encerrar') : ''}${['aberto', 'pagamento_gerado'].includes(c.status) ? act('quitar', 'Quitação antecipada') : ''}${c.status === 'quitado' && P.meta?.is_admin ? act('desfazer', 'Desfazer quitação') : ''}</div>
       <h3 class="ds-h">Contrato ${esc(c.number)} ${dsBadge(c.status_label)} <small class="ds-muted">${esc(c.type?.name || '')} · ${esc(c.amortization_label)}</small></h3>
       <div class="ds-kpis">${[['Financiado líquido', t.financiado_liquido_cents], ['Financiado bruto', t.financiado_bruto_cents], ['Total parcelas', t.total_parcelas_cents], ['Juros', t.juros_cents], ['Entrada', t.entrada_cents], ['Residual', t.residual_cents], ['IOF', t.iof_cents], ['Garantia', t.garantia_cents]]
         .map(([l, v]) => `<div class="ds-kpi"><span class="ds-kpi-label">${l}</span><span class="ds-kpi-value">${money(v)}</span></div>`).join('')}<div class="ds-kpi"><span class="ds-kpi-label">Taxa mensal</span><span class="ds-kpi-value">${t.taxa_mensal_pct == null ? '—' : `${String(t.taxa_mensal_pct).replace('.', ',')}%`}</span></div></div>
@@ -152,9 +152,13 @@
         if (k === 'encerrar') { if (!(await sure('Encerrar o contrato?'))) return; await api(`${API}/alienacao/${c.id}/encerrar`, { method: 'POST' }); }
         if (k === 'quitar') {
           const dt = await dsPrompt({ titulo: 'Quitação', rotulo: 'Data da quitação', tipo: 'date' }); if (!dt) return;
-          const vl = await dsPrompt({ titulo: 'Quitação', rotulo: 'Valor de quitação (R$)', tipo: 'text' }); if (vl == null) return;
+          const vl = await dsPrompt({ titulo: 'Quitação', rotulo: 'Valor de quitação (R$) — digite 0 se nada foi pago', tipo: 'text' }); if (vl == null) return;
           const r = await api(`${API}/alienacao/${c.id}/quitar`, { method: 'POST', body: { date: dt, value: vl } });
           if (r.parcelas_em_aberto_no_financeiro?.length) dsAlert({ titulo: 'Atenção', texto: `${r.parcelas_em_aberto_no_financeiro.length} parcela(s) já lançada(s) continuam em aberto no Financeiro. Cancele-as lá se foram quitadas.`, tipo: 'warn' });
+        }
+        if (k === 'desfazer') { // 182: só o administrador, com motivo, enquanto a conta da quitação não estiver paga
+          const r = await dsPrompt({ titulo: 'Desfazer quitação', texto: 'A conta gerada pela quitação é cancelada (se ainda não foi paga) e o contrato volta a ficar em aberto. Fica no registro de auditoria.', rotulo: 'Motivo (pelo menos 5 letras)', min: 5, confirmar: 'Desfazer quitação', perigo: true }); if (!r) return;
+          await api(`${API}/alienacao/${c.id}/desfazer-quitacao`, { method: 'POST', body: { reason: r } });
         }
         dsToast('Feito'); again();
       } catch (x) { err(x); }

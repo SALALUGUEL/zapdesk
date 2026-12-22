@@ -99,6 +99,8 @@ const txt = (v, max = 200) => { const s = String(v ?? '').trim(); return s ? s.s
 
 /** 169 (src/crm/pessoas-locavia.js): campos extras do cadastro de pessoas (RG, IE, estado civil…). fn(b, current) → { coluna: valor }. */
 export const cleanHooks = [];
+/** 182: conferências de quem grava o cadastro — fn(companyId, actor, body, atual|null, campos) lança o erro ou devolve fn(customerId) para rodar depois de gravar (auditoria). */
+export const writeGuards = [];
 // ---------- validação ----------
 function clean(b, current = {}) {
   const type = (b.type ?? current.type) === 'pj' ? 'pj' : 'pf';
@@ -157,6 +159,7 @@ export function createCustomer(companyId, actor, b) {
   const f = clean(b, { company_id: companyId }); // 169: a empresa vai para os ganchos (cleanHooks) conferirem as tabelas auxiliares
   const dup = docConflict(companyId, f.doc);
   if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este ${f.type === 'pj' ? 'CNPJ' : 'CPF'}: ${dup.name}`);
+  const depois = writeGuards.map((g) => g(companyId, actor, b, null, f)).filter(Boolean); // 182
   const t = now();
   return db.transaction(() => {
     const id = Number(db.prepare(`INSERT INTO customers (company_id, ${Object.keys(f).join(', ')}, source, consent_marketing, consent_at, created_at, updated_at)
@@ -165,6 +168,7 @@ export function createCustomer(companyId, actor, b) {
     if (f.phone) addIdentity(companyId, id, 'whatsapp', f.phone);
     if (f.email) addIdentity(companyId, id, 'email', f.email);
     audit(companyId, actor, 'crm.cliente_criado', 'customer', id);
+    for (const fn of depois) fn(id); // 182
     return getCustomer(companyId, id);
   })();
 }
@@ -175,6 +179,7 @@ export function updateCustomer(companyId, actor, id, b) {
   const f = clean(b, cur);
   const dup = docConflict(companyId, f.doc, cur.id);
   if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este documento: ${dup.name}. Use "Unir cadastros".`);
+  const depois = writeGuards.map((g) => g(companyId, actor, b, cur, f)).filter(Boolean); // 182
   db.transaction(() => {
     db.prepare(`UPDATE customers SET ${Object.keys(f).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...f, t: now(), id: cur.id });
     if (b.consent_marketing !== undefined && !!b.consent_marketing !== !!cur.consent_marketing) {
@@ -185,6 +190,7 @@ export function updateCustomer(companyId, actor, id, b) {
     if (f.email && f.email !== cur.email) addIdentity(companyId, cur.id, 'email', f.email);
   })();
   audit(companyId, actor, 'crm.cliente_alterado', 'customer', cur.id);
+  for (const fn of depois) fn(cur.id); // 182
   return getCustomer(companyId, cur.id);
 }
 

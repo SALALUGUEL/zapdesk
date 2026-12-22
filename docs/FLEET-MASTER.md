@@ -118,6 +118,15 @@ A empresa que nunca gravou a opção continua na franquia inteira; o padrão "pr
 (`src/decisoes-178.js`) nas empresas da SAL que ainda não escolheram — na publicação, em base já em uso, ou por
 `POST /api/decisoes-178/aplicar` (administrador). Empresa de licenciado não recebe.
 
+## Fatura cancelada reabre o ciclo (frente 182)
+
+Decisão delegada de 22/12/2026 (`docs/DECISOES-2026-12-21.md` § 9, item 4). Quando a fatura vigente de um rascunho do
+master é **cancelada no 🧾 Faturamento**, o rascunho emitido fica "descartado" (com o número da fatura e o motivo) e o
+contratinho volta para **a faturar** (Aberto com o ciclo fechado, ou Fechado se já estava encerrado); o adiantamento
+abatido é devolvido. Nada é faturado sozinho: alguém gera o rascunho de novo em Faturar. O ciclo seguinte que a
+renovação já abriu continua e não é aberto em dobro. Auditoria `fleet.ciclo_reaberto_fatura_cancelada` e histórico
+`ciclo_reaberto`. Substituir a fatura e cancelar por acordo de dívida não reabrem o ciclo.
+
 ## Pendências e regras que dependem do dono ou de terceiros
 
 - ~~P-167a~~ **decidida em 22/12/2026 (delegada), frente 178**: atraso após o término cobra **horas extras** (o

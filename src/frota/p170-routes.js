@@ -59,6 +59,7 @@ export function frotaPatrimonioRouter({ auth }) {
       plano: { item_types: PL.ITEM_TYPES }, desmob: { checks: DS.CHECKS, sale_status: DS.SALE_STATUS, roles: DS.SALE_ROLES, media: DS.MEDIA },
       sinistros: { person_types: SN.PERSON_TYPES, sex: SN.SEX, marital: SN.MARITAL, bill_targets: SN.BILL_TARGETS },
       compras: { purchase_types: CP.PURCHASE_TYPES, freight: CP.FREIGHT, nf_status: CP.NF_STATUS, product_types: CP.PRODUCT_TYPES, nf_models: CP.NF_MODELS, taxes: CP.TAXES, tax_modes: CP.TAX_MODES },
+      is_admin: a.user?.role === 'admin' || !!a.user?.is_superadmin, // 182: botão "Desfazer quitação"
       can: Object.fromEntries(['frota.ver', 'frota.editar', 'frota.vender', 'frota.alienacao', 'manutencao.ver', 'manutencao.editar', 'manutencao.aprovar', 'compras.gerenciar', 'compras.nf_entrada', 'sinistros.ver', 'sinistros.editar', 'sinistros.decidir', 'financeiro.ver', 'financeiro.aprovar_rascunhos'].map((p) => [p, can(a, p)])),
     };
   }));
@@ -88,6 +89,7 @@ export function frotaPatrimonioRouter({ auth }) {
   r.post('/alienacao/:id/gerar-pagamentos', auth, wrap((req) => AL.generatePayments(cid(req), actor(req), req.params.id)));
   r.post('/alienacao/:id/reabrir', auth, wrap((req) => AL.reopen(cid(req), actor(req), req.params.id, body(req))));
   r.post('/alienacao/:id/quitar', auth, wrap((req) => AL.payoff(cid(req), actor(req), req.params.id, body(req))));
+  r.post('/alienacao/:id/desfazer-quitacao', auth, wrap((req) => AL.undoPayoff(cid(req), actor(req), req.params.id, body(req)))); // 182: só o administrador, com motivo
   r.post('/alienacao/:id/cancelar', auth, wrap((req) => AL.cancelContract(cid(req), actor(req), req.params.id, body(req))));
   r.post('/alienacao/:id/encerrar', auth, wrap((req) => AL.closeContract(cid(req), actor(req), req.params.id)));
   r.post('/alienacao/:id/anexos', auth, upload.single('file'), wrap((req) => AL.addFile(cid(req), actor(req), req.params.id, req.file)));

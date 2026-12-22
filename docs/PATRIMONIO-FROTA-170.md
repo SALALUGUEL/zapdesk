@@ -23,6 +23,15 @@ venda de veículo (conta a receber) e cobranças de sinistro viram **rascunhos**
 | src/frota/sinistros-170.js | 170_sinistros | tipos de sinistro, local, vítima, condutor, terceiros e testemunhas, BO, seguradora, cobranças (rascunho), reabertura, recuperação de veículo, impressão |
 | src/compras-170.js | 170_compras | requisição/OC: tipo, grupo de despesa, contato/condições da cotação, pagamentos da OC, replicar, impressão; naturezas de operação; NF de entrada com itens, impostos por item (ICMS, IPI, PIS, COFINS, CSLL, IR, ISS) e retenções, CFOP, chave de acesso com DV, parcelas (rascunho), importação de XML NF-e local |
 
+## Alienação: desfazer quitação (frente 182)
+
+Decisão delegada de 22/12/2026 (`docs/DECISOES-2026-12-21.md` § 9, item 5). **Desfazer quitação**
+(`POST /api/frota-patrimonio/alienacao/:id/desfazer-quitacao`, botão no contrato quitado): só o administrador, com
+motivo, e só enquanto a conta gerada pela quitação não estiver paga. O rascunho da quitação é descartado (ou a conta em
+aberto é cancelada no Financeiro), as parcelas que a quitação tinha descartado voltam a rascunho e o contrato volta a
+"pagamento gerado" (ou "aberto", se não tem parcelas). Quitação sem valor é recusada (digite 0 se nada foi pago). O
+relatório de endividamento mostra também o contrato quitado que ainda tem parcela aberta no Financeiro.
+
 ## Limites conhecidos
 - CFOP: só formato (4 dígitos). Tabela oficial e regras fiscais: com o contador (P-170-01/02).
 - DV da chave NF-e segue o MOC; conferir no portal oficial (P-170-07).

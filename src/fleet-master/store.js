@@ -38,6 +38,7 @@ import { ehMarcaSal, marcaDoc, marcaDocOuLogo, marcaPdf } from '../core/marca.js
 import { botaoImprimir } from '../core/csp.js';
 import * as C from './calc.js';
 import { createDraft as createDraft168, draftEmitHooks, draftDiscardHooks } from '../faturamento-completo.js'; // 171: rascunho pelo Faturamento
+import { invoiceCancelHooks } from '../faturamento.js'; // 182: fatura do master cancelada reabre o ciclo
 import { situacaoInadimplencia, motivoTexto } from '../core/inadimplencia.js'; // 171: conceito único de inadimplente (168 + 169)
 import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
@@ -1623,7 +1624,7 @@ function finalizeBilling(cid, u, x, m, { invoiceId = null, docNumber = null, htm
     const emitidos = new Set(db.prepare("SELECT b.group_kind FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.kind <> 'antecipada' AND b.status = 'emitida'").pluck().all(c.id));
     if ((calc.lines || []).some((l) => !emitidos.has(billingGroupOf(m, l)))) { db.prepare('UPDATE fm_contracts SET billing_id = NULL, updated_at = ? WHERE id = ?').run(now(), c.id); continue; }
     db.prepare("UPDATE fm_contracts SET status = 'faturado', invoiced_at = ?, advance_used_cents = advance_used_cents + ?, updated_at = ? WHERE id = ?").run(now(), calc.advance_used_cents || 0, now(), c.id);
-    if (x.kind === 'renovacao') renew(cid, u, m, { ...c, status: 'faturado' });
+    if (x.kind === 'renovacao' && !c.renewed_to_id) renew(cid, u, m, { ...c, status: 'faturado' }); // 182: ciclo reaberto por fatura cancelada já tem o seguinte (não abre outro)
   }
 
 }
@@ -1682,6 +1683,40 @@ draftDiscardHooks.push((cid, actor, d) => {
   if (!x) return;
   db.prepare('UPDATE fm_billings SET draft168_id = NULL WHERE id = ?').run(x.id); // volta a ser rascunho do master (pode reenviar, aprovar aqui ou descartar)
   history(cid, x.master_id, 'rascunho_devolvido', `Rascunho nº ${x.number}: descartado no Faturamento (volta ao master)`, actor.user?.id || null);
+});
+
+// 182 (decisão delegada de 22/12/2026, P-180b — docs/DECISOES-2026-12-21.md § 9, item 4): a FATURA VIGENTE de um rascunho
+// do master CANCELADA no 🧾 Faturamento REABRE O CICLO — o rascunho emitido fica "descartada" (com o motivo e o número
+// da fatura), e cada contratinho volta para "a faturar" (Aberto com o ciclo fechado, ou Fechado se já estava
+// encerrado), com o adiantamento abatido devolvido. NENHUMA fatura nova é gerada sozinha: alguém gera o rascunho de
+// novo em Faturar. O ciclo seguinte que a renovação já abriu continua como está (não é apagado nem aberto de novo).
+// Fatura antecipada: o adiantamento só é desfeito se ainda não foi abatido em outra fatura. Na transação do cancelamento.
+invoiceCancelHooks.push((cid, actor, inv, why) => {
+  const x = db.prepare("SELECT * FROM fm_billings WHERE company_id = ? AND invoice_id = ? AND status = 'emitida'").get(cid, inv.id);
+  if (!x) return;
+  const uid = actor?.user?.id || null;
+  const t = now();
+  const motivo = `Fatura nº ${inv.number} cancelada no Faturamento: ${String(why || '').slice(0, 400)}`;
+  db.prepare("UPDATE fm_billings SET status = 'descartada', discarded_by = ?, discarded_at = ?, discard_reason = ? WHERE id = ?").run(uid, t, motivo, x.id);
+  const reabertos = []; const avisos = [];
+  for (const c of db.prepare('SELECT c.*, bc.cents AS bc_cents FROM fm_billing_contracts bc JOIN fm_contracts c ON c.id = bc.contract_id WHERE bc.billing_id = ?').all(x.id)) {
+    if (x.kind === 'antecipada') {
+      const adv = Math.max(0, c.bc_cents || 0);
+      if ((c.advance_cents || 0) - adv >= (c.advance_used_cents || 0)) db.prepare('UPDATE fm_contracts SET advance_cents = advance_cents - ?, updated_at = ? WHERE id = ?').run(adv, t, c.id);
+      else avisos.push(`${c.seq}: adiantamento já abatido em outra fatura (conferir)`);
+      reabertos.push(c.seq);
+      continue;
+    }
+    const preso = db.prepare("SELECT b.id FROM fm_billing_contracts bc JOIN fm_billings b ON b.id = bc.billing_id WHERE bc.contract_id = ? AND b.status = 'rascunho' ORDER BY b.id LIMIT 1").pluck().get(c.id) || null;
+    if (c.status === 'faturado') {
+      const calc = json(c.calc_json, { advance_used_cents: 0 });
+      db.prepare('UPDATE fm_contracts SET status = ?, invoiced_at = NULL, advance_used_cents = MAX(0, advance_used_cents - ?), billing_id = ?, updated_at = ? WHERE id = ?')
+        .run(x.kind === 'pos_devolucao' || json(c.close_json, null) ? 'fechado' : 'aberto', calc.advance_used_cents || 0, preso, t, c.id);
+    } else if (c.billing_id === x.id) db.prepare('UPDATE fm_contracts SET billing_id = ?, updated_at = ? WHERE id = ?').run(preso, t, c.id);
+    reabertos.push(c.seq);
+  }
+  history(cid, x.master_id, 'ciclo_reaberto', `Rascunho nº ${x.number}: ${motivo}. Ciclo(s) ${reabertos.join(', ') || '—'} de volta para "a faturar" (nenhuma fatura nova foi gerada)${avisos.length ? `. ${avisos.join('; ')}` : ''}`, uid);
+  audit(cid, { type: 'user', id: uid }, 'fleet.ciclo_reaberto_fatura_cancelada', 'fm_billing', x.id, { master: x.master_id, fatura: inv.id, fatura_numero: inv.number, tipo: x.kind, contratinhos: reabertos, motivo: why, avisos });
 });
 
 /** Renova o ciclo: novo contratinho "Aberto" a partir do fim do anterior (mesmo carro, mesmos valores). */
