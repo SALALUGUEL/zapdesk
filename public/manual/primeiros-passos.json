@@ -3,33 +3,54 @@
   "titulo": "Primeiros passos",
   "icone": "🚀",
   "grupo": "comecar",
-  "acesso": { "todos": true, "info": true },
+  "acesso": {
+    "todos": true,
+    "info": true
+  },
   "resumo": "Como entrar, trocar a senha, receber o código pelo WhatsApp, andar pelo painel e usar a busca.",
-  "onde": { "pc": "abra o endereço da plataforma no navegador (Chrome, Edge ou Safari).", "cel": "abra o mesmo endereço no navegador do celular. Dá para instalar como aplicativo pelo menu do navegador (“Adicionar à tela inicial”)." },
+  "onde": {
+    "pc": "abra o endereço da plataforma no navegador (Chrome, Edge ou Safari).",
+    "cel": "abra o mesmo endereço no navegador do celular. Dá para instalar como aplicativo pelo menu do navegador (“Adicionar à tela inicial”)."
+  },
   "capitulos": [
     {
       "id": "entrar",
       "titulo": "Entrar no sistema",
-      "acesso": { "todos": true, "info": true },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
       "serve": "Abrir a plataforma com o seu usuário e a sua senha. Cada pessoa tem o próprio usuário, criado pelo administrador.",
-      "onde": { "pc": "abra o endereço da plataforma no navegador. Aparece a tela **Entrar**.", "cel": "abra o mesmo endereço no navegador do celular. A tela é a mesma." },
+      "onde": {
+        "pc": "abra o endereço da plataforma no navegador. Aparece a tela **Entrar**.",
+        "cel": "abra o mesmo endereço no navegador do celular. A tela é a mesma."
+      },
       "tarefas": [
-        { "titulo": "Entrar pela primeira vez", "passos": [
-          "Na tela **Entrar**, digite o seu **Usuário** e a sua **Senha** (os que o administrador passou para você).",
-          "Clique em **Entrar**.",
-          "Se aparecer **🔐 Verificação em duas etapas**, siga o capítulo “Código pelo WhatsApp (verificação em duas etapas)”.",
-          "Pronto: aparece a tela inicial, com as conversas e os módulos que você pode usar."
-        ] },
-        { "titulo": "Sair do sistema", "passos": [
-          "No computador, clique no seu nome, no canto de cima à direita.",
-          "Clique em **🚪 Sair desta conta**.",
-          "No celular, toque em **☰ Módulos**, desça até o cartão **⚙️ Opções** e toque em **🚪 Sair**."
-        ] },
-        { "titulo": "Usar duas contas no mesmo aparelho", "passos": [
-          "Clique no seu nome, no canto de cima à direita.",
-          "Clique em **➕ Entrar com outra conta** e entre com o outro usuário e senha.",
-          "Para trocar de uma conta para a outra, clique de novo no seu nome e escolha a conta em **Contas neste aparelho**."
-        ] }
+        {
+          "titulo": "Entrar pela primeira vez",
+          "passos": [
+            "Na tela **Entrar**, digite o seu **Usuário** e a sua **Senha** (os que o administrador passou para você).",
+            "Clique em **Entrar**.",
+            "Se aparecer **🔐 Verificação em duas etapas**, siga o capítulo “Código pelo WhatsApp (verificação em duas etapas)”.",
+            "Pronto: aparece a tela inicial, com as conversas e os módulos que você pode usar."
+          ]
+        },
+        {
+          "titulo": "Sair do sistema",
+          "passos": [
+            "No computador, clique no seu nome, no canto de cima à direita.",
+            "Clique em **🚪 Sair desta conta**.",
+            "No celular, toque em **☰ Módulos**, desça até o cartão **⚙️ Opções** e toque em **🚪 Sair**."
+          ]
+        },
+        {
+          "titulo": "Usar duas contas no mesmo aparelho",
+          "passos": [
+            "Clique no seu nome, no canto de cima à direita.",
+            "Clique em **➕ Entrar com outra conta** e entre com o outro usuário e senha.",
+            "Para trocar de uma conta para a outra, clique de novo no seu nome e escolha a conta em **Contas neste aparelho**."
+          ]
+        }
       ],
       "regras": [
         "A senha é só sua. Não empreste e nunca mande senha ou código por WhatsApp, e-mail ou chat.",
@@ -37,43 +58,79 @@
         "Se a empresa ligou o limite de tempo parado, a sessão cai sozinha depois de muito tempo sem uso. Basta entrar de novo."
       ],
       "duvidas": [
-        ["Esqueci a minha senha. O que faço?", "Peça ao administrador. Ele define uma senha nova para você em **⚙️ Ajustes › 👤 Usuários**. Depois troque por uma senha só sua (capítulo “Trocar a minha senha”)."],
-        ["Aparece “Faça login” no meio do trabalho.", "A sua sessão acabou (tempo parado, ou alguém encerrou as suas sessões). Entre de novo; nada do que já foi salvo se perde."],
-        ["Minha senha venceu.", "Se a empresa ligou a validade de senha, o sistema pede a troca quando o prazo acaba. Você só consegue continuar depois de trocar a senha."]
+        [
+          "Esqueci a minha senha. O que faço?",
+          "Peça ao administrador. Ele define uma senha nova para você em **⚙️ Ajustes › 👤 Usuários**. Depois troque por uma senha só sua (capítulo “Trocar a minha senha”)."
+        ],
+        [
+          "Aparece “Faça login” no meio do trabalho.",
+          "A sua sessão acabou (tempo parado, ou alguém encerrou as suas sessões). Entre de novo; nada do que já foi salvo se perde."
+        ],
+        [
+          "Minha senha venceu.",
+          "Se a empresa ligou a validade de senha, o sistema pede a troca quando o prazo acaba. Você só consegue continuar depois de trocar a senha."
+        ]
       ],
-      "chaves": ["login", "entrar", "sair", "senha", "usuário", "bloqueado", "logout", "duas contas"]
+      "chaves": [
+        "login",
+        "entrar",
+        "sair",
+        "senha",
+        "usuário",
+        "bloqueado",
+        "logout",
+        "duas contas"
+      ]
     },
     {
       "id": "verificacao-whatsapp",
       "titulo": "Código pelo WhatsApp (verificação em duas etapas)",
-      "acesso": { "todos": true, "info": true },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
       "serve": "Proteger a sua conta: além da senha, você digita um código de 6 dígitos que chega no seu WhatsApp. Assim, mesmo que alguém descubra a senha, não consegue entrar.",
-      "onde": { "pc": "na tela de entrada, quando a empresa exige; ou clique no seu nome (canto de cima à direita) e em **🔐 Segurança (verificação em duas etapas)**.", "cel": "na tela de entrada, quando a empresa exige. Para ligar por conta própria, use o computador: o item **🔐 Segurança** fica no menu do seu nome." },
+      "onde": {
+        "pc": "na tela de entrada, quando a empresa exige; ou clique no seu nome (canto de cima à direita) e em **🔐 Segurança (verificação em duas etapas)**.",
+        "cel": "na tela de entrada, quando a empresa exige. Para ligar por conta própria, use o computador: o item **🔐 Segurança** fica no menu do seu nome."
+      },
       "tarefas": [
-        { "titulo": "Ligar a verificação na hora de entrar (quando a empresa exige)", "passos": [
-          "Digite usuário e senha e clique em **Entrar**. Aparece **🔐 Verificação em duas etapas**.",
-          "Clique em **📱 Receber código pelo WhatsApp (recomendado)**.",
-          "Confira o número do celular mostrado (ou digite o seu celular com DDD) e clique em **Mandar código pelo WhatsApp**.",
-          "Abra o WhatsApp, veja a mensagem com o código de 6 dígitos e digite no campo **Digite o código que chegou**. O código vale por 5 minutos.",
-          "Clique em **Confirmar e entrar**.",
-          "Na primeira vez, o sistema mostra os **códigos de recuperação**. Clique em **⬇️ Baixar .txt** (ou **📋 Copiar**) e guarde fora do celular."
-        ] },
-        { "titulo": "Entrar nos outros dias", "passos": [
-          "Digite usuário e senha e clique em **Entrar**.",
-          "Digite no campo **Código de verificação (6 dígitos)** o código que chegou no WhatsApp.",
-          "Clique em **Entrar**."
-        ] },
-        { "titulo": "Ligar por conta própria (quando é opcional)", "passos": [
-          "Clique no seu nome, no canto de cima à direita, e em **🔐 Segurança (verificação em duas etapas)**.",
-          "Em **📱 Receber código pelo WhatsApp (recomendado)**, digite a sua senha e clique em **📱 Mandar código pelo WhatsApp**.",
-          "Digite o código que chegou e clique em **Confirmar e ligar**.",
-          "Guarde os códigos de recuperação que aparecem."
-        ] },
-        { "titulo": "Perdi o celular ou troquei de número", "passos": [
-          "Na tela de entrada, no lugar do código de 6 dígitos, digite um dos seus **códigos de recuperação** (cada um vale uma vez).",
-          "Se não tiver os códigos, peça ao administrador para **zerar a sua verificação**. Você volta a entrar só com a senha e liga de novo.",
-          "Se trocou de número, peça ao administrador para corrigir o seu celular em **⚙️ Ajustes › 👤 Usuários**."
-        ] }
+        {
+          "titulo": "Ligar a verificação na hora de entrar (quando a empresa exige)",
+          "passos": [
+            "Digite usuário e senha e clique em **Entrar**. Aparece **🔐 Verificação em duas etapas**.",
+            "Clique em **📱 Receber código pelo WhatsApp (recomendado)**.",
+            "Confira o número do celular mostrado (ou digite o seu celular com DDD) e clique em **Mandar código pelo WhatsApp**.",
+            "Abra o WhatsApp, veja a mensagem com o código de 6 dígitos e digite no campo **Digite o código que chegou**. O código vale por 5 minutos.",
+            "Clique em **Confirmar e entrar**.",
+            "Na primeira vez, o sistema mostra os **códigos de recuperação**. Clique em **⬇️ Baixar .txt** (ou **📋 Copiar**) e guarde fora do celular."
+          ]
+        },
+        {
+          "titulo": "Entrar nos outros dias",
+          "passos": [
+            "Digite usuário e senha e clique em **Entrar**.",
+            "Digite no campo **Código de verificação (6 dígitos)** o código que chegou no WhatsApp.",
+            "Clique em **Entrar**."
+          ]
+        },
+        {
+          "titulo": "Ligar por conta própria (quando é opcional)",
+          "passos": [
+            "Clique no seu nome, no canto de cima à direita, e em **🔐 Segurança (verificação em duas etapas)**.",
+            "Em **📱 Receber código pelo WhatsApp (recomendado)**, digite a sua senha e clique em **📱 Mandar código pelo WhatsApp**.",
+            "Digite o código que chegou e clique em **Confirmar e ligar**.",
+            "Guarde os códigos de recuperação que aparecem."
+          ]
+        },
+        {
+          "titulo": "Perdi o celular ou troquei de número",
+          "passos": [
+            "Na tela de entrada, no lugar do código de 6 dígitos, digite um dos seus **códigos de recuperação** (cada um vale uma vez).",
+            "Se não tiver os códigos, peça ao administrador para **zerar a sua verificação**. Você volta a entrar só com a senha e liga de novo.",
+            "Se trocou de número, peça ao administrador para corrigir o seu celular em **⚙️ Ajustes › 👤 Usuários**."
+          ]
+        }
       ],
       "regras": [
         "Quem decide se a verificação é obrigatória é a empresa (para todos ou só para administradores).",
@@ -82,27 +139,53 @@
         "Nunca passe o código para outra pessoa, nem para quem diz ser do suporte."
       ],
       "duvidas": [
-        ["O código não chegou.", "Espere 1 minuto e clique em **Reenviar código**. Confira se o número mostrado é o seu. Se o WhatsApp da empresa estiver fora do ar, use o aplicativo autenticador, um código de recuperação ou adie (quando o botão aparecer)."],
-        ["O que são os códigos de recuperação?", "São 10 códigos de uso único, para entrar quando você está sem o celular. Guarde num lugar seguro, fora do celular. Para gerar novos: **🔐 Segurança › 🔑 Gerar novos códigos**."],
-        ["Como desligo?", "Em **🔐 Segurança**, informe a senha e o código e clique em **Desligar**. Se a empresa exige a verificação, ela será pedida de novo."]
+        [
+          "O código não chegou.",
+          "Espere 1 minuto e clique em **Reenviar código**. Confira se o número mostrado é o seu. Se o WhatsApp da empresa estiver fora do ar, use o aplicativo autenticador, um código de recuperação ou adie (quando o botão aparecer)."
+        ],
+        [
+          "O que são os códigos de recuperação?",
+          "São 10 códigos de uso único, para entrar quando você está sem o celular. Guarde num lugar seguro, fora do celular. Para gerar novos: **🔐 Segurança › 🔑 Gerar novos códigos**."
+        ],
+        [
+          "Como desligo?",
+          "Em **🔐 Segurança**, informe a senha e o código e clique em **Desligar**. Se a empresa exige a verificação, ela será pedida de novo."
+        ]
       ],
-      "chaves": ["2fa", "duas etapas", "código", "whatsapp", "autenticador", "recuperação", "segurança", "celular perdido"]
+      "chaves": [
+        "2fa",
+        "duas etapas",
+        "código",
+        "whatsapp",
+        "autenticador",
+        "recuperação",
+        "segurança",
+        "celular perdido"
+      ]
     },
     {
       "id": "trocar-senha",
       "titulo": "Trocar a minha senha",
       "botao": "#btnAdmin",
       "aba": "panePass",
-      "acesso": { "todos": true },
+      "acesso": {
+        "todos": true
+      },
       "serve": "Trocar a senha que o administrador criou por uma senha só sua, ou trocar a senha de tempos em tempos.",
-      "onde": { "pc": "clique em **⚙️** (Ajustes) na barra de cima e depois na aba **🔒 Minha senha**.", "cel": "toque em **☰ Módulos**, desça até o cartão **⚙️ Opções**, toque em **⚙️ Configurações** e depois na aba **🔒 Minha senha**." },
+      "onde": {
+        "pc": "clique em **⚙️** (Ajustes) na barra de cima e depois na aba **🔒 Minha senha**.",
+        "cel": "toque em **☰ Módulos**, desça até o cartão **⚙️ Opções**, toque em **⚙️ Configurações** e depois na aba **🔒 Minha senha**."
+      },
       "tarefas": [
-        { "titulo": "Trocar a senha", "passos": [
-          "Abra **⚙️ Ajustes** e clique na aba **🔒 Minha senha**.",
-          "No campo **Senha atual**, digite a senha que você usa hoje.",
-          "No campo **Nova senha**, digite a senha nova.",
-          "Clique em **Trocar senha**. Na próxima vez, entre com a senha nova."
-        ] }
+        {
+          "titulo": "Trocar a senha",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **🔒 Minha senha**.",
+            "No campo **Senha atual**, digite a senha que você usa hoje.",
+            "No campo **Nova senha**, digite a senha nova.",
+            "Clique em **Trocar senha**. Na próxima vez, entre com a senha nova."
+          ]
+        }
       ],
       "regras": [
         "A senha nova precisa ter pelo menos **uma letra e um número**.",
@@ -111,42 +194,71 @@
         "Só você troca a própria senha por aqui. O administrador pode definir uma senha nova para quem esqueceu."
       ],
       "duvidas": [
-        ["Aparece que a senha é fraca ou muito comum.", "Escolha outra, com letras e números, que não seja uma sequência óbvia (como 123456 ou o nome da empresa)."],
-        ["Aparece que a senha já foi usada.", "O sistema guarda as 5 últimas. Escolha uma senha diferente delas."]
+        [
+          "Aparece que a senha é fraca ou muito comum.",
+          "Escolha outra, com letras e números, que não seja uma sequência óbvia (como 123456 ou o nome da empresa)."
+        ],
+        [
+          "Aparece que a senha já foi usada.",
+          "O sistema guarda as 5 últimas. Escolha uma senha diferente delas."
+        ]
       ],
-      "chaves": ["senha", "trocar senha", "minha senha", "mudar senha"]
+      "chaves": [
+        "senha",
+        "trocar senha",
+        "minha senha",
+        "mudar senha"
+      ]
     },
     {
       "id": "tela-inicial",
       "titulo": "A tela inicial e o painel de módulos",
-      "acesso": { "todos": true, "info": true },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
       "serve": "Entender o que aparece depois de entrar: as conversas, o painel com os seus números do dia e os cartões dos módulos.",
-      "onde": { "pc": "é a primeira tela depois de entrar. Para voltar a ela de qualquer lugar, clique em **🏠 Módulos**, na barra de cima.", "cel": "a primeira tela mostra as conversas. Toque em **☰ Módulos**, na barra de baixo, para ver o painel e os cartões." },
+      "onde": {
+        "pc": "é a primeira tela depois de entrar. Para voltar a ela de qualquer lugar, clique em **🏠 Módulos**, na barra de cima.",
+        "cel": "a primeira tela mostra as conversas. Toque em **☰ Módulos**, na barra de baixo, para ver o painel e os cartões."
+      },
       "tarefas": [
-        { "titulo": "Abrir um módulo no computador", "passos": [
-          "Clique em **🏠 Módulos**, na barra de cima (fecha a conversa aberta sem finalizar).",
-          "Procure o cartão do assunto: **💬 Atendimento**, **🦁 Comercial**, **🚗 Operação**, **💰 Financeiro**, **👥 Pessoas**, **🏛️ Gestão** ou **📘 Ajuda**.",
-          "Clique no nome do módulo dentro do cartão (por exemplo, **🚗 Frota**). O módulo abre numa janela.",
-          "Dentro do módulo, clique nas **abas** do alto para trocar de tela.",
-          "Para fechar, clique no **✕** do canto de cima da janela."
-        ] },
-        { "titulo": "Abrir um módulo no celular", "passos": [
-          "Toque em **☰ Módulos**, na barra de baixo.",
-          "Role a tela e toque no nome do módulo dentro do cartão.",
-          "As abas do módulo ficam no alto e rolam para o lado: arraste com o dedo para ver as outras.",
-          "Toque no **✕** para fechar e voltar."
-        ] },
-        { "titulo": "Usar o painel principal", "passos": [
-          "No alto da tela inicial ficam a saudação, os **indicadores** (números do dia) e as **pendências** que esperam por você.",
-          "Clique num indicador ou numa pendência: o sistema abre o módulo e a aba certa.",
-          "Clique em **↻ Atualizar** para buscar os números de novo.",
-          "Clique em **⚙️ Personalizar** para escolher e ordenar os indicadores e os atalhos que aparecem para você.",
-          "Em **Atalhos frequentes**, clique para abrir direto as telas que você mais usa."
-        ] },
-        { "titulo": "Ficar online, ausente ou offline", "passos": [
-          "Na barra de cima, clique na chave **Online** para ligar ou desligar.",
-          "Ou clique no seu nome e escolha **Online** (recebendo atendimentos), **Ausente** (almoço, reunião) ou **Offline** (fora do atendimento)."
-        ] }
+        {
+          "titulo": "Abrir um módulo no computador",
+          "passos": [
+            "Clique em **🏠 Módulos**, na barra de cima (fecha a conversa aberta sem finalizar).",
+            "Procure o cartão do assunto: **💬 Atendimento**, **🦁 Comercial**, **🚗 Operação**, **💰 Financeiro**, **👥 Pessoas**, **🏛️ Gestão** ou **📘 Ajuda**.",
+            "Clique no nome do módulo dentro do cartão (por exemplo, **🚗 Frota**). O módulo abre numa janela.",
+            "Dentro do módulo, clique nas **abas** do alto para trocar de tela.",
+            "Para fechar, clique no **✕** do canto de cima da janela."
+          ]
+        },
+        {
+          "titulo": "Abrir um módulo no celular",
+          "passos": [
+            "Toque em **☰ Módulos**, na barra de baixo.",
+            "Role a tela e toque no nome do módulo dentro do cartão.",
+            "As abas do módulo ficam no alto e rolam para o lado: arraste com o dedo para ver as outras.",
+            "Toque no **✕** para fechar e voltar."
+          ]
+        },
+        {
+          "titulo": "Usar o painel principal",
+          "passos": [
+            "No alto da tela inicial ficam a saudação, os **indicadores** (números do dia) e as **pendências** que esperam por você.",
+            "Clique num indicador ou numa pendência: o sistema abre o módulo e a aba certa.",
+            "Clique em **↻ Atualizar** para buscar os números de novo.",
+            "Clique em **⚙️ Personalizar** para escolher e ordenar os indicadores e os atalhos que aparecem para você.",
+            "Em **Atalhos frequentes**, clique para abrir direto as telas que você mais usa."
+          ]
+        },
+        {
+          "titulo": "Ficar online, ausente ou offline",
+          "passos": [
+            "Na barra de cima, clique na chave **Online** para ligar ou desligar.",
+            "Ou clique no seu nome e escolha **Online** (recebendo atendimentos), **Ausente** (almoço, reunião) ou **Offline** (fora do atendimento)."
+          ]
+        }
       ],
       "regras": [
         "Você só vê os módulos, as abas e os números que as suas permissões liberam. Se um módulo não aparece, é porque você ainda não tem acesso a ele.",
@@ -156,30 +268,63 @@
         "**Quem decide é uma pessoa**: aprovar reserva, emitir contrato, aprovar compra, dar baixa, fechar o mês. O Lion (assistente) e as automações nunca fazem isso."
       ],
       "duvidas": [
-        ["Não acho um módulo que o meu colega usa.", "O módulo só aparece para quem tem a permissão. Abra o capítulo dele neste Manual: se estiver com **🔒 Sem acesso**, peça ao seu superior ou ao administrador."],
-        ["Para que serve o seletor de empresa no alto?", "Quem tem acesso a mais de uma empresa do sistema troca a **empresa ativa** ali. Tudo o que aparece (carros, clientes, financeiro) passa a ser da empresa escolhida."],
-        ["O painel mostra “Tudo em dia”.", "Não há pendência nem aprovação esperando por você agora."]
+        [
+          "Não acho um módulo que o meu colega usa.",
+          "O módulo só aparece para quem tem a permissão. Abra o capítulo dele neste Manual: se estiver com **🔒 Sem acesso**, peça ao seu superior ou ao administrador."
+        ],
+        [
+          "Para que serve o seletor de empresa no alto?",
+          "Quem tem acesso a mais de uma empresa do sistema troca a **empresa ativa** ali. Tudo o que aparece (carros, clientes, financeiro) passa a ser da empresa escolhida."
+        ],
+        [
+          "O painel mostra “Tudo em dia”.",
+          "Não há pendência nem aprovação esperando por você agora."
+        ]
       ],
-      "chaves": ["tela inicial", "painel", "módulos", "cartões", "indicadores", "pendências", "atalhos", "online", "ausente", "home", "início"]
+      "chaves": [
+        "tela inicial",
+        "painel",
+        "módulos",
+        "cartões",
+        "indicadores",
+        "pendências",
+        "atalhos",
+        "online",
+        "ausente",
+        "home",
+        "início"
+      ]
     },
     {
       "id": "busca",
       "titulo": "Buscar qualquer coisa (busca da tela inicial)",
-      "acesso": { "todos": true, "info": true },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
       "serve": "Achar rápido um módulo, uma aba, um cliente, um fornecedor, uma placa, um contrato, uma fatura, uma conversa ou um capítulo deste Manual, digitando no campo de busca.",
-      "onde": { "pc": "na tela inicial, o campo **🔎 Buscar módulo, cliente, fornecedor, placa, contrato, fatura ou ajuda…** fica no alto do painel. De qualquer tela, aperte **Ctrl + K** (no Mac, ⌘ K).", "cel": "toque em **☰ Módulos**: o campo de busca fica no alto do painel." },
+      "onde": {
+        "pc": "na tela inicial, o campo **🔎 Buscar módulo, cliente, fornecedor, placa, contrato, fatura ou ajuda…** fica no alto do painel. De qualquer tela, aperte **Ctrl + K** (no Mac, ⌘ K).",
+        "cel": "toque em **☰ Módulos**: o campo de busca fica no alto do painel."
+      },
       "tarefas": [
-        { "titulo": "Buscar", "passos": [
-          "Clique no campo de busca (ou aperte **Ctrl + K**).",
-          "Digite pelo menos 2 letras ou números: parte do nome, a placa sem traço, o CPF/CNPJ ou o número do documento.",
-          "Os resultados aparecem em grupos: **Módulos e funções**, **Clientes**, **Fornecedores**, **Veículos**, **Contratos**, **Faturas**, **Conversas**, **Ajuda** e **Manual**.",
-          "Use as setas **↑ ↓** para escolher e **Enter** para abrir (ou clique no resultado). **Esc** fecha."
-        ] },
-        { "titulo": "Perguntar ao Lion quando não achar", "passos": [
-          "Digite a sua dúvida no campo de busca.",
-          "No fim da lista, clique em **🦁 Perguntar ao Lion**.",
-          "O Lion abre com a sua pergunta. Ele só explica e orienta; não executa nada."
-        ] }
+        {
+          "titulo": "Buscar",
+          "passos": [
+            "Clique no campo de busca (ou aperte **Ctrl + K**).",
+            "Digite pelo menos 2 letras ou números: parte do nome, a placa sem traço, o CPF/CNPJ ou o número do documento.",
+            "Os resultados aparecem em grupos: **Módulos e funções**, **Clientes**, **Fornecedores**, **Veículos**, **Contratos**, **Faturas**, **Conversas**, **Ajuda** e **Manual**.",
+            "Use as setas **↑ ↓** para escolher e **Enter** para abrir (ou clique no resultado). **Esc** fecha."
+          ]
+        },
+        {
+          "titulo": "Perguntar ao Lion quando não achar",
+          "passos": [
+            "Digite a sua dúvida no campo de busca.",
+            "No fim da lista, clique em **🦁 Perguntar ao Lion**.",
+            "O Lion abre com a sua pergunta. Ele só explica e orienta; não executa nada."
+          ]
+        }
       ],
       "regras": [
         "A busca não diferencia maiúsculas nem acentos: “joao” acha “João”.",
@@ -187,75 +332,189 @@
         "Os resultados do grupo **Manual** abrem o capítulo deste Manual que fala do assunto."
       ],
       "duvidas": [
-        ["Aparece “Nada encontrado”.", "Confira a grafia, tente só uma parte do nome ou o número do documento. Lembre que você só vê o que as suas permissões liberam."],
-        ["Aparece “Muitas buscas seguidas”.", "Espere alguns segundos e tente de novo."]
+        [
+          "Aparece “Nada encontrado”.",
+          "Confira a grafia, tente só uma parte do nome ou o número do documento. Lembre que você só vê o que as suas permissões liberam."
+        ],
+        [
+          "Aparece “Muitas buscas seguidas”.",
+          "Espere alguns segundos e tente de novo."
+        ]
       ],
-      "chaves": ["busca", "pesquisar", "procurar", "ctrl k", "achar", "localizar"]
+      "chaves": [
+        "busca",
+        "pesquisar",
+        "procurar",
+        "ctrl k",
+        "achar",
+        "localizar"
+      ]
+    },
+    {
+      "id": "filtro-regional",
+      "titulo": "Filtrar por regional",
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "onde": {
+        "pc": "o filtro **Regional** fica ao lado dos outros filtros, nas telas de Faturamento, Financeiro, Frota (lista e rentabilidade), pedidos de reserva, reservas, Painel do gestor e Diretoria.",
+        "cel": "o filtro **Regional** fica junto dos outros filtros dessas mesmas telas."
+      },
+      "serve": "Ver só os números e os registros de uma região (um grupo de cidades e unidades da empresa).",
+      "tarefas": [
+        {
+          "titulo": "Usar o filtro",
+          "passos": [
+            "Abra uma das telas que têm o filtro (por exemplo, **💰 Financeiro** ou **🚗 Frota**).",
+            "No campo **Regional**, escolha a regional. O padrão é **Todas as regionais**.",
+            "A lista e os totais passam a mostrar só o que é das unidades daquela regional.",
+            "Para voltar, escolha **Todas as regionais**."
+          ]
+        }
+      ],
+      "regras": [
+        "Com o filtro ligado, registro **sem unidade** fica de fora.",
+        "O filtro só muda o que você vê; não altera nenhum registro.",
+        "Quem é restrito a algumas unidades continua vendo só as suas, com ou sem o filtro.",
+        "As regionais são cadastradas pelo administrador em **🛡️ Compliance › ⚙️ Sistema**."
+      ],
+      "duvidas": [
+        [
+          "O campo Regional não aparece.",
+          "A empresa ainda não tem regional cadastrada, ou a tela não tem esse filtro."
+        ],
+        [
+          "Os totais diminuíram.",
+          "O filtro está numa regional. Volte para **Todas as regionais**."
+        ]
+      ],
+      "links": [
+        [
+          "compliance",
+          "sistema"
+        ]
+      ],
+      "chaves": [
+        "regional",
+        "região",
+        "filtro",
+        "unidade",
+        "todas as regionais"
+      ]
     },
     {
       "id": "aparencia-avisos",
       "titulo": "Aparência, modo escuro e notificações",
-      "acesso": { "todos": true, "info": true },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
       "serve": "Deixar a tela do seu jeito (modo claro ou escuro, fundo e cor dos balões) e receber aviso quando chega mensagem.",
-      "onde": { "pc": "os botões **🌙** (modo escuro) e **🔕** (notificações) ficam na barra de cima. As outras opções ficam no menu do seu nome.", "cel": "toque em **☰ Módulos**, desça até o cartão **⚙️ Opções**." },
+      "onde": {
+        "pc": "os botões **🌙** (modo escuro) e **🔕** (notificações) ficam na barra de cima. As outras opções ficam no menu do seu nome.",
+        "cel": "toque em **☰ Módulos**, desça até o cartão **⚙️ Opções**."
+      },
       "tarefas": [
-        { "titulo": "Ligar o modo escuro", "passos": [
-          "No computador, clique em **🌙** na barra de cima. Clique de novo para voltar ao claro.",
-          "No celular, toque em **☰ Módulos › ⚙️ Opções › 🎨 Fundo, cores e modo escuro**."
-        ] },
-        { "titulo": "Trocar o fundo e a cor dos balões das conversas", "passos": [
-          "Clique no seu nome e em **🎨 Fundo, cores e modo escuro**.",
-          "Escolha um fundo e, em **Cor do balão das mensagens enviadas**, a cor que preferir.",
-          "Feche a janela. A escolha vale só para você, neste aparelho."
-        ] },
-        { "titulo": "Ativar as notificações", "passos": [
-          "No computador, clique em **🔕** na barra de cima. No celular: **☰ Módulos › ⚙️ Opções › 🔕 Ativar notificações**.",
-          "Quando o navegador perguntar, escolha **Permitir**.",
-          "O sino muda para 🔔: você passa a ser avisado de mensagens novas, mesmo com a plataforma em segundo plano."
-        ] },
-        { "titulo": "Ver em quais aparelhos a minha conta está aberta", "passos": [
-          "Clique no seu nome e em **🖥️ Minhas sessões e aparelhos**.",
-          "Confira a lista. Se houver um aparelho que você não reconhece, clique em **Encerrar** na linha dele (ou em **🚪 Encerrar todas as outras sessões**) e troque a sua senha."
-        ] }
+        {
+          "titulo": "Ligar o modo escuro",
+          "passos": [
+            "No computador, clique em **🌙** na barra de cima. Clique de novo para voltar ao claro.",
+            "No celular, toque em **☰ Módulos › ⚙️ Opções › 🎨 Fundo, cores e modo escuro**."
+          ]
+        },
+        {
+          "titulo": "Trocar o fundo e a cor dos balões das conversas",
+          "passos": [
+            "Clique no seu nome e em **🎨 Fundo, cores e modo escuro**.",
+            "Escolha um fundo e, em **Cor do balão das mensagens enviadas**, a cor que preferir.",
+            "Feche a janela. A escolha vale só para você, neste aparelho."
+          ]
+        },
+        {
+          "titulo": "Ativar as notificações",
+          "passos": [
+            "No computador, clique em **🔕** na barra de cima. No celular: **☰ Módulos › ⚙️ Opções › 🔕 Ativar notificações**.",
+            "Quando o navegador perguntar, escolha **Permitir**.",
+            "O sino muda para 🔔: você passa a ser avisado de mensagens novas, mesmo com a plataforma em segundo plano."
+          ]
+        },
+        {
+          "titulo": "Ver em quais aparelhos a minha conta está aberta",
+          "passos": [
+            "Clique no seu nome e em **🖥️ Minhas sessões e aparelhos**.",
+            "Confira a lista. Se houver um aparelho que você não reconhece, clique em **Encerrar** na linha dele (ou em **🚪 Encerrar todas as outras sessões**) e troque a sua senha."
+          ]
+        }
       ],
       "regras": [
         "As notificações dependem da permissão do navegador. Se você bloqueou, libere nas configurações do navegador para este site.",
         "No iPhone, as notificações só funcionam com a plataforma instalada na tela inicial."
       ],
       "duvidas": [
-        ["As notificações não chegam.", "Confira se o sino está 🔔 (ativo), se o navegador tem permissão e se o modo “não perturbe” do aparelho está desligado."]
+        [
+          "As notificações não chegam.",
+          "Confira se o sino está 🔔 (ativo), se o navegador tem permissão e se o modo “não perturbe” do aparelho está desligado."
+        ]
       ],
-      "chaves": ["modo escuro", "tema", "fundo", "cores", "notificações", "avisos", "sino", "sessões", "aparelhos"]
+      "chaves": [
+        "modo escuro",
+        "tema",
+        "fundo",
+        "cores",
+        "notificações",
+        "avisos",
+        "sino",
+        "sessões",
+        "aparelhos"
+      ]
     },
     {
       "id": "usar-o-manual",
       "titulo": "Como usar este Manual",
       "botao": "#btnManual",
-      "acesso": { "todos": true },
+      "acesso": {
+        "todos": true
+      },
       "serve": "Tirar dúvidas e aprender a usar todas as telas do sistema, mesmo as que você ainda não usa. O Manual é só leitura: ele explica, mas não libera acesso a nada.",
-      "onde": { "pc": "na tela inicial, no cartão **📘 Ajuda**, clique em **📘 Manual**. Dentro de qualquer módulo, clique em **❓ Manual** no alto da janela para abrir o capítulo daquela tela.", "cel": "toque em **☰ Módulos** e, no cartão **📘 Ajuda**, em **📘 Manual**. Dentro de um módulo, toque em **❓** no alto." },
+      "onde": {
+        "pc": "na tela inicial, no cartão **📘 Ajuda**, clique em **📘 Manual**. Dentro de qualquer módulo, clique em **❓ Manual** no alto da janela para abrir o capítulo daquela tela.",
+        "cel": "toque em **☰ Módulos** e, no cartão **📘 Ajuda**, em **📘 Manual**. Dentro de um módulo, toque em **❓** no alto."
+      },
       "tarefas": [
-        { "titulo": "Achar um assunto", "passos": [
-          "Abra o **📘 Manual**.",
-          "Digite uma palavra no campo **Pesquisar no Manual** (por exemplo: vistoria, boleto, desconto).",
-          "Clique num resultado. O Manual abre no ponto exato e destaca a palavra em amarelo.",
-          "Ou navegue pelo **índice** à esquerda (no celular, toque em **☰ Índice**): escolha o módulo e depois o capítulo."
-        ] },
-        { "titulo": "Ir do Manual para a tela", "passos": [
-          "Abra o capítulo da tela que você quer usar.",
-          "Se aparecer **✅ Você tem acesso**, clique em **Abrir esta tela**: o sistema abre o módulo e a aba certos.",
-          "Se aparecer **🔒 Sem acesso**, a tela existe, mas ainda não está liberada para você. Peça ao seu superior ou ao administrador."
-        ] },
-        { "titulo": "Imprimir ou salvar em PDF", "passos": [
-          "Abra o capítulo (ou, na página do módulo, clique em **📄 Ver o módulo inteiro numa página só**).",
-          "Clique em **🖨️ Imprimir**.",
-          "Na janela do navegador, escolha a impressora ou **Salvar como PDF**."
-        ] },
-        { "titulo": "Mandar o endereço de um capítulo para um colega", "passos": [
-          "Abra o capítulo.",
-          "Copie o endereço que aparece na barra do navegador (termina com #manual/…).",
-          "Envie para o colega. Quando ele abrir (já logado), o Manual abre direto naquele capítulo."
-        ] }
+        {
+          "titulo": "Achar um assunto",
+          "passos": [
+            "Abra o **📘 Manual**.",
+            "Digite uma palavra no campo **Pesquisar no Manual** (por exemplo: vistoria, boleto, desconto).",
+            "Clique num resultado. O Manual abre no ponto exato e destaca a palavra em amarelo.",
+            "Ou navegue pelo **índice** à esquerda (no celular, toque em **☰ Índice**): escolha o módulo e depois o capítulo."
+          ]
+        },
+        {
+          "titulo": "Ir do Manual para a tela",
+          "passos": [
+            "Abra o capítulo da tela que você quer usar.",
+            "Se aparecer **✅ Você tem acesso**, clique em **Abrir esta tela**: o sistema abre o módulo e a aba certos.",
+            "Se aparecer **🔒 Sem acesso**, a tela existe, mas ainda não está liberada para você. Peça ao seu superior ou ao administrador."
+          ]
+        },
+        {
+          "titulo": "Imprimir ou salvar em PDF",
+          "passos": [
+            "Abra o capítulo (ou, na página do módulo, clique em **📄 Ver o módulo inteiro numa página só**).",
+            "Clique em **🖨️ Imprimir**.",
+            "Na janela do navegador, escolha a impressora ou **Salvar como PDF**."
+          ]
+        },
+        {
+          "titulo": "Mandar o endereço de um capítulo para um colega",
+          "passos": [
+            "Abra o capítulo.",
+            "Copie o endereço que aparece na barra do navegador (termina com #manual/…).",
+            "Envie para o colega. Quando ele abrir (já logado), o Manual abre direto naquele capítulo."
+          ]
+        }
       ],
       "regras": [
         "Todos leem **todos** os capítulos. O selo **🔒 Sem acesso** aparece no capítulo e no índice quando a tela ainda não está liberada para você.",
@@ -263,10 +522,25 @@
         "Os botões **← Anterior** e **Próximo →**, no fim de cada página, seguem a ordem do índice."
       ],
       "duvidas": [
-        ["O Manual diz que tenho acesso, mas a tela não abre.", "Alguns módulos também dependem da empresa em que você está (empresa ativa) ou do plano contratado. Fale com o administrador."],
-        ["Achei algo no sistema que não está no Manual.", "Avise o administrador. O Manual é atualizado junto com o sistema."]
+        [
+          "O Manual diz que tenho acesso, mas a tela não abre.",
+          "Alguns módulos também dependem da empresa em que você está (empresa ativa) ou do plano contratado. Fale com o administrador."
+        ],
+        [
+          "Achei algo no sistema que não está no Manual.",
+          "Avise o administrador. O Manual é atualizado junto com o sistema."
+        ]
       ],
-      "chaves": ["manual", "ajuda", "dúvida", "aprender", "imprimir", "pdf", "sem acesso", "passo a passo"]
+      "chaves": [
+        "manual",
+        "ajuda",
+        "dúvida",
+        "aprender",
+        "imprimir",
+        "pdf",
+        "sem acesso",
+        "passo a passo"
+      ]
     }
   ]
 }

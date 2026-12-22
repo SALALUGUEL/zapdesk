@@ -910,7 +910,8 @@
       ],
       "regras": [
         "Receita = valor da locação lançado na saída do carro (dividido pelos dias do período) + cobranças do Financeiro com a placa.",
-        "Custos = manutenções feitas + pagamentos a fornecedores com a placa + multas não cobradas + custo fixo + combustível e pedágios."
+        "Custos = manutenções feitas + pagamentos a fornecedores com a placa + multas não cobradas + custo fixo + combustível e pedágios.",
+        "O pagamento **online** de uma reserva entra como receita do carro que foi usado; enquanto não há carro definido, fica como adiantamento do cliente (nunca conta em dobro)."
       ],
       "duvidas": [
         [
