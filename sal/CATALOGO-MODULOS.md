@@ -947,3 +947,18 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | LGPD | Anonimização limpa os dados de origem e os anexos da migração e o condutor avulso que gerou o cliente | ✅ | test/180-lgpd.test.js |
 | Backup | Cópia dos arquivos inclui fleet-master, patrimonio-170, alienacao e migracao-anexos | ✅ | src/backup-arquivos.js |
 | Segurança | CSV sem fórmula; arquivo acima do limite responde 400 em português | ✅ | testes 180 |
+
+## Frente 181 — revisão de defeitos e segurança, parte 2 (22/12/2026)
+
+| Área | O que foi corrigido | Situação | Prova |
+|---|---|---|---|
+| Dinheiro | Valor com ponto lido errado: "80.000" na quitação de alienação, diária "150.50", limite de crédito "5000.50" | ✅ | test/181-patrimonio.test.js, test/181-crm-rac.test.js |
+| Escopo de unidade | Alienação (balões, veículos, anexos, encerramento) e avalista/fiador da reserva respondem 404 fora das unidades do usuário | ✅ | testes 181 |
+| Permissão | Tirar cliente de "bloqueado" exige a permissão de desbloquear e motivo | ✅ | test/181-crm-rac.test.js |
+| LGPD | Anonimização apaga endereços e contatos dos condutores do cliente | ✅ | test/181-crm-rac.test.js |
+| Integridade | Contrato de alienação e taxa do veículo criados em transação (tudo ou nada) | ✅ | test/181-patrimonio.test.js |
+| Faturamento | Substituição de fatura copia formas de pagamento, endereço, grupo, referência e dados fiscais da original (P-180c) | ✅ | test/181-faturamento.test.js |
+| Sinistro | Os dois caminhos de cobrança do cliente se bloqueiam com 409 (P-180e) | ✅ | test/181-patrimonio.test.js |
+| Servidor | JSON inválido ou grande demais responde 400/413 em português, sem detalhe interno | ✅ | test/181-telas.test.js |
+| Telas | Frota › Veículos sem carro não rola de lado no celular; 164 telas/abas abertas com banco vazio sem erro | ✅ | test/181-telas.test.js |
+
