@@ -174,7 +174,8 @@ o mapeamento coluna → campo é feito (e salvo) na tela. Os testes (`test/171-*
    entra duas vezes. Desfazer o lote tira a ligação (o arquivo cifrado fica).
 
 **Ordem recomendada:** clientes → condutores/endereços/contatos/crédito → veículos → tarifas RAC, Acordo, CaaS e
-taxas → contratos master → contratinhos → contratos RAC abertos → faturas em aberto → contas a receber/pagar →
+taxas → contratos master → **itens do master → serviços adicionais do item** → contratinhos → contratos RAC abertos →
+faturas em aberto → contas a receber/pagar →
 alienações → parcelas de alienação → OS → itens de OS → sinistros → desmobilizações → NF de entrada → multas →
 histórico (contratos/faturas/recibos encerrados) → anexos.
 
@@ -202,7 +203,9 @@ dados de origem.
 | Tarifas CaaS / Fleet (modelo × prazo em meses) (`tarifas_caas`) | `fm_tariffs` | modelo:prazo:descrição | `modelo`, `prazo_meses`, `descricao`, `valor_periodo` | `descricao_periodo`, `descricao_caas`, `desconto`, `hora_extra`, `franquia_km`, `valor_km`, `km_livre`, `dias_periodo`, `cores`, `equipamentos`, `ativo` |
 | Taxas do veículo (IPVA, licenciamento… — um valor por linha; nenhuma conta a pagar é gerada) (`taxas_veiculo`) | `fleet_tax_values` | placa:exercício:tipo:vencimento | `placa`, `exercicio`, `tipo_taxa`, `valor`, `vencimento` | `emissao`, `fornecedor_doc`, `fornecedor`, `codigo_barras`, `natureza`, `situacao`, `observacoes` |
 | Contratos master (Fleet/CaaS) — faturamento automático entra DESLIGADO (`contratos_master`) | `fm_masters` | nº do master | `numero`, `m_customer_doc` | `situacao`, `cliente_nome`, `m_entity_id`, `m_kind`, `m_description`, `m_category`, `m_proposal_ref`, `m_start_date`, `m_term_value`, `m_term_unit`, `m_end_date`, `m_validity_basis`, `m_segment_business`, `m_segment_product`, `m_unit_id`, `m_customer_name`, `m_customer_phone`, `m_customer_email`, `m_termination_fine`, `m_return_allowed`, `m_renewal_type`, `m_renewal_days`, `m_seller_name`, `m_adjust_index`, `m_adjust_period`, `m_last_adjust_date`, `m_gen_measurement`, `m_charge_fuel`, `m_charge_km_excess`, `m_accumulate_km`, `m_km_on_close`, `m_charge_daily_diff`, `m_advance_billing`, `m_charge_daily_on_pickup`, `m_auto_billing`, `m_implement_plates`, `m_discount_pct_e2`, `m_measurement_lead_days`, `m_billing_day`, `m_prorata_base`, `m_invoice_type`, `m_expense_invoice`, `m_misc_invoice_type`, `m_fuel_invoice_type`, `m_invoice_per_vehicle`, `m_detail_periods`, `m_fixed_due`, `m_fixed_due_day`, `m_due_days`, `m_first_due_date`, `m_invoice_notes`, `m_usage`, `m_wash_freq`, `m_wash_simple_qty`, `m_wash_full_qty`, `m_damage_auth_days`, `m_damage_fee_kind`, `m_damage_fee_value`, `m_notes`, `m_cancel_notes` |
-| Contratinhos do master (um por placa; ABERTOS entram operacionais com o ciclo atual) (`contratinhos`) | `fm_contracts` | master/seq (ou placa) | `numero_master`, `placa`, `inicio`, `fim`, `valor_periodo` | `seq`, `modelo`, `situacao`, `valor_km`, `franquia_km`, `hora_extra`, `desconto`, `desconto_valor`, `condutor`, `cpf_condutor`, `entrega`, `km_saida`, `combustivel_saida`, `km_acumulado`, `adiantamento`, `observacoes` |
+| Contratinhos do master (um por placa; ABERTOS entram operacionais com o ciclo atual) (`contratinhos`) | `fm_contracts` | master/seq (ou placa) | `numero_master`, `placa`, `inicio`, `fim`, `valor_periodo` | `seq`, `modelo`, `item` (179: nº do item do master), `situacao`, `valor_km`, `franquia_km`, `hora_extra`, `desconto`, `desconto_valor`, `condutor`, `cpf_condutor`, `entrega`, `km_saida`, `combustivel_saida`, `km_acumulado`, `adiantamento`, `observacoes` |
+| Itens do contrato master (179) (`master_itens`) | `fm_items` (+ placas em `fm_item_vehicles`) | master/nº do item (sem nº: master/modelo:valor) | `numero_master`, `modelo`, `valor_periodo` | `item`, `quantidade`, `valor_km`, `franquia_km`, `hora_extra`, `periodo_total`, `cor`, `tonalidade`, `final_placa`, `cor_placa`, `entrada`, `valor_liquido`, `local_retirada`, `local_reparo`, `equipamentos`, `observacoes` |
+| Serviços adicionais do item do master (179) (`master_servicos`) | `fm_item_services` | master/item:serviço | `numero_master`, `descricao` | `item` (ou `modelo`), `valor_unitario`, `quantidade`, `percentual`, `por_diaria`, `incluido`, `flexivel`, `vezes_cobrar` |
 | Contratos RAC (diária) ABERTOS — carro na rua: uso aberto na Frota + histórico (`rac_abertos`) | `fleet_uses` | nº do contrato | `numero`, `cpf_cnpj_cliente`, `placa`, `retirada` | `hora_retirada`, `devolucao_prevista`, `hora_devolucao`, `km_saida`, `combustivel_saida`, `valor_previsto`, `condutor`, `cnpj_empresa`, `observacoes` |
 | Faturas em aberto com parcelas (uma linha por parcela → conta a receber, régua pausada) (`faturas_abertas`) | `fin_entries` | CNPJ empresa:nº:parcela | `numero`, `cpf_cnpj_cliente`, `vencimento`, `valor` | `cnpj_empresa`, `emissao`, `parcela`, `total_parcelas`, `valor_recebido`, `valor_fatura`, `numero_contrato`, `placa`, `descricao`, `forma`, `observacoes` |
 | Contratos de alienação / financiamento (sem gerar pagamentos) (`alienacoes`) | `p170_alien_contracts` | nº do contrato | `numero`, `tipo`, `instituicao_doc`, `instituicao` | `cnpj_empresa`, `situacao`, `amortizacao`, `n_parcelas`, `inicio`, `termino`, `primeiro_vencimento`, `valor_parcela`, `taxa_mensal`, `iof`, `outras`, `garantia`, `entrada`, `residual`, `residual_vencimento`, `forma`, `placas`, `observacoes` |
@@ -212,6 +215,50 @@ dados de origem.
 | Sinistros (o status do carro não é mudado pela importação) (`sinistros`) | `fleet_claims` | nº do sinistro | `numero`, `placa`, `data`, `descricao` | `tipo`, `tipo_locavia`, `situacao`, `hora`, `local`, `bo`, `numero_seguradora`, `condutor`, `condutor_doc`, `cpf_cnpj_cliente`, `franquia`, `estimado`, `aprovado_seguradora`, `indenizacao`, `data_indenizacao`, `observacoes` |
 | Desmobilizações / vendas de veículos (`desmobilizacoes`) | `fleet_disposals` | placa:data/situação | `placa` | `motivo`, `situacao`, `preco_pedido`, `descricao`, `comprador`, `comprador_doc`, `data_venda`, `valor_venda`, `km`, `data_prevista`, `observacoes` |
 | NF de entrada (compras) — entra lançada, sem gerar contas a pagar (`compras_nf`) | `p170_nf_entries` | CNPJ fornecedor:nº:série | `numero`, `fornecedor_doc`, `fornecedor`, `emissao`, `valor` | `serie`, `entrada`, `escrituracao`, `vencimento`, `impostos`, `desconto`, `frete`, `chave`, `modelo`, `especie`, `natureza`, `situacao`, `cnpj_empresa`, `observacoes` |
+
+### Itens do contrato master e serviços adicionais (frente 179, P-177c)
+
+> **Layout NÃO CONFIRMADO.** Não se sabe como o LOCAVIA exporta os itens do contrato master, nem se exporta. As duas
+> entidades usam o layout **provável** (um arquivo com uma linha por item, outro com uma linha por serviço adicional) e
+> **só os campos que já existem** na aba Itens / Serviços adicionais do contrato master da SAL. Nenhuma coluna foi
+> inventada: o que vier a mais fica nos dados de origem (`migr_raw`) e na observação do item. Se a exportação real
+> trouxer os itens dentro do arquivo do master ou dos contratinhos, é preciso novo ensaio com a amostra.
+
+- **Item** (`master_itens`): modelo, quantidade, valor do período, valor do km, franquia, hora extra, cor, local de
+  retirada, equipamentos… Duplicado: mesmo nº do item no master; sem nº, mesmo modelo, valor e cor. O modelo liga à
+  Tabela de preços quando existe lá.
+- **Serviço adicional** (`master_servicos`): valor unitário × quantidade, **ou** percentual sobre o valor do período,
+  ou "incluído na tarifa" (registrado, nunca cobrado); "por diária", "flexível" e "vezes a cobrar" como na tela. O item
+  é achado pelo **nº do item** ou, sem ele, pelo **modelo** (só se o master tiver um item com aquele modelo). Item não
+  identificado = linha recusada.
+- **Contratinho → item.** O lote de contratinhos ganhou a coluna opcional `item` (nº do item do master). A ligação é
+  feita "quando dá para identificar":
+  1. pelo **nº do item**, quando os dois arquivos trazem;
+  2. senão pelo **modelo**, se o master tem **um só** item com aquele modelo (com mais de um, o **valor do período**
+     desempata);
+  3. sem certeza, o contratinho entra **sem item**, com aviso na simulação — funciona como antes (renova e fatura; só
+     não cobra serviço adicional). Nunca se liga por aproximação: item errado cobraria serviço errado.
+- **Ordem livre.** Itens antes dos contratinhos: cada contratinho liga ao entrar. Itens depois: o lote de itens liga os
+  contratinhos do master que estavam sem item (inclusive os já renovados na SAL). A ligação não conta como alteração
+  do contratinho.
+- **Placa do item.** Cada placa ligada vira um veículo do item (aba Veículos do master), respeitando a **quantidade**
+  do item: se já está cheia, o contratinho fica sem item e a simulação avisa para conferir a quantidade.
+- **Cadeia de km por placa (177) e franquia efetiva (178) intactas.** Todos os ciclos da mesma placa vão para o mesmo
+  veículo do item; os valores do contratinho (período, km, franquia) continuam os da linha **dele** — o item não os
+  sobrescreve.
+- **Nada é cobrado nem enviado na importação.** O serviço adicional só entra na conta quando uma pessoa com
+  `fleet.faturar` calcula o ciclo (Faturar contrato master). Depois da importação dá para **gerar contratinho novo** a
+  partir do item (incluir a placa na aba Veículos → Gerar contratos), sem cadastrar o item à mão.
+- **Desfazer.** Lote de itens: solta os contratinhos que ele ligou e remove itens e placas. É recusado, com o motivo,
+  se há serviço adicional de outro lote no item, contratinho ligado por outro lote ou gerado/renovado na SAL, ou
+  cálculo já feito com serviço do item. Lote de serviços: recusado se o serviço já entrou em cálculo ou fatura. A
+  linha de histórico que a importação escreve no master passou a levar o id do lote e sai junto — antes ela impedia
+  desfazer o lote de contratinhos.
+- **Faturas em aberto (179):** lote com título já recebido ou cancelado na SAL não se desfaz, mesmo que a baixa tenha
+  sido no mesmo segundo da importação (a trava geral, por data de alteração, tem precisão de 1 segundo).
+- Banco (só adiciona): `179_a_migracao_itens_master` — `migr_batch_id` em `fm_items`, `fm_item_services`,
+  `fm_item_vehicles` e `fm_history`; `migr_item_ref` em `fm_items` e `fm_contracts`; `migr_item_batch_id` em
+  `fm_contracts`. Testes: `test/177-ensaio-migracao.test.js` (testes "179 itens do master").
 
 **Rotas novas** (em `/api/migracao`): `GET /conferencia-locavia` · `GET /lotes/:id/conferencia` ·
 `GET /origem?tabela=&id=` · `GET /origem/busca?q=&entidade=` · `POST /anexos/simular` e `POST /anexos/importar`

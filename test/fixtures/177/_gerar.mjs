@@ -174,15 +174,38 @@ arquivo('11-contratos-master.csv', 'contratos_master', [
   'Período atual contrato': 'm_term_value', 'Tipo de renovação': 'm_renewal_type', 'Faturamento automático': 'm_auto_billing', 'Cobrar km excedente': 'm_charge_km_excess', 'Nº dias para vencimento fatura': 'm_due_days',
   'Tipo de fatura': 'm_invoice_type', 'Perc. desconto': 'm_discount_pct_e2', 'Situação': 'situacao', 'Vendedor': 'm_seller_name', 'Observações': 'm_notes' });
 
+// 179 (P-177c): itens do master e serviços adicionais do item — layout PROVÁVEL (formato real NÃO CONFIRMADO); as
+// colunas são só as da aba Itens / Serviços adicionais do contrato master da SAL. Importados ANTES dos contratinhos.
+arquivo('11a-master-itens.csv', 'master_itens', [
+  ['Contrato Master', 'Item', 'Modelo', 'Qtde', 'Valor Período', 'Valor KM', 'Franquia', 'Hora Extra', 'Cor', 'Local Retirada', 'Equipamentos', 'Prazo Entrega', 'Caso de teste'],
+  ['501', '1', 'Fiat Strada', '3', '3.200,00', '0,85', '3.000', '35,00', 'Branca', 'Pátio Cuiabá Matriz', 'Rastreador; Capota marítima', '30 dias', 'item único do modelo: os contratinhos 501/7 e 501/8 ligam pelo MODELO; quantidade 3 (sobra 1 para contratinho novo)'],
+  ['502', '1', 'Fiat Mobi', '1', '2.190,00', '0,65', '1.000', '25,00', 'Branca', 'Várzea Grande', '', '', 'mesmo modelo e mesmo valor do item 2: só o Nº DO ITEM resolve'],
+  ['502', '2', 'Fiat Mobi', '1', '2.190,00', '0,65', '1.000', '25,00', 'Vermelha', 'Várzea Grande', '', '', 'o contratinho 502/3 e 502/4 (TST3C77) apontam para este item pelo nº'],
+  ['999', '1', 'Fiat Mobi', '1', '1.000,00', '', '', '', '', '', '', '', 'RECUSAR: master inexistente'],
+  ['501', '2', 'Fiat Toro', '0', '4.000,00', '', '', '', '', '', '', '', 'RECUSAR: quantidade zero'],
+  ['501', '01', 'Fiat Strada', '1', '3.200,00', '', '', '', '', '', '', '', 'RECUSAR: mesmo item 1 do master 501 (duplicado no arquivo; "01" = "1")'],
+], { 'Contrato Master': 'numero_master', 'Item': 'item', 'Modelo': 'modelo', 'Qtde': 'quantidade', 'Valor Período': 'valor_periodo', 'Valor KM': 'valor_km', 'Franquia': 'franquia_km', 'Hora Extra': 'hora_extra', 'Cor': 'cor',
+  'Local Retirada': 'local_retirada', 'Equipamentos': 'equipamentos' }, { soma: 'Valor Período' });
+
+arquivo('11b-master-servicos.csv', 'master_servicos', [
+  ['Contrato Master', 'Item', 'Serviço Adicional', 'Valor Unitário', 'Qtde', 'Percentual', 'Incluído na Tarifa', 'Fornecedor', 'Caso de teste'],
+  ['501', '1', 'Rastreamento e telemetria', '45,00', '1', '', 'Não', 'Rastreadora Fictícia', 'valor fixo por ciclo: R$ 45,00 em cada contratinho do item'],
+  ['501', '1', 'Gestão de multas', '', '', '1,5', 'Não', '', 'percentual sobre o valor do período do contratinho'],
+  ['501', '1', 'Lavagem mensal', '80,00', '1', '', 'Sim', '', 'incluído na tarifa: registrado, nunca cobrado'],
+  ['502', '2', 'Carro reserva', '', '', '', 'Sim', '', 'incluído na tarifa, sem valor'],
+  ['501', '9', 'Serviço de item inexistente', '10,00', '1', '', '', '', 'RECUSAR: item 9 não existe no master 501'],
+  ['501', '1', 'Serviço sem valor', '', '', '', 'Não', '', 'RECUSAR: sem valor unitário nem percentual e não incluído'],
+], { 'Contrato Master': 'numero_master', 'Item': 'item', 'Serviço Adicional': 'descricao', 'Valor Unitário': 'valor_unitario', 'Qtde': 'quantidade', 'Percentual': 'percentual', 'Incluído na Tarifa': 'incluido' }, { soma: 'Valor Unitário' });
+
 arquivo('12-contratinhos.csv', 'contratinhos', [
-  ['Contrato Master', 'Sequência', 'Placa', 'Modelo', 'Início Período', 'Fim Período', 'Situação', 'Valor Período', 'Valor KM', 'Franquia', 'Hora Extra', 'Condutor', 'KM Saída', 'Combustível Saída', 'Centro de Custo', 'Caso de teste'],
-  ['501', '7', 'TST1A77', 'Fiat Strada', '01/12/2026 08:00', '01/01/2027 08:00', 'Aberto', '3.200,00', '0,85', '3.000', '35,00', 'Motorista Um Fictício', '43.100', '3/4', 'CC-OBRA-12', 'ciclo atual aberto (7º ciclo no LOCAVIA)'],
-  ['501', '8', 'TST2B77', 'Fiat Strada', '2026-12-01T08:00', '2027-01-01T08:00', 'Aberto', '3.050,00', '0,85', '3000', '', 'Motorista Dois Fictício', '60000', '', 'CC-OBRA-12', 'datas ISO com hora'],
-  ['502', '4', 'TST3C77', 'Fiat Mobi', '01/12/2026', '01/01/2027', '', '2.190,00', '0,65', '1.000', '25,00', '', '11.200', 'cheio', '', 'sem hora e sem situação (entra aberto às 00:00)'],
-  ['502', '3', 'TST3C77', 'Fiat Mobi', '01/11/2026', '01/12/2026', 'Faturado', '2.190,00', '0,65', '1.000', '25,00', '', '10.100', '', '', 'ciclo anterior já faturado (histórico)'],
-  ['999', '1', 'TST6F77', '', '01/12/2026', '01/01/2027', 'Aberto', '1.000,00', '', '', '', '', '', '', '', 'RECUSAR: master inexistente'],
-  ['501', '9', 'TST1A77', '', '01/12/2026', '01/01/2027', 'Aberto', '3.200,00', '', '', '', '', '', '', '', 'RECUSAR: segunda linha ABERTA da mesma placa no mesmo master'],
-], { 'Contrato Master': 'numero_master', 'Sequência': 'seq', 'Placa': 'placa', 'Modelo': 'modelo', 'Início Período': 'inicio', 'Fim Período': 'fim', 'Situação': 'situacao', 'Valor Período': 'valor_periodo', 'Valor KM': 'valor_km',
+  ['Contrato Master', 'Sequência', 'Nº Item', 'Placa', 'Modelo', 'Início Período', 'Fim Período', 'Situação', 'Valor Período', 'Valor KM', 'Franquia', 'Hora Extra', 'Condutor', 'KM Saída', 'Combustível Saída', 'Centro de Custo', 'Caso de teste'],
+  ['501', '7', '', 'TST1A77', 'Fiat Strada', '01/12/2026 08:00', '01/01/2027 08:00', 'Aberto', '3.200,00', '0,85', '3.000', '35,00', 'Motorista Um Fictício', '43.100', '3/4', 'CC-OBRA-12', 'ciclo atual aberto (7º ciclo no LOCAVIA); sem nº do item: liga ao item pelo modelo'],
+  ['501', '8', '', 'TST2B77', 'Fiat Strada', '2026-12-01T08:00', '2027-01-01T08:00', 'Aberto', '3.050,00', '0,85', '3000', '', 'Motorista Dois Fictício', '60000', '', 'CC-OBRA-12', 'datas ISO com hora'],
+  ['502', '4', '2', 'TST3C77', 'Fiat Mobi', '01/12/2026', '01/01/2027', '', '2.190,00', '0,65', '1.000', '25,00', '', '11.200', 'cheio', '', 'sem hora e sem situação (entra aberto às 00:00); liga ao item 2 pelo nº do item'],
+  ['502', '3', '2', 'TST3C77', 'Fiat Mobi', '01/11/2026', '01/12/2026', 'Faturado', '2.190,00', '0,65', '1.000', '25,00', '', '10.100', '', '', 'ciclo anterior já faturado (histórico)'],
+  ['999', '1', '', 'TST6F77', '', '01/12/2026', '01/01/2027', 'Aberto', '1.000,00', '', '', '', '', '', '', '', 'RECUSAR: master inexistente'],
+  ['501', '9', '', 'TST1A77', '', '01/12/2026', '01/01/2027', 'Aberto', '3.200,00', '', '', '', '', '', '', '', 'RECUSAR: segunda linha ABERTA da mesma placa no mesmo master'],
+], { 'Contrato Master': 'numero_master', 'Sequência': 'seq', 'Nº Item': 'item', 'Placa': 'placa', 'Modelo': 'modelo', 'Início Período': 'inicio', 'Fim Período': 'fim', 'Situação': 'situacao', 'Valor Período': 'valor_periodo', 'Valor KM': 'valor_km',
   'Franquia': 'franquia_km', 'Hora Extra': 'hora_extra', 'Condutor': 'condutor', 'KM Saída': 'km_saida', 'Combustível Saída': 'combustivel_saida' }, { soma: 'Valor Período' });
 
 arquivo('13-rac-abertos.csv', 'rac_abertos', [

@@ -136,6 +136,10 @@ A empresa que nunca gravou a opção continua na franquia inteira; o padrão "pr
   concede — `fleet.aprovar` deixa de ser alçada superior de desconto (`desconto_alcada_superior = admin`).
 - ~~P-167f~~ **feito na frente 171**: importação de contratos master e contratinhos (abertos entram operacionais, com
   o ciclo atual e o uso aberto na Frota; faturamento automático entra desligado) — `src/migracao-locavia.js`.
+- **179 (P-177c)**: a importação também traz os **itens** do master e os **serviços adicionais** do item, e liga os
+  contratinhos importados ao item quando dá para identificar (nº do item; senão modelo sem dúvida). Com isso o serviço
+  adicional entra no cálculo do ciclo e dá para gerar contratinho novo pelo item importado. Layout da exportação do
+  LOCAVIA não confirmado — docs/MIGRACAO.md › "Itens do contrato master e serviços adicionais".
 - **171**: o rascunho de FATURA do master pode ir para o Faturamento (`POST /api/fleet-master/faturas/:id/enviar-faturamento`,
   `createDraft` da 168): emitir lá fecha o rascunho do master e renova o ciclo na mesma transação; descartar lá devolve
   o rascunho ao master. O inadimplente é o mesmo conceito do Faturamento/CRM (`src/core/inadimplencia.js`).

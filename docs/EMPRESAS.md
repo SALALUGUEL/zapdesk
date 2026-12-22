@@ -122,7 +122,21 @@ gerenciar" cria, edita e desativa (auditoria `regional.criada` / `regional.alter
   (auditoria `empresa.logo_enviado` / `empresa.logo_removido`).
 - Rotas: `GET|POST|DELETE /api/sistema-176/logos`, `GET /api/sistema-176/logos/arquivo`. Banco (migração `176_c_logo_empresa`):
   `company_logos`. Código: `marcaOuLogo`, `marcaDocOuLogo`, `marcaPdf` em `src/core/marca.js`.
-- Não faz ainda: logo próprio nos **e-mails**, na página pública de assinatura do contrato e no relatório da contabilidade.
+- **Frente 179 (P-176a)** — o logo próprio também sai em:
+  - **e-mails** (`src/core/mailer-marca.js`): e-mail de empresa/CNPJ de outra marca com logo cadastrado sai em HTML com o
+    logo dela no topo (176 px de largura, no máximo 132 px de altura, arquivo embutido por `cid`), links em cor neutra e o
+    nome de quem emite no rodapé (quando o módulo informa o emissor). Sem logo cadastrado: só texto, como antes. E-mail da
+    SAL: marca oficial, sem mudança. A caixa "E-mails com a marca SAL" (Ajustes › Portal do site) desligada tira o HTML
+    de todos;
+  - **página pública de assinatura do contrato e do aditivo** (`/contrato/:token`, `/aditivo/:token`): logo próprio acima
+    do texto (o texto com SHA-256 não muda) e botão de aceite em cor neutra;
+  - **página simples do link** (vencido, bloqueado, indisponível): a marca é a do documento — SAL oficial, logo próprio ou
+    nenhuma. Antes, documento de outra marca mostrava o logo SAL nesses avisos; link inválido (sem documento) continua
+    com a página da plataforma;
+  - **relatório da contabilidade** para imprimir (balancete, DRE, razão em HTML): logo do CNPJ do relatório.
+  - Testes: `test/179-logo-proprio.test.js`.
+- Não faz ainda: e-mails que o módulo envia sem dizer a empresa (avisos do portal do site e teste de e-mail) saem como
+  SAL, que é a dona do portal; o remetente (nome e endereço do SMTP) é um só para todas as empresas.
 
 ## O que ainda não faz
 - WhatsApp próprio por empresa: as conversas continuam só da empresa principal (falta decidir o número de cada licenciado e pôr `company_id` nas tabelas do atendimento).

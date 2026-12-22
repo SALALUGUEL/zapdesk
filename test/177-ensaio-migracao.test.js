@@ -392,7 +392,7 @@ test('177 ensaio: a importação não cobrou, não avisou e não lançou nada so
   const PREVISTAS = new Set(['audit_log', 'migr_batches', 'migr_rows', 'migr_mappings', 'migr_legacy_docs', 'migr_raw',
     'customers', 'customer_identities', 'crm_condutores', 'crm_addresses', 'crm_contacts', 'crm_credit_analyses',
     'fleet_vehicles', 'vehicle_models', 'rac_tariff_agreements', 'fm_tariffs', 'fleet_taxes', 'fleet_tax_values',
-    'fm_masters', 'fm_contracts', 'fm_history', 'fleet_uses', 'fin_entries',
+    'fm_masters', 'fm_items', 'fm_item_services', 'fm_item_vehicles', 'fm_contracts', 'fm_history', 'fleet_uses', 'fin_entries',
     'p170_alien_contracts', 'p170_alien_vehicles', 'p170_fin_drafts', 'fleet_work_orders', 'fleet_work_order_items', 'fleet_claims', 'fleet_disposals', 'p170_nf_entries',
     'fleet_fines', 'fleet_services', 'reservation_requests', 'reservation_versions', 'reservation_events']);
   const agora = contagem();
@@ -497,21 +497,26 @@ test('177 operação: ciclo do master importado — calcular, fechar, faturar e 
   const c = contratinho(501, 7);
   const usoAntes = c.fleet_use_id;
   // rodou 3.400 km (43.100 → 46.500): 400 km além da franquia de 3.000 × R$ 0,85 = R$ 340,00
+  // 179 (P-177c): o contratinho importado está ligado ao item 1 do master → os serviços adicionais do item entram no
+  // cálculo: Rastreamento R$ 45,00 + Gestão de multas 1,5% de R$ 3.200,00 = R$ 48,00; "Lavagem mensal" (incluída) não
+  assert.ok(c.item_id && c.item_vehicle_id, 'contratinho importado ligado ao item do master');
   const calc = S.calculate(1, admin, { contracts: [c.id], km: { [c.id]: 46500 } }).calculated[0];
-  assert.equal(calc.total_cents, 320000 + 34000, JSON.stringify(calc.lines));
+  assert.deepEqual(calc.lines.filter((l) => l.service_id).map((l) => [l.description, l.cents]), [['Rastreamento e telemetria', 4500], ['Gestão de multas', 4800]]);
+  assert.ok(!calc.lines.some((l) => /Lavagem/.test(l.description)), 'serviço incluído na tarifa não é cobrado');
+  assert.equal(calc.total_cents, 320000 + 34000 + 4500 + 4800, JSON.stringify(calc.lines));
   S.closeCycle(1, admin, { contracts: [c.id] });
   const dr = S.createDrafts(1, admin, { contracts: [c.id], issue_date: segunda(0) }).drafts[0];
-  assert.equal(dr.total_cents, 354000);
+  assert.equal(dr.total_cents, 363300);
   await S.approveDraft(1, admin, dr.id);
   const b = S.billingDetail(1, admin, dr.id);
   assert.equal(b.status, 'emitida');
   const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(b.invoice_id);
-  assert.deepEqual([inv.entity_id, inv.customer_doc, inv.total_cents, inv.status], [st.matriz, DOC.transportes, 354000, 'emitida']);
+  assert.deepEqual([inv.entity_id, inv.customer_doc, inv.total_cents, inv.status], [st.matriz, DOC.transportes, 363300, 'emitida']);
   // numeração: continua DEPOIS da última fatura do LOCAVIA neste CNPJ (7002 em aberto; nunca reusa)
   assert.ok(inv.number > 7002, `fatura nº ${inv.number} tem de vir depois da 7002 do LOCAVIA`);
   st.faturaMaster = inv.id;
   const fe = db.prepare('SELECT * FROM fin_entries WHERE id = ?').get(inv.fin_entry_id);
-  assert.deepEqual([fe.amount_cents, fe.status, fe.doc, fe.audience], [354000, 'aberto', DOC.transportes, 'cliente']);
+  assert.deepEqual([fe.amount_cents, fe.status, fe.doc, fe.audience], [363300, 'aberto', DOC.transportes, 'cliente']);
   // o ciclo faturado fecha e o próximo abre sozinho, no mesmo carro, mesma tarifa e o mesmo uso aberto na Frota
   const antigo = contratinho(501, 7);
   assert.equal(antigo.status, 'faturado');
@@ -521,6 +526,134 @@ test('177 operação: ciclo do master importado — calcular, fechar, faturar e 
     [9, 'TST1A77', 'aberto', '2027-01-01T08:00', '2027-02-01T08:00', 320000, 3000, 85, 46500, usoAntes], 'seq continua depois do maior do master (8)');
   assert.equal(db.prepare('SELECT returned_at FROM fleet_uses WHERE id = ?').pluck().get(usoAntes), null, 'o carro continua com o cliente');
   assert.equal(veh('TST1A77').status, 'locado');
+  assert.deepEqual([novo.item_id, novo.item_vehicle_id], [antigo.item_id, antigo.item_vehicle_id], 'o ciclo renovado continua no mesmo item (serviço adicional segue sendo cobrado)');
+});
+
+// ============================================================================ 179 (P-177c): itens do master e serviços adicionais
+test('179 itens do master: importados com os valores, serviços no item certo, contratinhos ligados (modelo ou nº do item) e nada cobrado', () => {
+  const m501 = db.prepare('SELECT id FROM fm_masters WHERE company_id = 1 AND number = 501').get();
+  const m502 = db.prepare('SELECT id FROM fm_masters WHERE company_id = 1 AND number = 502').get();
+  const itens = db.prepare('SELECT i.*, m.number AS mn FROM fm_items i JOIN fm_masters m ON m.id = i.master_id WHERE i.company_id = 1 ORDER BY m.number, i.id').all();
+  assert.deepEqual(itens.map((i) => [i.mn, i.migr_item_ref, i.model_name, i.qty, i.period_cents, i.km_cents, i.franchise_km, i.extra_hour_cents, i.color, i.pickup_location]), [
+    [501, '1', 'Fiat Strada', 3, 320000, 85, 3000, 3500, 'Branca', 'Pátio Cuiabá Matriz'],
+    [502, '1', 'Fiat Mobi', 1, 219000, 65, 1000, 2500, 'Branca', 'Várzea Grande'],
+    [502, '2', 'Fiat Mobi', 1, 219000, 65, 1000, 2500, 'Vermelha', 'Várzea Grande'],
+  ]);
+  assert.deepEqual(JSON.parse(itens[0].equipment), ['Rastreador', 'Capota marítima']);
+  assert.ok(itens[0].model_id, 'modelo ligado à Tabela de preços quando existe');
+  assert.match(itens[0].notes, /Prazo Entrega: 30 dias/, 'coluna sem par vai para a observação do item (e fica inteira em migr_raw)');
+  const sv = db.prepare('SELECT s.description, s.unit_cents, s.qty, s.pct_e2, s.included, s.item_id FROM fm_item_services s WHERE s.company_id = 1 ORDER BY s.id').all();
+  assert.deepEqual(sv, [
+    { description: 'Rastreamento e telemetria', unit_cents: 4500, qty: 1, pct_e2: 0, included: 0, item_id: itens[0].id },
+    { description: 'Gestão de multas', unit_cents: 0, qty: 1, pct_e2: 150, included: 0, item_id: itens[0].id },
+    { description: 'Lavagem mensal', unit_cents: 8000, qty: 1, pct_e2: 0, included: 1, item_id: itens[0].id },
+    { description: 'Carro reserva', unit_cents: 0, qty: 1, pct_e2: 0, included: 1, item_id: itens[2].id },
+  ]);
+  // ligação: 501/7 e 501/8 pelo MODELO (um só item Strada), cada placa com o seu veículo do item; os valores do
+  // contratinho continuam os da linha dele (501/8 = R$ 3.050,00, não os R$ 3.200,00 do item)
+  const cs = db.prepare("SELECT c.seq, c.plate, c.item_id, c.item_vehicle_id, c.period_cents, c.franchise_km FROM fm_contracts c WHERE c.master_id = ? AND c.migr_batch_id IS NOT NULL ORDER BY c.seq").all(m501.id);
+  assert.deepEqual(cs.map((c) => [c.seq, c.item_id, c.period_cents, c.franchise_km]), [[7, itens[0].id, 320000, 3000], [8, itens[0].id, 305000, 3000]]);
+  assert.notEqual(cs[0].item_vehicle_id, cs[1].item_vehicle_id);
+  assert.deepEqual(db.prepare('SELECT plate, vehicle_id, driver_name FROM fm_item_vehicles WHERE item_id = ? ORDER BY plate').all(itens[0].id), [
+    { plate: 'TST1A77', vehicle_id: veh('TST1A77').id, driver_name: 'Motorista Um Fictício' }, { plate: 'TST2B77', vehicle_id: veh('TST2B77').id, driver_name: 'Motorista Dois Fictício' }]);
+  // 502: dois itens com o MESMO modelo e valor — só o nº do item resolve; os dois ciclos da placa (3 faturado, 4) no mesmo veículo do item
+  const c502 = db.prepare('SELECT seq, item_id, item_vehicle_id FROM fm_contracts WHERE master_id = ? ORDER BY seq').all(m502.id);
+  assert.deepEqual(c502.map((c) => [c.seq, c.item_id]), [[3, itens[2].id], [4, itens[2].id]]);
+  assert.equal(c502[0].item_vehicle_id, c502[1].item_vehicle_id, 'ciclos da mesma placa: uma só cadeia (km por placa da 177)');
+  assert.equal(db.prepare('SELECT COUNT(*) FROM fm_item_vehicles WHERE item_id = ?').pluck().get(itens[1].id), 0);
+  assert.equal(L.findMasterItem(m502.id, { modelo: 'Fiat Mobi', periodo: 219000 }).item, null, 'pelo modelo haveria dúvida: não liga no chute');
+  // a ficha do master mostra os itens importados com serviços e placas; dados de origem do item consultáveis
+  const det = S.masterDetail(1, admin, m501.id);
+  assert.deepEqual([det.itens.length, det.itens[0].services.length, det.itens[0].vehicles.length], [1, 3, 2]);
+  assert.equal(L.originOf(1, admin, 'fm_items', itens[0].id).list[0].dados['Prazo Entrega'], '30 dias');
+  // nada foi cobrado pela importação dos itens/serviços (o cálculo acima foi feito por uma pessoa, no teste anterior)
+  assert.equal(db.prepare("SELECT COUNT(*) FROM audit_log WHERE company_id = 1 AND action LIKE 'fleet.%' AND at < (SELECT MIN(calc_at) FROM fm_contracts WHERE calc_at IS NOT NULL)").pluck().get(), 0);
+});
+
+test('179 itens do master: gerar um contratinho NOVO a partir do item importado e cobrar o serviço adicional dele', () => {
+  const m501 = db.prepare('SELECT id FROM fm_masters WHERE company_id = 1 AND number = 501').get();
+  const item = db.prepare('SELECT * FROM fm_items WHERE master_id = ?').get(m501.id);
+  // o item veio com quantidade 3 e tem 2 placas: cabe mais uma — sem cadastrar o item à mão
+  const det = S.addChild(1, admin, 'veiculos', item.id, { plate: 'TST6F77', driver_name: 'Motorista Três Fictício' });
+  const iv = det.itens[0].vehicles.find((v) => v.plate === 'TST6F77');
+  assert.ok(iv);
+  const r = S.generateContracts(1, admin, m501.id, { start_at: '2026-12-15T08:00', vehicles: [iv.id], start_km: 1500 });
+  const novo = db.prepare('SELECT * FROM fm_contracts WHERE id = ?').get(r.created[0]);
+  assert.deepEqual([novo.seq, novo.plate, novo.item_id, novo.item_vehicle_id, novo.status, novo.period_cents, novo.km_cents, novo.franchise_km, novo.extra_hour_cents, novo.model_name, novo.start_km],
+    [10, 'TST6F77', item.id, iv.id, 'aberto', 320000, 85, 3000, 3500, 'Fiat Strada', 1500], 'valores do item importado; nº continua depois do maior do master');
+  const calc = S.calculate(1, admin, { contracts: [novo.id], km: { [novo.id]: 2000 } }).calculated[0];
+  assert.deepEqual(calc.lines.filter((l) => l.service_id).map((l) => [l.description, l.cents]), [['Rastreamento e telemetria', 4500], ['Gestão de multas', 4800]]);
+  // a quantidade do item limita as placas (4ª placa é recusada) e a Lion não gera contrato
+  assert.throws(() => S.addChild(1, admin, 'veiculos', item.id, { plate: 'TST9J77' }), (e) => e.code === 'QUANTIDADE');
+  assert.throws(() => S.generateContracts(1, lion, m501.id, { start_at: '2026-12-15T08:00', vehicles: [iv.id] }));
+  assert.throws(() => S.masterDetail(2, outra, m501.id), (e) => e.status === 404, 'outra empresa não enxerga o master nem os itens');
+  // desfazer: itens com contratinhos de outro lote em cima e serviço já usado em cálculo/fatura são recusados com o motivo
+  for (const arq of ['11a-master-itens.csv', '11b-master-servicos.csv', '11-contratos-master.csv']) {
+    const p = m.undoPreview(1, admin, lotes[arq].id);
+    assert.equal(p.can_undo, false, arq);
+    assert.throws(() => m.undoBatch(1, admin, lotes[arq].id, { motivo: 'tentativa de desfazer lote já usado' }), (e) => e.status === 409, arq);
+  }
+  assert.ok(m.undoPreview(1, admin, lotes['11b-master-servicos.csv'].id).blockers.some((x) => /cálculo ou fatura/.test(x)));
+  assert.ok(m.undoPreview(1, admin, lotes['11a-master-itens.csv'].id).blockers.some((x) => /serviço\(s\) adicional/.test(x)));
+});
+
+test('179 itens do master: itens importados DEPOIS dos contratinhos ligam os que já estavam na SAL; desfazer o lote solta a ligação', () => {
+  const csv = (linhas) => Buffer.from(linhas.join('\n'), 'utf8');
+  const lote = (entity, linhas, mapa, nome) => { const b = m.createBatch(1, admin, { entity, buf: csv(linhas), fileName: nome }); m.setMapping(1, admin, b.id, { mapping: mapa }); m.simulate(1, admin, b.id); return b; };
+  const importar = (b) => m.importBatch(1, admin, b.id, { confirmacao: 'IMPORTAR' });
+  const bm = lote('contratos_master', ['Numero;CNPJ;Cliente', `601;${DOC.agro};Agropecuária Teste S/A`], ['numero', 'm_customer_doc', 'cliente_nome'], '179-master.csv'); importar(bm);
+  const m601 = db.prepare('SELECT * FROM fm_masters WHERE company_id = 1 AND number = 601').get();
+  // contratinhos SEM item (o master ainda não tem itens): entram como sempre entraram na 177
+  const bc = lote('contratinhos', ['Master;Seq;Placa;Modelo;Inicio;Fim;Situacao;Valor;Franquia;Valor KM;KM Saida',
+    '601;1;TST8H77;Fiat Strada;01/11/2026;01/12/2026;Faturado;3.000,00;2.000;0,90;70.000',
+    '601;2;TST8H77;Fiat Strada;01/12/2026;01/01/2027;Aberto;3.000,00;2.000;0,90;72.500',
+    '601;3;TST9J77;Fiat Toro;01/12/2026;01/01/2027;Fechado;4.100,00;2.000;0,90;51.000'],
+  ['numero_master', 'seq', 'placa', 'modelo', 'inicio', 'fim', 'situacao', 'valor_periodo', 'franquia_km', 'valor_km', 'km_saida'], '179-contratinhos.csv');
+  assert.deepEqual(linhasDoLote(bc.id).map((x) => [x.result, x.reason]), [['importaria', null], ['importaria', null], ['importaria', null]]);
+  importar(bc);
+  const cs = () => db.prepare('SELECT seq, plate, item_id, item_vehicle_id, migr_item_batch_id, updated_at FROM fm_contracts WHERE master_id = ? ORDER BY seq').all(m601.id);
+  const antes = cs();
+  assert.ok(antes.every((c) => c.item_id == null && c.item_vehicle_id == null));
+  // itens: dois itens do MESMO modelo com valores diferentes (o valor do período desempata) — e nenhum item "Fiat Toro"
+  const linhasItens = ['Master;Item;Modelo;Qtde;Valor;Franquia;Valor KM', '601;;Fiat Strada;1;3.500,00;2.000;0,90', '601;;Fiat Strada;1;3.000,00;2.000;0,90'];
+  const mapaItens = ['numero_master', 'item', 'modelo', 'quantidade', 'valor_periodo', 'franquia_km', 'valor_km'];
+  const bi = lote('master_itens', linhasItens, mapaItens, '179-itens.csv');
+  assert.equal(db.prepare('SELECT COUNT(*) FROM fm_items WHERE master_id = ?').pluck().get(m601.id), 0, 'a simulação não grava nada');
+  assert.ok(cs().every((c) => c.item_id == null), 'a simulação não liga contratinho');
+  importar(bi);
+  const [caro, certo] = db.prepare('SELECT * FROM fm_items WHERE master_id = ? ORDER BY id').all(m601.id);
+  const depois = cs();
+  assert.deepEqual(depois.map((c) => [c.seq, c.item_id, c.migr_item_batch_id]), [[1, certo.id, bi.id], [2, certo.id, bi.id], [3, null, null]], 'os dois ciclos da TST8H77 vão para o item de R$ 3.000,00; o Toro fica sem item');
+  assert.equal(depois[0].item_vehicle_id, depois[1].item_vehicle_id);
+  assert.deepEqual(depois.map((c) => c.updated_at), antes.map((c) => c.updated_at), 'ligar ao item não conta como alteração do contratinho');
+  assert.equal(db.prepare('SELECT COUNT(*) FROM fm_item_vehicles WHERE item_id = ?').pluck().get(caro.id), 0);
+  // cadeia de km por placa (177) continua inteira com o item: km no encerramento do ciclo 2 soma os dois ciclos da MESMA placa
+  db.prepare('UPDATE fm_masters SET km_on_close = 1, charge_km_excess = 1 WHERE id = ?').run(m601.id);
+  const c2 = db.prepare('SELECT id FROM fm_contracts WHERE master_id = ? AND seq = 2').get(m601.id);
+  const sim = S.simulateClose(1, admin, c2.id, { returned_at: `${hoje()}T10:00`, return_km: 74600, reason: 'teste da cadeia de km com item' });
+  const km = sim.lines.filter((l) => /Km excedente no encerramento/.test(l.description));
+  // rodou 4.600 km (70.000 → 74.600) nos dois ciclos; franquia 2 × 2.000 → 600 km × R$ 0,90
+  assert.deepEqual(km.map((l) => l.cents), [600 * 90], JSON.stringify(sim.lines));
+  db.prepare('UPDATE fm_masters SET km_on_close = 0, charge_km_excess = 0 WHERE id = ?').run(m601.id);
+  // reimportar os mesmos itens: nada novo
+  const bi2 = lote('master_itens', linhasItens, mapaItens, '179-itens.csv');
+  assert.deepEqual(linhasDoLote(bi2.id).map((x) => x.result), ['duplicada', 'duplicada']);
+  // sem permissão / Lion / outra empresa
+  assert.throws(() => m.createBatch(1, semPerm, { entity: 'master_itens', buf: csv(linhasItens), fileName: 'x.csv' }));
+  assert.throws(() => m.createBatch(1, lion, { entity: 'master_itens', buf: csv(linhasItens), fileName: 'x.csv' }));
+  const bo = lote('master_itens', linhasItens, mapaItens, '179-itens-outra.csv');
+  assert.throws(() => m.importBatch(2, outra, bo.id, { confirmacao: 'IMPORTAR' }), (e) => e.status === 404);
+  // desfazer o lote dos itens: solta os contratinhos (voltam a ficar sem item) e remove itens e placas do item
+  assert.equal(m.undoPreview(1, admin, bi.id).can_undo, true, JSON.stringify(m.undoPreview(1, admin, bi.id).blockers));
+  m.undoBatch(1, admin, bi.id, { motivo: 'arquivo de itens veio errado' });
+  assert.ok(cs().every((c) => c.item_id == null && c.item_vehicle_id == null && c.migr_item_batch_id == null));
+  assert.equal(db.prepare('SELECT COUNT(*) FROM fm_items WHERE master_id = ?').pluck().get(m601.id), 0);
+  assert.equal(db.prepare("SELECT COUNT(*) FROM fm_item_vehicles WHERE plate = 'TST8H77'").pluck().get(), 0);
+  // e os lotes de baixo voltam a poder ser desfeitos, na ordem inversa
+  m.undoBatch(1, admin, bc.id, { motivo: 'lote de teste da frente 179' });
+  m.undoBatch(1, admin, bm.id, { motivo: 'lote de teste da frente 179' });
+  assert.equal(db.prepare('SELECT COUNT(*) FROM fm_masters WHERE company_id = 1 AND number = 601').pluck().get(), 0);
+  assert.equal(db.prepare("SELECT COUNT(*) FROM fleet_uses WHERE company_id = 1 AND contract_ref LIKE '601/%'").pluck().get(), 0);
 });
 
 test('177 operação: encerrar um contratinho importado (502/4) — devolve o carro, calcula pró-rata e fatura sem renovar', async () => {
@@ -549,8 +682,9 @@ test('177 operação: encerrar um contratinho importado (502/4) — devolve o ca
 });
 
 test('177 regressão: km no encerramento de contratinho importado não mistura os carros do mesmo master', () => {
-  // contratinhos importados não têm "veículo do item" (item_vehicle_id nulo): a cadeia de km era montada com TODOS os
-  // contratinhos importados do master (501/7 do TST1A77 entrava na conta do 501/8 do TST2B77)
+  // contratinhos importados SEM item (item_vehicle_id nulo): a cadeia de km era montada com TODOS os contratinhos
+  // importados do master (501/7 do TST1A77 entrava na conta do 501/8 do TST2B77). 179: com os itens importados, cada
+  // placa tem o seu veículo do item — a conta continua por carro (o caso SEM item está no teste da 179, master 601)
   const c8 = contratinho(501, 8);
   db.prepare('UPDATE fm_masters SET km_on_close = 1 WHERE id = ?').run(c8.master_id);
   try {

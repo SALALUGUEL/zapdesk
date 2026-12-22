@@ -707,13 +707,16 @@ function byToken(token) {
 export function publicView(token) {
   const k = byToken(token);
   if (!k) return { state: 'invalido' };
-  const base = { number: k.number, html: k.html, sha256: k.sha256, company: JSON.parse(k.data_json).empresa?.razao || '', marca_sal: marcaSalDe(k) };
-  if (k.link_expires_at < now()) return { state: 'expirado', number: k.number };
+  // 179 (P-176a): a marca do documento (SAL oficial, logo próprio da empresa de outra marca, ou nenhuma) vai junto em
+  // todos os estados — a página pública não tem a empresa do documento para calcular de novo
+  const marca = { marca_sal: marcaSalDe(k), marca_html: marcaHtmlDe(k) };
+  const base = { number: k.number, html: k.html, sha256: k.sha256, company: JSON.parse(k.data_json).empresa?.razao || '', ...marca };
+  if (k.link_expires_at < now()) return { state: 'expirado', number: k.number, ...marca };
   // depois do aceite o mesmo link só mostra o contrato aceito (até vencer)
   if (k.status === 'aceito') return { ...base, state: 'aceito', accepted_at: k.accepted_at };
-  if (k.status !== 'emitido') return { state: 'indisponivel', number: k.number };
-  if (isOutdated(k)) return { state: 'indisponivel', number: k.number };
-  if (k.link_tries >= MAX_ACCEPT_TRIES) return { state: 'bloqueado', number: k.number };
+  if (k.status !== 'emitido') return { state: 'indisponivel', number: k.number, ...marca };
+  if (isOutdated(k)) return { state: 'indisponivel', number: k.number, ...marca };
+  if (k.link_tries >= MAX_ACCEPT_TRIES) return { state: 'bloqueado', number: k.number, ...marca };
   const doc = digits(JSON.parse(k.data_json).cliente?.doc);
   return { ...base, state: 'pendente', doc_kind: doc.length === 14 ? 'CNPJ' : 'CPF', expires_at: k.link_expires_at };
 }
@@ -797,7 +800,7 @@ export const PAGE_CSS = `
   .ct-sign div { flex: 1; border-top: 1px solid #111; padding-top: 4px; text-align: center; font-size: 13px; }
   .ct-foot { margin-top: 28px; font: 11px system-ui, sans-serif; color: #555; word-break: break-all; }
   .ct-bar { max-width: 800px; margin: 16px auto 0; font-family: system-ui, sans-serif; display: flex; gap: 8px; align-items: center; padding: 0 16px; }
-  .ct-bar button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  .ct-bar button { font: inherit; min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid #888; background: #fff; cursor: pointer; }
   .ct-warn { color: #a40000; font-weight: bold; }
   /* 163: marca SAL (logo oficial + fio vermelho #B62025) acima do texto; o texto do contrato (com SHA-256) não muda */
   ${MARCA_CSS}
@@ -827,6 +830,7 @@ export function marcaSalDe(k) {
 }
 /** 176: bloco do logo do contrato/aditivo — o oficial SAL, ou o logo próprio da empresa de outra marca (fora do texto com SHA-256). */
 export function marcaHtmlDe(k) {
+  if (typeof k?.marca_html === 'string') return k.marca_html; // 179 (P-176a): já calculado com o documento inteiro (página pública)
   if (marcaSalDe(k)) return marcaHtml({ faixa: true });
   if (k?.company_id == null) return '';
   let emp = {};

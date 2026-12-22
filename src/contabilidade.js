@@ -43,7 +43,7 @@ import { parseCents } from './caixa.js';       // fin_accounts, fin_movements, f
 import { ENTRY_UNIT_SQL } from './financeiro.js'; // fin_entries (115: unidade do recebível)
 import './faturamento.js';                      // invoices (043)
 import './empresas.js';                         // legal_entities (042)
-import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL nos relatórios impressos
+import { marcaOuLogo, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL nos relatórios impressos; 179 (P-176a): logo próprio da empresa de outra marca
 import { escopoP55, clausulaP55, vePelaUnidadeP55, naoEncontradoP55 } from './core/escopo-p55.js'; // 172 (P-55)
 
 migration('052_contabilidade', (d) => {
@@ -1316,6 +1316,14 @@ function compute(cid, actor, kind, b) {
   if (kind === 'razao') return razao(cid, actor, b);
   throw fail('RELATORIO_INVALIDO', 'Relatório inválido');
 }
+/**
+ * 179 (P-176a): marca do relatório impresso — o logo oficial quando a empresa do relatório é SAL (como antes); o logo
+ * PRÓPRIO quando é CNPJ de outra marca ou empresa licenciada com logo cadastrado (frente 176); senão nada.
+ */
+function marcaRelatorio(cid, entity) {
+  const e = entity?.id ? db.prepare('SELECT razao, fantasia FROM legal_entities WHERE id = ? AND company_id = ?').get(entity.id, cid) : null;
+  return marcaOuLogo(cid, e ? [e.razao, e.fantasia].filter(Boolean) : [], { faixa: true });
+}
 /** Relatório em csv | xlsx | html (para imprimir/salvar em PDF). */
 export function reportFile(cid, actor, kind, fmt, b = {}) {
   const u = viewer(actor);
@@ -1331,9 +1339,9 @@ export function reportFile(cid, actor, kind, fmt, b = {}) {
 <style>body{font:13px/1.4 system-ui,Arial,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0 0 4px}p{margin:2px 0 12px;color:#444}
 table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left;white-space:pre}th{background:#f3f3f3}
 td.n,th.n{text-align:right}tr.tot td{font-weight:bold;border-top:2px solid #333}.warn{color:#a00;font-weight:bold}
-@media print{button{display:none}body{margin:8mm}}${MARCA_CSS}</style></head><body>
+button{font:inherit;min-height:40px;padding:8px 14px}@media print{button{display:none}body{margin:8mm}}${MARCA_CSS}</style></head><body>
 ${botaoImprimir('🖨️ Imprimir / salvar em PDF')}
-${ehMarcaSal(cid, r.entity?.name) ? marcaHtml({ faixa: true }) : ''}
+${marcaRelatorio(cid, r.entity)}
 <h1>${esc(title)}</h1>
 <p>${esc(r.entity ? r.entity.name : 'Todas as empresas do grupo (consolidado simples)')}${r.unit ? ` · unidade ${esc(r.unit.name)}` : ''} · período ${brDate(r.from)} a ${brDate(r.to)} · contabilidade GERENCIAL (não substitui a escrituração do contador)</p>
 ${kind === 'balancete' && !r.totals.ok ? '<p class="warn">Atenção: débitos e créditos não fecham.</p>' : ''}

@@ -136,12 +136,12 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 
 ## Pendências das frentes 176–178 (22/12/2026)
 
-- P-176a (dev): logo próprio de empresa ainda não entra em e-mails, na página pública de assinatura do contrato e no relatório da contabilidade.
+- P-176a — **feita na frente 179.** (dev): logo próprio de empresa ainda não entra em e-mails, na página pública de assinatura do contrato e no relatório da contabilidade.
 - P-176b (dono): dizer em quais relatórios e painéis quer filtrar por regional (hoje é só agrupamento).
 - P-176c (equipe): avisar as pessoas da regra de senha nova (letra + número, sem repetir as 5 últimas), que vale na próxima troca.
 - P-177a (InfoSistemas): se a exportação vier em .xls antigo, salvar como .xlsx/.csv (o leitor não lê .xls).
 - P-177b (dono, com a amostra): valores como "1.500" (ponto sem vírgula) são recusados na importação em vez de adivinhados — decidir a leitura quando o arquivo real chegar.
-- P-177c (dono): itens do contrato master (modelos, quantidades, serviços adicionais) não são importados — decidir se entram.
+- P-177c — **feita na frente 179 (itens e serviços do master importados).** (dono): itens do contrato master (modelos, quantidades, serviços adicionais) não são importados — decidir se entram.
 - P-177d (administrador, no dia do corte): conferir a numeração de contratos novos e religar o faturamento automático dos masters, conforme docs/ENSAIO-MIGRACAO-177.md.
 - P-177e (equipe): desfazer um lote é recusado depois que ele tem uso; a volta total é restaurar o backup feito antes (roteiro do corte).
 - P-178a (administrador): conferir os padrões de 22/12 em GET /api/decisoes-178.
@@ -149,3 +149,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-178c (dono): a franquia proporcional vale também na devolução antes do fim do período — confirmar.
 - P-178d (equipe): concluir à mão a tarefa antiga "Cadastrar o e-mail do setor de compras".
 - P-178e (dono): a Pantanal também recebeu a franquia proporcional e as faixas de desconto (o e-mail de compras é só da SAL) — avisar se não deve.
+- P-179a (InfoSistemas): amostra real da exportação com itens do master e serviços adicionais, para refazer o ensaio.
+- P-179b (dev): e-mails sem empresa informada (avisos do portal, teste de e-mail) saem como SAL; o remetente SMTP é um só para todas as empresas.
+- P-179c (dev): a trava geral de desfazer lote compara horário com precisão de 1 segundo; faturas em aberto já têm trava própria.
+- P-179d (dev): relatório da contabilidade em HTML abre em layout de computador no celular.

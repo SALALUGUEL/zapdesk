@@ -926,3 +926,13 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Governança | Desconto comercial por perfil: 10% quem atende, 15% gerentes, 20% Diretoria, acima só administrador | ✅ | src/decisoes-178.js, src/desconto-alcada.js |
 | Compras | Envio do pedido "Compras — SAL" com o e-mail do setor; sem e-mail próprio usa o de envio do sistema | ✅ | src/decisoes-172.js, src/decisoes-178.js |
 | Governança | Conferência dos padrões de 22/12 | ✅ | GET /api/decisoes-178 |
+
+## Frente 179: itens do contrato master na importação e logo próprio (22/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Migração | Importação dos itens do contrato master (modelo, quantidade, valores, franquia) e dos serviços adicionais do item | ✅ | src/migracao-locavia.js (master_itens, master_servicos), migração 179_a, test/177-ensaio-migracao.test.js |
+| Migração | Contratinho importado ligado ao item do master (nº do item ou modelo sem dúvida) | ✅ | testes "179 itens do master" |
+| Migração | Layout real do LOCAVIA para itens do master | 🟡 | layout provável; falta amostra real (P-179a) |
+| Migração | Desfazer lote de contratinhos; fatura já recebida bloqueia o desfazer | ✅ | src/migracao.js (opção undo) |
+| Sistema | Logo próprio da empresa nos e-mails, na página pública de assinatura, na página simples do link e no relatório da contabilidade | ✅ | src/core/mailer-marca.js, src/contracts/, src/contabilidade.js, test/179-logo-proprio.test.js |
