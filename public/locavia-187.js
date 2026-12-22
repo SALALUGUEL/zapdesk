@@ -101,7 +101,7 @@
     const lista = await api('/api/compras/pedidos?status=');
     const reqs = (lista.list || lista.purchases || lista || []).slice(0, 300);
     el.innerHTML = `${sec('Imprimir a requisição de compra', 'Sai em PDF em qualquer situação — inclusive antes de virar pedido, para assinatura do solicitante e de quem aprova.')}
-      ${table(['', 'Nº', 'Descrição', 'Situação', 'Fornecedor', 'Total', ''], reqs.map((p) => `<tr><td><input type="checkbox" data-pc="${p.id}" aria-label="Selecionar ${e(p.code)}"></td><td>${e(p.po_code || p.code)}</td><td>${e(p.title)}</td><td>${e(p.status_label)}</td><td>${e(p.supplier_name || '—')}</td><td>${money(p.total_cents)}</td>
+      ${table(['Nº', 'Descrição', 'Situação', 'Fornecedor', 'Total', ''], reqs.map((p) => `<tr><td>${e(p.po_code || p.code)}</td><td>${e(p.title)}</td><td>${e(p.status_label)}</td><td>${e(p.supplier_name || '—')}</td><td>${money(p.total_cents)}</td>
         <td><a class="btn small ghost" href="${API}/requisicoes/${p.id}.pdf" download>⬇️ PDF</a></td></tr>`), 'Nenhuma requisição. Abra em Compras › Nova requisição.')}
       <div id="lv187CL"></div><div id="lv187CM"></div><div id="lv187CO"></div><div id="lv187CP"></div>`;
     if (T.c187.extra) await T.c187.extra(el, reqs);
@@ -244,6 +244,79 @@
       } catch (z) { err(z); }
     }));
   }];
+
+  // ------------------------------------------------------------------ mapa de cotação (9) e várias ordens de compra (10), na aba de requisições
+  T.c187.extra = async (el) => {
+    const compra = can('compras.gerenciar'); const ve = compra || can('compras.aprovar');
+    const cm = el.querySelector('#lv187CM'); const cl = el.querySelector('#lv187CL');
+    if (!ve) { cm.innerHTML = `${sec('Mapa de cotação')}<p class="ds-hint">🔒 Sem acesso: o mapa de cotação aparece para quem cota ou aprova compras.</p>`; }
+    else {
+      const [mapas, imp] = await Promise.all([api(`${API}/mapas`), compra ? api(`${API}/mapas/requisicoes`) : []]);
+      cm.innerHTML = `${sec('Mapa de cotação (várias requisições)', 'Junte os itens de várias requisições abertas, lance o preço de cada fornecedor e compare. "Aplicar" leva as cotações para cada requisição; escolher a cotação, aprovar e emitir o pedido continuam sendo feitos por pessoas, em Compras.')}
+        ${table(['Mapa', 'Nome', 'Situação', 'Requisições', 'Itens', 'Fornecedores', 'Responsável', ''], mapas.list.map((m) => `<tr><td>${e(m.code)}</td><td>${e(m.title)}</td><td>${e(m.status_label)}</td><td>${m.requisitions}</td><td>${m.items}</td><td>${m.suppliers}</td><td>${e(m.responsible_name || '—')}</td><td><button type="button" class="btn small" data-mapa="${m.id}">Abrir</button></td></tr>`), 'Nenhum mapa de cotação ainda.')}
+        ${compra ? `<form class="ds-form" id="lv187CMN">${campo('Nome do mapa', inp('title', { req: true, ph: 'ex.: Reposição de dezembro' }), { obrigatorio: true })}
+          ${campo('Requisições abertas para importar', `<select name="purchase_ids" multiple size="5" required>${imp.map((p) => `<option value="${p.id}">${e(p.code)} — ${e(p.title)} (${money(p.total_cents)})</option>`).join('')}</select>`, { cheio: true, obrigatorio: true, dica: imp.length ? 'No computador, segure Ctrl para marcar várias.' : 'Não há requisição aberta (em cotação) para importar.' })}
+          <div class="ds-form-actions"><button class="btn primary">Criar mapa</button></div></form>` : ''}<div id="lv187CMX"></div>`;
+      const nf = cm.querySelector('#lv187CMN');
+      const abrir = async (id) => {
+        const m = await api(`${API}/mapas/${id}`); const box = cm.querySelector('#lv187CMX');
+        const forn = m.can_edit ? await api('/api/locavia-186/pessoas?kind=fornecedores').catch(() => ({ list: [] })) : { list: [] };
+        box.innerHTML = `${sec(`${e(m.code)} — ${e(m.title)} (${e(m.status_label)})`, m.status === 'cancelado' ? `Motivo: ${e(m.cancel_reason)}` : 'O menor preço de cada item aparece destacado.')}
+          <form id="lv187CMP">${table(['Requisição', 'Item', 'Qtde', ...m.suppliers.map((s) => `${e(s.supplier_name)}${m.can_edit ? ` <button type="button" class="btn small ghost" data-rmf="${s.id}" aria-label="Retirar ${e(s.supplier_name)}">✕</button>` : ''}`), ''],
+            [...m.items.map((i) => `<tr${i.line_removed ? ' class="ds-muted"' : ''}><td>${e(i.requisition)}</td><td>${e(i.description)}${i.line_removed ? ' (retirado da requisição)' : ''}</td><td>${String(i.qty).replace('.', ',')} ${e(i.unit)}</td>
+              ${m.suppliers.map((s) => `<td>${m.can_edit ? `<input data-preco="${s.id}:${i.id}" inputmode="decimal" size="7" aria-label="Preço de ${e(s.supplier_name)} para ${e(i.description)}" value="${i.prices[s.id] == null ? '' : (i.prices[s.id] / 100).toFixed(2).replace('.', ',')}">` : (i.prices[s.id] == null ? '—' : money(i.prices[s.id]))}${i.best_supplier_rows.includes(s.id) ? ` ${dsBadge('menor', 'ok')}` : ''}</td>`).join('')}
+              <td>${m.can_edit ? `<button type="button" class="btn small ghost" data-rmi="${i.id}">Retirar</button>` : ''}</td></tr>`),
+            `<tr><td colspan="3"><b>Total</b>${m.best_total_cents == null ? '' : ` · pegando o menor de cada item: <b>${money(m.best_total_cents)}</b>`}</td>${m.suppliers.map((s) => `<td><b>${money(s.total_cents)}</b>${s.complete ? '' : '<br><span class="ds-hint">incompleto</span>'}</td>`).join('')}<td></td></tr>`])}
+          ${m.can_edit ? `<div class="ds-toolbar"><button class="btn primary"${m.suppliers.length ? '' : ' disabled'}>Salvar preços</button>
+            <label>Incluir fornecedor <select name="supplier_id">${rowOpts(forn.list.slice(0, 500), '', 'do cadastro…')}</select></label><label>ou nome <input name="supplier_name" placeholder="fornecedor sem cadastro"></label><button type="button" class="btn" data-addf>Incluir</button>
+            <a class="btn ghost" href="${API}/mapas/${m.id}/mapa.csv" download>⬇️ CSV (Excel)</a><button type="button" class="btn" data-aplicar>Aplicar nas requisições</button><button type="button" class="btn ghost" data-cancelar>Cancelar mapa</button></div>`
+    : `<div class="ds-toolbar"><a class="btn ghost" href="${API}/mapas/${m.id}/mapa.csv" download>⬇️ CSV (Excel)</a></div>`}</form>
+          ${m.result ? `<div class="ds-alert ok">Cotações criadas: ${m.result.applied.map((a) => `${e(a.requisition)} / ${e(a.supplier)}`).join('; ') || 'nenhuma'}.${m.result.skipped.length ? ` Ficaram de fora: ${m.result.skipped.map((a) => `${e(a.requisition)}${a.supplier ? ` / ${e(a.supplier)}` : ''} (${e(a.reason)})`).join('; ')}.` : ''} Agora escolha a cotação de cada requisição em Compras.</div>` : ''}`;
+        const f = box.querySelector('#lv187CMP');
+        const salvar = async () => {
+          const por = {};
+          f.querySelectorAll('[data-preco]').forEach((i) => { const [s, it] = i.dataset.preco.split(':'); (por[s] ||= {})[it] = i.value.trim(); });
+          for (const [s, prices] of Object.entries(por)) await api(`${API}/mapas/${m.id}/fornecedores/${s}/precos`, { method: 'PUT', body: { prices } });
+        };
+        f.onsubmit = async (ev) => { ev.preventDefault(); try { await salvar(); dsToast('Preços salvos'); abrir(m.id); } catch (z) { err(z); } };
+        const post = (rota, body, msg) => api(`${API}/mapas/${m.id}/${rota}`, { method: 'POST', body }).then(() => { dsToast(msg); return abrir(m.id); }).catch(err);
+        const addf = box.querySelector('[data-addf]');
+        if (addf) addf.onclick = () => post('fornecedores', { supplier_id: f.supplier_id.value || null, supplier_name: f.supplier_name.value }, 'Fornecedor incluído');
+        box.querySelectorAll('[data-rmf]').forEach((b) => (b.onclick = () => post(`fornecedores/${b.dataset.rmf}/retirar`, {}, 'Fornecedor retirado do mapa')));
+        box.querySelectorAll('[data-rmi]').forEach((b) => (b.onclick = () => post(`itens/${b.dataset.rmi}/retirar`, {}, 'Item retirado do mapa')));
+        const ap = box.querySelector('[data-aplicar]');
+        if (ap) ap.onclick = async () => {
+          if (!await dsConfirm({ titulo: 'Aplicar o mapa nas requisições?', texto: 'Cada fornecedor com preço em todos os itens de uma requisição vira uma cotação dessa requisição. Nada é escolhido, aprovado nem comprado aqui. Depois de aplicado, o mapa não muda mais.' })) return;
+          try { await salvar(); await api(`${API}/mapas/${m.id}/aplicar`, { method: 'POST' }); dsToast('Cotações criadas nas requisições'); abrir(m.id); } catch (z) { err(z); }
+        };
+        const cc = box.querySelector('[data-cancelar]');
+        if (cc) cc.onclick = async () => { const reason = await dsPrompt({ titulo: 'Cancelar o mapa de cotação', rotulo: 'Motivo' }); if (reason) post('cancelar', { reason }, 'Mapa cancelado'); };
+        box.scrollIntoView({ block: 'nearest' });
+      };
+      if (nf) nf.onsubmit = async (ev) => { ev.preventDefault(); try { const m = await api(`${API}/mapas`, { method: 'POST', body: { title: nf.title.value, purchase_ids: [...nf.purchase_ids.selectedOptions].map((o) => o.value) } }); dsToast(`Mapa ${m.code} criado`); await T.c187.extra(el); el.querySelector(`[data-mapa="${m.id}"]`)?.click(); } catch (z) { err(z); } };
+      cm.querySelectorAll('[data-mapa]').forEach((b) => (b.onclick = () => abrir(b.dataset.mapa).catch(err)));
+    }
+    if (!compra) cl.innerHTML = '';
+    else {
+      const ocs = await api(`${API}/ordens-compra`);
+      cl.innerHTML = `${sec('Ordens de compra: pagamentos de várias de uma vez', 'Marque as ordens e gere os pagamentos (ou estorne). Os pagamentos nascem em RASCUNHO: só entram no Financeiro quando uma pessoa aprovar os rascunhos (Patrimônio da frota › Rascunhos financeiros).')}
+        ${table(['', 'Ordem', 'Descrição', 'Fornecedor', 'Situação', 'Total', 'Pagamentos'], ocs.map((p) => `<tr><td><input type="checkbox" data-oc="${p.id}" aria-label="Selecionar ${e(p.code)}"></td><td>${e(p.code)}</td><td>${e(p.title)}</td><td>${e(p.supplier_name || '—')}</td><td>${e(p.status_label)}</td><td>${money(p.total_cents)}</td><td>${p.payments === 'nenhum' ? dsBadge('não gerados', 'muted') : dsBadge(p.payments, p.payments === 'em rascunho' ? 'warn' : 'ok')}</td></tr>`), 'Nenhuma ordem de compra emitida.')}
+        <div class="ds-toolbar"><button type="button" class="btn primary" data-lote="gerar">Gerar pagamentos das marcadas (rascunho)</button><button type="button" class="btn" data-lote="estornar">Estornar as marcadas</button></div><div id="lv187CLR"></div>`;
+      cl.querySelectorAll('[data-lote]').forEach((b) => (b.onclick = async () => {
+        const sel = marcados(cl, 'data-oc'); if (!sel.length) return dsToast('Marque ao menos uma ordem de compra.', 'warn');
+        const gerar = b.dataset.lote === 'gerar';
+        const reason = gerar ? '' : await dsPrompt({ titulo: `Estornar os pagamentos de ${sel.length} ordem(ns)`, rotulo: 'Motivo do estorno', texto: 'Os rascunhos de pagamento são descartados. Pagamento já lançado no Financeiro precisa ser cancelado lá.' });
+        if (!gerar && !reason) return;
+        if (gerar && !await dsConfirm({ titulo: `Gerar os pagamentos de ${sel.length} ordem(ns)?`, texto: 'Cada pagamento nasce em rascunho, pelas formas de pagamento da ordem. Nada é lançado no Financeiro sem a aprovação de uma pessoa.' })) return;
+        try {
+          const r = await api(`${API}/ordens-compra/lote`, { method: 'POST', body: { ids: sel, action: b.dataset.lote, reason } });
+          await T.c187.extra(el);
+          el.querySelector('#lv187CLR').innerHTML = `<div class="ds-alert ${r.failed.length ? 'warn' : 'ok'}" role="status">${r.done.length} ordem(ns) ${gerar ? 'com pagamentos gerados em rascunho' : 'estornada(s)'}${r.done.length ? `: ${r.done.map((d) => e(d.code)).join(', ')}` : ''}.${r.failed.length ? `<br>Não foi possível em ${r.failed.length}: ${r.failed.map((d) => `<b>${e(d.code)}</b> — ${e(d.error)}`).join('; ')}` : ''}<br>${e(r.note)}</div>`;
+        } catch (z) { err(z); }
+      }));
+    }
+    if (T.c187.portal) await T.c187.portal(el);
+  };
 
   window.lv187 = { T, API, S, e, err, can, d8, dia, opts, rowOpts, table, campo, inp, read, qs, sem, money, sec, meta, marcados, reabrir };
   const registrar = () => { for (const [k, [rot, fn]] of Object.entries(T)) window.lv186.addTab(k, rot, (el) => fn(el)); };
