@@ -61,6 +61,7 @@ async function abasRegistradas() {
   for (const arq of ['rh-pessoal.js', 'rh-gestao.js']) for (const m of ler('public', arq).matchAll(/\['(rh[A-Z]\w*)',\s*'/g)) add(m[1], `public/${arq}`);
   for (const m of ler('public', 'patrimonio-170.js').matchAll(/\['(rasc|alien|venda|nf|comp|cad)',\s*'/g)) add(m[1], 'public/patrimonio-170.js');
   for (const [id] of abasLocavia()) add(id, 'public/locavia-186.js (TABS)'); // 188
+  for (const [id, , arq] of abasLocaviaExtras()) add(id, `public/${arq} (lv186.addTab)`); // 190
   return s;
 }
 
@@ -69,6 +70,31 @@ function abasLocavia() {
   const m = ler('public', 'locavia-186.js').match(/const TABS = \[([\s\S]*?)\];/);
   assert.ok(m, 'não achei a lista TABS em public/locavia-186.js (as abas do Cadastros LOCAVIA mudaram de lugar? ajuste este teste)');
   return [...m[1].matchAll(/\['(\w+)',\s*'([^']+)'\]/g)].map((x) => [x[1], x[2]]);
+}
+/**
+ * 190 — Abas que OUTROS scripts acrescentam ao Cadastros LOCAVIA por window.lv186.addTab (hoje, public/locavia-187.js):
+ * [id, rótulo, arquivo]. Vale para qualquer arquivo de public/ que chame lv186.addTab, nas duas formas de escrever:
+ *   lv186.addTab('chave', 'Rótulo', função)                       — chamada direta, com os textos na própria chamada;
+ *   T.chave = ['Rótulo', função]  +  lv186.addTab(k, rot, …)      — registro em lote (um objeto T percorrido no fim).
+ * Se um arquivo chamar addTab de um jeito que este leitor não entende, o teste falha em vez de passar sem ver a aba.
+ */
+function abasLocaviaExtras() {
+  const out = [];
+  for (const [arq, txt] of scripts) {
+    const chamadas = [...txt.matchAll(/lv186\s*\??\.\s*addTab\s*\(\s*([^,)]*)/g)];
+    if (!chamadas.length) continue;
+    const achadas = [];
+    for (const m of txt.matchAll(/lv186\s*\??\.\s*addTab\s*\(\s*'(\w+)'\s*,\s*'([^']+)'/g)) achadas.push([m[1], m[2], arq]);
+    const emLote = chamadas.some((m) => !/^['"`]/.test(m[1].trim()));
+    if (emLote) {
+      const lote = [...txt.matchAll(/^\s*T\.(\w+)\s*=\s*\[\s*'([^']+)'\s*,/gm)].map((m) => [m[1], m[2], arq]);
+      assert.ok(lote.length, `public/${arq} chama lv186.addTab com a chave numa variável, mas não achei o registro "T.<chave> = ['Rótulo', …]"; ajuste abasLocaviaExtras() deste teste para ler as abas desse arquivo`);
+      achadas.push(...lote);
+    }
+    assert.ok(achadas.length, `public/${arq} chama lv186.addTab, mas não consegui ler nenhuma aba; ajuste abasLocaviaExtras() deste teste`);
+    out.push(...achadas);
+  }
+  return out;
 }
 /** 188 — Sub-abas dos Contratos (public/index.html, botões data-ct dentro de #ctTabs): [id, rótulo]. */
 function subAbasContratos() {
@@ -163,6 +189,32 @@ test('(a) toda aba do módulo Cadastros LOCAVIA tem capítulo, com o rótulo igu
   assert.equal(mod.dlg, 'lv186Dlg', 'o módulo precisa do "dlg" para ganhar o botão ❓ Manual');
   const faltam = abasLocavia().filter(([id, rot]) => !mod.capitulos.some((c) => c.aba === id && c.rotulo === rot)).map(([id, rot]) => `${id} (${rot})`);
   assert.deepEqual(faltam, [], `aba(s) do Cadastros LOCAVIA sem capítulo (ou com rótulo diferente do da tela): ${faltam.join(', ')}`);
+});
+
+// 190 — abas que outra frente acrescenta ao mesmo módulo por window.lv186.addTab (a frente 187 acrescentou 8)
+test('(a) toda aba acrescentada ao Cadastros LOCAVIA por lv186.addTab tem capítulo, com o rótulo igual ao da tela', () => {
+  const mod = modulos.find((m) => m.btn === '#btnLv186');
+  const extras = abasLocaviaExtras();
+  assert.ok(ler('public', 'locavia-186.js').includes('addTab('), 'public/locavia-186.js deixou de oferecer addTab? ajuste este teste');
+  assert.ok(extras.length >= 8, `achei só ${extras.length} aba(s) acrescentada(s) por lv186.addTab; o teste deixou de enxergar as da frente 187?`);
+  const proprias = new Set(abasLocavia().map(([id]) => id));
+  const ids = extras.map(([id]) => id);
+  assert.equal(new Set(ids).size, ids.length, `chave de aba repetida entre os arquivos que usam lv186.addTab: ${ids.join(', ')}`);
+  assert.deepEqual(ids.filter((id) => proprias.has(id)), [], 'aba acrescentada com a mesma chave de uma aba própria do módulo');
+  const faltam = extras.filter(([id, rot]) => !mod.capitulos.some((c) => c.aba === id && c.rotulo === rot)).map(([id, rot, arq]) => `${id} (${rot}) — public/${arq}`);
+  assert.deepEqual(faltam, [], `aba(s) acrescentada(s) ao Cadastros LOCAVIA sem capítulo no Manual (ou com rótulo diferente do da tela):\n  ${faltam.join('\n  ')}\nAcrescente o capítulo em public/manual/cadastros-locavia.json com "aba": "<chave>" e "rotulo": "<rótulo da tela>" (ver docs/MANUAL.md).`);
+});
+
+test('190: o leitor de lv186.addTab entende a chamada direta e o registro em lote, e não passa calado pelo que não entende', () => {
+  // confere o próprio leitor com textos de exemplo (sem tocar em public/)
+  const guardado = scripts.splice(0, scripts.length);
+  try {
+    scripts.push(['direto.js', "window.lv186.addTab('zz1', '🧪 Direta', (el) => el);"]);
+    scripts.push(['lote.js', "const T = {};\n  T.zz2 = ['🧪 Em lote', async (el) => el];\n  for (const [k, [rot, fn]] of Object.entries(T)) window.lv186.addTab(k, rot, fn);"]);
+    assert.deepEqual(abasLocaviaExtras(), [['zz1', '🧪 Direta', 'direto.js'], ['zz2', '🧪 Em lote', 'lote.js']]);
+    scripts.push(['estranho.js', 'lista.forEach((x) => window.lv186.addTab(x.k, x.rot, x.fn));']);
+    assert.throws(() => abasLocaviaExtras(), /estranho\.js/);
+  } finally { scripts.splice(0, scripts.length, ...guardado); }
 });
 
 test('(a) toda sub-aba dos Contratos tem capítulo', () => {
@@ -293,6 +345,38 @@ test('188: a pesquisa acha os capítulos da vistoria (assinatura), do Cadastros 
   acha('adiantamento de clientes', 'frota', 'rentabilidade');
   acha('credito avulso', 'comercial', 'loc-fechamento');
   acha('fatura cancelada', 'fleet', 'faturar');
+});
+
+test('190: a pesquisa acha os capítulos das abas da frente 187 e os capítulos que mudaram por causa dela', () => {
+  const acha = (q, mod, cap) => assert.ok(M.buscarManual(q).some((x) => x.modulo === mod && x.capitulo === cap), `"${q}" deveria achar ${mod}/${cap}`);
+  acha('mapa de cotação', 'cadastros-locavia', 'requisicoes');
+  acha('MAPA DE COTACAO', 'compras', 'requisicoes');
+  acha('tarifa de balcão', 'cadastros-locavia', 'tarifas-balcao');
+  acha('tarifa de balcao', 'comercial', 'cotar');
+  acha('reabrir', 'cadastros-locavia', 'ordens-de-servico');
+  acha('reabrir', 'frota', 'ordens-de-servico');
+  acha('anexo', 'cadastros-locavia', 'multa-anexos-cartas');
+  acha('replicar taxa', 'cadastros-locavia', 'taxas-equipamentos');
+  acha('canal de venda', 'cadastros-locavia', 'vendedores');
+  acha('canais de venda', 'cadastros-locavia', 'tabelas');
+  acha('forma de pagamento', 'cadastros-locavia', 'contratos-encerramento');
+  acha('comparativo', 'cadastros-locavia', 'comparativo-medicoes');
+  acha('enviar para análise', 'site', 'area-do-fornecedor');
+});
+
+// 190 — a declaração de acesso de cada aba da frente 187 é a permissão que o servidor exige para abrir a aba
+// (as mesmas chaves que public/locavia-187.js confere antes de desenhar e que as funções de src/locavia-187*.js exigem).
+test('190: o acesso declarado nos capítulos das abas da 187 bate com a permissão que a aba exige', () => {
+  const mod = modulos.find((m) => m.btn === '#btnLv186');
+  const txt = ler('public', 'locavia-187.js');
+  for (const [id] of abasLocaviaExtras().filter(([, , arq]) => arq === 'locavia-187.js')) {
+    const ini = txt.indexOf(`T.${id} = [`);
+    const guarda = txt.slice(ini, ini + 600).match(/if \(([^{;]*?)\) return sem\(/);
+    assert.ok(guarda, `não achei a conferência de acesso da aba ${id} em public/locavia-187.js; ajuste este teste`);
+    const exigidas = [...guarda[1].matchAll(/can\('([\w.]+)'\)/g)].map((x) => x[1]).sort();
+    const cap = mod.capitulos.find((c) => c.aba === id);
+    assert.deepEqual([...(cap.acesso.perms || [])].sort(), exigidas, `capítulo ${cap.id}: o acesso declarado deve ser o que a aba ${id} exige (${exigidas.join(', ')})`);
+  }
 });
 
 test('188: o índice leva o "dentro" do capítulo (é por ele que o botão ❓ acha a aba sem id)', () => {

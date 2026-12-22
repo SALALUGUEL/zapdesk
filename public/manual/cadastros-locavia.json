@@ -14,11 +14,25 @@
       "juridico.ver",
       "financeiro.ver",
       "manutencao.ver",
-      "compras.nf_entrada"
+      "compras.nf_entrada",
+      "frota.editar",
+      "crm.carteira",
+      "contratos.ver",
+      "contratos.emitir",
+      "locacoes.fechar",
+      "locacoes.gerenciar",
+      "compras.solicitar",
+      "compras.gerenciar",
+      "compras.aprovar",
+      "manutencao.editar",
+      "manutencao.aprovar",
+      "estoque.ver",
+      "faturamento.ver",
+      "precos.gerenciar"
     ],
     "nota": "O módulo aparece para quem tem pelo menos uma dessas permissões. Cada aba pede a sua: sem ela, a aba mostra **Sem acesso**."
   },
-  "resumo": "Cadastros, registros e relatórios que vieram das telas do sistema antigo (LOCAVIA): origem e voucher da reserva, ocorrências negativas, relatório de pessoas, fornecedores, recurso de multa, km em lote, itens de contrato com fornecedor e impressos em PDF.",
+  "resumo": "Cadastros, registros e relatórios que vieram das telas do sistema antigo (LOCAVIA): origem e voucher da reserva, ocorrências negativas, relatório de pessoas, fornecedores, recurso de multa, km em lote, itens de contrato com fornecedor e impressos em PDF. Também: anexos e cartas de multa, cópia de taxas do veículo, equipamentos do modelo, mapa de cotação, etapas do orçamento e reabertura de ordem de serviço, observação no contrato, vendedores e canais de venda, comparativo de faturamento e tarifas de balcão.",
   "capitulos": [
     {
       "id": "reservas",
@@ -269,12 +283,20 @@
         [
           "Aparece “Nenhuma multa a pagar nos próximos 5 dias”.",
           "Não há multa em aberto com vencimento nesse prazo."
+        ],
+        [
+          "Onde guardo o auto de infração e gero a carta para o cliente?",
+          "Na aba **📎 Multa: anexos e cartas** deste mesmo módulo."
         ]
       ],
       "links": [
         [
           "frota",
           "multas"
+        ],
+        [
+          "cadastros-locavia",
+          "multa-anexos-cartas"
         ]
       ],
       "chaves": [
@@ -414,6 +436,10 @@
         [
           "Aparece “Nenhum contrato com terceiros cadastrado no Jurídico”.",
           "Cadastre antes o contrato em **⚖️ Jurídico**, na parte de contratos."
+        ],
+        [
+          "Onde fica o mapa de cotação e o PDF da requisição?",
+          "Na aba **📦 Requisições** deste mesmo módulo."
         ]
       ],
       "links": [
@@ -424,6 +450,10 @@
         [
           "financeiro",
           "lancamentos"
+        ],
+        [
+          "cadastros-locavia",
+          "requisicoes"
         ]
       ],
       "chaves": [
@@ -501,6 +531,10 @@
         [
           "Aparece “Nenhum fechamento ainda”.",
           "Nenhuma locação foi fechada. O fechamento é feito em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**."
+        ],
+        [
+          "Onde imprimo a requisição de compra?",
+          "Na aba **📦 Requisições** deste mesmo módulo, botão **⬇️ PDF**."
         ]
       ],
       "links": [
@@ -519,6 +553,10 @@
         [
           "patrimonio-frota",
           "nf-entrada"
+        ],
+        [
+          "cadastros-locavia",
+          "requisicoes"
         ]
       ],
       "chaves": [
@@ -534,7 +572,7 @@
     },
     {
       "id": "tabelas",
-      "titulo": "Tabelas: origens da reserva e motivos de ocorrência",
+      "titulo": "Tabelas: origens da reserva, motivos de ocorrência e canais de venda",
       "aba": "tab",
       "rotulo": "🗂️ Tabelas",
       "acesso": {
@@ -543,13 +581,13 @@
         ],
         "nota": "Incluir, desativar e reativar itens exige a permissão de gerenciar locações (só de pessoas)."
       },
-      "serve": "Manter as duas listas usadas na aba Reservas: as origens da reserva e os motivos de ocorrência negativa.",
+      "serve": "Manter as listas usadas nas outras abas: as origens da reserva, os motivos de ocorrência negativa e os canais de venda dos vendedores.",
       "tarefas": [
         {
-          "titulo": "Incluir uma origem ou um motivo",
+          "titulo": "Incluir uma origem, um motivo ou um canal de venda",
           "passos": [
             "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🗂️ Tabelas**.",
-            "Em **Tabela**, escolha **Origens da reserva** ou **Motivos de ocorrência negativa**.",
+            "Em **Tabela**, escolha **Origens da reserva**, **Motivos de ocorrência negativa** ou **Canais de venda (vendedores)**.",
             "Digite o nome em **Novo item** e clique em **Incluir**."
           ]
         },
@@ -563,7 +601,8 @@
       ],
       "regras": [
         "Item **nunca é apagado**: é desativado. As reservas e ocorrências antigas continuam mostrando o nome dele.",
-        "Só pessoas com a permissão alteram as tabelas. O Lion não altera."
+        "Só pessoas com a permissão alteram as tabelas. O Lion não altera.",
+        "Os **canais de venda** (exemplo: Balcão, Corporativo, Site) são usados na aba **🤝 Vendedores**, para dizer em que canal cada vendedor atua, e na aba **💲 Tarifas de balcão**, para dizer que canal pode usar cada tarifa."
       ],
       "duvidas": [
         [
@@ -573,12 +612,24 @@
         [
           "Aparece “Tabela vazia”.",
           "Ninguém cadastrou itens ainda. Inclua o primeiro."
+        ],
+        [
+          "Para que serve a tabela Canais de venda?",
+          "Para ligar cada vendedor a um canal (aba **🤝 Vendedores**) e cada tarifa de balcão a um canal (aba **💲 Tarifas de balcão**)."
         ]
       ],
       "links": [
         [
           "cadastros-locavia",
           "reservas"
+        ],
+        [
+          "cadastros-locavia",
+          "vendedores"
+        ],
+        [
+          "cadastros-locavia",
+          "tarifas-balcao"
         ]
       ],
       "chaves": [
@@ -586,7 +637,826 @@
         "origens da reserva",
         "motivos de ocorrência",
         "cadastro auxiliar",
-        "desativar item"
+        "desativar item",
+        "canais de venda",
+        "canal de venda"
+      ]
+    },
+    {
+      "id": "multa-anexos-cartas",
+      "titulo": "Multa: anexos e cartas",
+      "aba": "m187",
+      "rotulo": "📎 Multa: anexos e cartas",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "**Anexar** e **Retirar** documento exige a permissão de editar a Frota. **Criar e alterar modelos** de carta: editar a Frota (ou ser o administrador). Gerar a carta de uma multa: basta ver a Frota."
+      },
+      "serve": "Guardar na própria multa o auto de infração, a notificação, o boleto e o comprovante, e gerar a carta ou o texto de e-mail de aviso da multa a partir de um modelo da empresa.",
+      "tarefas": [
+        {
+          "titulo": "Anexar um documento à multa",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **📎 Multa: anexos e cartas** (as abas rolam para o lado).",
+            "Em **Placa, AIT ou cliente**, digite o que souber da multa e clique em **Procurar**.",
+            "Na linha da multa, clique em **Anexos**.",
+            "Em **Tipo do documento**, escolha: auto de infração, notificação de autuação, notificação de penalidade, boleto ou guia, comprovante de pagamento, recurso ou defesa, ou outro.",
+            "Em **Arquivo**, escolha o arquivo (PDF ou imagem, até 10 MB) e clique em **Anexar**."
+          ],
+          "obs": "A multa precisa existir antes: ela é lançada em **🚗 Frota › 🧾 Multas**."
+        },
+        {
+          "titulo": "Abrir, baixar ou retirar um anexo",
+          "passos": [
+            "Clique em **Anexos** na linha da multa.",
+            "Use **Abrir** para ver o arquivo ou **Baixar** para salvar.",
+            "Para tirar da lista, clique em **Retirar**, escreva o motivo e confirme."
+          ],
+          "obs": "O anexo retirado some da lista, mas o registro de quem enviou e de quem retirou fica guardado."
+        },
+        {
+          "titulo": "Gerar a carta ou o texto de e-mail de uma multa",
+          "passos": [
+            "Na linha da multa, clique em **Carta**.",
+            "Em **Modelo**, escolha o modelo (carta ou e-mail).",
+            "Clique em **Gerar texto** para ver o assunto e o texto prontos, e em **Copiar texto** para colar no seu e-mail.",
+            "Ou clique em **⬇️ Carta em PDF** para baixar a carta pronta para imprimir."
+          ],
+          "obs": "O sistema **não envia** a carta nem o e-mail: ele só prepara o texto. O envio é feito por você, pelo seu canal."
+        },
+        {
+          "titulo": "Criar ou alterar um modelo de carta ou de e-mail",
+          "passos": [
+            "Na mesma aba, desça até **Modelos de carta e de e-mail de multa**.",
+            "Clique em **+ Novo modelo**. Para partir de um texto pronto, clique em **Usar como base** em um modelo de partida; para mudar um modelo seu, clique em **Editar**.",
+            "Escolha o **Tipo** (carta em PDF ou e-mail para copiar) e informe o **Nome do modelo**, o **Assunto / título** e o **Texto**.",
+            "No texto, escreva entre chaves duplas os campos que o sistema preenche, por exemplo {{cliente}}, {{placa}}, {{ait}} e {{valor}}. A lista completa aparece embaixo do campo **Texto**.",
+            "Clique em **Criar modelo** (ou **Salvar modelo**)."
+          ],
+          "obs": "Para deixar de usar um modelo, abra-o em **Editar**, mude a **Situação** para **Desativado** e salve."
+        }
+      ],
+      "regras": [
+        "Campo que a multa não tem preenchido sai como um **traço** na carta, e a tela avisa quais ficaram sem dado.",
+        "O modelo só aceita os campos da lista. Um campo escrito errado é recusado ao salvar.",
+        "Os modelos de partida são textos neutros, para a empresa adaptar. Não são parecer jurídico.",
+        "O arquivo anexado fica guardado de forma protegida. Só entra PDF ou imagem (JPG, PNG, WEBP) de até 10 MB.",
+        "A carta é gerada na hora e não fica guardada no sistema.",
+        "Só pessoas anexam, retiram e alteram modelos. O Lion não faz nada nesta aba.",
+        "Quem é restrito a algumas unidades só vê as multas dos carros das unidades dele."
+      ],
+      "duvidas": [
+        [
+          "Não vejo o formulário para anexar.",
+          "Você só tem a permissão de ver a Frota. A tela avisa: para anexar é preciso a de editar a Frota."
+        ],
+        [
+          "Cliquei em Carta e apareceu “Não há modelo ativo”.",
+          "Todos os modelos estão desativados. Crie ou reative um modelo em **Modelos de carta e de e-mail de multa**."
+        ],
+        [
+          "A carta saiu com traços no lugar de alguns dados.",
+          "Faltam esses dados na multa. Complete a multa em **🚗 Frota › 🧾 Multas** e gere a carta de novo."
+        ],
+        [
+          "Onde registro o recurso da multa?",
+          "Na aba **🚦 Multas** deste mesmo módulo."
+        ]
+      ],
+      "links": [
+        [
+          "frota",
+          "multas"
+        ],
+        [
+          "cadastros-locavia",
+          "multas"
+        ]
+      ],
+      "chaves": [
+        "anexo",
+        "anexar auto de infração",
+        "notificação de multa",
+        "boleto da multa",
+        "comprovante",
+        "carta de multa",
+        "modelo de carta",
+        "e-mail de multa",
+        "retirar anexo",
+        "AIT"
+      ]
+    },
+    {
+      "id": "taxas-equipamentos",
+      "titulo": "Taxas e equipamentos: replicar taxa, equipamentos do modelo e implementos",
+      "aba": "t187",
+      "rotulo": "🧾 Taxas e equipamentos",
+      "acesso": {
+        "perms": [
+          "frota.ver"
+        ],
+        "nota": "**Replicar** taxa exige a permissão de editar a Frota. **Incluir e desativar equipamento** do modelo: editar a Frota ou editar a tabela de preços. Ligar ou desligar a opção do implemento: só o administrador."
+      },
+      "serve": "Copiar o IPVA, o licenciamento ou outra taxa de um carro para o ano seguinte ou para outras placas, manter a lista de equipamentos e acessórios de cada modelo e ver os implementos que acompanham o veículo trator.",
+      "tarefas": [
+        {
+          "titulo": "Replicar uma taxa para outro ano ou outras placas",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🧾 Taxas e equipamentos**.",
+            "Em **Replicar taxa do veículo**, ache a taxa pela placa e pelo exercício (ano) e clique em **Replicar**.",
+            "Em **Exercício de destino**, informe o ano da cópia (já vem o ano seguinte).",
+            "Em **Placas de destino**, marque os carros que vão receber a cópia. Sem marcar nenhum, a cópia vai para o mesmo carro. No computador, segure a tecla Ctrl para marcar várias.",
+            "Clique em **Replicar**. Aparece o aviso com as placas que receberam a taxa.",
+            "Confira os valores e os vencimentos da cópia em **🚗 Frota › 🚗 Veículos**, botão **🧾 Taxas e movimentações**."
+          ],
+          "obs": "A cópia nasce **pendente**, com os vencimentos no novo ano. **Nenhuma conta a pagar é criada** pela cópia."
+        },
+        {
+          "titulo": "Cadastrar os equipamentos e acessórios de um modelo",
+          "passos": [
+            "Desça até **Equipamentos e acessórios do modelo** e clique em **Abrir** na linha do modelo.",
+            "Em **Tipo**, escolha **Item de série** ou **Acessório**.",
+            "Informe o **Equipamento ou acessório** (exemplo: triângulo, estepe, cadeirinha) e a **Quantidade**.",
+            "Se quiser, escolha em **Material do estoque** o item do estoque usado para repor, e escreva uma **Observação**.",
+            "Clique em **Incluir**. Para deixar de usar, clique em **Desativar**; para voltar, **Reativar**."
+          ],
+          "obs": "Abaixo dos equipamentos aparece a lista dos carros daquele modelo, com placa, ano, cor, situação e km."
+        },
+        {
+          "titulo": "Ver os implementos que acompanham o trator",
+          "passos": [
+            "Desça até **Implemento junto com o trator**.",
+            "A faixa mostra se a opção está **ligada** ou **desligada**.",
+            "Leia a lista: trator, situação, implemento engatado, situação e data do engate. O selo **diferente** marca o implemento que está com situação diferente da do trator.",
+            "Em **Últimas movimentações automáticas** aparece cada vez que o sistema mudou a situação de um implemento junto com a do trator."
+          ]
+        }
+      ],
+      "regras": [
+        "A taxa replicada copia os tipos e os valores da original. Taxa cancelada não é replicada.",
+        "Se o carro de destino já tem a mesma taxa lançada naquele ano, a cópia é recusada (não fica taxa em dobro).",
+        "Com a opção do implemento **ligada**, quando a situação do trator muda (saída, devolução, oficina), o implemento engatado muda junto, e fica o histórico. **Só o administrador** liga ou desliga, e vale para toda a empresa.",
+        "O engate do implemento continua sendo feito na ficha do veículo, na Frota.",
+        "A lista de materiais do estoque só aparece para quem tem a permissão de ver o estoque.",
+        "Só pessoas replicam taxa e alteram equipamentos. O Lion não faz nada nesta aba."
+      ],
+      "duvidas": [
+        [
+          "Não aparece o botão Replicar.",
+          "Você só tem a permissão de ver a Frota. Replicar exige a de editar."
+        ],
+        [
+          "O sistema recusou a cópia dizendo que o carro já tem a taxa.",
+          "Aquele carro já tem essa taxa lançada no ano de destino. Confira em **🧾 Taxas e movimentações**, na Frota."
+        ],
+        [
+          "A cópia criou conta a pagar?",
+          "Não. A conta a pagar só nasce quando uma pessoa autorizada abre a taxa na Frota e gera a conta."
+        ],
+        [
+          "Aparece “Nenhum modelo”.",
+          "Os modelos são cadastrados em **🦁 Comercial › ⚙️ Tabela de preços**."
+        ]
+      ],
+      "links": [
+        [
+          "frota",
+          "veiculos"
+        ],
+        [
+          "comercial",
+          "tabela-de-precos"
+        ],
+        [
+          "compras",
+          "itens"
+        ]
+      ],
+      "chaves": [
+        "replicar taxa",
+        "copiar IPVA",
+        "licenciamento do ano seguinte",
+        "taxa do veículo",
+        "equipamentos do modelo",
+        "acessório",
+        "item de série",
+        "implemento",
+        "trator",
+        "reboque"
+      ]
+    },
+    {
+      "id": "requisicoes",
+      "titulo": "Requisições: PDF, mapa de cotação, várias ordens de compra e solicitações dos fornecedores",
+      "aba": "c187",
+      "rotulo": "📦 Requisições",
+      "acesso": {
+        "perms": [
+          "compras.solicitar",
+          "compras.gerenciar",
+          "compras.aprovar"
+        ],
+        "nota": "A aba abre para quem pede, cota ou aprova compras. **Mapa de cotação** e **solicitações dos fornecedores**: vê quem cota ou quem aprova; **montar o mapa, aplicar, aceitar e recusar** é só de quem cota e emite pedidos de compra. **Pagamentos de várias ordens**: só quem cota e emite pedidos de compra."
+      },
+      "serve": "Imprimir a requisição de compra em PDF, comparar o preço de vários fornecedores em um mapa de cotação, gerar em rascunho os pagamentos de várias ordens de compra de uma vez e decidir o que os fornecedores propuseram pelo site.",
+      "tarefas": [
+        {
+          "titulo": "Baixar o PDF de uma requisição",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **📦 Requisições**.",
+            "Em **Imprimir a requisição de compra**, ache a requisição na lista.",
+            "Clique em **⬇️ PDF**. O arquivo traz os itens, o total estimado, as cotações já lançadas e o espaço para a assinatura de quem pediu e de quem aprova."
+          ],
+          "obs": "Antes de virar pedido, o PDF sai como “Requisição de compra” e avisa que é um documento interno: **não autoriza o fornecedor a entregar**."
+        },
+        {
+          "titulo": "Montar um mapa de cotação",
+          "passos": [
+            "Desça até **Mapa de cotação (várias requisições)**.",
+            "Em **Nome do mapa**, escreva um nome (exemplo: Reposição de dezembro).",
+            "Em **Requisições abertas para importar**, marque as requisições (no computador, segure Ctrl para marcar várias) e clique em **Criar mapa**. O mapa abre com os itens de todas elas.",
+            "Em **Incluir fornecedor**, escolha um fornecedor do cadastro (ou digite o nome em **ou nome**) e clique em **Incluir**. Repita para cada fornecedor.",
+            "Digite o preço de cada fornecedor para cada item e clique em **Salvar preços**.",
+            "Compare: o **menor** preço de cada item ganha o selo, e a última linha mostra o total de cada fornecedor e o total pegando o menor de cada item."
+          ],
+          "obs": "Para levar a comparação a uma reunião, clique em **⬇️ CSV (Excel)**. Para tirar um item ou um fornecedor do mapa, use **Retirar** ou o **✕** ao lado do nome."
+        },
+        {
+          "titulo": "Aplicar o mapa nas requisições",
+          "passos": [
+            "Com os preços salvos, clique em **Aplicar nas requisições** e confirme.",
+            "Cada fornecedor que deu preço em **todos** os itens de uma requisição vira uma cotação dessa requisição.",
+            "Leia a faixa verde: ela lista as cotações criadas e o que ficou de fora, com o motivo.",
+            "Vá a **📦 Compras e estoque › 🛒 Requisições e pedidos** para escolher a cotação de cada requisição, enviar para aprovação e emitir o pedido."
+          ],
+          "obs": "Aplicar **só cria as cotações**. Nada é escolhido, aprovado nem comprado aqui. Depois de aplicado, o mapa não muda mais."
+        },
+        {
+          "titulo": "Gerar ou estornar os pagamentos de várias ordens de compra",
+          "passos": [
+            "Em **Ordens de compra: pagamentos de várias de uma vez**, marque a caixa de cada ordem.",
+            "Clique em **Gerar pagamentos das marcadas (rascunho)** e confirme.",
+            "Leia o resultado: quantas ordens tiveram os pagamentos gerados e, se alguma falhou, qual e por quê.",
+            "Para desfazer, marque as ordens, clique em **Estornar as marcadas** e escreva o motivo."
+          ],
+          "obs": "Os pagamentos nascem em **rascunho**. Só entram no Financeiro quando uma pessoa aprova os rascunhos em **🏦 Patrimônio da frota › 🧾 Rascunhos financeiros**."
+        },
+        {
+          "titulo": "Aceitar ou recusar uma solicitação de fornecedor",
+          "passos": [
+            "Desça até **Solicitações dos fornecedores (portal)**. O título mostra quantas aguardam decisão.",
+            "Leia a proposta: fornecedor, itens, quantidades e o total informado por ele.",
+            "Para aceitar, clique em **Aceitar** e escolha a unidade em que a requisição será aberta.",
+            "Para recusar, clique em **Recusar** e escreva o motivo. O fornecedor vê esse motivo na área dele no site.",
+            "Para ver as já decididas, mude o campo **Situação**."
+          ],
+          "obs": "A solicitação aceita vira uma **requisição aberta, em cotação**, em seu nome. O preço que o fornecedor informou entra só como estimativa. Nada vira pedido de compra sozinho."
+        }
+      ],
+      "regras": [
+        "Escolher a cotação, aprovar a compra e emitir o pedido continuam sendo feitos por pessoas, em **📦 Compras e estoque**. Esta aba não pula nenhuma dessas etapas.",
+        "O mapa só importa requisições **abertas** (em cotação). Requisição que saiu dessa situação fica de fora ao aplicar.",
+        "Fornecedor com preço faltando em algum item de uma requisição não vira cotação daquela requisição.",
+        "Uma ordem de compra com erro não derruba as outras do lote. Pagamento que já foi lançado no Financeiro não é estornado aqui: precisa ser cancelado lá.",
+        "Fornecedor bloqueado não tem a solicitação aceita: recuse.",
+        "Só pessoas usam esta aba. O Lion não monta mapa, não gera pagamento e não decide solicitação.",
+        "Quem é restrito a algumas unidades só vê e só abre requisições das unidades dele."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Sem acesso” no mapa de cotação.",
+          "O mapa aparece para quem cota ou aprova compras. Quem só abre requisições usa o PDF."
+        ],
+        [
+          "Vejo o mapa, mas não consigo mudar os preços.",
+          "Você aprova compras, mas não cota. Montar e aplicar o mapa é de quem cota e emite pedidos. Mapa aplicado ou cancelado também não muda mais."
+        ],
+        [
+          "Apliquei o mapa e uma requisição ficou de fora.",
+          "Ela não estava mais aberta, tinha item fora do mapa, ou nenhum fornecedor deu preço em todos os itens dela. A faixa do resultado diz o motivo."
+        ],
+        [
+          "Gerei os pagamentos e eles não aparecem no Financeiro.",
+          "Eles estão em rascunho. Uma pessoa autorizada aprova em **🏦 Patrimônio da frota › 🧾 Rascunhos financeiros**."
+        ],
+        [
+          "Não aparece a lista de ordens de compra.",
+          "Ela aparece só para quem cota e emite pedidos de compra."
+        ]
+      ],
+      "links": [
+        [
+          "compras",
+          "requisicoes"
+        ],
+        [
+          "patrimonio-frota",
+          "rascunhos"
+        ],
+        [
+          "site",
+          "area-do-fornecedor"
+        ],
+        [
+          "solicitacoes",
+          "fornecedores"
+        ]
+      ],
+      "chaves": [
+        "mapa de cotação",
+        "comparar fornecedores",
+        "menor preço",
+        "requisição em PDF",
+        "imprimir requisição",
+        "ordem de compra",
+        "pagamentos em rascunho",
+        "estornar pagamento",
+        "solicitação do fornecedor",
+        "portal do fornecedor",
+        "aceitar",
+        "recusar"
+      ]
+    },
+    {
+      "id": "contratos-encerramento",
+      "titulo": "Contratos e encerramento: observação no contrato e forma de pagamento",
+      "aba": "k187",
+      "rotulo": "📄 Contratos e encerramento",
+      "acesso": {
+        "perms": [
+          "contratos.ver",
+          "reservas.ver"
+        ],
+        "nota": "A observação no contrato aparece para quem vê contratos; **registrar** exige a permissão de emitir contratos. A forma de pagamento aparece para quem vê pedidos de reserva; **informar** exige a permissão de fechar locações."
+      },
+      "serve": "Deixar uma anotação com autor e data em um contrato já emitido e registrar como o cliente pagou (ou vai pagar) o fechamento da locação.",
+      "tarefas": [
+        {
+          "titulo": "Registrar uma observação em um contrato",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **📄 Contratos e encerramento**.",
+            "Em **Número do contrato**, digite o número (exemplo fictício: SAL-2027-00012) e clique em **Abrir**.",
+            "Leia as observações que o contrato já tem: quando, quem e o texto.",
+            "Em **Nova observação**, escreva o texto e clique em **Registrar observação**."
+          ],
+          "obs": "A observação fica com o seu nome e a data. Ela **não aparece no texto do contrato** e não muda cláusulas nem valores."
+        },
+        {
+          "titulo": "Retirar uma observação",
+          "passos": [
+            "Abra o contrato e clique em **Retirar** na linha da observação.",
+            "Escreva o motivo e confirme.",
+            "A observação continua na lista, riscada, com o nome de quem retirou e o motivo."
+          ],
+          "obs": "Só quem escreveu a observação ou o administrador consegue retirar."
+        },
+        {
+          "titulo": "Informar a forma de pagamento do encerramento",
+          "passos": [
+            "Em **Forma de pagamento do encerramento**, ache a reserva na lista de locações fechadas e clique em **Informar**.",
+            "Escolha a forma (Pix, boleto, cartão, transferência, dinheiro, desconto em caução ou outro), digite o **Valor (R$)** e, se quiser, uma observação (exemplo: 2x no cartão).",
+            "Se o cliente pagou de mais de um jeito, clique em **+ Outra forma** e preencha outra linha.",
+            "Clique em **Salvar**. A coluna **Forma informada** passa a mostrar o que foi registrado."
+          ],
+          "obs": "Para limpar o que foi informado, abra de novo, deixe todas as linhas vazias e salve."
+        }
+      ],
+      "regras": [
+        "A forma de pagamento é **só registro**: não cobra, não dá baixa e não muda a conta a receber. A cobrança e a baixa continuam no Financeiro.",
+        "A soma das formas não pode passar do valor a receber do fechamento.",
+        "Fechamento cancelado aparece na lista com o selo **Fechamento cancelado** e não recebe forma de pagamento.",
+        "Observação de contrato não é apagada: é retirada, com motivo, e continua visível riscada.",
+        "Só pessoas registram. O Lion não anota em contrato nem informa pagamento.",
+        "Quem é restrito a algumas unidades só abre contratos e fechamentos das unidades dele."
+      ],
+      "duvidas": [
+        [
+          "Só vejo uma das duas partes da aba.",
+          "Cada parte pede a sua permissão: ver contratos (observação) e ver pedidos de reserva (forma de pagamento)."
+        ],
+        [
+          "Não aparece o campo Nova observação.",
+          "Você vê o contrato, mas não tem a permissão de emitir contratos. A tela avisa."
+        ],
+        [
+          "Não aparece o botão Informar.",
+          "Falta a permissão de fechar locações, ou o fechamento foi cancelado."
+        ],
+        [
+          "Aparece “Nenhuma locação fechada ainda”.",
+          "O fechamento é feito em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**."
+        ]
+      ],
+      "links": [
+        [
+          "comercial",
+          "contratos"
+        ],
+        [
+          "comercial",
+          "loc-fechamento"
+        ]
+      ],
+      "chaves": [
+        "observação no contrato",
+        "anotação no contrato",
+        "forma de pagamento",
+        "encerramento da locação",
+        "como o cliente pagou",
+        "fechamento",
+        "retirar observação"
+      ]
+    },
+    {
+      "id": "vendedores",
+      "titulo": "Vendedores: canal de venda, carteira e seminovos",
+      "aba": "v187",
+      "rotulo": "🤝 Vendedores",
+      "acesso": {
+        "perms": [
+          "crm.ver"
+        ],
+        "nota": "Definir o **Canal** de um vendedor exige a permissão de transferir a carteira de clientes (ou ser o administrador). As colunas e o botão de **Seminovos** só aparecem para quem vê a Frota."
+      },
+      "serve": "Ver cada vendedor com o canal de venda em que atua, os clientes da carteira, os contratos desses clientes e os seminovos que ele vendeu, e definir o canal de cada um.",
+      "tarefas": [
+        {
+          "titulo": "Cadastrar os canais de venda",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🗂️ Tabelas**.",
+            "Em **Tabela**, escolha **Canais de venda (vendedores)**.",
+            "Digite o nome do canal em **Novo item** (exemplo: Balcão, Corporativo, Site) e clique em **Incluir**."
+          ],
+          "obs": "Incluir canal pede a permissão de gerenciar locações, como as outras tabelas daquela aba."
+        },
+        {
+          "titulo": "Definir o canal de venda de um vendedor",
+          "passos": [
+            "Clique na aba **🤝 Vendedores**.",
+            "Na linha do vendedor, clique em **Canal**.",
+            "Escolha o canal na lista (ou **Sem canal**) e confirme. Aparece o aviso “Canal de venda salvo”."
+          ]
+        },
+        {
+          "titulo": "Ver a carteira e os seminovos de um vendedor",
+          "passos": [
+            "Na lista, leia por vendedor: **Clientes** da carteira, **Contratos** desses clientes e o **Valor dos contratos**.",
+            "Para ver as vendas de seminovos, clique em **Seminovos** na linha do vendedor.",
+            "Abaixo da lista aparecem as vendas dele: número, data, placas, situação e valor."
+          ]
+        }
+      ],
+      "regras": [
+        "O canal do vendedor decide quais **tarifas de balcão** ele pode escolher na cotação: as do canal dele e as que valem para todos os canais.",
+        "Só canal **ativo** pode ser escolhido. Canal não é apagado: é desativado na aba **🗂️ Tabelas**.",
+        "A carteira mostra os clientes que têm o vendedor como responsável. Os contratos cancelados não entram na conta.",
+        "As vendas de seminovos vêm de **🏦 Patrimônio da frota › 🏷️ Venda de veículos**. Venda cancelada não entra.",
+        "Só pessoas definem o canal. O Lion não altera."
+      ],
+      "duvidas": [
+        [
+          "Não aparece o botão Canal.",
+          "Definir o canal pede a permissão de transferir a carteira de clientes, ou ser o administrador."
+        ],
+        [
+          "Cliquei em Canal e apareceu “Cadastre primeiro os canais de venda”.",
+          "Ainda não há canal ativo. Cadastre na aba **🗂️ Tabelas**, tabela **Canais de venda (vendedores)**."
+        ],
+        [
+          "As colunas de seminovos aparecem com traço.",
+          "Os seminovos só aparecem para quem tem a permissão de ver a Frota."
+        ],
+        [
+          "Um colega não aparece na lista.",
+          "A lista mostra quem está ativo ou tem canal, cliente na carteira ou seminovo vendido."
+        ]
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "tabelas"
+        ],
+        [
+          "cadastros-locavia",
+          "tarifas-balcao"
+        ],
+        [
+          "clientes",
+          "carteira"
+        ],
+        [
+          "patrimonio-frota",
+          "venda"
+        ]
+      ],
+      "chaves": [
+        "vendedor",
+        "canal de venda",
+        "carteira do vendedor",
+        "seminovos vendidos",
+        "contratos do vendedor",
+        "balcão",
+        "corporativo"
+      ]
+    },
+    {
+      "id": "ordens-de-servico",
+      "titulo": "Ordens de serviço: etapas do orçamento, reabrir e desfazer cancelamento",
+      "aba": "o187",
+      "rotulo": "🔧 Ordens de serviço",
+      "acesso": {
+        "perms": [
+          "manutencao.ver"
+        ],
+        "nota": "Registrar as **Etapas** do orçamento exige a permissão de abrir e editar ordens de serviço. **Reabrir** e **Desfazer cancelamento**: a de aprovar orçamentos de manutenção. Ligar ou desligar as opções da empresa: só o administrador."
+      },
+      "serve": "Registrar quando o orçamento foi pedido à oficina e quando chegou, reabrir uma ordem de serviço (OS) concluída por engano e desfazer o cancelamento de uma OS.",
+      "tarefas": [
+        {
+          "titulo": "Registrar as etapas do orçamento de uma OS",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **🔧 Ordens de serviço**.",
+            "Em **Etapas do orçamento (atendimento ao fornecedor)**, ache a OS em andamento. O selo **falta** mostra a etapa que ainda não foi registrada.",
+            "Clique em **Etapas** na linha da OS.",
+            "Preencha **Orçamento solicitado em** e, se quiser, **Como foi solicitado** (exemplo: por WhatsApp, com fotos).",
+            "Quando o orçamento chegar, preencha **Orçamento recebido em**, o **Valor do orçamento (R$)** e a observação.",
+            "Clique em **Salvar etapas**."
+          ],
+          "obs": "Com a opção da empresa ligada, a OS só gera a requisição de compra (botão **Gerar requisição de compra**, em **🏦 Patrimônio da frota › 🔧 OS · Sinistro · Plano · Compra**) depois das **duas** etapas registradas."
+        },
+        {
+          "titulo": "Reabrir uma OS concluída",
+          "passos": [
+            "Desça até **Reabrir OS concluída e desfazer cancelamento**.",
+            "Digite a placa, o número ou o serviço e clique em **Procurar**.",
+            "Na linha da OS concluída, clique em **Reabrir**.",
+            "Escreva o motivo (pelo menos 5 letras) e confirme."
+          ],
+          "obs": "A OS volta para **Em execução**, o carro volta para a oficina e o custo da conclusão anterior sai do histórico do carro. Nenhuma conta é criada."
+        },
+        {
+          "titulo": "Desfazer o cancelamento de uma OS",
+          "passos": [
+            "Procure a OS cancelada na mesma lista.",
+            "Clique em **Desfazer cancelamento**, escreva o motivo e confirme.",
+            "A OS volta para **Aprovada**. Se o orçamento mudou depois da aprovação, volta para **Aberta** e passa de novo pela aprovação."
+          ],
+          "obs": "A entrada do carro na oficina é registrada de novo, na tela da OS, em **🚗 Frota › 🔧 Ordens de serviço**."
+        },
+        {
+          "titulo": "Ligar ou desligar a exigência das etapas (administrador)",
+          "passos": [
+            "No alto da aba, leia a faixa **Requisição da OS só abre com orçamento solicitado e recebido**: ela mostra se a opção está ligada ou desligada.",
+            "Clique em **Desligar** (ou **Ligar**) e confirme."
+          ],
+          "obs": "A opção vale para **toda a empresa**, a partir do momento em que é alterada. Para os outros usuários a faixa mostra “Só o administrador muda”."
+        }
+      ],
+      "regras": [
+        "A OS **não reabre** se a conta a pagar dela já foi paga: nesse caso, abra uma OS nova para o serviço adicional.",
+        "Se a conta a pagar da OS está em aberto, peça antes ao Financeiro para cancelar a conta e só então reabra. Assim a nova conclusão não gera conta em dobro.",
+        "Também não reabre a OS já liberada para faturamento ao cliente, a de carro vendido e a de carro que está com um cliente (registre a devolução antes).",
+        "Quando a OS não pode ser reaberta, a linha mostra “Não reabre” com o motivo, no lugar do botão.",
+        "O orçamento não pode ser recebido antes de ser solicitado, e as etapas não aceitam data futura. OS concluída ou cancelada não muda mais as etapas.",
+        "Toda reabertura e todo cancelamento desfeito ficam em **Histórico de reaberturas**, com o motivo e quem fez.",
+        "Só pessoas registram etapas e reabrem. O Lion não faz nada nesta aba."
+      ],
+      "duvidas": [
+        [
+          "Cliquei em Gerar requisição de compra e o sistema recusou.",
+          "Faltam as etapas do orçamento da OS. Registre aqui quando o orçamento foi solicitado e quando foi recebido."
+        ],
+        [
+          "Não vejo os botões Reabrir e Desfazer cancelamento.",
+          "Eles pedem a permissão de aprovar orçamentos de manutenção."
+        ],
+        [
+          "Não vejo o botão Etapas.",
+          "Ele pede a permissão de abrir e editar ordens de serviço."
+        ],
+        [
+          "A linha diz “Não reabre”.",
+          "A própria linha mostra o motivo, por exemplo conta já paga ou conta em aberto no Financeiro."
+        ],
+        [
+          "Onde abro, aprovo e concluo a OS?",
+          "Em **🚗 Frota › 🔧 Ordens de serviço**. Esta aba só cuida das etapas do orçamento e da reabertura."
+        ]
+      ],
+      "links": [
+        [
+          "frota",
+          "ordens-de-servico"
+        ],
+        [
+          "patrimonio-frota",
+          "complementos"
+        ],
+        [
+          "cadastros-locavia",
+          "impressos"
+        ]
+      ],
+      "chaves": [
+        "reabrir",
+        "reabrir OS",
+        "desfazer cancelamento",
+        "etapas do orçamento",
+        "orçamento solicitado",
+        "orçamento recebido",
+        "ordem de serviço",
+        "oficina",
+        "gerar requisição de compra"
+      ]
+    },
+    {
+      "id": "comparativo-medicoes",
+      "titulo": "Comparativo de faturamento por cliente e relatório de medições",
+      "aba": "r187",
+      "rotulo": "📊 Comparativo e medições",
+      "acesso": {
+        "perms": [
+          "faturamento.ver"
+        ]
+      },
+      "serve": "Comparar o faturamento de cada cliente em dois períodos, lado a lado, e listar as medições geradas no Faturamento com a situação e a fatura de cada uma.",
+      "tarefas": [
+        {
+          "titulo": "Comparar o faturamento de dois períodos",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **📊 Comparativo e medições**.",
+            "Em **Comparativo de faturamento por cliente**, informe o **Período 1** (de / até) e o **Período 2** (de / até). Já vêm o mês passado e o mês atual.",
+            "Se quiser ver um cliente só, digite o **CPF/CNPJ**.",
+            "Clique em **Comparar**.",
+            "Leia, por cliente: a quantidade de faturas e o total em cada período, a **Diferença** e a **Variação** em porcentagem. A última linha traz o total geral.",
+            "Para baixar, clique em **⬇️ CSV (Excel)** ou **⬇️ PDF**."
+          ]
+        },
+        {
+          "titulo": "Listar as medições",
+          "passos": [
+            "Em **Relatório de medições**, informe o período (**De** e **Até**).",
+            "Se quiser, escolha a **Situação** (aguardando o cliente, aprovada, reprovada ou sem validade) e o **CPF/CNPJ**.",
+            "Clique em **Listar medições**.",
+            "Leia a lista: número da medição, data, situação, cliente, placa, contrato, valor e número da fatura. A linha acima da lista soma por situação.",
+            "Para baixar, clique em **⬇️ CSV (Excel)** ou **⬇️ PDF**."
+          ]
+        }
+      ],
+      "regras": [
+        "O comparativo conta as **faturas emitidas** em cada período. Fatura cancelada não entra.",
+        "Os valores são os das faturas, sem juros nem multa de atraso.",
+        "Medição é o demonstrativo que o cliente aprova antes da fatura. Ela é gerada no **🧾 Faturamento**; aqui é só a lista.",
+        "Medição reprovada mostra o motivo informado pelo cliente.",
+        "Tudo nesta aba é **só leitura**: nada é emitido, cobrado ou enviado."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Sem acesso”.",
+          "Estes relatórios pedem a permissão de ver o faturamento."
+        ],
+        [
+          "Aparece “Nenhuma fatura emitida nos dois períodos”.",
+          "Não houve fatura emitida nas datas escolhidas. Confira os períodos."
+        ],
+        [
+          "A variação aparece com um traço.",
+          "O cliente não teve fatura no período 1, então não há como calcular a porcentagem."
+        ]
+      ],
+      "links": [
+        [
+          "faturamento",
+          "faturas"
+        ],
+        [
+          "faturamento",
+          "rascunhos"
+        ],
+        [
+          "fleet",
+          "medicoes"
+        ]
+      ],
+      "chaves": [
+        "comparativo",
+        "comparativo por cliente",
+        "faturamento por cliente",
+        "dois períodos",
+        "variação",
+        "medições",
+        "relatório de medições",
+        "medição aprovada"
+      ]
+    },
+    {
+      "id": "tarifas-balcao",
+      "titulo": "Tarifas de balcão: tarifas nomeadas por canal de venda",
+      "aba": "p187",
+      "rotulo": "💲 Tarifas de balcão",
+      "acesso": {
+        "perms": [
+          "precos.gerenciar"
+        ],
+        "nota": "Esta aba é o **cadastro** das tarifas. Para **usar** uma tarifa numa cotação basta a permissão de criar cotações e pedidos de reserva: a tarifa é escolhida no campo **Tarifa**, em **🦁 Comercial › 💰 Cotar**."
+      },
+      "serve": "Criar tarifas com nome próprio (exemplo: Balcão, Corporativa), cada uma com a sua diária por categoria ou por modelo, para o vendedor escolher na hora de cotar.",
+      "tarefas": [
+        {
+          "titulo": "Criar uma tarifa de balcão",
+          "passos": [
+            "Abra **🗂️ Cadastros LOCAVIA** e clique na aba **💲 Tarifas de balcão** (é a última; as abas rolam para o lado).",
+            "Em **Nova tarifa**, informe o **Nome da tarifa**.",
+            "Em **Canal de venda**, escolha o canal que pode usar a tarifa, ou deixe **Todos os canais**.",
+            "Em **Quilometragem**, escolha **Pelo pacote de km escolhido na cotação** ou **Km livre incluído na diária**.",
+            "Se a tarifa tem prazo, preencha **Vale de** e **Vale até**. Deixe a **Situação** como **Ativa**.",
+            "Clique em **Criar tarifa**. Ela abre logo abaixo, pronta para receber os preços."
+          ]
+        },
+        {
+          "titulo": "Digitar os preços da tarifa",
+          "passos": [
+            "Na lista de tarifas, clique em **Abrir** (a tarifa recém-criada já abre sozinha).",
+            "Na coluna **Diária nesta tarifa**, digite a diária de cada categoria. A coluna **Diária padrão** fica ao lado, para comparar.",
+            "Se um modelo tem preço diferente do da categoria, digite na linha do modelo (as linhas com a seta ↳).",
+            "Clique em **Salvar preços da tarifa**."
+          ],
+          "obs": "Campo vazio no modelo: vale o preço da categoria nesta tarifa. Campo vazio na categoria: vale a tabela de preços padrão."
+        },
+        {
+          "titulo": "Alterar ou desativar uma tarifa",
+          "passos": [
+            "Clique em **Abrir** na linha da tarifa.",
+            "Mude o nome, o canal, a quilometragem, a vigência ou a **Situação** (para **Inativa**).",
+            "Clique em **Salvar tarifa**."
+          ]
+        },
+        {
+          "titulo": "Usar a tarifa em uma cotação",
+          "passos": [
+            "Abra **🦁 Comercial** e clique na aba **💰 Cotar**.",
+            "Em **🚗 Veículo e período**, escolha a tarifa no campo **Tarifa**. Sem escolher, vale a **Tabela padrão**.",
+            "Escolha o veículo e as datas. O valor ao lado já sai com a diária da tarifa."
+          ],
+          "obs": "O campo **Tarifa** só aparece para quem tem alguma tarifa disponível hoje: ativa, dentro da vigência e do canal de venda da pessoa (ou de todos os canais)."
+        }
+      ],
+      "regras": [
+        "A **tabela de preços** de sempre continua sendo a tarifa padrão. Criar tarifa de balcão não muda nenhum preço que já existe.",
+        "A tarifa só entra quando uma **pessoa** a escolhe na cotação. O **Lion e o site nunca escolhem** tarifa de balcão.",
+        "Cliente com **Tarifa Acordo** continua com o preço do acordo: a tarifa escolhida na cotação é ignorada.",
+        "A tarifa por calendário e a temporada continuam somando por cima da diária da tarifa. Desconto, proteção e taxas seguem as regras de sempre.",
+        "Com **Km livre incluído**, a quilometragem sai sem custo na cotação, porque já está dentro da diária.",
+        "Tarifa sem preço para o veículo cotado: vale a tabela padrão.",
+        "Tarifa de um canal só é escolhida pelo vendedor daquele canal. O administrador e quem edita a tabela de preços escolhem qualquer uma.",
+        "A diária da tarifa precisa ser maior que zero. Não pode haver duas tarifas com o mesmo nome."
+      ],
+      "duvidas": [
+        [
+          "Aparece “Sem acesso” nesta aba.",
+          "O cadastro pede a permissão de editar a tabela de preços. Para só usar a tarifa, vá à cotação, campo **Tarifa**."
+        ],
+        [
+          "O campo Tarifa não aparece na minha cotação.",
+          "Não há tarifa ativa para o seu canal de venda hoje. Peça ao administrador para conferir o seu canal na aba **🤝 Vendedores** e a vigência da tarifa."
+        ],
+        [
+          "Escolhi a tarifa e o preço não mudou.",
+          "A tarifa não tem preço para aquele veículo, ou o cliente tem Tarifa Acordo, que vale primeiro."
+        ],
+        [
+          "A lista de canais está vazia.",
+          "Os canais são cadastrados na aba **🗂️ Tabelas**, tabela **Canais de venda (vendedores)**."
+        ]
+      ],
+      "links": [
+        [
+          "comercial",
+          "cotar"
+        ],
+        [
+          "comercial",
+          "tabela-de-precos"
+        ],
+        [
+          "cadastros-locavia",
+          "vendedores"
+        ],
+        [
+          "cadastros-locavia",
+          "tabelas"
+        ]
+      ],
+      "chaves": [
+        "tarifa de balcão",
+        "tarifas de balcão",
+        "tarifa corporativa",
+        "tarifa por canal",
+        "km livre",
+        "diária da tarifa",
+        "tarifa nomeada",
+        "preço de balcão"
       ]
     }
   ]

@@ -57,6 +57,90 @@
         "portal",
         "código de acesso"
       ]
+    },
+    {
+      "id": "area-do-fornecedor",
+      "titulo": "Área do fornecedor no site: requisições",
+      "onde": {
+        "pc": "fica no site da empresa, fora deste painel. O que o fornecedor envia lá aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**.",
+        "cel": "fica no site da empresa. O que o fornecedor envia lá aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Saber o que o fornecedor consegue fazer sozinho na aba Requisições da área dele no site, para orientá-lo e para entender o que chega ao setor de Compras.",
+      "tarefas": [
+        {
+          "titulo": "Orientar o fornecedor a lançar uma requisição",
+          "passos": [
+            "Peça ao fornecedor para entrar na área dele no site da empresa e clicar na aba **🧾 Requisições**.",
+            "Em **Lançar requisição**, ele escreve em **O que você propõe fornecer?** uma frase com a proposta.",
+            "Em **Itens**, ele preenche o item ou serviço, a quantidade, a unidade e, se quiser, o preço. Para mais linhas, **+ Outro item**.",
+            "Em **Observações**, ele informa o prazo e a condição de pagamento.",
+            "Ele clica em **Enviar para análise**. A requisição entra em **Minhas requisições** com a situação de aguardando análise."
+          ],
+          "obs": "A aba **🧾 Requisições** só aparece para fornecedor com o cadastro **aprovado**. O cadastro é aprovado em **📥 Solicitações › 🤝 Fornecedores**."
+        },
+        {
+          "titulo": "O fornecedor acompanha e cancela",
+          "passos": [
+            "Em **Minhas requisições**, ele vê cada requisição com o número, os itens, o total e a situação.",
+            "Se a equipe recusar, ele lê o **Motivo** na própria linha.",
+            "Enquanto a requisição aguarda análise, ele pode clicar em **Cancelar** e confirmar. Ela deixa de ser analisada."
+          ]
+        },
+        {
+          "titulo": "O que chega até a equipe",
+          "passos": [
+            "A requisição do fornecedor aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**.",
+            "Uma pessoa de Compras clica em **Aceitar** (vira uma requisição aberta, em cotação) ou em **Recusar**, com o motivo."
+          ]
+        }
+      ],
+      "regras": [
+        "A requisição do fornecedor **não é pedido de compra**. A própria tela avisa: ele só deve entregar ou faturar depois de receber o pedido de compra da empresa.",
+        "Nada é aceito sozinho: uma pessoa de Compras analisa cada solicitação.",
+        "O preço que o fornecedor informa entra só como estimativa. A cotação, a escolha e a aprovação seguem o caminho normal de Compras.",
+        "Cada fornecedor pode ter até 10 requisições aguardando análise ao mesmo tempo. Depois disso, precisa esperar a resposta ou cancelar alguma.",
+        "Só a requisição que ainda aguarda análise pode ser cancelada pelo fornecedor."
+      ],
+      "duvidas": [
+        [
+          "O fornecedor não vê a aba Requisições.",
+          "O cadastro dele ainda não está aprovado. Confira em **📥 Solicitações › 🤝 Fornecedores**."
+        ],
+        [
+          "O fornecedor diz que enviou e ninguém respondeu.",
+          "Veja em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**, se ela ainda aguarda decisão."
+        ],
+        [
+          "O fornecedor pode entregar depois de enviar a requisição?",
+          "Não. Ele só entrega depois de receber o pedido de compra emitido pela empresa."
+        ]
+      ],
+      "links": [
+        [
+          "cadastros-locavia",
+          "requisicoes"
+        ],
+        [
+          "solicitacoes",
+          "fornecedores"
+        ],
+        [
+          "compras",
+          "requisicoes"
+        ]
+      ],
+      "chaves": [
+        "área do fornecedor",
+        "portal do fornecedor",
+        "requisição do fornecedor",
+        "enviar para análise",
+        "fornecedor no site",
+        "solicitação de fornecedor"
+      ]
     }
   ]
 }
