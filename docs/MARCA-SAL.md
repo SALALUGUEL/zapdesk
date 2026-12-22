@@ -28,6 +28,9 @@ Fonte: `docs/marca/Brandbook_SAL.pdf` (Manual de Aplicação da Marca SAL Alugue
 
 ## 3. Outras marcas
 - Pantanal Locadora é marca própria: este manual não se aplica a ela; não misturar as duas num logo composto.
+- Empresa de outra marca (CNPJ que não é SAL ou empresa licenciada) pode enviar o **logo próprio** para os documentos em
+  Compliance › ⚙️ Sistema (frente 176, docs/EMPRESAS.md). O logo SAL nunca é substituído nem combinado: o sistema recusa logo
+  próprio para emissor SAL.
 - O mascote (leão) não é logo: pode aparecer como ilustração, separado do logo, sem invadir a área de segurança.
 
 ## 4. Painel interno (zapdesk)

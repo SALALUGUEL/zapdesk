@@ -68,7 +68,7 @@
         <label><input type="checkbox" name="alerta_login" ${p.alerta_login ? 'checked' : ''} ${adm ? '' : 'disabled'} /> Avisar a pessoa pelo WhatsApp quando entrarem na conta dela por um aparelho novo</label>
         ${adm ? '<div><button class="btn primary">Salvar</button></div>' : ''}
       </form>
-      <p class="muted small-note">A política vale só quando a senha é criada ou trocada: ninguém é trancado por uma senha antiga. Não há troca obrigatória periódica. O aviso de aparelho novo vai para o celular cadastrado em Ajustes › Usuários (o mesmo da verificação em duas etapas) e precisa do WhatsApp do ZapDesk conectado; todo login por aparelho novo fica na auditoria, com ou sem aviso.</p>
+      <p class="muted small-note">A política vale só quando a senha é criada ou trocada: ninguém é trancado por uma senha antiga. Composição da senha, histórico e expiração ficam na aba ⚙️ Sistema. O aviso de aparelho novo vai para o celular cadastrado em Ajustes › Usuários (o mesmo da verificação em duas etapas) e precisa do WhatsApp do ZapDesk conectado; todo login por aparelho novo fica na auditoria, com ou sem aviso.</p>
       <h3>⛔ Bloqueados agora por tentativas</h3>
       ${bloq.length ? `<table class="table com-table ds-table"><tr><th>Pessoa</th><th>Falhas</th><th>Libera sozinho às</th><th></th></tr>${bloq.map((u) => `<tr><td>${esc(u.name)} <small class="muted">${esc(u.username)}</small></td><td>${u.falhas}</td><td>${dt(u.ate)}</td><td>${adm ? `<button type="button" class="btn small" data-seg-unlock="${u.user_id}">Desbloquear</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Ninguém bloqueado.</p>'}
       <h3>🖥️ Sessões abertas da equipe</h3>
