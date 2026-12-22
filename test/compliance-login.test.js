@@ -6,14 +6,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
-import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { subirServidor } from './apoio-servidor.js';
 
 let child, base, logs = '';
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-login2fa-'));
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const b32dec = (s) => { let bits = 0, v = 0; const out = []; for (const ch of s) { v = (v << 5) | B32.indexOf(ch); bits += 5; if (bits >= 8) { out.push((v >>> (bits - 8)) & 255); bits -= 8; } } return Buffer.from(out); };
 function totp(key, ms) {
@@ -28,16 +26,11 @@ async function post(url, body, cookie) {
 }
 
 before(async () => {
-  const port = await freePort();
-  base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ['src/server.js'], { cwd: path.resolve('.'), env: { ...process.env, DATA_DIR: dataDir, PORT: String(port), DOCS_ENCRYPTION_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  // 189: subida à prova de porta tomada por outro teste no intervalo (ver test/apoio-servidor.js)
+  const srv = await subirServidor({ env: { ...process.env, DATA_DIR: dataDir, DOCS_ENCRYPTION_KEY: '' } });
+  ({ child, base } = srv); logs = srv.out.logs;
   child.stdout.on('data', (d) => { logs += d; });
   child.stderr.on('data', (d) => { logs += d; });
-  for (let i = 0; i < 100; i++) {
-    try { const r = await fetch(`${base}/api/me`); if (r.status === 401) return; } catch { /* subindo */ }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error(`servidor não subiu:\n${logs}`);
 });
 after(() => { if (child && child.exitCode == null) child.kill('SIGTERM'); });
 

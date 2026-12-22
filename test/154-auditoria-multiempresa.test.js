@@ -8,15 +8,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
-import net from 'node:net';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { rodarComPorta } from './apoio-servidor.js';
 
-const portaLivre = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 
 test('varredura multiempresa: nenhuma rota GET devolve dados da empresa 1 para outra empresa', { timeout: 600000 }, async () => {
   const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-154-out-')), 'varredura.json');
-  const r = spawnSync(process.execPath, ['test/154-varredura-rotas.mjs', out, String(await portaLivre())], { encoding: 'utf8', timeout: 580000 });
+  // 189: se a porta for tomada por outro teste antes de o servidor abrir (EADDRINUSE), roda em outra porta (test/apoio-servidor.js)
+  const r = await rodarComPorta(['test/154-varredura-rotas.mjs', out], { encoding: 'utf8', timeout: 580000 });
   assert.ok(fs.existsSync(out), `a varredura não terminou: ${r.stderr?.slice(-2000)}`);
   const v = JSON.parse(fs.readFileSync(out, 'utf8'));
   // a enumeração funcionou e a semeadura alcançou as telas (senão o teste passaria sem provar nada)

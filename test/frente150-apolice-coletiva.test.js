@@ -136,11 +136,16 @@ test('carro que entra e sai no meio da vigência: só leva os dias dele; quem fi
   assert.equal(s.shares.get(V.E).cents, 60000 + 0, 'E: metade o ano todo');
   assert.equal(s.total_cents, 120000);
   // pelo caminho real (createPolicy + updatePolicy): carros cadastrados junto contam desde o início da vigência
-  const p = sin.createPolicy(1, admin, { scope: 'frota', policy_number: 'COL-REAL', insurer_name: 'Seguradora Real', start_date: '2026-01-01', end_date: '2026-12-31', premium: '2.400,00', vehicle_ids: [V.E, V.G] });
-  const s2 = dv.policySplit(row(1, p.id), '2026-01-01', '2026-01-31');
+  // 189: esta apólice é a que está EM VIGOR HOJE (a retirada do carro e o quadro da ficha olham o dia de hoje), então a
+  // vigência acompanha o calendário: de 1º de janeiro deste ano a 31 de dezembro do ano que vem (24 meses, R$ 4.800 =
+  // os mesmos R$ 200 por mês). Com a vigência fixa em 2026 o teste passava a falhar em 01/01/2027, para sempre.
+  const ANO = Number(today().slice(0, 4));
+  const p = sin.createPolicy(1, admin, { scope: 'frota', policy_number: 'COL-REAL', insurer_name: 'Seguradora Real', start_date: `${ANO}-01-01`, end_date: `${ANO + 1}-12-31`, premium: '4.800,00', vehicle_ids: [V.E, V.G] });
+  const s2 = dv.policySplit(row(1, p.id), `${ANO}-01-01`, `${ANO}-01-31`);
   assert.equal(s2.shares.get(V.E).cents, 10000, 'cadastrada hoje com vigência desde janeiro: janeiro já divide');
   sin.updatePolicy(1, admin, p.id, { vehicle_ids: [V.E] }); // G sai hoje
-  const s3 = dv.policySplit(row(1, p.id), today(), today());
+  const dia = today(); // lido DEPOIS da retirada: se o dia virar no meio, G continua fora
+  const s3 = dv.policySplit(row(1, p.id), dia, dia);
   assert.equal(s3.shares.get(V.G), undefined, 'G sai no dia da retirada');
   assert.ok(s3.shares.get(V.E).cents > 0);
 });

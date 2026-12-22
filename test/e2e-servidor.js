@@ -4,13 +4,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
-import net from 'node:net';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { subirServidor } from './apoio-servidor.js';
 import Database from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
 
-const freePort = () => new Promise((r) => { const s = net.createServer(); s.listen(0, () => { const p = s.address().port; s.close(() => r(p)); }); });
 const cookieOf = (res) => (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
 const UA = 'Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537.36';
 
@@ -23,20 +21,10 @@ export const isoDay = (ts) => new Date((ts - 4 * 3600) * 1000).toISOString().sli
  *  deixa a exigência de verificação em duas etapas valendo (padrão: suspensa, como sempre foi nestes testes). */
 export async function subir(prefixo, { script = 'src/server.js', emergencia2fa = true } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), `zapdesk-${prefixo}-`));
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
-  const env = { ...process.env, DATA_DIR: dataDir, PORT: String(port), DOCS_ENCRYPTION_KEY: '', ZAPDESK_2FA_EMERGENCIA_OFF: emergencia2fa ? '1' : '' };
+  const env = { ...process.env, DATA_DIR: dataDir, DOCS_ENCRYPTION_KEY: '', ZAPDESK_2FA_EMERGENCIA_OFF: emergencia2fa ? '1' : '' };
   for (const k of ['ANTHROPIC_API_KEY', 'DROPBOX_TOKEN', 'DROPBOX_REFRESH_TOKEN', 'SMTP_HOST', 'WA_TOKEN', 'ZAPDESK_MCP_READ_TOKEN', 'ZAPDESK_MCP_ACTION_TOKEN']) delete env[k];
-  const child = spawn(process.execPath, [script], { cwd: path.resolve('.'), env, stdio: ['ignore', 'pipe', 'pipe'] });
-  const out = { logs: '' };
-  child.stdout.on('data', (d) => { out.logs += d; });
-  child.stderr.on('data', (d) => { out.logs += d; });
-  let up = false;
-  for (let i = 0; i < 150; i++) {
-    try { const r = await fetch(`${base}/api/me`); if (r.status === 401) { up = true; break; } } catch { /* subindo */ }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  if (!up) { child.kill('SIGTERM'); throw new Error(`servidor não subiu:\n${out.logs}`); }
+  // 189: subida à prova de porta tomada por outro teste no intervalo (ver test/apoio-servidor.js)
+  const { child, base, out } = await subirServidor({ script, env });
 
   async function call(method, url, body, cookie, extra = {}) {
     const isForm = body instanceof FormData;

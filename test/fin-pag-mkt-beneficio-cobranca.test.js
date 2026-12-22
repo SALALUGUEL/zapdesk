@@ -163,7 +163,10 @@ test('acordo de dívida: a cobrança renegociada mantém o benefício usado (nã
   const use = cupomAprovado('ACORDO30', '30,00');
   const e = cobranca('600,00', { due_date: '2026-01-10' });
   mb.applyEntryBenefit(1, financeiro, e.id, { ref: `cupom:${use.id}` });
-  const a = cob.proposeAgreement(1, financeiro, { entry_ids: [e.id], parcelas: 2, first_due: '2027-01-10' });
+  // 189: a 1ª parcela vence daqui a 20 dias (data relativa). Era '2027-01-10' fixo: a partir de 11/01/2027 o acordo era
+  // recusado ("A 1ª parcela não pode vencer no passado") e o teste passava a falhar para sempre.
+  const primeira = new Date(Date.now() - 4 * 3600 * 1000 + 20 * 86400000).toISOString().slice(0, 10); // Cuiabá
+  const a = cob.proposeAgreement(1, financeiro, { entry_ids: [e.id], parcelas: 2, first_due: primeira });
   assert.equal(a.original_cents, 57000, 'acordo sobre o valor já descontado');
   cob.approveAgreement(1, admin, a.id);
   assert.equal(fin.getEntry(1, e.id).status, 'cancelado');

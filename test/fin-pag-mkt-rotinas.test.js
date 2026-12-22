@@ -8,6 +8,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fixarRelogio } from './apoio-relogio.js';
+
+// 189: RELÓGIO FIXO (test/apoio-relogio.js). A recorrente do teste começa em 01/2027 e vai a 03/2027 (datas absolutas, para
+// provar "dia 31 em fevereiro = último dia"); o "próximo mês a gerar" depende do mês de hoje e mudava a partir de 02/2027.
+fixarRelogio('2026-12-22T10:00:00-04:00');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-fpm-rotinas-'));
 delete process.env.DOCS_ENCRYPTION_KEY;

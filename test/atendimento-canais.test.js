@@ -90,12 +90,31 @@ test('validação: sem mensagem, com o rascunho, sem dias, horário invertido e 
 });
 
 test('aberto/fechado por canal com relógio injetado; grupos nunca; sem regra = null (vale o horário geral)', () => {
-  const day = hoje();
+  // 189: o relógio é injetado DE VERDADE (instante fixo). Antes o teste lia a hora do sistema: às 23:59 de Cuiabá a
+  // janela "00:00–23:59" já está fechada (o fim não entra) e, na virada do dia, "hoje" mudava no meio do teste.
+  const agora = Date.UTC(2026, 5, 10, 16, 0); // quarta-feira, 12:00 em Cuiabá
+  const { day, hm } = ac.localDayHm(agora);
+  assert.deepEqual({ day, hm }, { day: 3, hm: '12:00' });
   ac.saveHorario(gerente, 'whatsapp', { enabled: true, days: { [day]: ['00:00', '23:59'] }, message: 'Estamos fechados. Horário: {horario}.', repeat_min: 60 });
+  assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net', agora), true);
+  assert.equal(ac.abertoNoCanal('123@g.us', agora), null);
+  assert.equal(ac.abertoNoCanal('abc@web', agora), null, 'site sem regra ligada');
+  // as bordas da janela: o início entra, o fim não (23:59 já é fechado); o dia seguinte não tem regra
+  const noDia = (h, m) => agora + ((h - 12) * 60 + m) * 60000;
+  assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net', noDia(0, 0)), true);
+  assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net', noDia(23, 58)), true);
+  assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net', noDia(23, 59)), false);
+  assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net', noDia(24, 0)), false, 'quinta-feira sem regra');
+  // sem instante informado, usa o relógio do módulo (trocável nos testes)
+  ac.setTestDeps({ now: () => agora });
   assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net'), true);
-  assert.equal(ac.abertoNoCanal('123@g.us'), null);
-  assert.equal(ac.abertoNoCanal('abc@web'), null, 'site sem regra ligada');
   ac.saveHorario(gerente, 'whatsapp', { days: { [(day + 1) % 7]: ['08:00', '18:00'] } });
+  assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net', agora), false);
+  assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net'), false);
+  ac.setTestDeps();
+  // regra que fica para os próximos testes (relógio de verdade): só AMANHÃ, das 8h às 18h → fechado agora em qualquer
+  // hora do dia, mesmo se o dia virar no meio (00:00 de amanhã ainda é antes das 8h)
+  ac.saveHorario(gerente, 'whatsapp', { days: { [(hoje() + 1) % 7]: ['08:00', '18:00'] } });
   assert.equal(ac.abertoNoCanal('5565999990001@s.whatsapp.net'), false);
 });
 

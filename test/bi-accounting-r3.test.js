@@ -264,6 +264,34 @@ test('anexo que não vai (remetente sem arquivo ou falha): o texto vai, fica "en
   assert.equal(r.enviados, 0); assert.equal(r.sem_canal, 1);
 });
 
+// 189: a chave da rodada manual era "manual:<milissegundo>"; duas rodadas no mesmo milissegundo (máquina rápida, ou relógio
+// do servidor voltando) caíam na mesma chave e a segunda não enviava nada — era isto que fazia o teste acima falhar de vez
+// em quando. Com o relógio PARADO, cada "Enviar agora" tem de ser uma rodada.
+test('189: dois "Enviar agora" no mesmo milissegundo (relógio parado ou voltando) são duas rodadas, cada uma envia', async () => {
+  const s = bi.listSaved(1, admin).find((x) => x.name === 'Faturamento por unidade');
+  const sc = bi.createSchedule(1, agendador, { saved_report_id: s.id, frequency: 'diario', hour: 8, channels: { whatsapp: 1 }, recipients: [5] });
+  const w = fakeWa();
+  const real = Date.now; const parado = real();
+  try {
+    Date.now = () => parado;
+    for (let i = 1; i <= 3; i++) { const r = await bi.runScheduleNow(1, agendador, sc.id); assert.equal(r.enviados, 1, `rodada ${i} com o relógio parado`); }
+    Date.now = () => parado - 60000; // relógio do servidor voltou um minuto
+    const r = await bi.runScheduleNow(1, agendador, sc.id); assert.equal(r.enviados, 1, 'relógio voltou: ainda é uma rodada nova');
+  } finally { Date.now = real; }
+  assert.equal(w.texts.length, 4);
+  const chaves = db.prepare('SELECT run_key FROM bi_schedule_runs WHERE schedule_id = ? ORDER BY id').pluck().all(sc.id);
+  assert.equal(new Set(chaves).size, 4, 'quatro rodadas, quatro chaves');
+  assert.ok(chaves.every((k) => /^manual:\d+$/.test(k)), 'formato da chave não mudou');
+  // o agendado continua sem repetir no mesmo dia (a trava que a chave existe para dar)
+  const antes = w.texts.length;
+  const ms = Date.UTC(2025, 5, 10, 12, 30); // 08:30 em Cuiabá: já passou das 8h
+  const a1 = await bi.runSchedules({ ms, cid: 1, scheduleId: sc.id });
+  const a2 = await bi.runSchedules({ ms: ms + 5 * 60000, cid: 1, scheduleId: sc.id });
+  assert.equal(a1.enviados, 1); assert.equal(a2.enviados, 0, 'agendado: uma vez por dia');
+  assert.equal(w.texts.length, antes + 1);
+  bi.updateSchedule(1, agendador, sc.id, { active: 0 });
+});
+
 test('reportPdf: PDF válido com título, período e linhas (acentos em WinAnsi)', () => {
   const saved = { name: 'Relatório teste' };
   const r = { title: 'Faturamento por unidade', from: '2025-03-01', to: '2025-03-31', total_rows: 1, rows: [['Várzea Grande', 1, 50000]], columns: [{ label: 'Unidade', type: 'text' }, { label: 'Faturas', type: 'int' }, { label: 'Faturado', type: 'money' }] };

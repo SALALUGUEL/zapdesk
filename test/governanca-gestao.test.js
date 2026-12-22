@@ -8,6 +8,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fixarRelogio } from './apoio-relogio.js';
+
+// 189: RELÓGIO FIXO (test/apoio-relogio.js). A obrigação societária do teste vence em 31/01/2027 (data absoluta, para provar
+// "31/01 + 1 mês = último dia de fevereiro"): a 10 dias do vencimento vira "alerta" e depois "vencida" — o teste passava
+// a falhar em 21/01/2027 sem defeito no código.
+fixarRelogio('2026-12-22T10:00:00-04:00');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-governanca-'));
 
