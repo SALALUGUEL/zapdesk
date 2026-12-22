@@ -296,3 +296,12 @@ Resolvida: P-185c (79 imagens das telas reais, com dados fictícios, nos capítu
 - P-198c (dev, avaliar): o banco novo nasce com a pessoa jurídica real da SAL (CNPJ, telefone e e-mail) cadastrada; ambientes de demonstração e de captura precisam sobrescrever, como faz scripts/manual-capturas-dados.mjs.
 - P-198d (dev, baixa): a pesquisa do Manual não busca no texto das legendas das imagens.
 
+## Frente 199 — datas cruas, carteira nos vínculos e textos de decisão (22/12/2026)
+Resolvidas: P-198a (Período em dd/mm/aaaa; varredura de datas cruas em telas e exportações), P-197b (troca do cliente de reserva existente confere a carteira), P-197c (vínculo de cliente em sinistros, assistência, carro reservado, contrato master e indicação), parte de P-195c (tarefas criadas pelo sistema sem código interno).
+- P-199a (dono): indicação registrada pelo código IND-XXXXX não é recusada quando o indicador é de outra carteira (a resposta sai sem o nome dele). Manter ou recusar?
+- P-199b (dono): na lista de indicações, o restrito vê a indicação em que só um dos lados é da carteira dele, com o outro lado como "Cliente de outra carteira". Manter ou esconder a linha inteira?
+- P-199c (dev, baixa): a varredura de datas foi estática; conferir em tela os PDFs e as telas não exercitadas (multa › Defesa/recurso, Fechamentos LOCAVIA, Reajustes). Históricos antigos da alienação continuam com AAAA-MM-DD no texto já gravado.
+- P-199d (dev, baixa): não há tela para cadastrar o e-mail do setor de compras (só API).
+- P-199e (registro): a migração 199_tarefas_decisao_texto reescreve a descrição de até 6 tarefas criadas pelo sistema em produção (só as não editadas; texto anterior guardado na auditoria).
+- P-199f (dev, baixa): o campo "carro reservado para cliente" não tem tela; a regra de carteira vale só pela API.
+

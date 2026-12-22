@@ -429,7 +429,7 @@ export function undoPayoff(cid, actor, id, b = {}) {
       WHERE d.company_id = ? AND d.origin = 'alienacao' AND d.origin_id = ? AND d.label != 'Quitação' AND (d.status = 'rascunho' OR (d.status = 'aprovado' AND COALESCE(e.status, '') != 'cancelado'))`).pluck().get(cid, c.id);
     db.prepare('UPDATE p170_alien_contracts SET status = ?, payoff_date = NULL, payoff_cents = NULL, payoff_note = NULL, payoff_by = NULL, payoff_at = NULL, updated_at = ? WHERE id = ?').run(vivos ? 'pagamento_gerado' : 'aberto', now(), c.id);
   })();
-  log(c.id, actor, `Quitação desfeita (era de ${c.payoff_date} por ${B.brl(c.payoff_cents)}): ${reason}${canceladas ? ` — conta da quitação cancelada no Financeiro` : ''}${voltaram ? ` — ${voltaram} rascunho(s) de parcela voltaram a aguardar aprovação` : ''}`);
+  log(c.id, actor, `Quitação desfeita (era de ${B.brDate(c.payoff_date)} por ${B.brl(c.payoff_cents)}): ${reason}${canceladas ? ` — conta da quitação cancelada no Financeiro` : ''}${voltaram ? ` — ${voltaram} rascunho(s) de parcela voltaram a aguardar aprovação` : ''}`);
   audit(cid, who(actor), 'alienacao.quitacao_desfeita', 'p170_alien_contracts', c.id, { motivo: reason, payoff_date: c.payoff_date, payoff_cents: c.payoff_cents, contas_canceladas: canceladas, rascunhos_restaurados: voltaram });
   return contractDetail(cid, actor, c.id);
 }

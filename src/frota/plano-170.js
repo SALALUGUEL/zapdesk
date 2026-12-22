@@ -158,6 +158,6 @@ const csvCell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.
 export function agendaCsv(cid, actor, { days = 60 } = {}) {
   const a = G.pmAgenda(cid, actor, { days });
   const head = ['Placa', 'Marca', 'Modelo', 'Plano', 'Item', 'Situação', 'Hodômetro atual', 'Hodômetro previsto', 'Data prevista', 'Último feito'];
-  const lines = a.list.map((x) => [x.plate, x.brand, x.model, x.plan, x.name, x.level_label, x.km, x.due_km, x.predicted_date || x.due_date, x.last?.date].map(csvCell).join(';'));
+  const lines = a.list.map((x) => [x.plate, x.brand, x.model, x.plan, x.name, x.level_label, x.km, x.due_km, B.brDate(x.predicted_date || x.due_date), B.brDate(x.last?.date)].map(csvCell).join(';'));
   return `\ufeff${head.join(';')}\n${lines.join('\n')}\n`;
 }

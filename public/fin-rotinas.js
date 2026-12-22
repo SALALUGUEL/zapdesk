@@ -43,7 +43,7 @@
         ${r.list.map((x) => `<tr class="${x.active ? '' : 'muted'}"><td>${x.audience === 'cliente' ? '👤' : '🏭'} <b>${esc(x.name || x.doc)}</b><br><small class="muted">${esc(x.audience_label)}</small></td>
           <td>${esc(x.description)}${x.plate ? ` <small class="muted">· 🚗 ${esc(x.plate)}</small>` : ''}${x.auto ? `<br><small class="muted">⚙️ gera sozinho ${x.lead_days} dia(s) antes</small>` : ''}</td>
           <td class="ds-num">${brl(x.amount_cents)}</td><td>dia ${x.due_day}</td>
-          <td>${esc(x.start_month)} a ${esc(x.end_month || 'sem fim')}${x.active ? '' : '<br><b>desativado</b>'}</td>
+          <td>${brDate(x.start_month)} a ${x.end_month ? brDate(x.end_month) : 'sem fim'}${x.active ? '' : '<br><b>desativado</b>'}</td>
           <td>${x.next ? brDate(x.next.due_date) : '—'}${x.recent.length ? `<br><small class="muted">último: ${brDate(x.recent[0].due_date)} (${esc(x.recent[0].status)})</small>` : ''}</td>
           <td class="row">${ed ? `<button class="btn small" data-fr="edit" data-id="${x.id}">✏️</button> ${x.active ? `<button class="btn small" data-fr="gen" data-id="${x.id}" title="Gerar a cobrança do mês escolhido">⚙️</button> <button class="btn small" data-fr="off" data-id="${x.id}">⏸ Desativar</button>` : `<button class="btn small" data-fr="on" data-id="${x.id}">▶ Reativar</button>`}` : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum lançamento recorrente.</td></tr>'}
       </table></div>`;
@@ -124,21 +124,21 @@
     el.innerHTML = `${head}
       <h4 style="margin:10px 0 4px">⏰ Chegando à data-base</h4>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Recorrente</th><th>Índice</th><th>Data-base</th><th class="ds-num">Valor atual</th><th></th></tr>
-        ${r.pendentes.map((p) => `<tr><td><b>${esc(p.description)}</b><br><small class="muted">${esc(p.name || p.doc)}</small></td><td>${esc(p.index_name)}</td><td>${esc(p.apply_from)}${p.ok_12m ? '' : `<br><small class="muted">menos de 12 meses: a partir de ${esc(p.minimo)}</small>`}</td><td class="ds-num">${brl(p.amount_cents)}</td>
+        ${r.pendentes.map((p) => `<tr><td><b>${esc(p.description)}</b><br><small class="muted">${esc(p.name || p.doc)}</small></td><td>${esc(p.index_name)}</td><td>${brDate(p.apply_from)}${p.ok_12m ? '' : `<br><small class="muted">menos de 12 meses: a partir de ${brDate(p.minimo)}</small>`}</td><td class="ds-num">${brl(p.amount_cents)}</td>
           <td>${r.can_propose && p.ok_12m ? `<button class="btn small" data-rj="propor" data-id="${p.recurring_id}">✍️ Informar índice</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum recorrente chegando à data-base.</td></tr>'}</table></div>
       <h4 style="margin:10px 0 4px">📝 Propostas aguardando aprovação</h4>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Recorrente</th><th>Índice</th><th>De → para</th><th>Fonte</th><th></th></tr>
-        ${r.propostas.map((a) => `<tr><td><b>${esc(a.description)}</b><br><small class="muted">data-base ${esc(a.apply_from)} · por ${esc(a.proposed_by_name || '?')}</small></td><td>${esc(a.index_name)} ${esc(a.pct_label)}${a.period ? `<br><small class="muted">${esc(a.period)}</small>` : ''}</td>
+        ${r.propostas.map((a) => `<tr><td><b>${esc(a.description)}</b><br><small class="muted">data-base ${brDate(a.apply_from)} · por ${esc(a.proposed_by_name || '?')}</small></td><td>${esc(a.index_name)} ${esc(a.pct_label)}${a.period ? `<br><small class="muted">${esc(a.period)}</small>` : ''}</td>
           <td class="ds-num">${brl(a.old_cents)} → <b>${brl(a.new_cents)}</b></td><td><small>${esc(a.source)}</small></td>
           <td class="row">${r.can_approve ? `<button class="btn small primary" data-rj="aprovar" data-id="${a.id}">✅ Aprovar</button> <button class="btn small" data-rj="recusar" data-id="${a.id}">✖ Recusar</button>` : ''} ${r.can_propose ? `<button class="btn small" data-rj="cancelar" data-id="${a.id}">Cancelar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma proposta.</td></tr>'}</table></div>
       <h4 style="margin:10px 0 4px">⚙️ Índice e data-base por recorrente</h4>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Recorrente</th><th class="ds-num">Valor</th><th>Índice</th><th>Nome (se outro)</th><th>Mês da data-base</th><th></th></tr>
-        ${r.recorrentes.map((x) => `<tr data-rjrow="${x.id}"><td>${esc(x.description)}<br><small class="muted">desde ${esc(x.start_month)}</small></td><td class="ds-num">${brl(x.amount_cents)}</td>
+        ${r.recorrentes.map((x) => `<tr data-rjrow="${x.id}"><td>${esc(x.description)}<br><small class="muted">desde ${brDate(x.start_month)}</small></td><td class="ds-num">${brl(x.amount_cents)}</td>
           <td><select name="index_kind" ${r.can_propose ? '' : 'disabled'}>${idxOpts(x.index_kind)}</select></td><td><input name="index_label" value="${esc(x.index_label || '')}" maxlength="60" ${r.can_propose ? '' : 'disabled'} /></td>
           <td><select name="base_month" ${r.can_propose ? '' : 'disabled'}>${mOpts(x.base_month)}</select></td><td>${r.can_propose ? `<button class="btn small" data-rj="indice" data-id="${x.id}">💾</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum recorrente ativo.</td></tr>'}</table></div>
       <h4 style="margin:10px 0 4px">📜 Histórico</h4>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Recorrente</th><th>Data-base</th><th>Índice</th><th>Valor anterior → novo</th><th>Situação</th></tr>
-        ${r.historico.map((a) => `<tr><td>${esc(a.description)}</td><td>${esc(a.apply_from)}</td><td>${esc(a.index_name)} ${esc(a.pct_label)}</td><td class="ds-num">${brl(a.old_cents)} → ${brl(a.new_cents)}</td><td>${esc(a.status_label)}${a.decided_by_name ? `<br><small class="muted">${esc(a.decided_by_name)}${a.decision_note ? ` — ${esc(a.decision_note)}` : ''}</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada ainda.</td></tr>'}</table></div>`;
+        ${r.historico.map((a) => `<tr><td>${esc(a.description)}</td><td>${brDate(a.apply_from)}</td><td>${esc(a.index_name)} ${esc(a.pct_label)}</td><td class="ds-num">${brl(a.old_cents)} → ${brl(a.new_cents)}</td><td>${esc(a.status_label)}${a.decided_by_name ? `<br><small class="muted">${esc(a.decided_by_name)}${a.decision_note ? ` — ${esc(a.decision_note)}` : ''}</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada ainda.</td></tr>'}</table></div>`;
     $('#frRjOpt')?.addEventListener('change', (e) => setOpt(e.target.checked));
     el.querySelectorAll('[data-rj]').forEach((b) => b.addEventListener('click', () => rjAction(b.dataset.rj, Number(b.dataset.id))));
   }

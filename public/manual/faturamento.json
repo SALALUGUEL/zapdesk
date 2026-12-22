@@ -175,7 +175,7 @@
           "titulo": "Faturar o que está pendente",
           "passos": [
             "Abra **🧾 Faturamento** e clique na aba **📥 A faturar**.",
-            "Escolha a origem e marque os itens.",
+            "Escolha a origem e marque os itens. Na origem **Contratos RAC encerrados**, a coluna **Período** mostra a retirada e a devolução da locação (dia/mês/ano).",
             "Clique em **🧾 Faturar selecionados**. É criado um rascunho para conferência."
           ]
         }

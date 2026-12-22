@@ -1100,3 +1100,14 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Manual | Imagens das telas reais nos capítulos mais usados: 79 imagens WebP (2,47 MB) com dados fictícios; campo `imagens` (arquivo, legenda, alt) por capítulo e por tarefa; ampliar com clique (fecha com Esc/✕); carregamento tardio; sai na impressão | ✅ | public/manual/img/; public/manual.js; test/185-manual.test.js |
 | Manual | Capturas reproduzíveis: `node scripts/manual-capturas.mjs` sobe banco vazio, cadastra dados fictícios e refaz as imagens | ✅ | scripts/manual-capturas*.mjs; docs/MANUAL.md |
 
+## Frente 199 — datas cruas, carteira nos vínculos e textos de decisão (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Faturamento | A faturar › Contratos RAC encerrados: coluna Período em dd/mm/aaaa (era o número interno da data) | ✅ | public/faturamento-completo.js, public/ds.js; test/199-datas-na-tela.test.js |
+| Plataforma (UX) | dsDate/dsDateTime aceitam data em segundos/milissegundos (fuso America/Cuiaba); varredura de datas cruas em telas e exportações | ✅ | public/ds.js, ligacoes.js, fin-rotinas.js, src/fleet-master/store.js, src/frota/plano-170.js, src/reservas-174.js |
+| CRM › Restrição por carteira | Trocar o cliente de reserva existente passa pela conferência (recusa nomeada + auditoria) | ✅ | src/crm/carteira-197.js; test/199-carteira-vinculos.test.js |
+| CRM › Restrição por carteira | Vínculo de cliente por código em sinistros, assistência, carro reservado, contrato master e indicação de marketing | ✅ | docs/CARTEIRA-RESTRICAO.md; test/199-carteira-vinculos.test.js |
+| Tarefas | Tarefa criada pelo sistema sem código interno na tela | ✅ | public/tarefas.js, src/decisoes-172.js; test/199-textos-decisoes.test.js |
+| Compras | Tela para cadastrar o e-mail do setor de compras | ⬜ | P-199d |
+

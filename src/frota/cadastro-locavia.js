@@ -34,6 +34,7 @@ import { isoDate, digits, isCnpj, isCpf } from '../core/validate.js';
 import { scopeOf, vehicleInScope, outOfScope, keepInScope } from '../core/escopo.js';
 import { createEntry, updateEntry, getEntry } from '../financeiro.js';
 import * as f from './store.js';
+import { recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c)
 
 const COLS_VEICULO = [
   ['mva', 'TEXT'], ['classification', 'TEXT'], ['model_year', 'INTEGER'], ['fuel_type', 'TEXT'], ['crv_number', 'TEXT'], ['manufacture_date', 'TEXT'],
@@ -184,7 +185,7 @@ const enumOrNull = (v, map, label) => { if (v === '' || v == null) return null; 
 
 // ------------------------------------------------------------------ campos do cadastro (gancho do store.js)
 /** Converte o corpo do formulário nas colunas novas. Só mexe no que veio. cur = linha atual (para company_id). */
-export function vehicleExtras(b = {}, cur = {}) {
+export function vehicleExtras(b = {}, cur = {}, actor = null) {
   const out = {};
   const T = (k, max = 120) => { if (b[k] !== undefined) out[k] = txt(b[k], max); };
   for (const k of ['mva', 'classification', 'crv_number', 'yard', 'location', 'restriction_reason', 'master_contract_ref', 'purchase_invoice', 'asset_number', 'investment_order',
@@ -216,11 +217,13 @@ export function vehicleExtras(b = {}, cur = {}) {
   if (b.reserved_customer_id !== undefined) {
     const id = Number(b.reserved_customer_id) || null;
     if (id && !db.prepare('SELECT 1 FROM customers WHERE id = ? AND company_id = ?').get(id, companyId)) throw fail('VALOR_INVALIDO', 'Cliente reservado não encontrado');
+    // 199 (P-197c): reservar o carro para cliente de outra carteira é vínculo novo — recusado dizendo de quem é
+    if (actor && id && id !== Number(cur.reserved_customer_id || 0)) recusarOutraCarteira(companyId, actor, id, 'reservar este carro para ele');
     out.reserved_customer_id = id;
   }
   return out;
 }
-f.vehicleDataHooks.push((b, cur) => vehicleExtras(b, cur));
+f.vehicleDataHooks.push((b, cur, actor) => vehicleExtras(b, cur, actor));
 
 // ------------------------------------------------------------------ restrição e movimentação (ganchos)
 const vehicleRow = (companyId, id) => db.prepare('SELECT * FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(id), companyId);

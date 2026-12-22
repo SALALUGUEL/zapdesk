@@ -282,7 +282,20 @@
   const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   window.dsMoney = (c) => brl.format((Number(c) || 0) / 100);
   window.dsNum = (n) => new Intl.NumberFormat('pt-BR').format(Number(n) || 0);
+  // 199 (P-198a): o servidor guarda muita data como número (segundos; às vezes milissegundos). Antes, dsDate(1798214400)
+  // devolvia o próprio número na tela. Número (ou texto só de dígitos) vira data no fuso da operação (America/Cuiaba).
+  const TZ = 'America/Cuiaba';
+  const numero = (v) => (typeof v === 'number' || /^\d{9,13}$/.test(String(v)) ? Number(v) : null);
+  const deNumero = (n) => { const d = new Date(n < 1e11 ? n * 1000 : n); return isNaN(d) ? null : d; };
   const data = (iso) => { if (!iso) return null; const d = new Date(String(iso).length === 10 ? iso + 'T12:00:00' : iso); return isNaN(d) ? null : d; };
-  window.dsDate = (iso) => { if (!iso) return '—'; const d = data(iso); return d ? d.toLocaleDateString('pt-BR') : String(iso); };
-  window.dsDateTime = (iso) => { if (!iso) return '—'; const d = data(iso); return d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : String(iso); };
+  window.dsDate = (iso) => {
+    if (!iso) return '—';
+    const n = numero(iso); if (n != null) { const dn = deNumero(n); return dn ? dn.toLocaleDateString('pt-BR', { timeZone: TZ }) : '—'; }
+    const d = data(iso); return d ? d.toLocaleDateString('pt-BR') : String(iso);
+  };
+  window.dsDateTime = (iso) => {
+    if (!iso) return '—';
+    const n = numero(iso); if (n != null) { const dn = deNumero(n); return dn ? dn.toLocaleString('pt-BR', { timeZone: TZ, dateStyle: 'short', timeStyle: 'short' }) : '—'; }
+    const d = data(iso); return d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : String(iso);
+  };
 })();

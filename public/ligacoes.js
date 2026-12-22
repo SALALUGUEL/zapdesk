@@ -141,7 +141,7 @@
     el.innerHTML = `<div class="card" style="margin-top:12px"><h4>⚖️ Defesa / recurso (Jurídico)</h4>
       ${r.case ? `<p>Processo ${esc(r.case.code)} — ${esc(r.case.subject || '')} <small class="muted">(${esc(r.case.status)})</small></p>` : ''}
       ${r.docs.length ? `<table class="table"><tr><th>Etapa</th><th>Modelo</th><th>Gerado em</th><th></th></tr>${r.docs.map((g) => `<tr${g.archived_at ? ' class="muted"' : ''}>
-        <td>${esc(g.stage_label)}</td><td>${esc(g.template_name || '')}</td><td>${dt(g.created_at)} <small>${esc(g.user_name || '')}</small></td>
+        <td>${esc(g.stage_label)}</td><td>${esc(g.template_name || '')}</td><td>${dsDate(g.created_at)} <small>${esc(g.user_name || '')}</small></td>
         <td><a href="/api/juridico/gerados/${g.generated_id}" target="_blank" rel="noopener">abrir</a></td></tr>`).join('')}</table>` : ''}
       ${r.note ? `<p class="muted">${esc(r.note)}</p>` : ''}
       ${r.can_generate && r.templates.length ? `<form data-lig-def class="row" style="gap:6px;flex-wrap:wrap"><select name="stage">${st}</select>

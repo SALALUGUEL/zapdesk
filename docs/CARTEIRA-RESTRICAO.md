@@ -50,6 +50,8 @@ A regra esconde o **cadastro** do cliente de outra carteira, não o que a locado
 | Reserva, contrato, locação, fechamento, fatura, cobrança, vistoria, sinistro, multa, processo e solicitação do portal que **já existem** | Continuam visíveis a quem tem a permissão do módulo e mostram o **nome do cliente** (e os dados gravados no próprio registro), como hoje. O balcão entrega, recebe, fecha e cobra normalmente. |
 | Abrir a **ficha** do cliente a partir desses registros, 360º, documentos, dados pessoais completos | **404** "Cliente não encontrado — ou é de outra carteira". |
 | **Pedido novo** para cliente de outra carteira: reserva nova (por CPF/CNPJ, pelo WhatsApp já ligado ao cadastro ou pelo cliente escolhido), lista de espera e a conversão dela, contrato de balcão, incluir o cliente como parte de uma reserva, reserva gerada de contrato público | **403** `CARTEIRA_DE_OUTRO`: "Este cliente é da carteira de Fulano. Você está restrito(a) à própria carteira e não pode … Peça a Fulano ou à gerência." Vai para a auditoria. |
+| **Trocar o cliente de uma reserva que já existe** (frente 199, P-197b): `PUT /api/lion/reservations/:id` com CPF/CNPJ, WhatsApp ou código de cliente diferente do que a reserva tem | Se o cliente de destino é de outra carteira: **403** `CARTEIRA_DE_OUTRO` ("… não pode apontar esta reserva para ele") + auditoria `crm.carteira_recusa`. Só o campo que **mudou** é conferido: salvar de novo a reserva em andamento de um cliente de outra carteira (mesmo CPF, mesmo telefone, com ou sem o 55) continua passando. |
+| **Ligar** um cliente de outra carteira a um registro (frente 199, P-197c): sinistro, chamado da Assistência 24h, carro reservado para cliente, contrato master do Fleet (titular, pessoas, grupo de faturamento), indicação de marketing | **403** `CARTEIRA_DE_OUTRO` dizendo de quem é + auditoria. O que já estava ligado continua (regravar com o mesmo cliente não é vínculo novo). Tabela das rotas abaixo. |
 | Conversa do WhatsApp do cliente de outra carteira | A pessoa atende a conversa normalmente. **Abrir no CRM** e **guardar documento na ficha** a partir da conversa são recusados (403, dizendo de quem é a carteira). |
 | Cadastrar de novo o CPF/CNPJ, o telefone ou o e-mail de um cliente de outra carteira | Recusado como duplicado, dizendo só de quem é a carteira (sem o nome do cadastro). |
 | Renovação e prorrogação de locação que já existe | Não mudam (é o que já está em andamento). |
@@ -139,13 +141,40 @@ Para outro módulo aplicar a regra (`src/crm/carteira-197.js`):
   `recusarOutraCarteira(cid, actor, customerId, 'frase')` (403 com o nome do dono);
 - alteração no alcance "vê, mas não altera": `conferirCarteira(cid, actor, clienteOuId, 'o que')` (`carteira-196.js`).
 
+## Vínculo de cliente por código nos outros módulos (frente 199 — P-197b e P-197c)
+
+Função comum: `recusarOutraCarteira` (403 nomeado + auditoria) e `conferirTrocaDeCliente` (reserva), em
+`src/crm/carteira-197.js`. Só valem com a regra **ligada** e no alcance "não vê nem altera"; desligada, nada muda.
+
+| Rota | Aplicou? | Como / por quê |
+|---|---|---|
+| `PUT /api/lion/reservations/:id` (trocar o cliente da reserva) | sim | 403 nomeado quando o CPF/CNPJ, o WhatsApp ou o código informado é diferente do que a reserva tem e aponta para cliente de outra carteira. |
+| `POST /api/sinistros/sinistros` e `PUT /api/sinistros/sinistros/:id` (`customer_id`, `customer_doc`) | sim | 403 nomeado no vínculo novo (pelo código ou pelo CPF/CNPJ digitado). Sinistro que já está ligado ao cliente continua editável. |
+| `PUT /api/frota-patrimonio/sinistros/:id` (`driver_customer_id`: condutor = cliente cadastrado) | sim | 403 nomeado quando o condutor escolhido muda para cliente de outra carteira. |
+| `GET /api/sinistros/sinistros/:id` e lista | não | Registro que já existe: mostra o nome do cliente (fronteira do balcão). A ficha continua 404. |
+| `POST /api/assistencia/chamados` (`customer_id`) | sim | 403 nomeado. Chamado aberto a partir do portal ou do WhatsApp usa o cliente do próprio pedido (registro existente): não é conferido. |
+| `GET /api/assistencia/sugestao?customer_id=` | sim (leitura) | Procurar o carro pelo código de um cliente de outra carteira responde igual a cliente sem carro. Pela placa, pelo contrato ou pelo telefone continua achando (registro em andamento). |
+| `POST /api/assistencia/chamados/:id/sinistro` | não | O cliente vem do chamado que já existe (herdado), não é vínculo novo. |
+| `POST/PUT /api/frota/veiculos` (`reserved_customer_id`: carro reservado para cliente) | sim | 403 nomeado quando muda para cliente de outra carteira. A tela hoje não tem esse campo; a regra vale para quem grava pela API. |
+| `POST /api/fleet-master/masters` (cliente pelo CPF/CNPJ) | sim | Contrato master novo = pedido novo: 403 nomeado. |
+| `PUT /api/fleet-master/masters/:id` (trocar o CPF/CNPJ do cliente) | sim | 403 nomeado só quando o documento muda. |
+| `POST /api/fleet-master/filhos/pessoas|grupo/:master` e `PUT …/item/:id` | sim | Pessoa (papel) e grupo de faturamento pelo CPF/CNPJ: 403 nomeado no vínculo novo ou na troca do documento. |
+| Contratinho (`fm_contracts`) | não se aplica | Não tem cliente próprio: herda o do contrato master; o condutor é texto livre (nome e CPF), sem ligação com o cadastro. |
+| Lista e detalhe de contratos master | não | Registro que já existe (fronteira do balcão). |
+| `POST /api/marketing/indicacoes` (`referrer_customer_id`, `referred_customer_id`, WhatsApp de quem já é cliente) | sim | 403 nomeado para indicador ou indicado de outra carteira escolhido no cadastro (ou achado pelo WhatsApp). |
+| `POST /api/marketing/indicacoes` pelo **código** `IND-XXXXX` | não (de propósito) | O código é trazido pelo indicado, como na captura automática do WhatsApp; recusar tiraria o benefício do indicador. A resposta sai sem o nome do indicador. |
+| `GET /api/marketing/indicacoes` | sim (leitura) | A indicação aparece se a pessoa vê o indicador, vê o indicado cadastrado ou foi ela quem registrou; o lado de outra carteira sai como "Cliente de outra carteira" (sem código, telefone ou nome). Ranking sem indicador de outra carteira. |
+| `POST /api/marketing/indicacoes/:id/aprovar|decidir` | sim (leitura) | Indicação escondida = 404, igual à que não existe. |
+| `POST /api/marketing/indicacoes/codigo` | já era (197) | 404 para cliente de outra carteira. |
+
+Testes: `test/199-carteira-vinculos.test.js`.
+
 ## O que ficou de fora (de propósito)
 
 - **BI e relatórios de faturamento por cliente, painel executivo, filas da governança e telas de LGPD/conformidade**:
   não filtram por carteira (ver a última linha "não" da varredura). Pendência P-197a.
 - **Registros que já existem** mostram o nome do cliente e os dados gravados neles (telefone e CPF do pedido de reserva,
   por exemplo): é a fronteira do balcão. Esconder isso impediria entregar e receber carro.
-- **Alterar o cliente de uma reserva que já existe** não passa pela conferência de pedido novo. Pendência P-197b.
 - **Situação e análise de crédito** (`credito.analisar`), desbloqueio, consentimento e anonimização LGPD: no alcance
   "vê, mas não altera" continuam fora da carteira (são do financeiro/administrador); no alcance "não vê nem altera"
   ficam debaixo da ficha e somem junto com ela para quem é restrito.

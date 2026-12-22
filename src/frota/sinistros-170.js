@@ -18,6 +18,7 @@ import { requirePerm, PermissionError } from '../core/permissions.js';
 import { scopeOf, vehicleInScope } from '../core/escopo.js';
 import { docOf } from '../financeiro.js';
 import * as S from './sinistros.js';
+import { recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c)
 import * as B from './p170-base.js';
 import { marcarSituacao } from './situacao-patrimonial.js'; // 171: status Roubado / Perda total
 
@@ -120,6 +121,8 @@ export function updateExtra(cid, actor, id, b = {}) {
   if (has('driver_cep')) { const z = B.onlyDigits(b.driver_cep); if (z && z.length !== 8) throw fail('CEP_INVALIDO', 'CEP do condutor inválido'); v.driver_cep = z || null; }
   if (has('driver_cnh_validity')) v.driver_cnh_validity = date(b.driver_cnh_validity, 'Validade da CNH');
   if (has('driver_customer_id')) v.driver_customer_id = b.driver_customer_id ? (db.prepare('SELECT id FROM customers WHERE id = ? AND company_id = ?').pluck().get(Number(b.driver_customer_id), cid) ?? (() => { throw fail('OPCAO_INVALIDA', 'Condutor: cliente não encontrado'); })()) : null;
+  // 199 (P-197c): condutor = cliente cadastrado — vínculo novo com cliente de outra carteira é recusado dizendo de quem é
+  if (v.driver_customer_id && Number(v.driver_customer_id) !== Number(c.driver_customer_id || 0)) recusarOutraCarteira(cid, actor, v.driver_customer_id, 'ligar este sinistro ao cadastro dele');
   const t = now();
   db.transaction(() => {
     if (Object.keys(v).length) db.prepare(`UPDATE fleet_claims SET ${Object.keys(v).map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...Object.values(v), t, c.id);

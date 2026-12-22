@@ -86,15 +86,24 @@ export const DECISOES = [
   { p: 'P-68', chave: 'compras_remetente_nome + compras_email_setor', o_que: 'Pedido de compra enviado ao fornecedor como "Compras — SAL", com resposta/cópia no e-mail do setor (o e-mail do setor é cadastrado pelo dono)' },
 ];
 
-/** Tarefas "ligar após a migração do LOCAVIA" e afins (só na empresa principal). */
+/** Tarefas "ligar após a migração do LOCAVIA" e afins (só na empresa principal). `ref` é interna (não aparece em tela); título e descrição são lidos pela pessoa: sem código interno. */
 export const TAREFAS = [
-  { ref: 'P-41-tarifa', title: 'Ligar a tarifa semanal/mensal na cotação (após importar as tarifas do LOCAVIA)', desc: 'Decisões P-31 e P-41 de 21/12/2026: depois de importar as Tarifas RAC do LOCAVIA (manual "Tarifas RAC"), ligar Comercial › Locações › Opções › "tarifa semanal/mensal" (chave rent_tarifa_periodo). Até lá a cotação segue pela diária.' },
-  { ref: 'P-46-temporada', title: 'Ligar as temporadas na cotação (junto com a tarifa por período)', desc: 'Decisão P-46: ligar a opção rent_temporada_cotacao junto com a P-41, depois da importação das tarifas do LOCAVIA.' },
-  { ref: 'P-71-frota', title: 'Ligar a disponibilidade pela frota real (após importar a frota do LOCAVIA)', desc: 'Decisões P-41 e P-71: quando a frota estiver completa (importada do LOCAVIA), ligar Comercial › Locações › Opções › "Mapa de disponibilidade pela Frota" (chave rent_capacidade_frota). Hoje a Tabela de preços diz 100 carros por modelo.' },
-  { ref: 'P-27-fidelidade', title: 'Definir os níveis da fidelidade (3 meses de dados na SAL)', desc: 'Decisão P-27: a fidelidade continua desligada até haver 3 meses de dados na plataforma. Revisar os níveis em Clientes › Relacionamento.', due: '2027-03-22' },
-  { ref: 'P-68-email', title: 'Cadastrar o e-mail do setor de compras', desc: 'Decisão P-68: o pedido de compra vai ao fornecedor pelo e-mail do setor de compras (remetente "Compras — SAL"). Cadastre o endereço na configuração compras_email_setor (POST /api/decisoes-172/compras-email).' },
-  { ref: 'P-44-mt', title: 'Conferir feriado estadual de Mato Grosso com fonte oficial', desc: 'Decisão P-44: os feriados de Cuiabá foram cadastrados com as leis municipais. Nenhum feriado ESTADUAL foi cadastrado porque não houve ato oficial do Estado conferido; se houver, cadastre em Empresas › Horas úteis com a fonte.' },
+  { ref: 'P-41-tarifa', title: 'Ligar a tarifa semanal/mensal na cotação (após importar as tarifas do LOCAVIA)', desc: 'Decisão de 21/12/2026: depois de importar as Tarifas RAC do LOCAVIA (manual "Tarifas RAC"), ligar Comercial › Locações › Opções › "tarifa semanal/mensal". Até lá a cotação segue pela diária.' },
+  { ref: 'P-46-temporada', title: 'Ligar as temporadas na cotação (junto com a tarifa por período)', desc: 'Decisão de 21/12/2026: ligar as temporadas na cotação junto com a tarifa semanal/mensal, depois da importação das tarifas do LOCAVIA. Peça ao administrador do sistema para ligar a opção.' },
+  { ref: 'P-71-frota', title: 'Ligar a disponibilidade pela frota real (após importar a frota do LOCAVIA)', desc: 'Decisão de 21/12/2026: quando a frota estiver completa (importada do LOCAVIA), ligar Comercial › Locações › Opções › "Mapa de disponibilidade pela Frota". Hoje a Tabela de preços diz 100 carros por modelo.' },
+  { ref: 'P-27-fidelidade', title: 'Definir os níveis da fidelidade (3 meses de dados na SAL)', desc: 'Decisão de 21/12/2026: a fidelidade continua desligada até haver 3 meses de dados na plataforma. Revisar os níveis em Clientes › Relacionamento.', due: '2027-03-22' },
+  { ref: 'P-68-email', title: 'Cadastrar o e-mail do setor de compras', desc: 'Decisão de 21/12/2026: o pedido de compra vai ao fornecedor pelo e-mail do setor de compras (remetente "Compras — SAL"). Informe o endereço ao administrador do sistema, que faz o cadastro.' },
+  { ref: 'P-44-mt', title: 'Conferir feriado estadual de Mato Grosso com fonte oficial', desc: 'Decisão de 21/12/2026: os feriados de Cuiabá foram cadastrados com as leis municipais. Nenhum feriado ESTADUAL foi cadastrado porque não houve ato oficial do Estado conferido; se houver, cadastre em Empresas › Horas úteis com a fonte.' },
 ];
+/** 199 (P-195c): textos como foram gravados pela 172 (tinham código interno de pendência e nome técnico de opção). Só para a migração 199 achar a tarefa que ninguém editou. */
+export const TAREFAS_TEXTO_ANTIGO = {
+  'P-41-tarifa': 'Decisões P-31 e P-41 de 21/12/2026: depois de importar as Tarifas RAC do LOCAVIA (manual "Tarifas RAC"), ligar Comercial › Locações › Opções › "tarifa semanal/mensal" (chave rent_tarifa_periodo). Até lá a cotação segue pela diária.',
+  'P-46-temporada': 'Decisão P-46: ligar a opção rent_temporada_cotacao junto com a P-41, depois da importação das tarifas do LOCAVIA.',
+  'P-71-frota': 'Decisões P-41 e P-71: quando a frota estiver completa (importada do LOCAVIA), ligar Comercial › Locações › Opções › "Mapa de disponibilidade pela Frota" (chave rent_capacidade_frota). Hoje a Tabela de preços diz 100 carros por modelo.',
+  'P-27-fidelidade': 'Decisão P-27: a fidelidade continua desligada até haver 3 meses de dados na plataforma. Revisar os níveis em Clientes › Relacionamento.',
+  'P-68-email': 'Decisão P-68: o pedido de compra vai ao fornecedor pelo e-mail do setor de compras (remetente "Compras — SAL"). Cadastre o endereço na configuração compras_email_setor (POST /api/decisoes-172/compras-email).',
+  'P-44-mt': 'Decisão P-44: os feriados de Cuiabá foram cadastrados com as leis municipais. Nenhum feriado ESTADUAL foi cadastrado porque não houve ato oficial do Estado conferido; se houver, cadastre em Empresas › Horas úteis com a fonte.',
+};
 
 // ===================================================================== migração
 migration('172_decisoes_padrao', (d) => {
@@ -110,6 +119,21 @@ migration('172_decisoes_padrao', (d) => {
   const bancoEmUso = (min != null && min < BOOT) || process.env.SAL_PADROES_172 === '1';
   if (!bancoEmUso) return; // banco novo: o administrador aplica pela rota (docs/DECISOES-2026-12-21.md)
   for (const c of d.prepare('SELECT id FROM companies ORDER BY id').all()) aplicarPadroes(c.id);
+});
+
+// 199 (P-195c): as tarefas que a 172 gravou em ✅ Tarefas traziam código interno de pendência e nome técnico de opção na
+// descrição. Troca o texto SÓ na tarefa cuja descrição ainda é exatamente a gravada pela 172 (o que alguém editou fica
+// como está); o texto anterior fica guardado na auditoria. Não apaga nem cria nada.
+migration('199_tarefas_decisao_texto', (d) => {
+  if (!tableOk('tasks')) return;
+  for (const t of TAREFAS) {
+    const antigo = TAREFAS_TEXTO_ANTIGO[t.ref];
+    if (!antigo || antigo === t.desc) continue;
+    for (const row of d.prepare("SELECT id, company_id FROM tasks WHERE link_type = 'decisao_172' AND link_ref = ? AND description = ?").all(t.ref, antigo)) {
+      d.prepare('UPDATE tasks SET description = ? WHERE id = ?').run(t.desc, row.id);
+      audit(row.company_id, { type: 'system' }, 'tarefas.texto_ajustado', 'task', row.id, { motivo: 'texto de tela sem código interno (199)', descricao_anterior: antigo });
+    }
+  }
 });
 
 /** P-54: gatilhos que copiam a placa da SAÍDA (fleet_uses) para o lançamento da reserva paga online, só com a opção ligada. */

@@ -47,6 +47,7 @@ const isoCuiaba = (ts) => new Date((ts - 4 * 3600) * 1000).toISOString().slice(0
 const todayIso = () => isoCuiaba(now());
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const brDT = (ts) => { if (!ts) return ''; const s = new Date((ts - 4 * 3600) * 1000).toISOString(); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 16)}`; };
+const brDia = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : ''); // 199: AAAA-MM-DD → dd/mm/aaaa nos avisos de conflito
 const brl = (c) => `R$ ${((Number(c) || 0) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
 const posInt = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
 
@@ -269,12 +270,12 @@ export function vehicleConflicts(cid, vehicleId, startAt, endAt, excludeReservat
     for (const u of db.prepare(`SELECT kind, customer_name, start_date, end_date, returned_at${linkCol ? ', reservation_id' : ''} FROM fleet_uses WHERE company_id = ? AND vehicle_id = ?
         AND start_date <= ? AND ((returned_at IS NULL AND (end_date IS NULL OR end_date >= ? OR end_date < ?)) OR (returned_at IS NOT NULL AND returned_at >= ?))`).all(cid, vehicleId, toIso, fromIso, todayIso(), fromIso)) {
       if (linkCol && u.reservation_id && Number(u.reservation_id) === Number(excludeReservation)) continue;
-      out.push({ tipo: 'uso', texto: `${u.kind === 'reserva' ? 'Reserva na Frota' : 'Com cliente/uso'}: ${u.customer_name || 'sem nome'} (${u.start_date} a ${u.returned_at || u.end_date || 'sem data'})` });
+      out.push({ tipo: 'uso', texto: `${u.kind === 'reserva' ? 'Reserva na Frota' : 'Com cliente/uso'}: ${u.customer_name || 'sem nome'} (${brDia(u.start_date)} a ${brDia(u.returned_at || u.end_date) || 'sem data'})` });
     }
   }
   if (has('fleet_services')) {
     for (const s of db.prepare("SELECT date, description FROM fleet_services WHERE company_id = ? AND vehicle_id = ? AND status = 'agendada' AND date >= ? AND date <= ?").all(cid, vehicleId, isoCuiaba(startAt), isoCuiaba(endAt - 1))) {
-      out.push({ tipo: 'manutencao', texto: `Manutenção agendada em ${s.date}${s.description ? ` (${s.description})` : ''}` });
+      out.push({ tipo: 'manutencao', texto: `Manutenção agendada em ${brDia(s.date)}${s.description ? ` (${s.description})` : ''}` });
     }
   }
   return out;

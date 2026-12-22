@@ -140,6 +140,7 @@
         { "titulo": "Atender no balcão um cliente de outra carteira", "passos": [
           "Se o cliente já tem reserva, contrato ou fatura, abra o registro no módulo dele (Reservas, Contratos, Faturamento): ele aparece normalmente, com o nome do cliente.",
           "Se o cliente chegou sem reserva e o sistema avisar **Este cliente é da carteira de Fulano**, peça a Fulano ou à gerência para abrir o pedido.",
+          "O mesmo aviso aparece se você tentar trocar o cliente de uma reserva, ou ligar um sinistro, um chamado de assistência, um contrato master ou uma indicação a um cliente de outra carteira: peça a Fulano ou à gerência.",
           "A gerência também pode passar o cliente para a sua carteira em **📇 Clientes**, **💼 Carteira de vendedores**, **Transferir**."
         ] },
         { "titulo": "Saber se você pode alterar um cliente", "passos": [
@@ -154,6 +155,9 @@
         "Alcance **Vê, mas não altera**: a pessoa marcada continua vendo todos os clientes, mas só altera os da própria carteira: ficha do cliente (dados, condutores, endereços, contatos, categorias, unir cadastros), **Tarifa Acordo** e **taxa administrativa**.",
         "Reservas, contratos, locações, faturas, cobranças e vistorias que **já existem** continuam aparecendo para quem tem a permissão do módulo, com o nome do cliente. O balcão entrega, recebe e cobra normalmente.",
         "No alcance **Não vê nem altera**, pedido **novo** para cliente de outra carteira (reserva, lista de espera, contrato de balcão) é recusado, e o aviso diz de quem é a carteira.",
+        "**Trocar o cliente de uma reserva que já existe** para um cliente de outra carteira também é recusado com o mesmo aviso. Salvar de novo a reserva sem trocar o cliente continua normal.",
+        "O mesmo vale ao **ligar** um cliente de outra carteira a um registro: sinistro (cliente e condutor cadastrado), chamado da Assistência 24h, carro reservado para um cliente no cadastro da Frota, contrato master do Fleet (cliente, pessoas e grupo de faturamento) e indicação de cliente no Marketing. O que já estava ligado continua como está.",
+        "Em **Marketing › Indicações**, a pessoa marcada só vê as indicações em que o indicador ou o indicado é da carteira dela (ou as que ela mesma registrou); o lado que é de outra carteira aparece como **Cliente de outra carteira**. Pelo código de indicação trazido pelo indicado ela registra normalmente.",
         "Na conversa do WhatsApp de um cliente de outra carteira, a pessoa atende normalmente, mas não abre a ficha nem guarda documento nela.",
         "Cliente **sem responsável** segue como sempre: todos veem e quem tem a permissão altera.",
         "Administrador, quem pode transferir carteira e quem não está marcado seguem como sempre.",
