@@ -457,6 +457,7 @@ nav.menu a { white-space: nowrap; }
 .fin-linha { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .fin-txt { display: flex; flex-direction: column; gap: 2px; }
 .fin-txt small { color: var(--cinza); }
+.fin-comp { margin: 8px 0 0; color: var(--cinza); font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; } /* 193: composição do valor da reserva (acréscimo de calendário) */
 .fin-alerta { color: var(--vermelho-esc); font-style: normal; font-size: .9rem; font-weight: 600; }
 .fin-valor { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
 .fin-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

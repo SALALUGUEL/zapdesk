@@ -4,6 +4,7 @@ import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { quoteFromCatalog } from './catalog.js';
+import { composicaoDaCotacao } from './pricing.js'; // 193 (P-183h): composição do preço para a tela do pedido
 import { customerAlerts, alertsText } from '../core/avisos-cliente.js'; // 102: aviso de restrição interna (só informa)
 import { publicar, isoS, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 
@@ -453,7 +454,8 @@ export function requestDetail(companyId, id) {
   // vagas da categoria no período, para a equipe ver antes de aprovar
   const disponibilidade = OPEN_FOR_DECISION.has(r.status) && r.start_at && r.end_at
     ? availability(companyId, { categoryId: r.category_id, startAt: r.start_at, endAt: r.end_at, excludeId: r.id }) : null;
-  return { ...r, input: JSON.parse(r.input_json), quote: JSON.parse(r.quote_json), input_json: undefined, quote_json: undefined,
+  const quote193 = JSON.parse(r.quote_json);
+  return { ...r, input: JSON.parse(r.input_json), quote: quote193, composicao: composicaoDaCotacao(quote193), input_json: undefined, quote_json: undefined,
     approver_name: approver, versions, events, payments, chat_messages: counts, status_label: STATUS[r.status], disponibilidade,
     avisos_cliente: customerAlerts(companyId, { customerId: r.customer_id, doc: r.customer_doc }), // 102: só aviso, nunca bloqueia
     local: localSummary(companyId, r), local_units: localUnits(companyId), local_modes: LOCAL_MODES, local_editable: !LOCAL_CLOSED.has(r.status),

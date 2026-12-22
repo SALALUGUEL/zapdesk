@@ -64,6 +64,7 @@
   async function carregarRegionais() {
     try { regionais = (await apiOriginal('/api/regional-183/opcoes')).list || []; } catch { regionais = []; }
     if (regionais.length) porSeletores(); // sem regional cadastrada (ou nenhuma das suas unidades numa regional), nenhum seletor aparece
+    if (regionais.length) document.dispatchEvent(new Event('regional183:pronto')); // 193: painel principal, BI e relatórios montam o próprio seletor
   }
 
   // =================================================================== 📅 TARIFA POR CALENDÁRIO (aba da Precificação)
@@ -75,6 +76,24 @@
     const m = new Map();
     for (const d of c?.dias || []) { if (!d.pctBp) continue; const k = `${d.nome || 'Data'}|${d.pctBp}`; m.set(k, (m.get(k) || 0) + 1); }
     return [...m].map(([k, n]) => { const [nome, bp] = k.split('|'); return `${nome} +${pctTxt(Number(bp) / 100)} em ${n} diária${n > 1 ? 's' : ''}`; }).join('; ') || 'ajuste';
+  };
+
+  /**
+   * 193 (P-183h): linhas da cotação do painel, uma por faixa do acréscimo ("Fim de semana +15% · 2 diárias (26/12, 27/12)"),
+   * com os centavos que a cotação já calculou. A soma das linhas é o acréscimo de calendário da cotação.
+   */
+  window.calendarioLinhas193 = (c) => {
+    const m = new Map();
+    for (const d of c?.dias || []) {
+      if (!d.pctBp) continue;
+      const k = `${d.nome || 'Data'}|${d.pctBp}`;
+      const f = m.get(k) || { nome: d.nome || 'Data', bp: d.pctBp, n: 0, cents: 0, datas: [] };
+      f.n += 1; f.cents += d.cents || 0; if (d.data) f.datas.push(`${d.data.slice(8, 10)}/${d.data.slice(5, 7)}`);
+      m.set(k, f);
+    }
+    const faixas = [...m.values()];
+    if (!faixas.length || faixas.reduce((s, f) => s + f.cents, 0) !== c.cents) return `<tr><td>Acréscimo de calendário <small class="muted">(${esc(window.calendarioRotulo183(c))})</small></td><td class="num">${brl(c.cents)}</td></tr>`;
+    return faixas.map((f) => `<tr class="f183-acr"><td>Acréscimo de calendário <small class="muted">${esc(f.nome)} +${pctTxt(f.bp / 100)} · ${f.n} diária${f.n > 1 ? 's' : ''}${f.datas.length ? ` (${esc(f.datas.length > 6 ? `${f.datas[0]} a ${f.datas[f.datas.length - 1]}` : f.datas.join(', '))})` : ''}</small></td><td class="num">${brl(f.cents)}</td></tr>`).join('');
   };
 
   function porAba() {

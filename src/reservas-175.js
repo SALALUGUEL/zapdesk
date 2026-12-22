@@ -34,6 +34,7 @@ import { anonymizeHooks } from './crm/hooks.js';
 import { buildPdf } from './ged/pdf.js';
 import { ehMarcaSal, marcaPdf } from './core/marca.js';
 import { requestDetail, STATUS } from './lion/reservations.js';
+import { calendarFaixas193 } from './lion/pricing.js'; // 193 (P-183h): acréscimo de calendário aberto no PDF e no e-mail da reserva
 import { KINDS } from './reservas-174.js';
 import * as mailerMod from './core/mailer.js'; // sendMail com a marca (173); nos testes, _setMailer
 
@@ -192,7 +193,11 @@ export function reservationSummary(cid, actor, id) {
   const e = entityOfReservation(cid, r);
   const veh = r.vehicle_id ? db.prepare('SELECT plate, brand, model FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(r.vehicle_id, cid) : null;
   const lines = [
-    ['Locação', brl(q.rental?.cents)],
+    // 193 (P-183h): com acréscimo de calendário, a locação aparece aberta (diária base + acréscimo por faixa); a soma é a mesma
+    ...(q.rental?.calendar
+      ? [[q.rental.season || (q.rental.tier && q.rental.tier !== 'diaria') ? 'Locação (sem o acréscimo de calendário)' : `Locação (diária base ${brl(q.rental.dailyCents)} × ${q.days})`, brl(q.rental.cents - q.rental.calendar.cents)],
+        ...calendarFaixas193(q.rental.calendar).map((f) => [`Acréscimo de calendário — ${f.nome} +${String(f.pct).replace('.', ',')}% em ${f.diarias} diária(s)`, brl(f.cents)])]
+      : [['Locação', brl(q.rental?.cents)]]),
     ['Quilometragem', brl(q.km?.cents)],
     ...(q.discount?.cents ? [[`Desconto (${q.discount.pct}%)`, `−${brl(q.discount.cents)}`]] : []),
     q.protection ? [`Proteção ${q.protection.name}`, brl(q.protection.cents)] : ['Proteção', 'não incluída'],

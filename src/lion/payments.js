@@ -4,7 +4,7 @@ import { migration, hasColumn } from '../core/migrate.js';
 import { companySetting, audit } from '../core/tenancy.js';
 import { requirePerm, userPermissions } from '../core/permissions.js';
 import { getRequest, assertCheckoutAllowed, checkRoom, sweepExpired, ReservationError } from './reservations.js';
-import { brl } from './pricing.js';
+import { brl, composicaoDaCotacao } from './pricing.js';
 import { estado as gatewayEstado, cobrancaReserva, setReservaHandler } from '../pagamentos/index.js';
 import { GatewayError } from '../pagamentos/erros.js';
 import { publicar, isoS, contatoDe } from '../core/eventos.js';
@@ -359,6 +359,9 @@ export function minhasReservas(companyId, account) {
       vehicle: q.vehicle ? `${q.vehicle.category || ''}${q.vehicle.model ? ` (${q.vehicle.brand || ''} ${q.vehicle.model} ou similar)` : ''}`.trim() : null,
       start_at: r.start_at, end_at: r.end_at, days: q.days || null,
       total_cents: r.approved_total_cents ?? r.total_cents, approved: r.approved_total_cents != null,
+      // 193 (P-183h): composição do valor mostrado, só quando a proposta guardada é a do valor exibido (mesmo total)
+      ...(() => { const total = r.approved_total_cents ?? r.total_cents; const c = q.totalCents === total ? composicaoDaCotacao(q) : null;
+        return c?.confere && c.calendario ? { calendario: { diaria_base_cents: c.diaria_base_cents, dias: c.dias, cents: c.calendario.cents, faixas: c.calendario.faixas.map((f) => ({ nome: f.nome, pct: f.pct, diarias: f.diarias, datas: f.datas, cents: f.cents })) } } : {}; })(),
       pay: pend && (link || pend.pix_payload) ? { link, pix: pend.pix_payload || null, amount_cents: pend.amount_cents, sandbox: pend.environment === 'sandbox' } : null,
     };
   });
