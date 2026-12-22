@@ -194,3 +194,7 @@ Ver [LIGACOES.md](LIGACOES.md): carros do contrato público, nota → fatura, re
 
 ## Entrada prevista e remarcar pelo calendário (148)
 A OS tem o campo opcional **Entrada prevista na oficina** (`planned_date`). Com ele, a OS **aprovada** aparece no 🗓️ Calendário da Frota e pode ser remarcada lá (`PUT /api/manutencao/os/:id/remarcar`, `manutencao.editar`, auditoria `manutencao.os_remarcada`). Detalhes em docs/FROTA.md › "Remarcar OS aprovada no calendário (148)".
+
+## Assistência 24h ligada ao cadastro do cliente (frente 203)
+
+O chamado pode ser ligado ao cadastro do cliente (campo opcional com busca, na abertura e em **✏️ Carro / local / cliente**). Vale a restrição por carteira para vínculo novo; sem vínculo o chamado abre do mesmo jeito. Detalhes: `docs/FRENTE-203.md`, seção 2.

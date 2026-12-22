@@ -324,3 +324,7 @@ Paridade de campos com o LOCAVIA (manuais 05, 06, 04 e 20). Código: `src/frota/
 - **Avisos:** taxa vencida ou perto de vencer e restrição ativa aparecem nos avisos da Frota.
 
 API (`/api/frota`): `GET /cadastro/meta`, `PUT /cadastro/grupos/:id`, `PUT /cadastro/modelos/:id`, `POST /veiculos/:id/entrada-inicial`, `GET /movimentacoes`, `GET|POST /autorizacoes-saida`, `POST /autorizacoes-saida/:id/cancelar`, `GET|POST /taxas/tipos`, `PUT /taxas/tipos/:id`, `GET|PUT /taxas/uf`, `GET|POST /taxas`, `GET /taxas/:id`, `POST /taxas/:id/valores`, `PUT /taxas/valores/:id`, `POST /taxas/valores/gerar-pagamento`, `POST /taxas/valores/:id/estornar`. Tudo isolado por empresa e unidade, com registro na auditoria.
+
+## Carro reservado para cliente (frente 203)
+
+A ficha do carro tem o quadro **🔖 Carro reservado para cliente**, com busca de cliente; respeita unidade e carteira. É só marcação: não bloqueia a disponibilidade. Detalhes: `docs/FRENTE-203.md`, seção 6.

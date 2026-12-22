@@ -198,3 +198,7 @@ O aditivo é um **documento próprio que altera o contrato vigente**. Não confu
 - **Prorrogar** fica no cartão **🗓️ Locação** do pedido. Quem aprova reservas decide e, se quiser, emite junto o **aditivo de prazo** (`alteracao_prazo`) deste contrato.
 - **Fechar a locação** confere atraso, km excedente, combustível e avarias, registra `locacao_fechada` no histórico do contrato e lança a conta a receber em aberto no Financeiro.
 - O texto congelado do contrato não muda em nenhum dos dois casos. Detalhes em `docs/LOCACOES.md`.
+
+## Enviar o contrato por e-mail (frente 203)
+
+O cartão do contrato tem **✉️ Enviar por e-mail**: manda ao cliente um PDF montado a partir do texto congelado do contrato (com o código de verificação). Não substitui o aceite. Contrato cancelado não é enviado. Detalhes: `docs/FRENTE-203.md`, seção 1.

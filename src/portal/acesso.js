@@ -16,6 +16,7 @@ import { audit } from '../core/tenancy.js';
 import { normPhone, digits, isEmail, phoneVariants } from '../core/validate.js';
 import { encrypt, decrypt } from '../crm/documents.js';
 import { sendMail, mailConfigured } from '../core/mailer.js';
+import { comEmpresa } from '../core/email-empresa-203.js'; // 203 (P-179b): e-mail do pedido de acesso com a empresa do pedido
 import * as store from './store.js';
 import * as accounts from './accounts.js';
 
@@ -61,8 +62,8 @@ function siteUrl() {
 }
 const firstName = (n) => (n ? `, ${String(n).trim().split(/\s+/)[0]}` : '');
 
-async function deliver(channel, { phone, email }, subject, text) {
-  if (channel === 'email') await sendMail({ to: email, subject, text: `${text}\n\nSAL Aluguel de Carros` });
+async function deliver(channel, { phone, email, company_id = null }, subject, text) {
+  if (channel === 'email') await sendMail(comEmpresa(company_id, { to: email, subject, text: `${text}\n\nSAL Aluguel de Carros` }));
   else await store.sendWhatsapp(phone, text);
 }
 
@@ -100,7 +101,7 @@ export async function startAccess(b = {}, meta = {}) {
   const id = Number(db.prepare(`INSERT INTO portal_access_requests (company_id, audience, doc, name, phone, email, channel, note, token_hash, code_hash, code_expires_at, ip, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(COMPANY, audience, doc, name, phone, email, channel, note, sha(`acesso:${token}`), sha(`acesso:${token}:${code}`), t + CODE_MINUTES * 60, String(meta.ip || '').slice(0, 64) || null, t).lastInsertRowid);
   try {
-    await deliver(channel, { phone, email }, `${code} é o seu código para pedir acesso à SAL`,
+    await deliver(channel, { phone, email, company_id: COMPANY }, `${code} é o seu código para pedir acesso à SAL`,
       `*${code}* é o código para confirmar seu pedido de acesso à ${audience === 'fornecedor' ? 'Área do fornecedor' : 'Minha conta'} no site da SAL.\n\nVale por ${CODE_MINUTES} minutos. Se não foi você, ignore esta mensagem.`);
   } catch (err) {
     db.prepare('DELETE FROM portal_access_requests WHERE id = ?').run(id);

@@ -271,3 +271,7 @@ de quem é restrito (`sem_permissao`, com o motivo gravado em `bi_schedule_runs.
 
 Testes: `test/195-relatorios-escopo.test.js` (servidor real, relatório por relatório, exportações, salvo, favorito) e
 `test/195-bi-agendado-escopo.test.js` (envio agendado).
+
+## Rentabilidade com a unidade de quem pede (frente 203)
+
+`fleetList` recebe as unidades de quem pede e devolve `adiantamento_clientes_cents`; com carros filtrados e sem unidades, o adiantamento não entra (nunca o total da empresa). Detalhes: `docs/FRENTE-203.md`, seção 4.

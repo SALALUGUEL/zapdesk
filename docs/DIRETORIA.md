@@ -73,3 +73,7 @@ Cada bloco devolve `permitido`, `motivo` (quando não pode), `sem_dados` e `nota
 - Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
   no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
   Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.
+
+## Frota: adiantamento de clientes por unidade (frente 203)
+
+O bloco Frota passa à rentabilidade as unidades de quem pede (restrição, unidade ou regional escolhida) e mostra, na linha de fonte, o adiantamento de clientes dessas unidades (só para quem vê valores). Antes vinha zerado para o restrito. Detalhes: `docs/FRENTE-203.md`, seção 4.

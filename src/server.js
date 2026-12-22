@@ -118,6 +118,8 @@ import { frente176Router, setReservaWhatsapp } from './reservas-176.js'; // 176:
 import { locavia186Router } from './locavia-186.js'; // 186: lacunas das telas do LOCAVIA (docs/LOCAVIA-186.md)
 import { crm196Router } from './crm/carteira-196.js'; // 196: restrição por carteira de vendedor
 import { locavia187Router, osQuoteGuard } from './locavia-187-index.js'; // 187: as 16 lacunas restantes das telas do LOCAVIA (docs/LOCAVIA-187.md)
+import { docsEmail203Router } from './docs-email-203.js'; // 203: enviar por e-mail OS, fechamento, contrato, carta de multa e requisição (docs/DOCS-EMAIL-203.md)
+import { reservado203Router } from './frota/reservado-203.js'; // 203: tela do campo "carro reservado para cliente"
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
 import { migracaoRouter } from './migracao.js'; // 118: migração de dados (M25)
@@ -1088,6 +1090,8 @@ app.use('/api/sistema-176', sistema176Router({ auth })); app.use('/api/frente-17
 app.use('/api/locavia-186', locavia186Router({ auth })); // 186: cadastros e relatórios que faltavam das telas do LOCAVIA (src/locavia-186.js)
 app.use('/api/crm-196', crm196Router({ auth })); // 196: restrição por carteira (src/crm/carteira-196.js)
 app.use('/api/locavia-187', locavia187Router({ auth })); // 187: lacunas restantes das telas do LOCAVIA (src/locavia-187*.js)
+app.use('/api/docs-email', docsEmail203Router({ auth })); // 203: envio de documento por e-mail, só por pessoa (src/docs-email-203.js)
+app.use('/api/frota-203', reservado203Router({ auth })); // 203: carro reservado para cliente (src/frota/reservado-203.js)
 setReservaWhatsapp({ // 176: o mesmo envio de mídia das conversas (ato de uma pessoa; nunca o Lion)
   connected: () => wa.getState().status === 'conectado',
   check: (phone) => wa.checkNumber(phone),
@@ -1800,6 +1804,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/locavia-186.js"', `src="/locavia-186.js?v=${BUILD}"`).replace('href="/css/186.css"', `href="/css/186.css?v=${BUILD}"`) // 186
   .replace('src="/carteira-196.js"', `src="/carteira-196.js?v=${BUILD}"`) // 196
   .replace('src="/locavia-187.js"', `src="/locavia-187.js?v=${BUILD}"`).replace('href="/css/187.css"', `href="/css/187.css?v=${BUILD}"`) // 187
+  .replace('src="/frente-203.js"', `src="/frente-203.js?v=${BUILD}"`).replace('href="/css/203.css"', `href="/css/203.css?v=${BUILD}"`) // 203: enviar documento por e-mail, cliente do chamado, carro reservado
   .replace('src="/formato-201.js"', `src="/formato-201.js?v=${BUILD}"`).replace('href="/css/201.css"', `href="/css/201.css?v=${BUILD}"`) // 201: telefone com máscara, competência fiscal e leitura comum da auditoria
   .replace('href="/css/191.css"', `href="/css/191.css?v=${BUILD}"`) // 191: acabamentos (forma de pagamento no fechamento, Cadastros LOCAVIA no celular)
   .replace('src="/manual.js"', `src="/manual.js?v=${BUILD}"`).replace('href="/css/manual.css"', `href="/css/manual.css?v=${BUILD}"`) // 185: Manual da plataforma

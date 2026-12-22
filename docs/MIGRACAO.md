@@ -280,3 +280,7 @@ dados de origem.
 Ensaio de ponta a ponta com conjunto fictício, defeitos corrigidos, o que não está confirmado e o **roteiro do dia do
 corte**: [ENSAIO-MIGRACAO-177.md](ENSAIO-MIGRACAO-177.md). Anexo de contrato com barra no número: `9001-1__arquivo.pdf`
 ou `9001/1__arquivo.pdf` ligam ao contrato `9001/1`.
+
+## Dias de débito e débito automático do cliente (frente 203)
+
+Na importação de clientes, os campos "dias de tolerância" e "em débito automático" só são gravados por quem tem `crm.desbloquear`, com o motivo "migração lote N" na auditoria do cliente. Sem a permissão a linha entra e o lote registra o que deixou de aplicar. Detalhes: `docs/FRENTE-203.md`, seção 3.

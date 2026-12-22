@@ -148,3 +148,7 @@ Regras:
 - Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
   no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
   Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.
+
+## Empresa do e-mail quando o contexto sabe qual é (frente 203)
+
+`src/core/email-empresa-203.js` (`comEmpresa`) põe a empresa certa nos e-mails que saíam sem empresa: código e aviso de entrada da área do cliente, pedidos de acesso dos portais e o teste de e-mail. Sem contexto, fica o padrão. Documentos por e-mail: `docs/FRENTE-203.md`.

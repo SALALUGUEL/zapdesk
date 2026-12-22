@@ -8,22 +8,22 @@ Situação em **22/12/2026** (frente 202), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 91 |
+| Abertas — dependem do dono | 94 |
 | Abertas — dependem de terceiros | 32 |
-| Abertas — desenvolvimento | 21 |
-| Resolvidas | 109 |
-| **Total de pendências** | **253** |
+| Abertas — desenvolvimento | 16 |
+| Resolvidas | 116 |
+| **Total de pendências** | **258** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 41 |
+| Decisões do dono | 43 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 12 |
-| Testes com aparelho ou conta real | 7 |
+| Testes com aparelho ou conta real | 8 |
 
 Como ler: **"não confirmado"** quer dizer que não deu para provar no código nem nos testes (por exemplo, o que só existe no servidor, no Dropbox ou numa conta de terceiro); nesses casos a pendência continua aberta. Regra de sempre: nenhuma senha ou chave vai no WhatsApp, no e-mail ou na conversa — é digitada pelo dono na tela do painel.
 
@@ -170,6 +170,8 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-186j** | Mostrar print ou explicar o que fazem, no LOCAVIA: relatórios de ativos e do sistema, aba Faturas do contrato, base do plano pela data da compra e "confirmar leitura". | Não foram construídos: não deu para saber o que a tela faz. |
 | **P-169a** | Mostrar print da aba "Configurações Fiscais" do cadastro no LOCAVIA. | A carteira de vendedores e os anexos do condutor já existem (frente 174); essa aba não foi construída por não estar nos prints. |
 | **P-08** | Autorizar (ou não) um servidor separado só para testes (homologação). Pode ter custo. | Cada versão é testada por testes automáticos e navegador antes de publicar; não há ambiente separado. |
+| **P-203a** | A equipe deve poder recuperar a própria senha sozinha ("esqueci minha senha")? Por qual canal: WhatsApp ou e-mail? | Não existe: quem esquece pede ao administrador, que troca a senha na Equipe. |
+| **P-203d** | Mostrar o "adiantamento de clientes" em alguma tela do painel de indicadores? | O cálculo por unidade está pronto; aparece só na Diretoria. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -220,6 +222,7 @@ Para cada uma: o dono contrata ou obtém o acesso, entrega ao desenvolvimento a 
 | **P-191c** | Clicar de ponta a ponta "Encerrar contrato" do Fleet com avaria quando já existe rascunho da vistoria. | A mensagem foi conferida por teste automático, não pela tela inteira. |
 | **P-191b** | Conferir num celular de verdade o seletor de abas e os cartões do Cadastros LOCAVIA. | Conferido só no simulador de celular. |
 | **P-201e** | Conferir, num aparelho em português, o campo de data e hora (ele segue o idioma do aparelho). | Conferido só no simulador. |
+| **P-203e** | Com o e-mail de envio configurado, enviar de verdade cada um dos cinco documentos (ordem de serviço, fechamento, contrato, carta de multa, requisição de compra) e conferir o que chega. | Só foi testado com envio simulado; nenhum e-mail real saiu. |
 
 ## Abertas — dependem de terceiros
 
@@ -289,13 +292,6 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 
 | Código | O que é | Como está hoje |
 |---|---|---|
-| **P-186h** | Enviar por e-mail, direto do sistema, a ordem de serviço, o fechamento da locação, o contrato e a carta de multa; e o "esqueci minha senha". | Hoje gera o PDF e o texto para a pessoa enviar. |
-| **P-187a** | Enviar por e-mail a requisição de compra (faz par com a P-186h). | Hoje gera o PDF e o texto. |
-| **P-200g** | Ligar o chamado da Assistência 24h ao cadastro do cliente. | O chamado guarda só placa, telefone e nome; por isso também não segue a regra de carteira. |
-| **P-182e** | Fazer a importação da migração passar pela mesma conferência dos "dias de débito" e "débito automático" do cliente. | A importação grava esses dois campos direto. |
-| **P-183l** | Levar a unidade de quem pede para a conta de rentabilidade do painel de indicadores e da Diretoria. Não confirmado se as frentes 193/195 já cobriram. | Para quem é restrito a uma unidade, o "adiantamento de clientes" aparece zerado nessas duas telas. |
-| **P-179b** | E-mails sem empresa informada (avisos do portal, teste de e-mail) saírem com a empresa certa. | Saem como SAL; o e-mail de envio é um só para todas as empresas (ver a decisão P-196d). |
-| **P-199f** | Criar a tela do campo "carro reservado para cliente". | O campo existe sem tela; hoje só é preenchido por integração. |
 | **P-170-02** | Conferir o código da operação fiscal (CFOP) da nota de entrada contra a tabela oficial. | Só o formato (4 dígitos) é conferido. |
 | **P-170-07** | Conferir no manual oficial a regra do dígito verificador da chave da nota fiscal eletrônica. Não confirmado: o portal estava fora do ar em 21/12. | A chave é aceita pelo formato. |
 | **P-193e** | Abrir o PDF e o e-mail da reserva e conferir, olhando, a composição do preço. Não confirmado se a homologação da frente 200 cobriu. | Conferido só pelas linhas geradas. |
@@ -310,6 +306,8 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
 | **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
+| **P-203b** | Guardar no histórico da própria multa o envio da carta por e-mail. | O envio fica na auditoria e na lista de envios da janela. |
+| **P-203c** | Ajustar a ficha do carro (Frota) para não passar da largura da tela no celular. | A ficha transborda na horizontal no celular (já era assim antes da frente 203). |
 
 ## Resolvidas
 
@@ -426,6 +424,13 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-200e** | 22/12/2026, frente 201 | `test/201-linguagem-de-tela.test.js` |
 | **P-201c** | 22/12/2026, frente 202 | `src/locavia-186.js`, `src/seguranca.js`, `test/202-apresentacao.test.js` |
 | **P-201d** | 22/12/2026, frente 202 | `src/core/auditoria-acoes-202.js`, `public/ds-guia.js`, `test/202-apresentacao.test.js` |
+| **P-186h** | 22/12/2026, frente 203 (envio de documentos por e-mail) | `src/docs-email-203.js`, `test/203-a-docs-email.test.js` |
+| **P-187a** | 22/12/2026, frente 203 (requisição de compra por e-mail) | `src/docs-email-203.js`, `test/203-a-docs-email.test.js` |
+| **P-200g** | 22/12/2026, frente 203 (chamado da Assistência ligado ao cadastro) | `src/frota/assistencia.js`, testes 203 |
+| **P-182e** | 22/12/2026, frente 203 (migração confere dias de débito e débito automático) | `src/migracao.js`, testes 203 |
+| **P-183l** | 22/12/2026, frente 203 (rentabilidade com a unidade de quem pede) | `src/bi.js`, `src/diretoria.js`, testes 203 |
+| **P-179b** | 22/12/2026, frente 203 (e-mails do portal com a empresa do contexto) | `src/core/email-empresa-203.js` |
+| **P-199f** | 22/12/2026, frente 203 (tela do carro reservado para cliente) | `src/frota/reservado-203.js`, testes 203 |
 
 ## Histórico por frente
 
@@ -755,3 +760,12 @@ Resolvidas: P-200b (Auditoria em leitura comum), P-200c (telefone com máscara n
 - P-201c (dev, baixa): exportações CSV/PDF com telefone sem máscara (Pessoas do LOCAVIA e outras) e rótulos de permissão com o número da frente na planilha da matriz.
 - P-201d (dev, baixa): ampliar o dicionário de ações da auditoria (ações sem nome próprio saem com texto derivado, às vezes sem concordância) e incluir o tipo data+hora no guia vivo.
 - P-201e (QA): o campo nativo de data e hora segue o idioma do aparelho; conferir em aparelho em português.
+
+### Frente 203 — documentos por e-mail, Assistência ligada ao cliente, migração e rentabilidade por unidade (22/12/2026)
+Resolvidas: P-186h, P-187a, P-200g, P-182e, P-183l, P-179b, P-199f.
+- P-203a (dono): "esqueci minha senha" para a equipe — hoje só o administrador troca; decidir se haverá recuperação sozinha e o canal.
+- P-203b (dev): a carta de multa enviada por e-mail não entra em histórico próprio da multa.
+- P-203c (dev): a ficha do carro transborda na horizontal a 390 px (anterior à frente 203).
+- P-203d (dono): mostrar ou não o "adiantamento de clientes" no painel de indicadores.
+- P-203e (operação): com o e-mail de envio configurado, fazer um envio real de cada um dos cinco documentos.
+

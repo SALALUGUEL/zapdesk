@@ -101,6 +101,11 @@ const byDoc = (ctx, v) => db.prepare('SELECT id FROM customers WHERE company_id 
 const unitByName = (ctx, v) => db.prepare('SELECT id, name FROM units WHERE company_id = ?').all(ctx.cid).find((u) => norm(u.name) === norm(v))?.id;
 /** Campo gravado direto numa coluna depois do registro criado (o importador base cuida: applyCols). */
 const C = (key, label, type, col, { syn = [], help = '', resolve = null } = {}) => ({ ...F(key, label, type, { syn, help }), col, resolve });
+// 203 (P-182e): "dias de débito" e "débito automático" do cliente — conferência da importação
+const REGRA_DEBITO = {
+  allow: (ctx) => (can(ctx.actor, 'crm.desbloquear') ? null : 'só quem pode desbloquear cliente (o administrador) grava este campo; ficou o padrão da empresa'),
+  after: (ctx, out, campos) => { if (out.table === 'customers') audit(ctx.cid, { type: 'user', id: ctx.actor.user.id }, 'crm.regra_debito_alterada', 'customer', out.id, { de: Object.fromEntries(Object.keys(campos).map((k) => [k, null])), para: campos, motivo: `migração lote ${ctx.batch.id}`, lote: ctx.batch.id, linha: ctx.line }); },
+};
 
 function colsOf(t) { return new Set(db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name)); }
 /** Colunas NOT NULL com valor padrão: null não é enviado (vale o padrão da tabela). */
@@ -203,8 +208,10 @@ M.extendEntity('clientes', [
   C('validade_credito', 'Validade do crédito', T.date, 'credit_valid_until', { syn: ['validade credito'] }),
   C('grupo_economico', 'Grupo econômico (Tabelas do CRM)', T.text(80), 'economic_group_id', { syn: ['grupo economico'], resolve: aux('grupo_economico') }),
   C('area_atuacao', 'Área de atuação (Tabelas do CRM)', T.text(80), 'business_area_id', { syn: ['area atuacao', 'ramo'], resolve: aux('area_atuacao') }),
-  C('dias_tolerancia', 'Dias de tolerância para "em débito" (do cliente)', T.int, 'debt_days', { syn: ['dias tolerancia', 'tolerancia'] }),
-  C('debito_automatico', '"Em débito" automático (sim/não)', TB, 'auto_debt', { syn: ['debito automatico'] }),
+  // 203 (P-182e): mesma conferência do cadastro (decisão do dono de 22/12/2026, seção 9; src/crm/pessoas-locavia.js › writeGuards):
+  // só quem tem crm.desbloquear grava estes dois; fica o motivo "migração lote N" na auditoria de cada cliente.
+  { ...C('dias_tolerancia', 'Dias de tolerância para "em débito" (do cliente)', T.int, 'debt_days', { syn: ['dias tolerancia', 'tolerancia'], resolve: (ctx, val) => { const n = Number(val); return Number.isInteger(n) && n >= 0 && n <= 365 ? n : undefined; } }), ...REGRA_DEBITO },
+  { ...C('debito_automatico', '"Em débito" automático (sim/não)', TB, 'auto_debt', { syn: ['debito automatico'] }), ...REGRA_DEBITO },
   C('taxa_adm', 'Taxa administrativa própria (%)', TPCT, 'admin_fee_pct', { syn: ['taxa administrativa', 'taxa adm'] }),
 ]);
 M.extendEntity('multas', [

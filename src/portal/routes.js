@@ -421,7 +421,7 @@ export function portalRouter({ auth }) {
   r.post('/mail/test', auth, admin, principal, wrap(async (req) => {
     const to = String(req.body?.to || '').trim().toLowerCase();
     try {
-      await mailer.sendMail({ to, subject: 'Teste do ZapDesk: e-mail funcionando', text: 'Este é um teste do envio de e-mail do ZapDesk (códigos de acesso do site).\n\nSe chegou, está tudo certo.' });
+      await mailer.sendMail({ companyId: cid(req), to, subject: 'Teste do ZapDesk: e-mail funcionando', text: 'Este é um teste do envio de e-mail do ZapDesk (códigos de acesso do site).\n\nSe chegou, está tudo certo.' });
       return { ok: true };
     } catch (err) { return { ok: false, error: err.message }; }
   }));

@@ -1143,3 +1143,14 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Exportações | Telefone com máscara em CSV, PDF e impressos pelo formatador único | ✅ | src/core/formato-tela.js, src/locavia-186.js |
 | Manual | Pesquisa também nas legendas e textos alternativos das imagens | ✅ | src/manual.js, public/manual.js |
 
+## Frente 203 — documentos por e-mail, Assistência ligada ao cliente, migração e rentabilidade por unidade (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Documentos | OS, fechamento da locação, contrato, carta de multa e requisição de compra enviados em PDF pelo botão "Enviar por e-mail" (ação humana; mesma permissão de ver o documento; auditoria e histórico; proteção contra envio repetido) | ✅ | src/docs-email-203.js; test/203-a-docs-email.test.js; docs/FRENTE-203.md |
+| Frota | Ficha do carro: quadro "Carro reservado para cliente", respeitando unidade e carteira | ✅ | src/frota/reservado-203.js |
+| Assistência 24h | Chamado ligado ao cadastro do cliente (opcional), com a restrição por carteira | ✅ | src/frota/assistencia.js |
+| Migração | Dias de débito e débito automático do cliente só com a permissão de desbloquear, com motivo e auditoria | ✅ | src/migracao.js |
+| Diretoria e BI | Rentabilidade com a unidade de quem pede; adiantamento de clientes por unidade | ✅ | src/bi.js; src/diretoria.js |
+| E-mail | Empresa do contexto nos e-mails do portal e no teste de e-mail | ✅ | src/core/email-empresa-203.js |
+
