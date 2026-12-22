@@ -207,6 +207,7 @@
       ${ck.can_config ? '<p class="row wrap" style="gap:6px"><button type="button" class="btn" data-fc="ck-add">➕ Item</button> <button class="btn primary">💾 Salvar checklist</button></p>' : '<p class="muted small-note">Só quem tem a permissão "configurar o checklist de vistoria" altera.</p>'}</form>
       <p class="muted small-note">Item retirado fica inativo (não aparece em vistoria nova; as antigas continuam com ele). Cada vistoria guarda o nome do item no momento.</p>`;
     if (!ck.can_config) $$('#fcCkTable input').forEach((i) => { i.disabled = true; });
+    window.vi184Checklist?.(el); // 184: texto da assinatura e rascunhos de cobrança de avaria (public/vistoria-184.js)
   }
   const ckRow = (i = {}) => `<tr data-k="${esc(i.k || '')}"><td><input name="label" value="${esc(i.label || '')}" maxlength="120" /></td><td><input type="checkbox" name="active" ${i.active !== false ? 'checked' : ''} /></td>
     <td><input type="checkbox" name="required" ${i.required ? 'checked' : ''} /></td><td><input type="checkbox" name="for_driver" ${i.for_driver !== false ? 'checked' : ''} /></td><td><button type="button" class="link" data-fc="ck-up">↑</button> <button type="button" class="link" data-fc="ck-down">↓</button></td></tr>`;

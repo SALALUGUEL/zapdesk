@@ -1694,6 +1694,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/style.css"', `href="/style.css?v=${BUILD}"`)
   .replace('src="/frota-revisao-lote.js"', `src="/frota-revisao-lote.js?v=${BUILD}"`).replace('href="/css/frente173.css"', `href="/css/frente173.css?v=${BUILD}"`) // 173: revisão em lote da Frota
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
+  .replace('src="/vistoria-184.js"', `src="/vistoria-184.js?v=${BUILD}"`).replace('href="/css/184.css"', `href="/css/184.css?v=${BUILD}"`) // 184: assinatura, laudo em PDF e cobrança de avaria na vistoria
   .replace('src="/patrimonio-170.js"', `src="/patrimonio-170.js?v=${BUILD}"`) // 170
   .replace('href="/css/170.css"', `href="/css/170.css?v=${BUILD}"`) // 170
   .replace('src="/ds.js"', `src="/ds.js?v=${BUILD}"`)

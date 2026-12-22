@@ -266,9 +266,9 @@ export async function laudoPdf(cid, actor, id) {
     { kind: 'title', text: `Laudo de vistoria — ${x.kind_label}` },
     ...(e ? [{ kind: 'small', text: `${e.razao}${e.cnpj ? ` — CNPJ ${e.cnpj}` : ''}` }] : []),
     { kind: 'subtitle', text: 'Veículo' },
-    { kind: 'p', text: `${car ? `${car} — ` : ''}placa ${x.vehicle.plate}` },
+    { kind: 'p', align: 'left', text: `${car ? `${car} — ` : ''}placa ${x.vehicle.plate}` },
     { kind: 'subtitle', text: 'Vistoria' },
-    { kind: 'p', text: [
+    { kind: 'p', align: 'left', text: [
       `Tipo: ${x.kind_label}${x.source === 'motorista' ? ` (enviada pelo motorista${x.review_label ? ` — ${x.review_label.toLowerCase()}` : ''})` : ''}`,
       `Data e hora: ${brDT(x.created_at)}`,
       `Km: ${x.km != null ? x.km.toLocaleString('pt-BR') : 'não informado'}`,
@@ -278,15 +278,16 @@ export async function laudoPdf(cid, actor, id) {
       x.use ? `Locação: ${x.use.customer_name || 'cliente não informado'}${x.use.start_date ? ` — saída em ${x.use.start_date.split('-').reverse().join('/')}` : ''}` : null,
     ].filter(Boolean).join('\n') },
     { kind: 'subtitle', text: 'Checklist' },
-    { kind: 'p', text: x.items.length ? x.items.map((i) => `${i.s_label.toUpperCase()} — ${i.label}${i.n ? ` (${i.n})` : ''}`).join('\n') : 'Checklist não preenchido.' },
+    { kind: 'p', align: 'left', text: x.items.length ? x.items.map((i) => `${i.s_label.toUpperCase()} — ${i.label}${i.n ? ` (${i.n})` : ''}`).join('\n') : 'Checklist não preenchido.' },
   ];
   if (x.notes) blocks.push({ kind: 'subtitle', text: 'Observações' }, { kind: 'p', text: x.notes });
   const c = x.comparison;
   if (x.kind === 'devolucao' && c) {
     const piorou = c.changes.filter((k) => k.worse);
-    blocks.push({ kind: 'subtitle', text: `Comparação com a ${c.previous.kind_label.toLowerCase()} de ${brDT(c.previous.created_at)}` }, { kind: 'p', text: [
-      piorou.length ? `O que piorou:\n${piorou.map((k) => `• ${k.label}: ${k.before} → ${k.after}${k.note ? ` (${k.note})` : ''}`).join('\n')}` : 'Nenhum item do checklist piorou.',
-      c.km_driven != null ? `Km rodados: ${c.km_driven.toLocaleString('pt-BR')} (saída ${c.previous.km.toLocaleString('pt-BR')} → devolução ${x.km.toLocaleString('pt-BR')})` : 'Km rodados: não foi possível calcular (falta o km de uma das vistorias).',
+    blocks.push({ kind: 'subtitle', text: `Comparação com a ${c.previous.kind_label.toLowerCase()} de ${brDT(c.previous.created_at)}` }, { kind: 'p', align: 'left', text: [
+      // sem seta: a fonte do PDF (WinAnsi) não tem o caractere
+      piorou.length ? `O que piorou:\n${piorou.map((k) => `• ${k.label}: era ${k.before}, voltou ${k.after}${k.note ? ` (${k.note})` : ''}`).join('\n')}` : 'Nenhum item do checklist piorou.',
+      c.km_driven != null ? `Km rodados: ${c.km_driven.toLocaleString('pt-BR')} (saída com ${c.previous.km.toLocaleString('pt-BR')}, devolução com ${x.km.toLocaleString('pt-BR')})` : 'Km rodados: não foi possível calcular (falta o km de uma das vistorias).',
       c.previous.fuel_label && x.fuel_label ? `Combustível: saiu com ${c.previous.fuel_label}, voltou com ${x.fuel_label}${c.fuel_diff ? ` (${c.fuel_diff > 0 ? '+' : ''}${c.fuel_diff}/8)` : ''}` : 'Combustível: não foi possível comparar.',
     ].join('\n') });
   }
@@ -303,7 +304,7 @@ export async function laudoPdf(cid, actor, id) {
   if (!x.photos.length) blocks.push({ kind: 'p', text: 'Vistoria sem fotos.' });
   if (fora) blocks.push({ kind: 'small', text: `${fora} foto(s) não entraram neste PDF (formato ou tamanho). Estão guardadas no sistema, na vistoria nº ${x.id}.` });
   const adendos = addendaOf(x.id);
-  if (adendos.length) blocks.push({ kind: 'subtitle', text: 'Registros posteriores' }, { kind: 'p', text: adendos.map((a) => `${brDT(a.created_at)}${a.user_name ? ` — ${a.user_name}` : ''}${a.after_signature ? ' (após a assinatura)' : ''}: ${a.text}`).join('\n') });
+  if (adendos.length) blocks.push({ kind: 'subtitle', text: 'Registros posteriores' }, { kind: 'p', align: 'left', text: adendos.map((a) => `${brDT(a.created_at)}${a.user_name ? ` — ${a.user_name}` : ''}${a.after_signature ? ' (após a assinatura)' : ''}: ${a.text}`).join('\n') });
   // assinatura
   blocks.push({ kind: 'subtitle', text: 'Assinatura do cliente' });
   if (sig?.status === 'assinada') {

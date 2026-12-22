@@ -121,7 +121,8 @@ export function buildPdf(blocks, opts = {}) {
       y -= 4;
       continue;
     }
-    const [size, bold, align, after] = STYLE[b.kind] || STYLE.p;
+    const [size, bold, alignPadrao, after] = STYLE[b.kind] || STYLE.p;
+    const align = ['left', 'center', 'justify'].includes(b.align) ? b.align : alignPadrao; // 184: { align: 'left' } para listas (sem esticar a linha)
     const lead = size * 1.4;
     const lines = wrap(b.text, size, maxW, bold);
     lines.forEach((ln, i) => {
