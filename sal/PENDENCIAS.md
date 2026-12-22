@@ -181,3 +181,18 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-182e (dev): o importador da migração grava dias de débito/débito automático direto na tabela, fora da nova conferência — avaliar.
 - P-182f (dono): vistoria não tem assinatura do cliente, PDF/laudo nem cobrança de avaria (só o nome de quem acompanhou e o resumo pelo WhatsApp) — o dono decide se quer.
 - P-182g (dev): no celular, Frota › Checklist (tabela mais larga que a tela) e a lista de vistorias da ficha do carro (colunas Fotos e Checklist cortadas).
+
+## Frente 183 — regional, receita de reserva e tarifa por calendário (22/12/2026)
+- P-54 ✅ RESOLVIDA na leitura (frente 183): receita de reserva paga online entra na rentabilidade do carro utilizado; antes da retirada é adiantamento de clientes. Fica P-183b.
+- P-176b ✅ RESOLVIDA por decisão delegada (frente 183): filtro por regional. Fica P-183a.
+- P-183a (dono): o filtro por regional não cobre os blocos consolidados da Diretoria, a parte comercial do Painel do gestor, o painel principal nem o BI, porque esses registros não têm unidade — decidir se quer e por qual vínculo.
+- P-183b (contador): classificar "adiantamento de clientes" na contabilidade; nenhum lançamento contábil foi criado.
+- P-183d (dono): o acréscimo de calendário entra na base do desconto progressivo (igual à diária/temporada) — confirmar.
+- P-183e (dono): locação cobrada por tarifa semanal/mensal não recebe acréscimo de calendário — confirmar.
+- P-183f (dono): se as Temporadas da Precificação também estiverem ligadas, os dois ajustes se somam na cotação (a tela avisa) — decidir se devem conviver.
+- P-183g (dono): diárias extras por atraso na devolução não recebem acréscimo; diárias a mais de prorrogação usam a regra do dia da venda — confirmar.
+- P-183h (dev): mostrar a linha "acréscimo de calendário" no site público (hoje o site mostra só o total).
+- P-183i (dono): "veículo utilizado" na reserva = carro da primeira saída; em troca de carro no meio da locação a receita online fica toda no primeiro — confirmar.
+- P-183k (dono): feriados estaduais/municipais e Corpus Christi não estão no padrão (o administrador cadastra na tela).
+- P-183l (dev): BI e Diretoria chamam a rentabilidade sem as unidades; neles o adiantamento de clientes aparece zerado para quem é restrito.
+
