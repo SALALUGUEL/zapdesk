@@ -66,6 +66,9 @@ quando", ou que passa hoje e falha no mês que vem, trava a publicação sem def
   `afastarDaViradaDoDia()` (mesmo apoio) no topo; os de ponta a ponta já ganham isso por `test/e2e-servidor.js`.
 - **Dia do mês, dia da semana e feriado.** "Ontem" é de outro mês no dia 1º; 23:59 fica fora de uma janela "00:00–23:59";
   aniversário fixo em 01/01 dispara no ano-novo; "a primeira quinta daqui a 40 dias" pode ser véspera de feriado.
+- **Tempo decorrido.** Não compare um instante guardado na carga do arquivo (`t0 + 10`) com o "agora" do módulo: no
+  servidor de produção, mais lento e com vários arquivos rodando juntos, o teste pode chegar àquele ponto depois dos 10 s.
+  Calcule o instante na hora (`Math.floor(Date.now() / 1000) + 10`). Espera de servidor subindo não tem prazo curto.
 - **Chave ou id com `Date.now()`.** Dois registros no mesmo milissegundo ganham a mesma chave. Use contador.
 - **Servidor de teste.** Sempre por `test/e2e-servidor.js` (`subir`) ou `test/apoio-servidor.js` (`subirServidor`): eles
   só aceitam o servidor quando o PRÓPRIO processo avisa que abriu a porta e trocam de porta se outro teste a tomou
@@ -74,4 +77,5 @@ quando", ou que passa hoje e falha no mês que vem, trava a publicação sem def
 
 Como foi conferido (e como repetir): a suíte inteira com o relógio simulado em 11 datas (01/01, 30–31/01, 28/02, 31/03,
 01/07, 15/11 de 2027, 29/02/2028, sábado, domingo, virada do ano), nos fusos UTC e America/Cuiaba, cada arquivo começando
-segundos antes da meia-noite (UTC e Cuiabá), com o relógio "parado" de segundo em segundo e sob carga de processador.
+segundos antes da meia-noite (UTC e Cuiabá), com o relógio "parado" de segundo em segundo, com o relógio "correndo" (um
+segundo a cada leitura, para achar teste que depende de terminar rápido) e sob carga de processador.
