@@ -1196,6 +1196,13 @@ app.use('/api/frota', frotaRouter({
       const sent = await wa.sendMedia(jid, { file, mime, name: file, caption });
       if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'image', body: caption, media_file: file, media_name: file, author: 'Vistoria', ts: Math.floor(Date.now() / 1000) } });
     },
+    sendPdf: async (jid, buffer, name, caption, author) => { // 184: laudo da vistoria em PDF (o mesmo envio de documento da reserva, 176)
+      const file = `vistoria-${crypto.randomBytes(8).toString('hex')}.pdf`;
+      fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
+      const sent = await wa.sendMedia(jid, { file, mime: 'application/pdf', name, caption });
+      if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'document', body: caption, media_file: file, media_name: name, author: author || 'Vistoria', ts: Math.floor(Date.now() / 1000) } });
+      return { id: sent.key.id };
+    },
   },
 }));
 // 2FA por código no WhatsApp (080, src/core/twofa.js): só envia com o WhatsApp do ZapDesk conectado. A mensagem

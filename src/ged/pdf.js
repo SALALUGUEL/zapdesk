@@ -6,6 +6,8 @@
 // Blocos aceitos: { kind: 'title' | 'subtitle' | 'p' | 'small', text }.
 // Documentação: docs/SAL-DOCS.md
 // 163: opts.marca = true desenha o logo oficial SAL (vetor, cores do manual, 34 mm) no alto da 1ª página.
+// 184: bloco { kind: 'imagens', itens: [{ img, legenda }], colunas, altura } — grade de imagens (fotos em miniatura,
+//      assinatura) com legenda. img = { tipo: 'jpeg'|'flate', cores, dados, alfa, largura, altura } (o mesmo formato do logo).
 // ---------------------------------------------------------------------------
 import { logoPdf, AREA_MM, imagemPdfObjeto, LARGURA_MM } from '../core/marca.js';
 
@@ -94,7 +96,31 @@ export function buildPdf(blocks, opts = {}) {
   const proprioAlt = proprio ? Math.min((LARGURA_MM * 72 / 25.4) * proprio.altura / proprio.largura, 25 * 72 / 25.4) : 0;
   if (proprio) y = PH - 40 - proprioAlt - (AREA_MM * 72) / 25.4;
   const push = (op) => pages[pages.length - 1].push(op);
+  const imagens = []; // 184: imagens usadas (uma vez cada no arquivo)
   for (const b of blocks || []) {
+    if (b.kind === 'imagens') {
+      // 184: grade de imagens com legenda; cada imagem cabe na célula mantendo a proporção
+      const itens = (b.itens || []).filter((it) => it?.img?.dados && it.img.largura > 0 && it.img.altura > 0);
+      const cols = Math.max(1, Math.min(6, Number(b.colunas) || 3)); const gap = 8;
+      const cw = (maxW - gap * (cols - 1)) / cols; const ch = Math.max(20, Math.min(400, Number(b.altura) || 110));
+      for (let i = 0; i < itens.length; i += cols) {
+        const linha = itens.slice(i, i + cols);
+        const comLegenda = linha.some((it) => it.legenda);
+        const rowH = ch + (comLegenda ? 12 : 0);
+        if (y - rowH < bottom) { pages.push([]); y = PH - M; }
+        linha.forEach((it, j) => {
+          const k = Math.min(cw / it.img.largura, ch / it.img.altura);
+          const w = it.img.largura * k; const h = it.img.altura * k;
+          let n = imagens.indexOf(it.img); if (n < 0) { imagens.push(it.img); n = imagens.length - 1; }
+          const x0 = M + j * (cw + gap);
+          push({ img: n, x: x0, y: y - h, w, h });
+          if (it.legenda) push({ x: x0, y: y - ch - 9, size: 8, bold: false, bytes: toWinAnsi(wrap(it.legenda, 8, cw)[0] || ''), tw: 0 });
+        });
+        y -= rowH + 6;
+      }
+      y -= 4;
+      continue;
+    }
     const [size, bold, align, after] = STYLE[b.kind] || STYLE.p;
     const lead = size * 1.4;
     const lines = wrap(b.text, size, maxW, bold);
@@ -120,11 +146,20 @@ export function buildPdf(blocks, opts = {}) {
   const fontB = add(Buffer.from('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'));
   const kids = [];
   const im = proprio ? imagemPdfObjeto(proprio, add) : null;
+  // 184: objetos das imagens dos blocos 'imagens' (nomes /G1, /G2…)
+  const corpoImg = (dict, dados) => Buffer.concat([Buffer.from(`<< ${dict} /Length ${dados.length} >>\nstream\n`), dados, Buffer.from('\nendstream')]);
+  const imgRefs = imagens.map((img) => {
+    const base = `/Type /XObject /Subtype /Image /Width ${img.largura} /Height ${img.altura} /BitsPerComponent 8`;
+    const smask = img.alfa ? add(corpoImg(`${base} /ColorSpace /DeviceGray /Filter /FlateDecode`, img.alfa)) : null;
+    return add(corpoImg(`${base} /ColorSpace /${img.cores === 1 ? 'DeviceGray' : 'DeviceRGB'} /Filter /${img.tipo === 'jpeg' ? 'DCTDecode' : 'FlateDecode'}${smask ? ` /SMask ${smask} 0 R` : ''}`, img.dados));
+  });
   pages.forEach((ops, idx) => {
     const parts = [];
     if (logo && idx === 0) parts.push(Buffer.from(logo.ops));
     if (im && idx === 0) parts.push(Buffer.from(`q ${im.largura.toFixed(2)} 0 0 ${im.altura.toFixed(2)} ${M} ${(PH - 40 - im.altura).toFixed(2)} cm /Im1 Do Q\n`));
+    const usadas = new Set();
     for (const o of ops) {
+      if (o.img != null) { usadas.add(o.img); parts.push(Buffer.from(`q ${o.w.toFixed(2)} 0 0 ${o.h.toFixed(2)} ${o.x.toFixed(2)} ${o.y.toFixed(2)} cm /G${o.img + 1} Do Q\n`)); continue; }
       parts.push(Buffer.from(`BT /${o.bold ? 'F2' : 'F1'} ${o.size} Tf ${o.tw ? o.tw.toFixed(3) : 0} Tw ${o.x.toFixed(2)} ${o.y.toFixed(2)} Td (`), esc(o.bytes), Buffer.from(') Tj ET\n'));
     }
     const foot = `${opts.footer ? `${opts.footer} · ` : ''}página ${idx + 1} de ${total}`;
@@ -133,7 +168,7 @@ export function buildPdf(blocks, opts = {}) {
     }
     const stream = Buffer.concat(parts);
     const content = add(Buffer.concat([Buffer.from(`<< /Length ${stream.length} >>\nstream\n`), stream, Buffer.from('\nendstream')]));
-    kids.push(add(Buffer.from(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${fontR} 0 R /F2 ${fontB} 0 R >>${im && idx === 0 ? ` /XObject << /Im1 ${im.ref} 0 R >>` : ''} >> /Contents ${content} 0 R >>`)));
+    kids.push(add(Buffer.from(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${fontR} 0 R /F2 ${fontB} 0 R >>${(im && idx === 0) || usadas.size ? ` /XObject <<${im && idx === 0 ? ` /Im1 ${im.ref} 0 R` : ''}${[...usadas].map((n) => ` /G${n + 1} ${imgRefs[n]} 0 R`).join('')} >>` : ''} >> /Contents ${content} 0 R >>`)));
   });
   objs[catalog - 1] = Buffer.from(`<< /Type /Catalog /Pages ${pagesObj} 0 R >>`);
   objs[pagesObj - 1] = Buffer.from(`<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`);
