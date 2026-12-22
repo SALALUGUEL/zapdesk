@@ -5370,8 +5370,9 @@ function renderFrotaVehicle() {
   api(`/api/frota/veiculos/${v.id}/vistorias`).then(({ list }) => {
     const box = $('[data-fr-insps]', $('#frDetail')); if (!box) return;
     frHeroPhoto(v, list); // 134: foto da última vistoria no topo da ficha
-    box.innerHTML = list.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr>${list.map((i) => `
-      <tr class="fr-row" data-insp="${i.id}"><td>${fmtDT2(i.created_at)}</td><td>${esc(i.kind_label)}${i.sent_at ? ' <small title="Enviada ao cliente">📲</small>' : ''}</td><td>${frKm(i.km)}</td><td>${esc(i.fuel_label || '—')}</td><td>${i.photos}</td><td>${i.problems ? `<span class="fr-al fr-al-soon">${i.problems} observação(ões)</span>` : 'OK'}</td></tr>`).join('')}</table></div>`
+    // 184: no celular cada vistoria vira um cartão (fr-mcards), sem rolagem lateral; ✍️ = assinada pelo cliente
+    box.innerHTML = list.length ? `<div class="ds-table-wrap"><table class="ds-table fr-mcards vi184-insps"><thead><tr><th>Quando</th><th>Tipo</th><th>Km</th><th>Combustível</th><th>Fotos</th><th>Checklist</th></tr></thead><tbody>${list.map((i) => `
+      <tr class="fr-row" data-insp="${i.id}"><td data-l="Quando">${fmtDT2(i.created_at)}</td><td data-l="Tipo">${esc(i.kind_label)}${i.sent_at ? ' <small title="Enviada ao cliente">📲</small>' : ''}${i.signature === 'assinada' ? ' <small title="Assinada pelo cliente">✍️</small>' : ''}</td><td data-l="Km">${frKm(i.km)}</td><td data-l="Combustível">${esc(i.fuel_label || '—')}</td><td data-l="Fotos">${i.photos}</td><td data-l="Checklist">${i.problems ? `<span class="fr-al fr-al-soon">${i.problems} observação(ões)</span>` : 'OK'}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">📸</div><div class="ds-empty-title">Nenhuma vistoria</div><div>Faça na saída e na devolução: o sistema compara as duas.</div></div>';
   }).catch((err) => { const box = $('[data-fr-insps]', $('#frDetail')); if (box) dsError(box, err); });
 }
@@ -5659,7 +5660,7 @@ $('#fmDetail').addEventListener('click', async (e) => {
 // ---------------------------------------------------------------- 📸 Vistoria com fotos (dentro da Frota) — docs/VISTORIA.md
 const vi = { meta: null, cur: null, photos: [] };
 async function viMeta() { return vi.meta || (vi.meta = await api('/api/frota/vistoria/meta')); }
-const viImg = (p, cls = '') => `<a href="/api/frota/fotos/${p.id}" target="_blank" rel="noopener" class="vi-ph ${cls}"><img src="/api/frota/fotos/${p.id}" alt="" loading="lazy"><span>${esc(p.position_label)}${p.note ? ` · ${esc(p.note)}` : ''}</span></a>`;
+const viImg = (p, cls = '') => `<a href="/api/frota/fotos/${p.id}" target="_blank" rel="noopener" class="vi-ph ${cls}"><img src="/api/frota/fotos/${p.id}" alt="" loading="lazy"><span>${esc(p.position_label)}${p.note ? ` · ${esc(p.note)}` : ''}${p.after_signature ? ' · após a assinatura' : ''}</span></a>`;
 
 /** Diminui a foto no aparelho antes de enviar (lado maior 1600 px, JPEG). */
 async function viShrink(file) {
@@ -5776,7 +5777,9 @@ function renderVistoria() {
     ${ed ? `<p class="fr-actions">
       <label class="btn">📷 Adicionar fotos<input type="file" accept="image/*" capture="environment" multiple data-vi-add hidden /></label>
       <button type="button" class="btn primary" data-vi-send>📲 Enviar ao cliente no WhatsApp</button></p>
-      <p class="muted small-note">Manda o resumo e até 10 fotos no WhatsApp ${x.use?.phone ? `de ${esc(x.use.customer_name || '')} (${esc(fmtPhone(x.use.phone))})` : 'do cliente (pergunta o número)'}. Fica guardado na conversa.</p>` : ''}`;
+      <p class="muted small-note">Manda o resumo e até 10 fotos no WhatsApp ${x.use?.phone ? `de ${esc(x.use.customer_name || '')} (${esc(fmtPhone(x.use.phone))})` : 'do cliente (pergunta o número)'}. Fica guardado na conversa.</p>` : ''}
+    <div data-vi-184 class="vi184"></div>`;
+  window.vi184?.(x, $('[data-vi-184]', $('#viDetail')), (nx) => { vi.cur = nx; renderVistoria(); }); // 184: assinatura do cliente, laudo em PDF e rascunho de cobrança de avaria (public/vistoria-184.js)
   window.fcVistoriaReview?.(x, $('[data-vi-review]', $('#viDetail')), ed, (nx) => { vi.cur = nx; renderVistoria(); }); // 101: checklist enviado pelo motorista → conferência (public/frota-cuidados.js)
   frPane('viDetail');
 }

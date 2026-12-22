@@ -987,3 +987,14 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Comercial | Acréscimo de calendário discriminado na cotação, no texto ao cliente e na proposta | ✅ | src/contracts/store.js, src/lion/agent.js |
 | Site | Acréscimo de calendário discriminado no site público | ⬜ | o site só mostra o total (P-183h) |
 
+## Frente 184 — vistoria completa (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Frota › Vistoria | Assinatura do cliente na tela (saída e devolução), recusa com motivo, trava após assinar | ✅ | src/frota/vistoria-184.js; test/184-vistoria.test.js |
+| Frota › Vistoria | Laudo em PDF com a marca (checklist, fotos, assinatura, comparação com a saída) e download | ✅ | test/184-vistoria.test.js |
+| Frota › Vistoria | Enviar laudo em PDF pelo WhatsApp (só por pessoa) | 🟡 | testado com remetente simulado (P-184f) |
+| Frota › Vistoria | Rascunho de cobrança de avaria a partir da devolução (valor em branco; confirma quem tem permissão de faturamento) | ✅ | test/184-vistoria.test.js |
+| Frota › Vistoria | Texto da assinatura editável por empresa | 🟡 | aguarda revisão do jurídico (P-184a) |
+| Frota › Checklist | Tabela de itens e lista de vistorias em cartões no celular | ✅ | public/css/184.css |
+

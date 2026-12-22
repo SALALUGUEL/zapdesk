@@ -51,6 +51,42 @@ O motorista autorizado de um cliente de frota (site › Minha conta › 🪪 Mot
 - na tela da vistoria, quem tem **Edita frota** marca **✅ Conferida** (o km passa a valer no carro) ou **⚠️ Com divergência** (com o que divergiu). Fica registrado quem conferiu e quando (auditoria `frota.vistoria_motorista_conferida`);
 - na comparação da devolução, a vistoria de saída da equipe (ou a do motorista já conferida) tem preferência sobre a do motorista ainda sem conferência.
 
+## Assinatura do cliente na tela (frente 184)
+
+Na vistoria de **saída** e na de **devolução** aparece o bloco **Assinatura do cliente**:
+
+- A frase mostrada ao cliente é neutra — *“Declaro que acompanhei a vistoria e confiro o estado do veículo descrito acima.”* — e pode ser trocada em **Frota › Checklist › Texto da assinatura** (quem tem `frota.checklist`). **O texto precisa ser revisto pelo jurídico** (pendência registrada); o sistema não traz nenhum texto legal próprio.
+- O atendente informa o **nome de quem assina** (obrigatório) e o **CPF/documento** (opcional); o cliente assina no quadro com o dedo ou com o mouse. **Limpar** apaga o quadro.
+- A assinatura é guardada como imagem PNG, **criptografada**, na mesma pasta `vistorias` das fotos (já entra no backup), com data, hora e quem registrou. Só aceita PNG de até 300 KB; quadro em branco é recusado.
+- Assinar é opcional: **Cliente não assinou** registra a recusa com o motivo. Uma recusa pode ser trocada depois pela assinatura; uma assinatura não pode ser trocada.
+- **Depois da assinatura a vistoria não muda.** Fotos enviadas depois ficam marcadas *“após a assinatura”*, e as **observações posteriores** ficam em lista separada, com data e autor.
+- Só pessoa registra assinatura, recusa ou observação (o Lion não).
+- **LGPD:** ao anonimizar o cliente, a imagem da assinatura é apagada, o nome vira “Cliente anonimizado” e o documento e o motivo são limpos. Fica pendente a decisão sobre prazo legal de guarda (o restante da vistoria — fotos e nome do condutor — continua como era antes).
+
+## Laudo em PDF
+
+**Baixar PDF** gera o laudo com a marca da empresa (o mesmo cabeçalho dos outros PDFs): veículo e placa, tipo, data e hora, km, combustível, quem fez, cliente que acompanhou, checklist item por item, miniaturas das fotos e a assinatura (ou “cliente não assinou”, com o motivo). O laudo da **devolução** traz a comparação com a saída (o que piorou, km rodados, combustível).
+
+**Enviar PDF pelo WhatsApp** só aparece quando a empresa tem o WhatsApp dela conectado, e só envia quando uma pessoa aperta o botão e confirma o número. Cada envio fica registrado na vistoria.
+
+Fotos: até 30 por laudo. As miniaturas são reduzidas quando a biblioteca de imagens está disponível no servidor; sem ela, JPEG e PNG entram como estão (até o limite de tamanho) e as demais são citadas como “não incluídas”.
+
+## Rascunho de cobrança de avaria
+
+Na vistoria de **devolução** com diferenças em relação à saída, **Gerar rascunho de cobrança de avaria** cria um rascunho com **uma linha por item que piorou e o valor em branco**. O sistema nunca sugere valor.
+
+- Nada é cobrado, faturado ou enviado ao cliente sozinho. Quem tem a permissão financeira (`faturamento.emitir`) informa o valor de cada linha (0 = não cobrar) e confirma; cada linha com valor vira uma **cobrança avulsa de avaria** em Faturamento › A faturar — o mesmo caminho que já existia, sem caminho paralelo.
+- Só pessoa gera, confirma ou descarta (o Lion não gera nem confirma).
+- **Um rascunho por vistoria**: tentar gerar de novo devolve aviso (409). Um rascunho descartado (com motivo) libera gerar outro.
+- O rascunho fica ligado à vistoria, ao veículo e à locação/cliente.
+- **Locação do balcão (RAC) com reserva/contrato:** as avarias já entram no **fechamento da locação**; nesse caso o botão não gera rascunho e aponta para o fechamento, para não cobrar duas vezes.
+- Os rascunhos pendentes aparecem em **Frota › Checklist**.
+- **Abrir sinistro** só abre o formulário de sinistro com o carro preenchido; nada é criado sozinho.
+
+## No celular
+
+Em telas estreitas (390 px), a tabela de itens em Frota › Checklist e a lista de vistorias na ficha do carro viram cartões, sem rolagem lateral. No computador nada muda.
+
 ## Segurança
 
 As fotos ficam no servidor, **criptografadas** (como os documentos dos clientes), na pasta `vistorias` dos dados do ZapDesk. Só são abertas por quem está logado e é da mesma empresa.
@@ -71,7 +107,21 @@ Rotas em `/api/frota`, com login:
 | GET | `/checklist` (itens da empresa, `can_config`), `/checklist/pendentes` (enviados pelos motoristas) | `frota.ver` |
 | PUT | `/checklist` `{items:[{k?, label, active, required, for_driver}]}` | `frota.checklist` |
 | POST | `/vistorias/:id/conferir` `{result: conferida\|divergente, note}` | `frota.editar` |
+| GET | `/vistorias/:id/extras` (assinatura, observações, envios do PDF, rascunho de cobrança e o que a pessoa pode fazer) | `frota.ver` |
+| GET / PUT | `/vistoria/declaracao` `{statement}` (frase da assinatura) | `frota.ver` / `frota.checklist` |
+| POST | `/vistorias/:id/assinatura` (multipart: `signer_name`, `signer_doc`, `assinatura` PNG) | `frota.editar` |
+| POST | `/vistorias/:id/assinatura/recusa` `{reason, signer_name?}` | `frota.editar` |
+| GET | `/vistorias/:id/assinatura.png` | `frota.ver` |
+| POST | `/vistorias/:id/adendos` `{text}` | `frota.editar` |
+| GET | `/vistorias/:id/laudo.pdf` | `frota.ver` |
+| POST | `/vistorias/:id/laudo/whatsapp` `{phone, confirmo: true}` | `frota.editar` |
+| POST | `/vistorias/:id/cobranca` (gera o rascunho) | `frota.editar` |
+| GET | `/vistoria-cobrancas` (rascunhos) | `frota.ver` |
+| POST | `/vistoria-cobrancas/:id/confirmar` `{lines:[{id, amount}], customer_name, customer_doc}` | `faturamento.emitir` |
+| POST | `/vistoria-cobrancas/:id/descartar` `{reason}` | `frota.editar` ou `faturamento.emitir` |
 
 Site (sessão do portal): `POST /portal/api/me/motorista/checklist` (multipart: `driver_id`, `km`, `fuel` 0–8, `items` JSON, `notes`, `positions` JSON, `photos[]` até 12) — só motorista com acesso liberado e carro atribuído.
 
 Tabelas: `fleet_inspections` e `fleet_inspection_photos` (migração `033_vistoria`); `fleet_checklist_items` e as colunas `source`, `driver_id`, `review_status`, `reviewed_by`, `reviewed_at`, `review_note` em `fleet_inspections` (migração `101_frota_checklist`). `/vistoria/meta` devolve em `items` o checklist ativo da empresa.
+
+Frente 184 (migração `184_vistoria_assinatura`, só acrescenta): `fleet_inspection_signatures`, `fleet_inspection_settings`, `fleet_inspection_addenda`, `fleet_inspection_pdf_sends`, `fleet_inspection_charge_drafts`, `fleet_inspection_charge_lines` e a coluna `after_signature` em `fleet_inspection_photos`. Todas as rotas respeitam empresa e unidade (fora do alcance: 404).

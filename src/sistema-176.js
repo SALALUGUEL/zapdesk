@@ -477,7 +477,7 @@ function pngParaPdf(buf, info) {
   return { tipo: 'flate', cores, dados: zlib.deflateSync(rgb), alfa: alfa ? zlib.deflateSync(alfa) : null };
 }
 /** Imagem pronta para os geradores de PDF sem biblioteca (src/ged/pdf.js, src/bi-pdf.js). */
-function imagemPdf(buf, info) {
+export function imagemPdf(buf, info) {
   if (info.mime === 'image/jpeg') {
     if (![1, 3].includes(info.componentes)) throw fail('JPG_NAO_SUPORTADO', 'Este JPG não é aceito (CMYK). Salve como JPG RGB ou como PNG.');
     return { tipo: 'jpeg', cores: info.componentes, dados: buf, alfa: null };

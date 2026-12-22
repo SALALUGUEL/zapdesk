@@ -68,6 +68,59 @@ migration('101_frota_checklist', (d) => {
   d.exec("CREATE INDEX IF NOT EXISTS idx_insp_review ON fleet_inspections(company_id, review_status)");
 });
 
+// 184: assinatura do cliente na tela (ou a recusa), texto da declaração por empresa, registros feitos depois da assinatura
+// (fotos e observações marcadas), envios do laudo em PDF e rascunho de cobrança de avaria. Regras em ./vistoria-184.js.
+// As migrações ficam aqui porque as consultas deste arquivo (lista, fotos) já leem as colunas novas.
+migration('184_vistoria_assinatura', (d) => {
+  d.exec(`CREATE TABLE IF NOT EXISTS fleet_inspection_signatures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company_id INTEGER NOT NULL,
+    inspection_id INTEGER NOT NULL UNIQUE REFERENCES fleet_inspections(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,                -- assinada | recusada (o cliente não quis assinar)
+    signer_name TEXT, signer_doc TEXT,   -- quem assinou e o CPF/documento informado (opcional)
+    refusal_reason TEXT,
+    statement TEXT,                      -- o texto da declaração mostrado na hora (não muda se a empresa trocar o texto depois)
+    file TEXT, mime TEXT, size INTEGER, sha256 TEXT, -- imagem da assinatura, cifrada na pasta das fotos da vistoria
+    created_by INTEGER NOT NULL, created_at INTEGER NOT NULL,
+    anonymized_at INTEGER                -- LGPD: imagem apagada e nome/documento retirados
+  );
+  CREATE TABLE IF NOT EXISTS fleet_inspection_settings (
+    company_id INTEGER PRIMARY KEY, statement TEXT, updated_by INTEGER, updated_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS fleet_inspection_addenda (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, company_id INTEGER NOT NULL,
+    inspection_id INTEGER NOT NULL REFERENCES fleet_inspections(id) ON DELETE CASCADE,
+    text TEXT NOT NULL, after_signature INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_insp_addenda ON fleet_inspection_addenda(inspection_id);
+  CREATE TABLE IF NOT EXISTS fleet_inspection_pdf_sends (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, company_id INTEGER NOT NULL, inspection_id INTEGER NOT NULL,
+    phone TEXT, jid TEXT, file_name TEXT NOT NULL, pdf_sha256 TEXT NOT NULL, pdf_size INTEGER NOT NULL,
+    ok INTEGER NOT NULL, message_id TEXT, error TEXT, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_insp_pdf_sends ON fleet_inspection_pdf_sends(company_id, inspection_id);
+  CREATE TABLE IF NOT EXISTS fleet_inspection_charge_drafts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, company_id INTEGER NOT NULL,
+    inspection_id INTEGER NOT NULL, vehicle_id INTEGER NOT NULL, plate TEXT, use_id INTEGER,
+    customer_id INTEGER, customer_name TEXT, customer_doc TEXT, contract_ref TEXT,
+    status TEXT NOT NULL DEFAULT 'rascunho', -- rascunho | confirmado | descartado
+    note TEXT,
+    created_by INTEGER NOT NULL, created_at INTEGER NOT NULL, decided_by INTEGER, decided_at INTEGER
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS ux_insp_charge_draft ON fleet_inspection_charge_drafts(inspection_id) WHERE status <> 'descartado';
+  CREATE INDEX IF NOT EXISTS idx_insp_charge_drafts ON fleet_inspection_charge_drafts(company_id, status);
+  CREATE TABLE IF NOT EXISTS fleet_inspection_charge_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    draft_id INTEGER NOT NULL REFERENCES fleet_inspection_charge_drafts(id) ON DELETE CASCADE,
+    k TEXT NOT NULL, label TEXT NOT NULL, before_label TEXT, after_label TEXT, note TEXT,
+    amount_cents INTEGER,                -- em branco até a pessoa do financeiro informar (0 = não cobrar)
+    charge_id INTEGER                    -- cobrança avulsa criada no Faturamento (billing_charges) ao confirmar
+  );
+  CREATE INDEX IF NOT EXISTS idx_insp_charge_lines ON fleet_inspection_charge_lines(draft_id);`);
+  if (!hasColumn('fleet_inspection_photos', 'after_signature')) d.exec('ALTER TABLE fleet_inspection_photos ADD COLUMN after_signature INTEGER NOT NULL DEFAULT 0');
+});
+
 export const KINDS = { saida: 'Saída', devolucao: 'Devolução', avulsa: 'Vistoria avulsa' };
 export const ITEMS = {
   lataria: 'Lataria (amassados, riscos)', vidros: 'Para-brisa e vidros', farois: 'Faróis e lanternas', retrovisores: 'Retrovisores',
@@ -216,7 +269,14 @@ export function createInspection(companyId, actor, vehicleId, b = {}, files = []
 export function addPhotos(companyId, actor, id, files = [], b = {}) {
   const i = rawInspection(companyId, id);
   if (!files.length) throw fail('SEM_FOTO', 'Envie ao menos uma foto');
-  savePhotos(i.id, files, parse(b.positions, []), parse(b.photo_notes, []));
+  // 184: depois que o cliente assinou (ou se recusou), a vistoria não muda — foto nova entra marcada "após a assinatura"
+  const closed = !!db.prepare('SELECT 1 FROM fleet_inspection_signatures WHERE inspection_id = ?').get(i.id);
+  const last = db.prepare('SELECT COALESCE(MAX(id), 0) FROM fleet_inspection_photos WHERE inspection_id = ?').pluck().get(i.id);
+  db.transaction(() => {
+    savePhotos(i.id, files, parse(b.positions, []), parse(b.photo_notes, []));
+    if (closed) db.prepare('UPDATE fleet_inspection_photos SET after_signature = 1 WHERE inspection_id = ? AND id > ?').run(i.id, last);
+  })();
+  if (closed) audit(companyId, { type: 'user', id: actor?.user?.id }, 'frota.vistoria_foto_apos_assinatura', 'fleet_inspection', i.id, { fotos: files.length });
   return getInspection(companyId, i.id);
 }
 
@@ -226,7 +286,7 @@ function rawInspection(companyId, id) {
   return i;
 }
 
-const photosOf = (id) => db.prepare('SELECT id, position, note, mime, size, created_at FROM fleet_inspection_photos WHERE inspection_id = ? ORDER BY id').all(id)
+const photosOf = (id) => db.prepare('SELECT id, position, note, mime, size, created_at, after_signature FROM fleet_inspection_photos WHERE inspection_id = ? ORDER BY id').all(id)
   .map((p) => ({ ...p, position_label: POSITIONS[p.position] || p.position }));
 
 function view(i) {
@@ -240,7 +300,13 @@ function view(i) {
     notes: i.notes, customer_name: i.customer_name, sent_at: i.sent_at, created_at: i.created_at,
     created_by_name: i.created_by ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(i.created_by) : null,
     photos: photosOf(i.id),
+    signature: signatureBrief(i.id), // 184: assinada | recusada | null (os detalhes vêm de /vistorias/:id/extras)
   };
+}
+/** 184: situação da assinatura do cliente (sem a imagem). */
+function signatureBrief(inspectionId) {
+  const s = db.prepare('SELECT status, signer_name, created_at FROM fleet_inspection_signatures WHERE inspection_id = ?').get(inspectionId);
+  return s ? { status: s.status, signer_name: s.signer_name || null, at: s.created_at } : null;
 }
 
 /** Vistoria anterior para comparar: na devolução, a da saída da mesma locação; senão, a última do carro. */
@@ -284,7 +350,8 @@ export const listInspections = (companyId, vehicleId) => db.prepare('SELECT * FR
   .all(companyId, Number(vehicleId)).map((i) => ({ id: i.id, kind: i.kind, kind_label: KINDS[i.kind], km: i.km, fuel_label: i.fuel == null ? null : FUEL[i.fuel], created_at: i.created_at,
     photos: db.prepare('SELECT COUNT(*) FROM fleet_inspection_photos WHERE inspection_id = ?').pluck().get(i.id),
     problems: Object.values(parse(i.items, {})).filter((x) => x.s !== 'ok').length, sent_at: i.sent_at, use_id: i.use_id,
-    source: i.source || 'equipe', review_status: i.review_status || null, review_label: i.review_status ? REVIEW_STATUS[i.review_status] : null }));
+    source: i.source || 'equipe', review_status: i.review_status || null, review_label: i.review_status ? REVIEW_STATUS[i.review_status] : null,
+    signature: db.prepare('SELECT status FROM fleet_inspection_signatures WHERE inspection_id = ?').pluck().get(i.id) || null })); // 184
 
 export function photo(companyId, photoId) {
   const p = db.prepare(`SELECT p.* FROM fleet_inspection_photos p JOIN fleet_inspections i ON i.id = p.inspection_id WHERE p.id = ? AND i.company_id = ?`).get(Number(photoId), companyId);

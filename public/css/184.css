@@ -1,0 +1,65 @@
+/* SAL — Vistoria completa (frente 184): assinatura do cliente, laudo em PDF, cobrança de avaria e os ajustes de
+   celular do Checklist e da lista de vistorias. Só tokens de public/css/ds.css (funciona no modo escuro). */
+.vi184 { display: grid; gap: var(--s4); margin-top: var(--s4); min-width: 0; }
+.vi184-sec { padding: var(--s3) var(--s4); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.vi184-sec p { margin: 0; }
+.vi184-decl { font-size: var(--fs-md); line-height: 1.45; overflow-wrap: anywhere; }
+.vi184-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+.vi184-campos input, .vi184-linha input, .vi184-declform textarea { width: 100%; min-height: 42px; box-sizing: border-box; }
+.vi184-ass { display: grid; gap: var(--s3); min-width: 0; }
+/* o quadro é sempre "papel branco", também no modo escuro: a assinatura sai preta sobre branco na imagem e no PDF */
+.vi184-quadro { position: relative; max-width: 640px; border: 2px dashed var(--line-strong, var(--line)); border-radius: var(--r); background: #fff; overflow: hidden; }
+.vi184-quadro canvas { display: block; width: 100%; height: auto; aspect-ratio: 8 / 3; touch-action: none; cursor: crosshair; }
+.vi184-quadro canvas:focus-visible { outline: 2px solid var(--focus, var(--sal-red)); outline-offset: -2px; }
+.vi184-dica { position: absolute; left: 12px; bottom: 8px; font-size: 12px; color: #6b7280; pointer-events: none; }
+.vi184-quadro canvas:not([data-vazio]) + .vi184-dica { display: none; }
+.vi184-ass-img { display: block; width: 100%; max-width: 420px; height: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.vi184-acoes { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.vi184-acoes .btn { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.vi184-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+.vi184-lista li { padding: var(--s2) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; line-height: 1.45; }
+.vi184-lista li:last-child { border-bottom: 0; }
+.vi184-lista button.link { min-height: 40px; text-align: left; }
+.vi184-linhas { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
+.vi184-linha { display: grid; grid-template-columns: minmax(0, 1fr) 170px; gap: var(--s3); align-items: center; padding: var(--s2) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.vi184-valor { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vi184 form { display: grid; gap: var(--s3); min-width: 0; }
+.vi184 .ds-alert.muted { background: var(--surface-2); border-color: var(--line); border-left-color: var(--line-strong, var(--line)); }
+.vi184-declform { display: grid; gap: var(--s2); max-width: 720px; }
+[data-vi184-ck] { margin-top: var(--s4); display: grid; gap: var(--s2); }
+
+@media (max-width: 760px) {
+  .vi184-campos { grid-template-columns: minmax(0, 1fr); }
+  .vi184-linha { grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
+  .vi184-valor { text-align: left; }
+  .vi184-acoes .btn { flex: 1 1 100%; min-height: 44px; }
+
+  /* Frota › Checklist: a tabela de itens vira um cartão por item (nome e ordem em cima; Ativo, Obrigatório e
+     Motorista vê embaixo), sem rolagem lateral. No computador a tabela continua como era. */
+  #fcCkTable, #fcCkTable tbody { display: block; width: 100%; min-width: 0; border: 0; background: transparent; }
+  #fcCkTable tr:not([data-k]) { display: none; }
+  #fcCkTable tr[data-k] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s1) var(--s2); align-items: center; margin-bottom: var(--s2);
+    padding: var(--s2) var(--s3); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-sm); }
+  #fcCkTable tr[data-k] td { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0; border: 0 !important; background: transparent !important; font-size: 13px; line-height: 1.2; }
+  #fcCkTable tr[data-k] td:nth-child(1) { grid-column: 1 / 3; }
+  #fcCkTable tr[data-k] td:nth-child(1) input { width: 100%; min-width: 0; }
+  #fcCkTable tr[data-k] td:nth-child(5) { grid-column: 3; grid-row: 1; justify-content: flex-end; gap: 0; }
+  #fcCkTable tr[data-k] td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  #fcCkTable tr[data-k] td:nth-child(3) { grid-column: 2; grid-row: 2; }
+  #fcCkTable tr[data-k] td:nth-child(4) { grid-column: 3; grid-row: 2; }
+  #fcCkTable tr[data-k] td:nth-child(2)::after { content: 'Ativo'; }
+  #fcCkTable tr[data-k] td:nth-child(3)::after { content: 'Obrigatório'; }
+  #fcCkTable tr[data-k] td:nth-child(4)::after { content: 'Motorista vê'; }
+  /* caixa de 24 px desenhada dentro de uma área de toque de 44 px (a borda transparente é a folga do dedo) */
+  #fcCkTable tr[data-k] td input[type=checkbox] { flex: none; appearance: none; -webkit-appearance: none; box-sizing: border-box; width: 44px; height: 44px; margin: 0 -6px 0 -10px; padding: 0;
+    border: 10px solid transparent; border-radius: 14px; background: var(--panel) padding-box; box-shadow: inset 0 0 0 2px var(--line-strong, var(--muted)); cursor: pointer; min-height: 0; }
+  #fcCkTable tr[data-k] td input[type=checkbox]:checked { background: var(--sal-red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 20px 20px no-repeat padding-box; box-shadow: none; }
+  #fcCkTable tr[data-k] td input[type=checkbox]:focus-visible { outline: 2px solid var(--focus, var(--sal-red)); outline-offset: -8px; }
+  #fcCkTable tr[data-k] td input[type=checkbox]:disabled { opacity: .55; cursor: default; }
+  #fcCkTable tr[data-k] td button.link { min-width: 44px; min-height: 44px; font-size: 18px; }
+
+  /* Ficha do carro › Vistorias: cada vistoria é um cartão (public/css/frota.css › fr-mcards); a data vira o título */
+  #frotaDlg table.fr-mcards.vi184-insps td[data-l="Quando"] { padding-left: 0; font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 4px; }
+  #frotaDlg table.fr-mcards.vi184-insps td[data-l="Quando"]::before { content: none; }
+  #frotaDlg table.fr-mcards.vi184-insps tr { min-height: 44px; cursor: pointer; }
+}

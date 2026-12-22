@@ -1199,6 +1199,13 @@ app.use('/api/frota', frotaRouter({
       const sent = await wa.sendMedia(jid, { file, mime, name: file, caption });
       if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'image', body: caption, media_file: file, media_name: file, author: 'Vistoria', ts: Math.floor(Date.now() / 1000) } });
     },
+    sendPdf: async (jid, buffer, name, caption, author) => { // 184: laudo da vistoria em PDF (o mesmo envio de documento da reserva, 176)
+      const file = `vistoria-${crypto.randomBytes(8).toString('hex')}.pdf`;
+      fs.writeFileSync(path.join(DATA_DIR, 'media', file), buffer);
+      const sent = await wa.sendMedia(jid, { file, mime: 'application/pdf', name, caption });
+      if (getChat(jid)) recordMessage({ chatId: jid, incoming: false, message: { id: sent.key.id, from_me: 1, type: 'document', body: caption, media_file: file, media_name: name, author: author || 'Vistoria', ts: Math.floor(Date.now() / 1000) } });
+      return { id: sent.key.id };
+    },
   },
 }));
 // 2FA por código no WhatsApp (080, src/core/twofa.js): só envia com o WhatsApp do ZapDesk conectado. A mensagem
@@ -1690,6 +1697,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('href="/style.css"', `href="/style.css?v=${BUILD}"`)
   .replace('src="/frota-revisao-lote.js"', `src="/frota-revisao-lote.js?v=${BUILD}"`).replace('href="/css/frente173.css"', `href="/css/frente173.css?v=${BUILD}"`) // 173: revisão em lote da Frota
   .replace('src="/flow-editor.js"', `src="/flow-editor.js?v=${BUILD}"`)
+  .replace('src="/vistoria-184.js"', `src="/vistoria-184.js?v=${BUILD}"`).replace('href="/css/184.css"', `href="/css/184.css?v=${BUILD}"`) // 184: assinatura, laudo em PDF e cobrança de avaria na vistoria
   .replace('src="/patrimonio-170.js"', `src="/patrimonio-170.js?v=${BUILD}"`) // 170
   .replace('href="/css/170.css"', `href="/css/170.css?v=${BUILD}"`) // 170
   .replace('src="/ds.js"', `src="/ds.js?v=${BUILD}"`)

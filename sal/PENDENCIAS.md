@@ -170,7 +170,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-181f (dev): cobrança do cliente no fluxo antigo do sinistro não confere escopo de unidade (não verificado a fundo).
 - P-181g (dono): entrada inicial permite passar carro "inativo" para "disponível" com a permissão de editar frota.
 - P-181h (dono): a linha geral de limite de desconto do RAC vale também para usuário cujo perfil não tem linha própria.
-- P-181i (dev): Frota › Checklist no iPhone — a tabela rola de lado dentro dela mesma (frente 101); mantido.
+- P-181i (dev) ✅ RESOLVIDA na frente 184: Frota › Checklist no iPhone — a tabela rola de lado dentro dela mesma (frente 101); mantido.
 - P-181j (dev): telas com lista vazia não cobertas — cartões que só aparecem dentro de um registro (detalhe de fatura, de pedido de reserva, ficha do cliente) e abas do Financeiro.
 
 ## Frente 182 — decisões delegadas, segunda rodada (22/12/2026)
@@ -179,8 +179,8 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-182c (dono): crédito avulso sem nenhuma cobrança sugerida no fechamento conta como 100% de desconto — confirmar.
 - P-182d (dono/financeiro): fatura ANTECIPADA do master cancelada só desfaz o adiantamento se ele ainda não foi abatido em outra fatura; se já foi, fica só o aviso no histórico — decidir o tratamento.
 - P-182e (dev): o importador da migração grava dias de débito/débito automático direto na tabela, fora da nova conferência — avaliar.
-- P-182f (dono): vistoria não tem assinatura do cliente, PDF/laudo nem cobrança de avaria (só o nome de quem acompanhou e o resumo pelo WhatsApp) — o dono decide se quer.
-- P-182g (dev): no celular, Frota › Checklist (tabela mais larga que a tela) e a lista de vistorias da ficha do carro (colunas Fotos e Checklist cortadas).
+- P-182f (dono) ✅ RESOLVIDA na frente 184: vistoria não tem assinatura do cliente, PDF/laudo nem cobrança de avaria (só o nome de quem acompanhou e o resumo pelo WhatsApp) — o dono decide se quer.
+- P-182g (dev) ✅ RESOLVIDA na frente 184: no celular, Frota › Checklist (tabela mais larga que a tela) e a lista de vistorias da ficha do carro (colunas Fotos e Checklist cortadas).
 
 ## Frente 183 — regional, receita de reserva e tarifa por calendário (22/12/2026)
 - P-54 ✅ RESOLVIDA na leitura (frente 183): receita de reserva paga online entra na rentabilidade do carro utilizado; antes da retirada é adiantamento de clientes. Fica P-183b.
@@ -195,4 +195,12 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-183i (dono): "veículo utilizado" na reserva = carro da primeira saída; em troca de carro no meio da locação a receita online fica toda no primeiro — confirmar.
 - P-183k (dono): feriados estaduais/municipais e Corpus Christi não estão no padrão (o administrador cadastra na tela).
 - P-183l (dev): BI e Diretoria chamam a rentabilidade sem as unidades; neles o adiantamento de clientes aparece zerado para quem é restrito.
+
+## Frente 184 — vistoria: assinatura, laudo em PDF e rascunho de avaria (22/12/2026)
+- P-184a (jurídico): revisar a frase da assinatura da vistoria ("Declaro que acompanhei a vistoria e confiro o estado do veículo descrito acima.") e dizer se a assinatura na tela basta como prova.
+- P-184b (jurídico/DPO): prazo de guarda da assinatura e do documento informado. Hoje são apagados na anonimização; fotos e nome do condutor na vistoria não são tocados.
+- P-184c (dono): avarias de locação RAC continuam só pelo fechamento da locação, ou também podem virar rascunho pela vistoria?
+- P-184d (dev): risco de cobrar duas vezes a mesma avaria quando a devolução gera rascunho e o encerramento do fleet-master lança avaria manual — hoje só há aviso na tela; falta a trava.
+- P-184e (dev): "sharp" não é dependência declarada; sem ele as miniaturas do laudo entram sem redução.
+- P-184f (operação): testar "Enviar PDF pelo WhatsApp" com o WhatsApp real de uma empresa (só testado com remetente simulado).
 

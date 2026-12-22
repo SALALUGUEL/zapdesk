@@ -5,6 +5,7 @@ import { requirePerm, can } from '../core/permissions.js';
 import * as f from './store.js';
 import * as m from './multas.js';
 import * as vi from './vistoria.js';
+import { vistoria184Router } from './vistoria-184.js'; // 184: assinatura do cliente, laudo em PDF e rascunho de cobrança de avaria
 import * as rent from './rentabilidade.js';
 import * as ck from './checkout.js'; // 070: saída/devolução ligada à reserva e ao contrato
 import { caucaoRouter } from './caucao.js'; // 085: caução no cartão (pré-autorização Asaas) e manual
@@ -109,6 +110,7 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   r.use(apoliceColetivaRouter({ auth })); // 150: permissões e escopo conferidos no próprio módulo
   r.use(apolicePagamentosRouter({ auth })); // 156: permissões e escopo conferidos no próprio módulo
   r.use(revisaoLoteRouter({ auth })); // 173: permissões e escopo conferidos item a item pelas funções de cada ação
+  r.use(vistoria184Router({ auth, sender: inspectionSender })); // 184: /vistorias/:id/... passa pela guarda de escopo acima; permissões no próprio módulo
   r.get('/calendario', auth, ver, wrap((req) => fleetCalendar(cid(req), actor(req), req.query || {}))); // 141
   r.put('/servicos/:id/remarcar', auth, editar, wrap((req) => rescheduleService(cid(req), actor(req), req.params.id, req.body || {}))); // 146: escopo pela guarda de /servicos/:id
   r.use('/caucao', caucaoRouter({ auth })); // 085: permissões e escopo de unidade conferidos no próprio módulo
