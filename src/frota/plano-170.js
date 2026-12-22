@@ -154,7 +154,7 @@ export function generateOrder(cid, actor, vehicleId, b = {}) {
   const w = OS.createOrder(cid, actor, { vehicle_id: v.id, kind: 'preventiva', km: v.km ?? '', problem: `Preventiva: ${names.join(', ')}`.slice(0, 2000), supplier_id: b.supplier_id, supplier_name: b.supplier_name, supplier_doc: b.supplier_doc });
   return O170.addPmItems(cid, actor, w.id, ids);
 }
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = `'${s}`; /* 180: sem fórmula no Excel */ return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function agendaCsv(cid, actor, { days = 60 } = {}) {
   const a = G.pmAgenda(cid, actor, { days });
   const head = ['Placa', 'Marca', 'Modelo', 'Plano', 'Item', 'Situação', 'Hodômetro atual', 'Hodômetro previsto', 'Data prevista', 'Último feito'];

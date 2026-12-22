@@ -448,6 +448,10 @@ export function finish(cid, actor, id, b = {}) {
     requirePerm(actor, 'financeiro.editar', 'Sem permissão para lançar a conta a pagar no Financeiro (precisa de financeiro.editar). Conclua sem a conta a pagar e peça ao financeiro.');
     doc = docOf(w.supplier_doc);
     if (!doc) throw fail('SEM_CNPJ', 'Para gerar a conta a pagar, a oficina precisa de CNPJ (cadastre o fornecedor ou informe o CNPJ na OS)');
+    // 180: pagamentos da OS já gerados em rascunho (170, src/frota/os-170.js) — outra conta aqui pagaria a oficina em dobro
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'p170_fin_drafts'").get() && db.prepare("SELECT 1 FROM p170_fin_drafts WHERE company_id = ? AND origin = 'os' AND origin_id = ? AND status <> 'descartado'").get(cid, w.id)) {
+      throw fail('JA_GERADO', 'Os pagamentos desta OS já foram gerados em rascunho (aba Financeiro da OS): conclua sem marcar a conta a pagar, ou descarte os rascunhos antes', 409);
+    }
   }
   const due = payable ? dateOr(b.due_date, 'Vencimento') : null;
   const t = now();
