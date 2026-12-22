@@ -247,7 +247,7 @@
         ],
         [
           "Onde está o código da permissão (por exemplo, frota.ver)?",
-          "As listas mostram o nome da permissão por extenso. O código interno aparece na dica, ao parar o mouse sobre o nome, e na planilha exportada da matriz."
+          "As listas mostram o nome da permissão por extenso. O código interno aparece na dica, ao parar o mouse sobre o nome. Na planilha exportada da matriz, cada linha é uma permissão e cada coluna é uma pessoa, como na tela; o nome vem por extenso e o código interno fica numa coluna só dele."
         ]
       ],
       "chaves": [

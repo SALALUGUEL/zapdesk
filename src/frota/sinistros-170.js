@@ -21,6 +21,7 @@ import * as S from './sinistros.js';
 import { recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c)
 import * as B from './p170-base.js';
 import { marcarSituacao } from './situacao-patrimonial.js'; // 171: status Roubado / Perda total
+import { fmtTel } from '../core/formato-tela.js'; // 202 (P-201c): telefone com máscara no impresso
 
 const { fail, txt, longTxt, flag, now, uid, who, cents, date, enumOf, brl, esc, brDate } = B;
 
@@ -265,7 +266,7 @@ export function recoverVehicle(cid, actor, id, b = {}) {
 }
 export function claimHtml(cid, actor, id) {
   const x = detail(cid, actor, id); const e = x.extra;
-  const ppl = (list) => list.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.doc || '')}</td><td>${esc(p.plate || '')}</td><td>${esc(p.model || '')}</td><td>${esc(p.phone || '')}</td><td>${p.has_insurance ? esc(`${p.insurer} / ${p.policy}`) : ''}</td></tr>`).join('');
+  const ppl = (list) => list.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.doc || '')}</td><td>${esc(p.plate || '')}</td><td>${esc(p.model || '')}</td><td>${esc(fmtTel(p.phone))}</td><td>${p.has_insurance ? esc(`${p.insurer} / ${p.policy}`) : ''}</td></tr>`).join('');
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Sinistro ${esc(x.code)}</title>
 <style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}table{border-collapse:collapse;width:100%;margin-bottom:12px}td,th{border:1px solid #999;padding:5px;font-size:12px}h1{font-size:18px}h2{font-size:14px;margin:16px 0 6px}</style></head><body>
 <h1>Sinistro ${esc(x.code)} — ${esc(x.plate)} (${esc(x.vehicle_label)})</h1>
@@ -273,7 +274,7 @@ export function claimHtml(cid, actor, id) {
 <p><b>Local:</b> ${esc([e.place_street, e.place_number, e.place_district, e.place_city, e.place_uf].filter(Boolean).join(', ') || x.place || '—')}${e.place_ref ? ` (ref.: ${esc(e.place_ref)})` : ''}<br>
 <b>Vítima:</b> ${e.victim ? 'Sim' : 'Não'} · <b>Vítima fatal:</b> ${e.fatal_victim ? 'Sim' : 'Não'} · <b>Declaração de culpa:</b> ${e.guilt_declaration ? 'Sim' : 'Não'}</p>
 <p><b>Ocorrido:</b> ${esc(x.description)}</p>
-<h2>Condutor</h2><p>${esc(x.driver_name || '—')} · CPF ${esc(x.driver_doc || '—')} · CNH ${esc(e.driver_cnh || '—')} ${esc(e.driver_cnh_organ || '')} val. ${esc(brDate(e.driver_cnh_validity))} · ${esc(e.driver_phone || '')} ${esc(e.driver_mobile || '')}</p>
+<h2>Condutor</h2><p>${esc(x.driver_name || '—')} · CPF ${esc(x.driver_doc || '—')} · CNH ${esc(e.driver_cnh || '—')} ${esc(e.driver_cnh_organ || '')} val. ${esc(brDate(e.driver_cnh_validity))} · ${esc(fmtTel(e.driver_phone))} ${esc(fmtTel(e.driver_mobile))}</p>
 <h2>Terceiros</h2><table><tr><th>Nome</th><th>CPF/CNPJ</th><th>Placa</th><th>Modelo</th><th>Telefone</th><th>Seguro</th></tr>${ppl(x.third_parties_full)}</table>
 <h2>Testemunhas</h2><table><tr><th>Nome</th><th>CPF</th><th></th><th></th><th>Telefone</th><th></th></tr>${ppl(x.witnesses)}</table>
 <p><small>Franquia: ${esc(brl(x.franchise_cents))} · Estimado: ${esc(brl(x.estimated_cents))}</small></p></body></html>`;

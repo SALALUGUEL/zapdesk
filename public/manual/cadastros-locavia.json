@@ -157,7 +157,7 @@
             "Filtre por **Nome ou documento**. Em clientes e fornecedores há também **Cidade** e **Tipo**; em condutores, a situação da **CNH** (válida ou vencida).",
             "Clique em **Filtrar** e, para baixar, em **⬇️ CSV (Excel)** ou **⬇️ PDF**."
           ],
-          "obs": "A tela mostra os 300 primeiros; o arquivo baixado traz todos."
+          "obs": "A tela mostra os 300 primeiros; o arquivo baixado traz todos. O telefone sai com a máscara de sempre, por exemplo (65) 99999-0000, tanto na tela quanto no arquivo."
         },
         {
           "titulo": "Marcar o condutor principal de um cliente",

@@ -557,7 +557,7 @@
           ],
           "passos": [
             "Abra o **📘 Manual**.",
-            "Digite uma palavra no campo **Pesquisar no Manual** (por exemplo: vistoria, boleto, desconto).",
+            "Digite uma palavra no campo **Pesquisar no Manual** (por exemplo: vistoria, boleto, desconto). A pesquisa procura nos títulos, nos passos, nas regras, nas dúvidas e também nas legendas e descrições das imagens.",
             "Clique num resultado. O Manual abre no ponto exato e destaca a palavra em amarelo.",
             "Ou navegue pelo **índice** à esquerda (no celular, toque em **☰ Índice**): escolha o módulo e depois o capítulo."
           ]

@@ -3,3 +3,4 @@
 import '../../public/formato-201.js';
 export const fmtTel = globalThis.fmtTel;
 export const fiscalCompBr = globalThis.fiscalCompBr;
+export const permNome = globalThis.permNome; // 202 (P-201c): nome da permissão sem o número da frente, na planilha da matriz

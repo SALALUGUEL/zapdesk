@@ -32,6 +32,7 @@ import { checkAlcada, registrarReprovacao, alcadaStatus } from './alcadas.js';
 import { costAt } from './estoque-rastreio.js'; // 110: custo médio por local (opção desligada = custo médio do item)
 import { _interno as K, CATEGORIES, UNITS, STATUS, rqNumber, pcNumber, purchaseDetail, createPurchase, supplierSummary } from './compras.js';
 import { ehMarcaSal, marcaHtml, MARCA_CSS, marcaOuLogo } from './core/marca.js'; // 163: logo oficial SAL no pedido de compra
+import { fmtTel } from './core/formato-tela.js'; // 202 (P-201c): telefone com máscara no impresso
 
 const { need, human, move, itemOf, locationOf, purchaseOf, purchaseUnitId, balanceOf, log, sc, OPEN, fail, txt, longTxt, truthy, parseQty, parseCents, qtyTxt, lineTotal, brl, brDate, today, now, who } = K;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -504,7 +505,7 @@ export function purchaseOrderHtml(cid, actor, pid) {
 <p>Requisição ${esc(p.code)} · emitido em ${esc(brDate(p.po_date))}${p.expected_date ? ` · entrega prevista ${esc(brDate(p.expected_date))}` : ''}</p>
 <div class="grid">
 <div><b>Comprador</b><br>${ent ? `${esc(ent.razao)}${ent.fantasia ? ` (${esc(ent.fantasia)})` : ''}<br>CNPJ ${esc(fmtDoc(ent.cnpj))}${ent.ie ? ` · IE ${esc(ent.ie)}` : ''}<br>${esc([ent.endereco, ent.cidade, ent.uf].filter(Boolean).join(' · '))}${ent.telefone ? `<br>${esc(ent.telefone)}` : ''}${ent.email ? ` · ${esc(ent.email)}` : ''}` : 'Empresa do grupo não cadastrada (Ajustes › Empresas e unidades)'}${unit ? `<br>Unidade: ${esc(unit.name)}` : ''}</div>
-<div><b>Fornecedor</b><br>${esc(p.supplier_name || '—')}${p.supplier_doc ? `<br>CNPJ/CPF ${esc(fmtDoc(p.supplier_doc))}` : ''}${sup ? `${sup.address ? `<br>${esc(sup.address)}` : ''}${sup.contact_name ? `<br>Contato: ${esc(sup.contact_name)}` : ''}${sup.phone ? ` · ${esc(sup.phone)}` : ''}${sup.email ? ` · ${esc(sup.email)}` : ''}` : ''}</div>
+<div><b>Fornecedor</b><br>${esc(p.supplier_name || '—')}${p.supplier_doc ? `<br>CNPJ/CPF ${esc(fmtDoc(p.supplier_doc))}` : ''}${sup ? `${sup.address ? `<br>${esc(sup.address)}` : ''}${sup.contact_name ? `<br>Contato: ${esc(sup.contact_name)}` : ''}${sup.phone ? ` · ${esc(fmtTel(sup.phone))}` : ''}${sup.email ? ` · ${esc(sup.email)}` : ''}` : ''}</div>
 </div>
 <h2>Itens</h2>
 <table><tr><th>#</th><th>Descrição</th><th class="n">Qtd</th><th>Un.</th><th class="n">Valor unit.</th><th class="n">Total</th></tr>

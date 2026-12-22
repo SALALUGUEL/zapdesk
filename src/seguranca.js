@@ -43,6 +43,7 @@ import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { PERMISSIONS, HUMAN_ONLY, userPermissions, requirePerm, PermissionError } from './core/permissions.js';
 import { ValidationError, isoDate } from './core/validate.js';
+import { permNome } from './core/formato-tela.js'; // 202 (P-201c)
 import { writeXlsx } from './core/xlsx.js';
 import { acaoLegivel, entidadeLegivel, moduloLegivel, detalheItens, detalheTexto, quandoLegivel } from './core/auditoria-leitura.js'; // 201: leitura comum (só apresentação)
 
@@ -522,9 +523,17 @@ export function accessMatrix(companyId, actor) {
   };
 }
 const CELL = { admin: 'Sim (administrador)', avulsa: 'Sim', padrao: 'Sim (padrão)', '': '' };
+// 202 (P-201c): a planilha segue a tela — uma linha por permissão, uma coluna por pessoa. O nome da permissão sai sem o
+// número interno da frente ("Segurança (093): ver…" → "Segurança: ver…") e o código fica numa coluna própria.
 export function matrixRows(m) {
-  const head = ['Pessoa', 'Usuário', 'Situação', 'Perfil', ...m.permissions.map((p) => `${p.key} — ${p.label}`)];
-  return [head, ...m.users.map((u) => [u.name, u.username, u.active ? 'Ativo' : 'Inativo', u.perfil || '', ...m.permissions.map((p) => CELL[u.cells[p.key]])])];
+  const u = m.users;
+  return [
+    ['Permissão', 'Código interno', ...u.map((x) => x.name)],
+    ['Usuário (login)', '', ...u.map((x) => x.username)],
+    ['Situação', '', ...u.map((x) => (x.active ? 'Ativo' : 'Inativo'))],
+    ['Perfil', '', ...u.map((x) => x.perfil || '')],
+    ...m.permissions.map((p) => [permNome(p.label), p.key, ...u.map((x) => CELL[x.cells[p.key]])]),
+  ];
 }
 
 // ------------------------------------------------------------------ visualizador da auditoria

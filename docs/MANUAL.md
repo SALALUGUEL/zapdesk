@@ -189,6 +189,9 @@ segue a mesma regra: guarde o elemento em que vai desenhar antes do `await` e co
   todas as funções do "Por função / perfil" têm imagem; o servidor manda largura e altura; o leitor desenha com `alt`,
   `loading="lazy"`, legenda e ampliação. Quando `scripts/` existe (não vai para a imagem de produção), confere também
   que toda imagem tem item no roteiro de captura e vice-versa.
+- (frente 202) a pesquisa (servidor: `trechosDoCapitulo` em `src/manual.js`; tela: `carregarTudo` em `public/manual.js`)
+  busca também na `legenda` e no `alt` das imagens; imagem de tarefa leva à tarefa, imagem do capítulo leva ao topo
+  (`test/202-apresentacao.test.js`).
 
 Se uma aba nova for montada por um mecanismo que o teste ainda não enxerga, inclua-a no registro `ABAS_JS`
 (é a mesma lista que a busca da tela inicial usa) — assim ela entra na busca **e** na cobertura do Manual.

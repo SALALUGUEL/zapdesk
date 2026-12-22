@@ -101,6 +101,7 @@ import { alcadasRouter } from './alcadas.js';
 import { governancaRouter } from './governanca.js'; // 099 SAL GOVERNANCE
 import { painelRouter } from './painel-exec.js'; // 130: painel principal (tela inicial)
 import { buscaRouter } from './busca-global.js'; // 166: busca global da tela inicial (GET /api/busca)
+import { fmtTel } from './core/formato-tela.js'; // 202 (P-201c): telefone com máscara na planilha de atendimentos
 import { manualRouter } from './manual.js'; // 185: Manual da plataforma (GET /api/manual/indice e /api/manual/modulo/:id)
 import { painelTempoReal, ligarSocketPainel } from './painel-exec.js'; // 142: painel em tempo real (aviso por socket depois de mudanças nos módulos)
 import { presenceFor, emitPresenceByCompany } from './core/presenca.js'; // 108 presença separada por empresa
@@ -809,7 +810,7 @@ app.get('/api/reports.csv', auth, admin, (req, res) => {
   const mins = (s) => (s == null ? '' : String(Math.round(s / 60)));
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [['Aberto em', 'Finalizado em', 'Cliente', 'Telefone', 'Setor', 'Atendente', '1ª resposta (min)', 'Duração (min)', 'Nota'].map(cell).join(';')];
-  for (const t of r.lista) lines.push([fmt(t.opened_at), fmt(t.closed_at), t.cliente, t.phone, t.setor || 'Sem setor', t.atendente || '', mins(t.primeira_resposta), mins(t.duracao), t.rating ?? ''].map(cell).join(';'));
+  for (const t of r.lista) lines.push([fmt(t.opened_at), fmt(t.closed_at), t.cliente, fmtTel(t.phone), t.setor || 'Sem setor', t.atendente || '', mins(t.primeira_resposta), mins(t.duracao), t.rating ?? ''].map(cell).join(';'));
   res.attachment(`relatorio-atendimentos-${new Date().toISOString().slice(0, 10)}.csv`);
   res.type('text/csv; charset=utf-8').send(`\ufeff${lines.join('\r\n')}`);
 });

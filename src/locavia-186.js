@@ -39,6 +39,7 @@ import { createCustomer } from './crm/customers.js';
 import { carteiraDe, sqlCarteira, exigirVer, recusarOutraCarteira } from './crm/carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { RESTRICTIONS } from './frota/cadastro-locavia.js';
 import { buildPdf } from './ged/pdf.js';
+import { fmtTel } from './core/formato-tela.js'; // 202 (P-201c): telefone com máscara também na exportação
 import { marcaPdf } from './core/marca.js';
 import { closingDetail } from './rent/fechamento.js';
 import { orderDetail, listOrders } from './frota/ordens.js';
@@ -382,7 +383,8 @@ export function peopleFile(cid, actor, f = {}, fmt = 'csv') {
   person(actor);
   const r = peopleReport(cid, actor, f);
   audit(cid, actor, 'locavia186.relatorio_exportado', 'report', null, { relatorio: `pessoas_${r.kind}`, formato: fmt, linhas: r.total });
-  return fmt === 'pdf' ? pdfFile(cid, `pessoas-${r.kind}`, `Relatório de pessoas — ${r.kind_label}`, `${r.total} registro(s) · emitido em ${br(today())}`, r.cols, r.list) : csvFile(`pessoas-${r.kind}`, r.cols, r.list);
+  const list = r.list.map((x) => ({ ...x, phone: fmtTel(x.phone) })); // 202 (P-201c): só o arquivo; a consulta (peopleReport) continua devolvendo o número como está gravado
+  return fmt === 'pdf' ? pdfFile(cid, `pessoas-${r.kind}`, `Relatório de pessoas — ${r.kind_label}`, `${r.total} registro(s) · emitido em ${br(today())}`, r.cols, list) : csvFile(`pessoas-${r.kind}`, r.cols, list);
 }
 
 // ---------------------------------------------------------------- multas: infrações, órgão e recurso

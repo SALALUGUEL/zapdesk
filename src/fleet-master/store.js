@@ -32,6 +32,7 @@ import { migration } from '../core/migrate.js';
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { can, requirePerm, PermissionError } from '../core/permissions.js';
 import { ValidationError, NotFoundError, isEmail, digits, isCpf, isCnpj } from '../core/validate.js';
+import { fmtTel } from '../core/formato-tela.js'; // 202 (P-201c): telefone com máscara no impresso
 import { scopeOf, unitInScope, unitClause, recordUnitFor, vehicleIdByPlate } from '../core/escopo.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { ehMarcaSal, marcaDoc, marcaDocOuLogo, marcaPdf } from '../core/marca.js';
@@ -1846,7 +1847,7 @@ export function masterPrintPage(cid, actor, id) {
 @media screen and (max-width:600px){table{display:block;overflow-x:auto}}@media print{button{display:none}}</style></head><body>
 ${marcaDocOuLogo(cid, [e?.razao, e?.fantasia], { faixa: true })}<h1>Contrato master nº ${d.number} — ${esc(d.description)}</h1><p>Situação: <b>${esc(d.status_label)}</b></p>
 ${MASTER_SECTIONS.map((s) => sec(s.label, fieldsTable(s.fields))).join('')}
-${sec('Pessoas e papéis', list(d.pessoas, [['name', 'Nome'], ['doc', 'CPF/CNPJ'], ['role', 'Papel', (v) => ROLES[v] || v], ['phone', 'Telefone'], ['email', 'E-mail']]))}
+${sec('Pessoas e papéis', list(d.pessoas, [['name', 'Nome'], ['doc', 'CPF/CNPJ'], ['role', 'Papel', (v) => ROLES[v] || v], ['phone', 'Telefone', fmtTel], ['email', 'E-mail']]))}
 ${sec('Grupo faturamento', list(d.grupo, [['name', 'Cliente'], ['doc', 'CPF/CNPJ']]))}
 ${sec('Itens', list(d.itens, [['model_name', 'Modelo'], ['qty', 'Qtde'], ['period_cents', 'Valor período', (v) => brl(v)], ['km_cents', 'Valor km rodado', (v) => brl(v)], ['franchise_km', 'Franquia km'], ['extra_hour_cents', 'Hora extra', (v) => brl(v)], ['pickup_location', 'Local retirada']]))}
 ${sec('Placas', list(d.itens.flatMap((i) => i.vehicles.map((v) => ({ ...v, model: i.model_name }))), [['plate', 'Placa'], ['model', 'Modelo'], ['driver_name', 'Condutor']]))}
