@@ -101,6 +101,29 @@ Rotas (`/api/empresa-ativa`): `GET /` (empresa ativa, empresas da pessoa), `POST
 - Hoje a aba aparece só para o administrador. Um funcionário com a permissão avulsa pode usar a API.
 - Inclusões, alterações, downloads de arquivo e mudanças de unidade ficam no registro de auditoria (sem dados pessoais no detalhe).
 
+## Regionais (frente 176) — Compliance › ⚙️ Sistema
+Uma **regional** agrupa **cidades** (Cidade/UF) e **unidades** da empresa, para organizar a operação. Quem tem "Empresas:
+gerenciar" cria, edita e desativa (auditoria `regional.criada` / `regional.alterada`); o Lion não.
+- Uma cidade e uma unidade ficam em **uma só** regional ativa (409 `CIDADE_EM_OUTRA_REGIONAL` / `UNIDADE_EM_OUTRA_REGIONAL`);
+  nome repetido → 409 `NOME_REPETIDO`. Desativar libera as cidades e unidades; nada é apagado.
+- A regional é **só agrupamento**: não muda preço, permissão nem o que cada pessoa vê. Para os outros módulos:
+  `regionalDaUnidade(companyId, unitId)` e `regionalDaCidade(companyId, cidade, uf)` em `src/sistema-176.js`.
+- Rotas: `GET|POST /api/sistema-176/regionais`, `PUT /api/sistema-176/regionais/:id`. Banco (migração `176_b_regionais`):
+  `regionais`, `regional_cidades`, `regional_unidades`.
+- Não faz ainda: filtro "por regional" nos relatórios e painéis (falta o dono dizer onde quer ver).
+
+## Logo por empresa / CNPJ nos documentos (frente 176) — Compliance › ⚙️ Sistema
+- Documento da **SAL** leva o logo oficial (docs/MARCA-SAL.md), que **não pode ser trocado** (409 `MARCA_SAL`).
+- CNPJ de **outra marca** (ex.: Pantanal) ou **empresa licenciada** pode ter logo próprio: PNG ou JPG, até 300 KB, de 96 a
+  4000 px de largura (conferido pelo conteúdo do arquivo; SVG não entra). Sai no mesmo lugar do logo SAL em: fatura,
+  contrato e aditivo, PDF da reserva, proposta, pedido de compra, termo LGPD, notificação jurídica, medição e relatórios em
+  PDF. Sem logo enviado, o documento sai sem logo, como antes. A faixa e as cores da SAL não são usadas nas outras marcas.
+- Ordem: logo do CNPJ emissor → logo da empresa (só licenciada) → nenhum. Quem tem "Empresas: gerenciar" envia e retira
+  (auditoria `empresa.logo_enviado` / `empresa.logo_removido`).
+- Rotas: `GET|POST|DELETE /api/sistema-176/logos`, `GET /api/sistema-176/logos/arquivo`. Banco (migração `176_c_logo_empresa`):
+  `company_logos`. Código: `marcaOuLogo`, `marcaDocOuLogo`, `marcaPdf` em `src/core/marca.js`.
+- Não faz ainda: logo próprio nos **e-mails**, na página pública de assinatura do contrato e no relatório da contabilidade.
+
 ## O que ainda não faz
 - WhatsApp próprio por empresa: as conversas continuam só da empresa principal (falta decidir o número de cada licenciado e pôr `company_id` nas tabelas do atendimento).
 - Tarefas, jurídico, contabilidade, fiscal, orçamento, precificação e licitações **não** filtram por unidade (as tarefas já se limitam por setor). Na contabilidade e no fiscal a separação é por CNPJ. (O patrimônio filtra: docs/PATRIMONIO.md.)

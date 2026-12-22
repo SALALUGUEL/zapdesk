@@ -1,6 +1,8 @@
 // Frente 166 — BUSCA GLOBAL / AJUDA da tela inicial (e Ctrl+K / ⌘K de qualquer tela).
 //  - Campo no topo do painel principal (public/painel-exec.js chama window.bgMontar no lugar [data-bg-host]).
 //  - Fora da tela inicial (módulo aberto, conversa, celular sem o painel à vista), Ctrl+K abre o mesmo campo num diálogo.
+//  - 176: as abas dos módulos montados por JS (Governança, Despesas, E-mail, Migração, Fleet, Patrimônio da frota) vêm de
+//    GET /api/busca/abas, já filtradas pela permissão de cada aba.
 //  - Enquanto digita (250 ms, mínimo 2 caracteres): "Módulos e funções" (procurados aqui, só os cartões/abas que a pessoa
 //    vê — a mesma regra do menu de módulos, public/menu-modulos.js) + o que o servidor devolve em GET /api/busca
 //    (clientes, fornecedores, veículos, contratos, faturas, conversas e ajuda — por permissão, empresa ativa e unidade).
@@ -30,6 +32,19 @@
     '#btnOrc': '#orcTabs', '#btnCmp': '#cmpTabs', '#btnInt': '#intTabs', '#btnLicenciados': '#licenTabs', '#btnGed': '#gedTabs', '#btnQual': '#qualTabs',
   };
 
+  // 176: abas dos módulos montados por JS (Governança, Despesas, E-mail, Migração, Fleet, Patrimônio da frota). A lista vem
+  // do servidor já filtrada pelas permissões da pessoa (GET /api/busca/abas); fica em memória por 5 minutos.
+  let abasJs = { em: 0, mapa: new Map(), pedindo: null };
+  function carregarAbasJs() {
+    if (abasJs.pedindo || Date.now() - abasJs.em < 300000) return abasJs.pedindo;
+    abasJs.pedindo = fetch('/api/busca/abas', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (j?.modulos) abasJs = { em: Date.now(), mapa: new Map(j.modulos.map((m) => [m.btn, m.abas])), pedindo: null };
+      else abasJs.pedindo = null;
+    }).catch(() => { abasJs.pedindo = null; });
+    return abasJs.pedindo;
+  }
+  window.bgRecarregarAbas = () => { abasJs.em = 0; return carregarAbasJs(); };
+
   // ------------------------------------------------------------------ índice local de módulos e abas
   const celular = () => window.matchMedia('(max-width: 800px)').matches;
   const escondido = (el) => !el || el.classList.contains('hidden') || el.style.display === 'none' || !!el.dataset.foraDoPlano;
@@ -46,6 +61,9 @@
       const desc = (tile.querySelector('.mi-tx small')?.textContent || '').trim();
       const icone = (tile.querySelector('.mi-ic')?.textContent || '').trim();
       lista.push({ titulo: nome, sub: [g?.nome, desc].filter(Boolean).join(' · '), icone, chave: norm(`${nome} ${desc} ${g?.nome || ''}`), nome: norm(nome), abrir: { tipo: 'modulo', btn: sel } });
+      for (const x of abasJs.mapa.get(sel) || []) { // 176: abas dos módulos montados por JS
+        lista.push({ titulo: `${nome} › ${x.rotulo}`, sub: `Aba do módulo ${nome}`, icone: '↳', chave: norm(`${x.rotulo} ${nome}`), nome: norm(x.rotulo.replace(/^[^\p{L}\p{N}]+/u, '')), abrir: { tipo: 'modulo', btn: sel, aba: x.seletor } });
+      }
       const nav = ABAS[sel] && $(ABAS[sel]);
       if (!nav) continue;
       for (const b of nav.querySelectorAll(':scope > button')) {
@@ -160,6 +178,9 @@
         if (termo.length) { res.innerHTML = `<div class="bg-msg">Digite pelo menos ${MIN} letras ou números.</div>`; abrirLista(true); st.itens = []; st.sel = -1; } else abrirLista(false);
         return;
       }
+      if (!abasJs.em) await Promise.race([carregarAbasJs(), new Promise((r) => setTimeout(r, 600))]); // 176 (1ª busca: espera um pouco pelas abas)
+      else carregarAbasJs();
+      if (termo !== st.termo) return;
       const locais = buscarModulos(termo);
       desenhar(locais, { carregando: true });
       const ctrl = new AbortController();
@@ -185,7 +206,7 @@
     }
 
     input.addEventListener('input', () => { clearTimeout(st.tm); st.tm = setTimeout(buscar, ESPERA); });
-    input.addEventListener('focus', () => { if (st.termo.length && res.innerHTML) abrirLista(true); });
+    input.addEventListener('focus', () => { carregarAbasJs(); if (st.termo.length && res.innerHTML) abrirLista(true); });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown') { e.preventDefault(); if (res.classList.contains('hidden') && st.termo) abrirLista(true); marcar(st.sel + 1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); marcar(st.sel - 1); }

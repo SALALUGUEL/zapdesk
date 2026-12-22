@@ -99,8 +99,8 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 
 ## Pendências das frentes 167–173 (21/12/2026)
 
-- P-167a (dono): atraso depois do término do contrato master cobra hora extra (padrão atual) ou diária pró-rata? A opção já existe em Configuração.
-- P-167b (dono): no mês quebrado, a franquia de km deve ser proporcional? Hoje é a franquia inteira.
+- P-167a — **DECIDIDA (22/12, delegada): mantém hora extra.** (dono): atraso depois do término do contrato master cobra hora extra (padrão atual) ou diária pró-rata? A opção já existe em Configuração.
+- P-167b — **DECIDIDA (22/12, delegada): proporcional, aplicada na frente 178.** (dono): no mês quebrado, a franquia de km deve ser proporcional? Hoje é a franquia inteira.
 - P-167c (dono/InfoSistemas): o "Tipo pró-rata" do LOCAVIA tem outras opções além de "30 dias" e "dias do mês"? Não confirmado pelos prints.
 - P-167d (contador): recibo × nota de débito na locação.
 - P-167e e P-167f: **feitas na frente 171** (desconto pela alçada desconto_comercial; importador de masters e contratinhos).
@@ -116,11 +116,11 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-170-06 (contador/despachante): NF-e de venda do ativo e transferência no Detran.
 - P-170-07: conferir no MOC oficial a regra do dígito verificador da chave NF-e (portal fora do ar em 21/12).
 - P-171a (InfoSistemas): layout real de cada arquivo da exportação LOCAVIA e anexos em lote (liga com P-04/P-23).
-- P-171b (dono): cadastrar as faixas de alçada do tipo desconto_comercial em Governança › Alçadas. Sem regra, vale a alçada superior (administrador ou fleet.aprovar).
-- P-171c (dono): confirmar a tolerância única de 3 dias para inadimplente.
+- P-171b — **DECIDIDA (22/12, delegada): 10/15/20%, acima só administrador, por perfil (frente 178).** (dono): cadastrar as faixas de alçada do tipo desconto_comercial em Governança › Alçadas. Sem regra, vale a alçada superior (administrador ou fleet.aprovar).
+- P-171c — **DECIDIDA (22/12, delegada): 3 dias confirmados.** (dono): confirmar a tolerância única de 3 dias para inadimplente.
 - P-171d (dono/equipe): contratos RAC abertos no corte entram como uso aberto na Frota, com encerramento faturado à mão — decidir se basta.
 - P-171e (equipe): conferir antes de religar o faturamento automático dos masters importados.
-- P-172a (dono): cadastrar o e-mail do setor de compras (sem ele o envio ao fornecedor é recusado).
+- P-172a — **RESOLVIDA (22/12): o dono informou o e-mail do setor de compras (frente 178).** (dono): cadastrar o e-mail do setor de compras (sem ele o envio ao fornecedor é recusado).
 - P-172b (jurídico, depois financeiro): conferir a cláusula de multa 2%/juros 1%; até lá nenhum encargo é calculado.
 - P-172c (equipe): cadastrar o feriado estadual de MT só com o ato oficial.
 - P-172d (administrador): depois da publicação, conferir os padrões aplicados em Ajustes (GET /api/decisoes-172).
@@ -130,6 +130,22 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-174b (fiscal): nota fiscal já registrada na fatura substituída precisa ser cancelada ou substituída no emissor externo.
 - P-174c (dono): no kanban de reservas, manter "Aguardando confirmação" separada ou juntar com "Confirmadas".
 - P-174d: **feita na frente 175** (anexos, PDF com a marca e e-mail ao cliente; o e-mail depende do SMTP de produção, P-10).
-- P-174e (dono): regras de senha (composição, expiração, histórico), logo e SMTP por CNPJ, regionais e itens por página (Manual 20).
-- P-175a (dono): enviar o PDF da reserva pelo WhatsApp como mídia, ou manter só o texto da proposta.
+- P-174e — **senha DECIDIDA (22/12, delegada) e feita na frente 176; regionais, itens por página e logo por empresa feitos.** (dono): regras de senha (composição, expiração, histórico), logo e SMTP por CNPJ, regionais e itens por página (Manual 20).
+- P-175a — **feita na frente 176 (envio só por pessoa).** (dono): enviar o PDF da reserva pelo WhatsApp como mídia, ou manter só o texto da proposta.
 - P-175b (equipe): depois da publicação da 175, olhar o histórico dos contratos master — a migração religa ao vigente o ciclo de faturas do master que já tenham sido substituídas.
+
+## Pendências das frentes 176–178 (22/12/2026)
+
+- P-176a (dev): logo próprio de empresa ainda não entra em e-mails, na página pública de assinatura do contrato e no relatório da contabilidade.
+- P-176b (dono): dizer em quais relatórios e painéis quer filtrar por regional (hoje é só agrupamento).
+- P-176c (equipe): avisar as pessoas da regra de senha nova (letra + número, sem repetir as 5 últimas), que vale na próxima troca.
+- P-177a (InfoSistemas): se a exportação vier em .xls antigo, salvar como .xlsx/.csv (o leitor não lê .xls).
+- P-177b (dono, com a amostra): valores como "1.500" (ponto sem vírgula) são recusados na importação em vez de adivinhados — decidir a leitura quando o arquivo real chegar.
+- P-177c (dono): itens do contrato master (modelos, quantidades, serviços adicionais) não são importados — decidir se entram.
+- P-177d (administrador, no dia do corte): conferir a numeração de contratos novos e religar o faturamento automático dos masters, conforme docs/ENSAIO-MIGRACAO-177.md.
+- P-177e (equipe): desfazer um lote é recusado depois que ele tem uso; a volta total é restaurar o backup feito antes (roteiro do corte).
+- P-178a (administrador): conferir os padrões de 22/12 em GET /api/decisoes-178.
+- P-178b (administrador): aplicar os perfis "Gerente comercial", "Gerente financeiro" e "Diretoria" às pessoas certas em Segurança. Sem perfil, só o administrador concede desconto acima de 10% — inclusive quem antes aprovava pelo Fleet.
+- P-178c (dono): a franquia proporcional vale também na devolução antes do fim do período — confirmar.
+- P-178d (equipe): concluir à mão a tarefa antiga "Cadastrar o e-mail do setor de compras".
+- P-178e (dono): a Pantanal também recebeu a franquia proporcional e as faixas de desconto (o e-mail de compras é só da SAL) — avisar se não deve.

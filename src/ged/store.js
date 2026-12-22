@@ -32,7 +32,7 @@ import { unitScope } from '../core/escopo.js';
 import { RETENTION_CATEGORIES } from '../compliance.js';
 import { createTask } from '../tarefas.js';
 import { buildPdf } from './pdf.js';
-import { ehMarcaSal } from '../core/marca.js'; // 163: logo oficial SAL nos documentos gerados
+import { marcaPdf } from '../core/marca.js'; // 163: logo oficial SAL nos documentos gerados
 
 migration('090_ged', (d) => {
   d.exec(`
@@ -683,8 +683,8 @@ export function generateFromTemplate(cid, actor, id, b = {}) {
   if (miss.length) throw fail('CAMPOS_VAZIOS', `Preencha: ${miss.map((k) => k.replace('campo.', '')).join(', ')}`);
   const blocks = toBlocks(t.body, values);
   // 163: logo oficial SAL no alto do documento (empresa do grupo de outra marca, ex.: Pantanal, fica sem)
-  const marca = ehMarcaSal(cid, entity?.razao, entity?.fantasia);
-  const pdf = buildPdf(blocks, { title: t.name, footer: `${code(nextNumber)} · gerado em ${brDate(today())} por ${u.name || ''} · modelo "${t.name}"`, marca });
+  const marca = marcaPdf(cid, [entity?.razao, entity?.fantasia]); // 176: { marca } (SAL) ou { logo } (logo próprio)
+  const pdf = buildPdf(blocks, { title: t.name, footer: `${code(nextNumber)} · gerado em ${brDate(today())} por ${u.name || ''} · modelo "${t.name}"`, ...marca });
   fs.mkdirSync(DIR(), { recursive: true });
   const name = `${crypto.randomBytes(12).toString('hex')}.bin`;
   fs.writeFileSync(path.join(DIR(), name), encrypt(pdf, `ged:${name}`));

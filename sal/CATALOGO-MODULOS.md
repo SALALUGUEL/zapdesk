@@ -901,3 +901,28 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Reservas | Envio da reserva por e-mail ao cliente (só pessoa, nunca Lion) | 🟡 | POST /api/reservas-175/reservas/:id/email; depende do SMTP de produção (P-10) |
 | Reservas | PDF da reserva pelo WhatsApp (mídia) | ⬜ | hoje só o texto da proposta (P-175a) |
 | Reservas | Excluir reserva | ⛔ | por regra o pedido é cancelado, nunca apagado |
+
+## Frentes 176, 177 e 178 (22/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Sistema | Regras de senha configuráveis (mín. 8, letra + número, não repetir as 5 últimas, expiração opcional desligada) | ✅ | src/sistema-176.js, test/176-sistema.test.js, test/176-e2e-senha.test.js |
+| Sistema | Regionais (cidades e unidades) | ✅ | migração 176_b, /api/sistema-176/regionais |
+| Sistema | Filtro por regional em relatórios e painéis | ⬜ | o dono precisa dizer onde (P-176b) |
+| Sistema | Itens por página por usuário (Auditoria e E-mail) | ✅ | /api/sistema-176/preferencias |
+| Sistema | Logo por empresa/CNPJ nos documentos (a marca SAL não muda) | ✅ | migração 176_c, src/core/marca.js |
+| Sistema | Logo próprio em e-mails, página pública do contrato e relatório da contabilidade | ⬜ | não convertidos (P-176a) |
+| Busca global | Abas dos módulos montados por JS | ✅ | GET /api/busca/abas, test/176-acabamentos.test.js |
+| Financeiro | "Parece parcela da apólice" na lista do Financeiro | ✅ | GET /api/frente-176/financeiro/sugestoes-apolice |
+| Reservas | PDF da reserva pelo WhatsApp (só por pessoa) | ✅ | src/reservas-176.js; em produção depende do WhatsApp conectado |
+| Migração | Ensaio geral ponta a ponta com conjunto fictício (todas as entidades) | ✅ | test/177-ensaio-migracao.test.js, docs/ENSAIO-MIGRACAO-177.md |
+| Migração | Roteiro do dia do corte (antes, durante, depois, voltar atrás) | ✅ | docs/ENSAIO-MIGRACAO-177.md |
+| Migração | Situação "A pagar/A receber", valor ambíguo recusado, km decimal, cabeçalho de relatório, anexo com barra, conferência com soma | ✅ | regressões do teste 177 |
+| Faturamento | Numeração de fatura/recibo continua do histórico importado por CNPJ; fatura sobre RAC importado | ✅ | teste 177 |
+| Fleet master | Km no encerramento de contratinho importado por carro | ✅ | teste 177 |
+| Migração | Layout real da exportação do LOCAVIA | ⬜ | depende de amostra da InfoSistemas (P-171a) |
+| Migração | Itens do contrato master na importação | ⬜ | P-177c |
+| Fleet master | Franquia de km no mês quebrado: inteira × proporcional (padrão proporcional na SAL) | ✅ | src/fleet-master/calc.js, test/frente178-decisoes.test.js |
+| Governança | Desconto comercial por perfil: 10% quem atende, 15% gerentes, 20% Diretoria, acima só administrador | ✅ | src/decisoes-178.js, src/desconto-alcada.js |
+| Compras | Envio do pedido "Compras — SAL" com o e-mail do setor; sem e-mail próprio usa o de envio do sistema | ✅ | src/decisoes-172.js, src/decisoes-178.js |
+| Governança | Conferência dos padrões de 22/12 | ✅ | GET /api/decisoes-178 |

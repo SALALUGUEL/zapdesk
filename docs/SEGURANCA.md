@@ -42,7 +42,7 @@ Onde fica:
 
 - **A política de senha vale só quando a senha é criada ou trocada** (Ajustes › Usuários e troca da própria senha). Nunca no login: ninguém é trancado por ter uma senha antiga curta.
 - Além do tamanho, a senha nova não pode ser igual ao usuário, nem uma senha muito comum (ex.: `12345678`, `senha123`), nem um caractere repetido. Máximo de 72 caracteres.
-- **Não há troca obrigatória periódica** (de propósito).
+- **Troca periódica:** vem **desligada**. O administrador pode ligar em Compliance › ⚙️ Sistema (ver "Regras de senha (176)" no fim deste documento), junto com a composição da senha e o histórico.
 - **Inatividade:** ligada, a sessão parada há mais tempo que o limite cai no próximo uso (auditoria `seguranca.sessao_expirada_inatividade`). O "último uso" é anotado no máximo uma vez por minuto. Sessão aberta antes da atualização começa a contar no primeiro uso, sem cair de cara. Se algo falhar nessa conferência, a sessão continua valendo (não tranca ninguém).
 
 ### Bloqueados agora e desbloquear
@@ -287,3 +287,37 @@ media-src 'self' blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-in
 - Sem `default-src`/`frame-src`: o e-mail abre num `<iframe sandbox>` do próprio servidor e o quadro de impressão é `about:blank`.
 - Conferido no Playwright (iPhone 13 e 1366×768, claro e escuro): painel, RH, Jurídico, Compras e as páginas de impressão/públicas
   sem violação de CSP nem erro de JavaScript; o botão Imprimir das páginas do servidor chama a impressão pelo script externo.
+
+## 12. Regras de senha (frente 176) — Compliance › ⚙️ Sistema
+Decisão registrada em `docs/DECISOES-2026-12-21.md` §7. Só o **administrador** muda (o Lion nunca); cada mudança fica na
+auditoria `seguranca.regras_senha` (antes e depois). Vale por empresa.
+
+| Regra | Padrão | Faixa |
+|---|---|---|
+| Tamanho mínimo (seção 2, "Política") | 8 | 6 a 64 |
+| Pelo menos uma letra | **ligado** | liga/desliga |
+| Pelo menos um número | **ligado** | liga/desliga |
+| Letra maiúscula / letra minúscula / caractere especial | desligados | liga/desliga |
+| Não repetir as últimas senhas | **5** | 0 (pode repetir) a 12 |
+| Senha expira a cada (dias) | **0 = não expira** | 0 a 730 |
+| Avisar quantos dias antes de expirar | 7 | 0 a 30 |
+
+- **Vale só na próxima vez que a senha é criada ou trocada.** Ninguém é obrigado a trocar agora e as senhas atuais continuam
+  entrando normalmente (as regras nunca são conferidas no login).
+- **Histórico:** o sistema guarda só o **hash** das senhas antigas (o mesmo que já existia; nunca a senha), no máximo 12 por
+  pessoa, e recusa a senha nova igual à atual ou a uma das últimas N (`SENHA_REPETIDA`). Composição não atendida → `SENHA_COMPOSICAO`
+  com o que faltou, em português.
+- **Expiração (opcional):** ligar não expira ninguém na hora — o prazo conta a partir do dia em que foi ligada (ou da última
+  troca, o que for mais recente). Perto do prazo a pessoa vê um aviso ao entrar; vencida, o painel abre a troca de senha e o
+  servidor responde 403 `SENHA_EXPIRADA` a tudo, menos: ver a própria conta, trocar a **própria** senha, sessões, empresa
+  ativa e sair. Vale para todos, administrador incluído. O administrador pode trocar a senha de quem esqueceu a atual
+  (Ajustes › Usuários), como sempre.
+- Rotas (`/api/sistema-176`): `GET /minha-senha` (situação e exigências, para a tela), `GET|PUT /senha` (administrador).
+- Banco (migração `176_a_regras_senha`, só acrescenta): `users.password_changed_at`, tabela `password_history` e o gatilho
+  `trg176_senha_trocada` (anota a data e guarda o hash antigo em qualquer troca, por qualquer caminho).
+- Não faz: tamanho **máximo** configurável (fica em 72, limite do algoritmo); recuperação de senha por e-mail (depende do SMTP, P-10).
+
+### Itens por página (176)
+Menu do usuário › 📄 Itens por página nas listas: 10, 25, 50, 100 ou "padrão de cada lista". É da pessoa (tabela `user_prefs`,
+migração `176_d`), vale em qualquer aparelho, nas listas que já têm páginas: **Auditoria** e **E-mail**. Rotas
+`GET|PUT /api/sistema-176/preferencias`. As demais listas não paginam (mostram tudo ou têm limite fixo) e não mudaram.

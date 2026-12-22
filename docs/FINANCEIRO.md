@@ -58,6 +58,10 @@ Lançamentos cancelados ou marcados como "não aparece no site" nunca aparecem.
 ## Parcela do prêmio da apólice lançada à mão (156)
 - Campo opcional `insurance_policy_id` (aditivo): conta a pagar com a placa ligada, por uma pessoa, a uma apólice de 🛡️ Sinistros e seguros como **parcela do prêmio**. Ligada, **não** soma em "fornecedores" na 📈 Rentabilidade/TCO/BI/Precificação (o custo do carro é a parte dele na divisão automática da apólice). Na lista do Financeiro aparece o selo **🛡️ parcela da apólice**.
 - O sistema só **sugere** (fala de seguro, é do CNPJ da seguradora ou cita o número da apólice, e o carro está coberto na data): a sugestão aparece na ficha do carro, na apólice e em Frota › Documentos e chaves. Não ligada, continua contando. Quem liga/desliga: **Financeiro: editar** + **Frota: editar** (HUMAN_ONLY; o Lion nunca). Regras em docs/FROTA.md › "Parcela do prêmio lançada no Financeiro".
+- **Na lista do Financeiro (176):** o lançamento que parece parcela de apólice mostra o aviso "🛡️ parece parcela da apólice" na
+  própria linha, com o botão **Ligar à apólice** para quem pode editar a Frota e o Financeiro (mesma confirmação humana da 156;
+  o Lion não). Quem não vê a Frota vê o aviso sem o número da apólice. Respeita a unidade do restrito.
+  Rota: `GET /api/frente-176/financeiro/sugestoes-apolice`.
 
 ## Unidade (funcionário restrito às suas unidades)
 - O lançamento tem o campo **Unidade** (opcional para quem não é restrito). Sem unidade escolhida, vale a do **carro da placa**.

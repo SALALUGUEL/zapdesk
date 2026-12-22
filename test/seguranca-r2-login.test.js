@@ -65,34 +65,34 @@ after(() => { if (child && child.exitCode == null) child.kill('SIGTERM'); });
 let adm, biaId;
 test('trocar a própria senha exige a senha atual; errar a atual não tranca o login', async () => {
   adm = await login('admin', 'admin123');
-  assert.equal((await post('/api/users', { name: 'Bia Teste', username: 'bia', password: 'bia-senha-boa', role: 'agent' }, adm)).status, 200);
+  assert.equal((await post('/api/users', { name: 'Bia Teste', username: 'bia', password: 'bia-senha-boa-7', role: 'agent' }, adm)).status, 200);
   const d = dbx(); biaId = d.prepare("SELECT id FROM users WHERE username = 'bia'").get().id; d.close();
-  const pc = await login('bia', 'bia-senha-boa');
-  const cel = await login('bia', 'bia-senha-boa');
-  const sem = await patch(`/api/users/${biaId}`, { password: 'bia-senha-nova' }, pc);
+  const pc = await login('bia', 'bia-senha-boa-7');
+  const cel = await login('bia', 'bia-senha-boa-7');
+  const sem = await patch(`/api/users/${biaId}`, { password: 'bia-senha-nova-7' }, pc);
   assert.equal(sem.status, 400); assert.equal(sem.body.code, 'SENHA_ATUAL_OBRIGATORIA');
   for (let i = 0; i < 3; i++) {
-    const errada = await patch(`/api/users/${biaId}`, { password: 'bia-senha-nova', current_password: 'chute' }, pc);
+    const errada = await patch(`/api/users/${biaId}`, { password: 'bia-senha-nova-7', current_password: 'chute' }, pc);
     assert.equal(errada.status, 400); assert.equal(errada.body.code, 'SENHA_ATUAL_INCORRETA');
   }
   assert.equal((await get('/api/me', pc)).status, 200, 'errar a senha atual não desloga');
-  assert.equal((await post('/api/login', { username: 'bia', password: 'bia-senha-boa' })).status, 200, 'e não conta como tentativa de login (não bloqueia a entrada)');
-  const ok = await patch(`/api/users/${biaId}`, { password: 'bia-senha-nova', current_password: 'bia-senha-boa' }, pc);
+  assert.equal((await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' })).status, 200, 'e não conta como tentativa de login (não bloqueia a entrada)');
+  const ok = await patch(`/api/users/${biaId}`, { password: 'bia-senha-nova-7', current_password: 'bia-senha-boa-7' }, pc);
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal((await get('/api/me', pc)).status, 200, 'este aparelho continua');
   assert.equal((await get('/api/me', cel)).status, 401, 'os outros aparelhos saíram');
-  assert.equal((await post('/api/login', { username: 'bia', password: 'bia-senha-boa' })).status, 401);
-  await login('bia', 'bia-senha-nova');
-  const fraca = await patch(`/api/users/${biaId}`, { password: '123', current_password: 'bia-senha-nova' }, pc);
+  assert.equal((await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' })).status, 401);
+  await login('bia', 'bia-senha-nova-7');
+  const fraca = await patch(`/api/users/${biaId}`, { password: '123', current_password: 'bia-senha-nova-7' }, pc);
   assert.equal(fraca.status, 400, 'a política de senha continua valendo');
 });
 
 test('administrador troca a senha de outra pessoa sem a senha atual dela; a própria senha do administrador pede a atual', async () => {
-  const r = await patch(`/api/users/${biaId}`, { password: 'bia-senha-admin' }, adm);
+  const r = await patch(`/api/users/${biaId}`, { password: 'bia-senha-admin-7' }, adm);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  await login('bia', 'bia-senha-admin');
+  await login('bia', 'bia-senha-admin-7');
   const me = await get('/api/me', adm);
-  const own = await patch(`/api/users/${me.body.id}`, { password: 'admin-senha-nova' }, adm);
+  const own = await patch(`/api/users/${me.body.id}`, { password: 'admin-senha-nova-7' }, adm);
   assert.equal(own.body.code, 'SENHA_ATUAL_OBRIGATORIA');
   assert.equal((await post('/api/login', { username: 'admin', password: 'admin123' })).status, 200, 'o administrador continua entrando com a senha de sempre');
   const d = dbx();
@@ -102,8 +102,8 @@ test('administrador troca a senha de outra pessoa sem a senha atual dela; a pró
 });
 
 test('tempo real: encerrar a sessão derruba o socket dela na hora; as outras conexões continuam', async () => {
-  const c1 = await login('bia', 'bia-senha-admin');
-  const c2 = await login('bia', 'bia-senha-admin');
+  const c1 = await login('bia', 'bia-senha-admin-7');
+  const c2 = await login('bia', 'bia-senha-admin-7');
   const s1 = await connectSocket(c1);
   const s2 = await connectSocket(c2);
   const sa = await connectSocket(adm);
@@ -128,40 +128,40 @@ test('tempo real: encerrar a sessão derruba o socket dela na hora; as outras co
 });
 
 test('tempo real: pessoa desativada cai na hora; senha trocada pelo administrador também derruba', async () => {
-  const c = await login('bia', 'bia-senha-admin');
+  const c = await login('bia', 'bia-senha-admin-7');
   const s = await connectSocket(c);
-  assert.equal((await patch(`/api/users/${biaId}`, { password: 'bia-senha-outra' }, adm)).status, 200);
+  assert.equal((await patch(`/api/users/${biaId}`, { password: 'bia-senha-outra-7' }, adm)).status, 200);
   assert.equal(await waitClose(s), true, 'senha trocada pelo administrador derruba as sessões e o tempo real');
-  const c2 = await login('bia', 'bia-senha-outra');
+  const c2 = await login('bia', 'bia-senha-outra-7');
   const s2 = await connectSocket(c2);
   assert.equal((await patch(`/api/users/${biaId}`, { active: false }, adm)).status, 200);
   assert.equal(await waitClose(s2), true, 'desativada: caiu');
-  assert.equal((await post('/api/login', { username: 'bia', password: 'bia-senha-outra' })).status, 401);
+  assert.equal((await post('/api/login', { username: 'bia', password: 'bia-senha-outra-7' })).status, 401);
   assert.equal((await patch(`/api/users/${biaId}`, { active: true }, adm)).status, 200);
-  await login('bia', 'bia-senha-outra');
+  await login('bia', 'bia-senha-outra-7');
 });
 
 test('GET /api/users só mostra a equipe da própria empresa; administrador não mexe em usuário de outra empresa', async () => {
   const d = dbx();
   d.prepare("INSERT OR IGNORE INTO companies (id, name, slug, created_at) VALUES (2, 'Outra Locadora', 'outra', 0)").run();
-  d.prepare("INSERT INTO users (name, username, password_hash, role, company_id) VALUES ('Admin Dois', 'admin2', ?, 'admin', 2)").run(bcrypt.hashSync('admin2-senha-boa', 10));
+  d.prepare("INSERT INTO users (name, username, password_hash, role, company_id) VALUES ('Admin Dois', 'admin2', ?, 'admin', 2)").run(bcrypt.hashSync('admin2-senha-boa-7', 10));
   d.close();
-  const adm2 = await login('admin2', 'admin2-senha-boa');
+  const adm2 = await login('admin2', 'admin2-senha-boa-7');
   const l1 = await get('/api/users', adm);
   assert.ok(l1.body.some((u) => u.username === 'bia') && l1.body.some((u) => u.username === 'admin'), 'a empresa 1 continua vendo os seus (atribuição de conversas, responsáveis)');
   assert.ok(!l1.body.some((u) => u.username === 'admin2'));
   const l2 = await get('/api/users', adm2);
   assert.deepEqual(l2.body.map((u) => u.username), ['admin2']);
   // usuário criado pelo administrador da empresa 2 fica na empresa 2
-  assert.equal((await post('/api/users', { name: 'Caio Dois', username: 'caio2', password: 'caio2-senha-boa', role: 'agent' }, adm2)).status, 200);
+  assert.equal((await post('/api/users', { name: 'Caio Dois', username: 'caio2', password: 'caio2-senha-boa-7', role: 'agent' }, adm2)).status, 200);
   assert.deepEqual((await get('/api/users', adm2)).body.map((u) => u.username).sort(), ['admin2', 'caio2']);
   assert.ok(!(await get('/api/users', adm)).body.some((u) => u.username === 'caio2'));
   // não troca senha, não desativa e não mexe nos setores de quem é de outra empresa
   assert.equal((await patch(`/api/users/${biaId}`, { password: 'invasao-123456' }, adm2)).status, 404);
   assert.equal((await patch(`/api/users/${biaId}`, { active: false }, adm2)).status, 404);
   assert.equal((await call('PUT', `/api/users/${biaId}/departments`, { ids: [] }, adm2)).status, 404);
-  await login('bia', 'bia-senha-outra');
+  await login('bia', 'bia-senha-outra-7');
   // atendente continua sem poder mexer em ninguém
-  const bia = await login('bia', 'bia-senha-outra');
+  const bia = await login('bia', 'bia-senha-outra-7');
   assert.equal((await patch('/api/users/1', { name: 'X' }, bia)).status, 403);
 });

@@ -27,7 +27,7 @@ import { normPhone, fmtDoc, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { encrypt, decrypt } from './crm/documents.js';
 import { buildPdf } from './ged/pdf.js';
-import { ehMarcaSal } from './core/marca.js'; // 163: logo oficial SAL no PDF da notificação
+import { marcaPdf } from './core/marca.js'; // 163: logo oficial SAL no PDF da notificação
 import { noticeCode, assertStillOpen } from './juridico-gestao.js';
 import { today } from './juridico.js';
 
@@ -109,8 +109,8 @@ export function noticePdf(x) {
   blocks.push({ kind: 'small', text: `${code} · gerada em ${new Date(x.created_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })} · código de conferência (SHA-256 do texto): ${x.sha256}` });
   // 163: logo oficial SAL no alto (fora do texto com SHA-256); notificação de outra marca (Pantanal) fica sem
   const ent = (x.entity_id && db.prepare('SELECT razao, fantasia FROM legal_entities WHERE id = ?').get(x.entity_id)) || {};
-  const marca = ehMarcaSal(x.company_id, ent.razao, ent.fantasia);
-  return buildPdf(blocks, { title: `Notificação extrajudicial ${code}`, footer: `${code} · SHA-256 ${String(x.sha256).slice(0, 16)}…`, marca });
+  const marca = marcaPdf(x.company_id, [ent.razao, ent.fantasia]); // 176
+  return buildPdf(blocks, { title: `Notificação extrajudicial ${code}`, footer: `${code} · SHA-256 ${String(x.sha256).slice(0, 16)}…`, ...marca });
 }
 export function noticePdfFile(cid, actor, id) {
   const u = viewer(actor);

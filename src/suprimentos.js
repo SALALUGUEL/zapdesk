@@ -31,7 +31,7 @@ import { unitInScope, unitClause } from './core/escopo.js';
 import { checkAlcada, registrarReprovacao, alcadaStatus } from './alcadas.js';
 import { costAt } from './estoque-rastreio.js'; // 110: custo médio por local (opção desligada = custo médio do item)
 import { _interno as K, CATEGORIES, UNITS, STATUS, rqNumber, pcNumber, purchaseDetail, createPurchase, supplierSummary } from './compras.js';
-import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL no pedido de compra
+import { ehMarcaSal, marcaHtml, MARCA_CSS, marcaOuLogo } from './core/marca.js'; // 163: logo oficial SAL no pedido de compra
 
 const { need, human, move, itemOf, locationOf, purchaseOf, purchaseUnitId, balanceOf, log, sc, OPEN, fail, txt, longTxt, truthy, parseQty, parseCents, qtyTxt, lineTotal, brl, brDate, today, now, who } = K;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -451,7 +451,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #b
 @media print{button{display:none}body{margin:8mm}}`;
 // 163: `sal` = documento que vai ao fornecedor com o logo oficial SAL no alto (docs/MARCA-SAL.md)
 const page = (title, body, sal = false) => `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}${sal ? MARCA_CSS : ''}</style></head><body>
-${botaoImprimir('🖨️ Imprimir / salvar em PDF')}${sal ? marcaHtml({ faixa: true }) : ''}${body}</body></html>`;
+${botaoImprimir('🖨️ Imprimir / salvar em PDF')}${sal === true ? marcaHtml({ faixa: true }) : sal || ''}${body}</body></html>`; // 176: `sal` também aceita o HTML do logo próprio
 const qtyBr = (q) => String(q).replace('.', ',');
 const stamp = () => new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' });
 
@@ -519,7 +519,7 @@ ${p.notes ? `<p><b>Observações:</b> ${esc(p.notes)}</p>` : ''}
 <p>Aprovado por ${esc(p.approved_by_name || '—')}${p.approved_at ? ` em ${esc(new Date(p.approved_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }))}` : ''} · valor aprovado ${esc(brl(p.approved_total_cents))}.</p>
 <div class="sig"><div>${esc(userName(p.po_issued_by) || '')}<br><small>Comprador</small></div><div><br><small>Fornecedor (de acordo)</small></div></div>
 <p style="margin-top:16px;color:#555">Emitido em ${esc(stamp())}.</p>`;
-  return { mime: 'text/html; charset=utf-8', name: `pedido-${p.po_code}.html`, body: page(`Pedido ${p.po_code}`, body, ehMarcaSal(cid, ent?.razao, ent?.fantasia)) };
+  return { mime: 'text/html; charset=utf-8', name: `pedido-${p.po_code}.html`, body: page(`Pedido ${p.po_code}`, body, ehMarcaSal(cid, ent?.razao, ent?.fantasia) || marcaOuLogo(cid, [ent?.razao, ent?.fantasia])) };
 }
 
 /** Folha de contagem para levar ao almoxarifado (sem o saldo do sistema quando é às cegas). */

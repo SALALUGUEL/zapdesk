@@ -38,7 +38,14 @@ voltam com "Restaurar padrão".
 - Só leitura: a busca não altera nada e não grava auditoria. O Lion (IA) e as automações não usam a busca.
 - Limite leve de buscas seguidas por pessoa (o campo espera 250 ms entre teclas); passando do limite, a resposta pede para esperar alguns segundos.
 
+## Abas dos módulos montados na tela (frente 176)
+Além dos módulos e das abas fixas, a busca acha as **abas** de Governança, Despesas, E-mail, Migração, Fleet e Patrimônio
+(ex.: "decisões" → Governança › Minhas decisões; "cartões" → Despesas › Cartões). Cada aba só aparece para quem a vê na
+tela (mesma regra de permissão); clicar abre o módulo já na aba. Diretoria e Tarefas não têm abas (tela única), continuam
+como módulo. A lista fica em `ABAS_JS` (`src/busca-global.js`) e o teste confere que cada aba existe no arquivo da tela.
+
 ## API
+- `GET /api/busca/abas` → `{ modulos: [{ btn, modulo, abas: [{ id, rotulo, seletor }] }] }` (só as abas permitidas; Lion → 403).
 - `GET /api/busca?q=termo` → `{ q, grupos: [{ id, titulo, icone, itens: [{ id, titulo, sub, abrir }], mais }] }`.
   Grupos possíveis: `clientes`, `fornecedores`, `veiculos`, `contratos`, `faturas`, `conversas`, `ajuda` (só os permitidos e com
   resultado). Termo com menos de 2 caracteres → 400 `TERMO_CURTO`; muitas buscas seguidas → 429 `BUSCA_LIMITE`; Lion → 403.

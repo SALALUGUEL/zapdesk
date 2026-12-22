@@ -20,7 +20,7 @@
 // Documentação: docs/JURIDICO.md
 // ---------------------------------------------------------------------------
 import express from 'express';
-import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL na notificação (docs/MARCA-SAL.md)
+import { ehMarcaSal, marcaHtml, MARCA_CSS, marcaOuLogo } from './core/marca.js'; // 163: logo oficial SAL na notificação (docs/MARCA-SAL.md)
 import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import multer from 'multer';
 import fs from 'node:fs';
@@ -631,7 +631,7 @@ export function noticePage(cid, actor, id) {
   const draft = x.status === 'rascunho';
   // 163: notificação da SAL ao cliente leva o logo oficial (fora do texto com SHA-256); outra marca (Pantanal) fica sem
   const ent = (x.entity_id && db.prepare('SELECT razao, fantasia FROM legal_entities WHERE id = ? AND company_id = ?').get(x.entity_id, cid)) || {};
-  const marca = ehMarcaSal(cid, ent.razao, ent.fantasia) ? marcaHtml({ faixa: true }) : '';
+  const marca = marcaOuLogo(cid, [ent.razao, ent.fantasia], { faixa: true }); // 176: logo próprio de empresa que não é a marca SAL
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${esc(noticeCode(x.number))} · ${esc(x.template_name || 'Notificação')}</title><style>${PAGE_CSS}</style></head><body>
 <div class="jd-bar">${botaoImprimir()}<span>${esc(noticeCode(x.number))} · ${esc(NOTICE_STATUS[x.status])}</span>${draft ? '<span class="jd-warn">RASCUNHO — não aprovada: não envie</span>' : ''}${x.status === 'cancelada' ? '<span class="jd-warn">CANCELADA</span>' : ''}</div>

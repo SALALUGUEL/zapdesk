@@ -112,8 +112,8 @@ test('política: valores fora da faixa recusados, só administrador muda, fica n
   assert.throws(() => seg.savePolicy(1, admin, { tentativas: 50 }), { code: 'VALOR_INVALIDO' });
   seg.savePolicy(1, admin, { senha_min: 12 });
   assert.throws(() => seg.validatePassword('curta-dez!', { companyId: 1 }), { code: 'SENHA_CURTA' });
-  assert.ok(seg.validatePassword('uma frase boa', { companyId: 1 }));
-  assert.ok(seg.validatePassword('outra-senha', { companyId: 2 }), 'cada empresa tem a sua política (padrão 8)');
+  assert.ok(seg.validatePassword('uma frase boa 2026', { companyId: 1 }));
+  assert.ok(seg.validatePassword('outra-senha-7', { companyId: 2 }), 'cada empresa tem a sua política (padrão 8)');
   assert.ok(seg.auditList(1, admin, { acao: 'seguranca.politica' }).total >= 1);
 });
 

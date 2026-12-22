@@ -63,6 +63,55 @@ export function marcaDoc(sal, opts) {
   return sal ? `<style>${MARCA_CSS}</style>${marcaHtml(opts)}` : '';
 }
 
+// ---------------------------------------------------------------- 176: logo próprio de empresa que NÃO é a marca SAL
+// A marca SAL não muda (docs/MARCA-SAL.md). Licenciadas e CNPJ de outra marca (Pantanal) podem ter logo próprio,
+// cadastrado em src/sistema-176.js, que se registra aqui (sem este arquivo depender do banco).
+let resolverLogo = null;
+export function setLogoProprio(fn) { resolverLogo = typeof fn === 'function' ? fn : null; }
+/** Logo próprio do emissor ({ dataUri, largura, altura, pdf }) ou null. Emissor SAL: sempre null. Nunca lança erro. */
+export function logoProprio(companyId, nomes = []) {
+  if (!resolverLogo || companyId == null) return null;
+  try { return resolverLogo(Number(companyId), [].concat(nomes || []).filter(Boolean)) || null; } catch { return null; }
+}
+/** Bloco do logo próprio (mesma caixa e largura do logo SAL; sem a faixa vermelha, que é da marca SAL). */
+function proprioHtml(l) {
+  return `<div class="sal-marca marca-propria"><img alt="" src="${l.dataUri}"></div>`;
+}
+/** Logo do documento: o oficial quando o emissor é SAL; o logo próprio quando o emissor tem um; senão nada. */
+export function marcaOuLogo(companyId, nomes = [], opts = {}) {
+  const lista = [].concat(nomes || []);
+  if (ehMarcaSal(companyId, ...lista)) return marcaHtml(opts);
+  const l = logoProprio(companyId, lista);
+  return l ? proprioHtml(l) : '';
+}
+/** Igual, com o CSS junto (para páginas sem lugar para o CSS). */
+export function marcaDocOuLogo(companyId, nomes = [], opts = {}) {
+  const h = marcaOuLogo(companyId, nomes, opts);
+  return h ? `<style>${MARCA_CSS}</style>${h}` : '';
+}
+/** Para os PDFs sem biblioteca: { marca: true } (logo SAL em vetor) ou { logo: imagem } (logo próprio) ou {}. */
+export function marcaPdf(companyId, nomes = []) {
+  const lista = [].concat(nomes || []);
+  if (ehMarcaSal(companyId, ...lista)) return { marca: true };
+  const l = logoProprio(companyId, lista);
+  return l?.pdf ? { logo: l.pdf } : {};
+}
+/**
+ * Objetos de PDF de uma imagem (logo próprio). add(buffer) devolve o número do objeto. Devolve
+ * { ref, largura, altura } em pontos: 34 mm de largura (a mesma do logo SAL), altura proporcional, no máximo 25 mm.
+ */
+export function imagemPdfObjeto(img, add) {
+  let largura = LARGURA_MM * 72 / 25.4;
+  let altura = largura * img.altura / img.largura;
+  const maxAlt = 25 * 72 / 25.4;
+  if (altura > maxAlt) { largura *= maxAlt / altura; altura = maxAlt; }
+  const corpo = (dict, dados) => Buffer.concat([Buffer.from(`<< ${dict} /Length ${dados.length} >>\nstream\n`), dados, Buffer.from('\nendstream')]);
+  const base = `/Type /XObject /Subtype /Image /Width ${img.largura} /Height ${img.altura} /BitsPerComponent 8`;
+  const smask = img.alfa ? add(corpo(`${base} /ColorSpace /DeviceGray /Filter /FlateDecode`, img.alfa)) : null;
+  const ref = add(corpo(`${base} /ColorSpace /${img.cores === 1 ? 'DeviceGray' : 'DeviceRGB'} /Filter /${img.tipo === 'jpeg' ? 'DCTDecode' : 'FlateDecode'}${smask ? ` /SMask ${smask} 0 R` : ''}`, img.dados));
+  return { ref, largura, altura };
+}
+
 // ---------------------------------------------------------------- PDF (vetor)
 let pdfCache = null;
 /** Caminhos do SVG oficial (cor) em [{ cor: [r,g,b] 0..1, d: 'M … C … L … Z' }] e a viewBox. */

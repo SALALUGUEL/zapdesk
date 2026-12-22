@@ -263,5 +263,17 @@ API `/api/reservas-175`: `GET /reservas/:id/documentos`, `GET|POST /reservas/:id
 `GET /anexos/:aid/arquivo`, `POST /anexos/:aid/retirar` `{ motivo, apagar_arquivo? }`, `GET /reservas/:id/pdf[?baixar=1]`,
 `POST /reservas/:id/email` `{ to?, mensagem?, anexo_ids? }`.
 
-Pendências: SMTP de produção (P-10, dono) para o envio funcionar; envio da reserva pelo WhatsApp com o PDF anexado (hoje o
-WhatsApp manda o texto da proposta) depende da decisão do dono sobre mídia no canal oficial.
+Pendências: SMTP de produção (P-10, dono) para o envio por e-mail funcionar.
+
+### PDF da reserva pelo WhatsApp (frente 176)
+No cartão "📎 Anexos, PDF e e-mail" do pedido, o botão **📲 Enviar PDF pelo WhatsApp** manda o mesmo PDF do Imprimir, **como
+documento**, na conversa ligada ao pedido ou no número informado (vem preenchido com o telefone do pedido).
+- **Só por ação de uma pessoa** com "Reservas: criar", com confirmação na tela. O Lion e as automações nunca enviam.
+- Sem WhatsApp conectado: 409 `WHATSAPP_DESCONECTADO` — "O WhatsApp não está conectado. Conecte o WhatsApp em Ajustes (leia o
+  QR Code) e tente de novo. Nada foi enviado ao cliente." Número sem WhatsApp → `SEM_WHATSAPP`; falha do envio → 502.
+- O WhatsApp é da empresa principal: empresa licenciada recebe 403 `WHATSAPP_DA_EMPRESA_PRINCIPAL` (usa o e-mail).
+- Fica no histórico do pedido (quem, quando, para onde — número mascarado na lista) e na auditoria
+  `reserva.whatsapp_pdf_enviado` / `reserva.whatsapp_pdf_falhou`; a mensagem aparece na conversa do atendimento.
+- API `/api/frente-176`: `GET|POST /reservas/:id/whatsapp` `{ confirmo: true, phone? }`. Banco (migração
+  `176_e_reserva_whatsapp`): `reservation_whatsapp_sends`. Arquivos: `src/reservas-176.js`, `public/frente176.js`.
+  Testes: `test/176-acabamentos.test.js` (WhatsApp de mentira, sem rede).

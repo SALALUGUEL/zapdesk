@@ -58,7 +58,7 @@ test('login de sempre não mudou e a política de senha vale só para senha nova
   assert.equal(comum.body.code, 'SENHA_FRACA');
   const igual = await post('/api/users', { name: 'Bia', username: 'biazinha', password: 'biazinha', role: 'agent' }, adm);
   assert.equal(igual.body.code, 'SENHA_FRACA');
-  const ok = await post('/api/users', { name: 'Bia Teste', username: 'bia', password: 'bia-senha-boa', role: 'agent' }, adm);
+  const ok = await post('/api/users', { name: 'Bia Teste', username: 'bia', password: 'bia-senha-boa-7', role: 'agent' }, adm);
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   biaId = dbx().prepare("SELECT id FROM users WHERE username = 'bia'").get().id;
   const troca = await patch(`/api/users/${biaId}`, { password: '123' }, adm);
@@ -66,9 +66,9 @@ test('login de sempre não mudou e a política de senha vale só para senha nova
 });
 
 test('Minhas sessões: dois aparelhos, encerrar o outro derruba só ele; a sessão atual não se encerra por aqui', async () => {
-  const l1 = await post('/api/login', { username: 'bia', password: 'bia-senha-boa' }, null, UA_PC);
+  const l1 = await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' }, null, UA_PC);
   assert.deepEqual(l1.body, { ok: true }); bia1 = l1.cookie;
-  const l2 = await post('/api/login', { username: 'bia', password: 'bia-senha-boa' }, null, UA_CEL);
+  const l2 = await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' }, null, UA_CEL);
   bia2 = l2.cookie;
   const m = await get('/api/seguranca/minhas-sessoes', bia1);
   assert.equal(m.status, 200, JSON.stringify(m.body));
@@ -97,7 +97,7 @@ test('atendente não vê nem mexe na segurança da equipe (403)', async () => {
 });
 
 test('aparelho novo fica na auditoria (o primeiro login não conta) e o visualizador filtra', async () => {
-  await post('/api/login', { username: 'bia', password: 'bia-senha-boa' }, null, UA_MAC);
+  await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' }, null, UA_MAC);
   const r = await get('/api/seguranca/auditoria?acao=aparelho_novo', adm);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const linhas = r.body.list.filter((x) => x.actor_id === String(biaId));
@@ -120,13 +120,13 @@ test('bloqueio configurável (3 tentativas) e desbloqueio pelo administrador', a
   assert.equal((await put('/api/seguranca/politica', { tentativas: 3, bloqueio_min: 10 }, adm)).status, 200);
   await new Promise((r) => setTimeout(r, 1100)); // as falhas contam depois do último login certo (em segundos)
   for (let i = 0; i < 3; i++) assert.equal((await post('/api/login', { username: 'bia', password: 'errada' })).status, 401);
-  const bloq = await post('/api/login', { username: 'bia', password: 'bia-senha-boa' });
+  const bloq = await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' });
   assert.equal(bloq.status, 429, 'bloqueada mesmo com a senha certa');
   const lista = await get('/api/seguranca/bloqueados', adm);
   assert.ok(lista.body.list.some((u) => u.username === 'bia'));
   await new Promise((r) => setTimeout(r, 1100));
   assert.equal((await post(`/api/seguranca/bloqueados/${biaId}/desbloquear`, {}, adm)).status, 200);
-  const ok = await post('/api/login', { username: 'bia', password: 'bia-senha-boa' });
+  const ok = await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' });
   assert.equal(ok.status, 200, JSON.stringify(ok.body)); bia1 = ok.cookie;
   await put('/api/seguranca/politica', { tentativas: 5, bloqueio_min: 15 }, adm);
 });
@@ -139,7 +139,7 @@ test('inatividade: desligada não expira; ligada, sessão parada há mais tempo 
   assert.equal((await put('/api/seguranca/politica', { inatividade_min: 60 }, adm)).status, 200);
   assert.equal((await put('/api/seguranca/politica', { inatividade_min: 7 }, adm)).status, 400, 'só as opções da lista');
   assert.equal((await get('/api/me', bia1)).status, 401, 'parada há 3 h com limite de 1 h: caiu');
-  const novo = await post('/api/login', { username: 'bia', password: 'bia-senha-boa' });
+  const novo = await post('/api/login', { username: 'bia', password: 'bia-senha-boa-7' });
   d.prepare('UPDATE sessions SET last_seen = NULL WHERE user_id = ?').run(biaId);
   assert.equal((await get('/api/me', novo.cookie)).status, 200, 'sessão sem último uso começa a contar agora');
   assert.equal((await get('/api/me', adm)).status, 200, 'quem está usando continua');

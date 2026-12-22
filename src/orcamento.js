@@ -47,7 +47,7 @@ import { scopeOf } from './core/escopo.js';                          // filtro d
 import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
 import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
 import { buildTablePdf } from './bi-pdf.js';                         // 139: PDF do relatório (sem biblioteca nova)
-import { ehMarcaSal } from './core/marca.js';                       // 163: logo oficial SAL no PDF do relatório
+import { marcaPdf } from './core/marca.js';                       // 163: logo oficial SAL no PDF do relatório
 import { escopoP55 } from './core/escopo-p55.js'; // 172 (P-55)
 
 migration('055_orcamento_bi', (d) => {
@@ -1007,7 +1007,7 @@ function reportPdf(cid, actor, key, r, crit, f) {
   const pdf = buildTablePdf({
     title: r.title, criterios: [...crit.slice(1), ['Gerado em', `${nowBr()} (Cuiabá)`], ['Gerado por', u?.name || '']], note: r.note,
     columns: keep.map((i) => r.columns[i]).map((c) => ({ label: c.type === 'money' ? `${c.label} (R$)` : c.label, type: c.type })),
-    rows: rows.map((x) => { const y = keep.map((i) => x[i]); y.bold = x.bold; return y; }), footer: `SAL · ${r.title}`, marca: ehMarcaSal(cid), // 163: logo SAL
+    rows: rows.map((x) => { const y = keep.map((i) => x[i]); y.bold = x.bold; return y; }), footer: `SAL · ${r.title}`, ...marcaPdf(cid), // 163: logo SAL
     omitted: r.columns.filter((_, i) => !keep.includes(i)).map((c) => c.label),
   });
   audit(cid, who(u), 'relatorios.exportado', 'report', null, { relatorio: key, formato: 'pdf', de: r.from, ate: r.to, linhas: r.rows.length, unidade: f.unit_id || null, cnpj: f.entity_id || null });

@@ -17,7 +17,7 @@ import { mailConfigured, sendMail } from './core/mailer.js';
 import { hasColumn } from './core/migrate.js';
 import { scopeOf, unitInScope, unitClause, recordUnitFor, unitOfPlate, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
-import { ehMarcaSal, marcaHtml, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL (docs/MARCA-SAL.md)
+import { ehMarcaSal, marcaHtml, MARCA_CSS, marcaOuLogo } from './core/marca.js'; // 163: logo oficial SAL (docs/MARCA-SAL.md)
 import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
 
 // ---------------------------------------------------------------------------
@@ -411,7 +411,7 @@ function page(kind, row, { banner = '' } = {}) {
   const label = kind === 'fatura' ? (ext?.title ? ext.title(row) || 'Fatura' : 'Fatura') : 'Recibo'; // 168: nota de débito
   const e = row.entity_cnpj ? ` · CNPJ emissor ${esc(fmtDoc(row.entity_cnpj))}` : '';
   // 163: logo oficial SAL acima do documento congelado (o HTML com SHA-256 não muda); outra marca (Pantanal) fica sem
-  const marca = ehMarcaSal(row.company_id, row.entity_razao, row.entity_fantasia) ? marcaHtml({ faixa: true }) : '';
+  const marca = marcaOuLogo(row.company_id, [row.entity_razao, row.entity_fantasia], { faixa: true }); // 176: logo próprio de empresa que não é a marca SAL
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>${label} nº ${esc(row.number)}</title><style>${PAGE_CSS}</style></head><body>
 ${banner}

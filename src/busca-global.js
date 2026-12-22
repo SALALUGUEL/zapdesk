@@ -230,8 +230,58 @@ export function limiteChamadas(userId, t = Date.now()) {
   return true;
 }
 
+// ---------- 176: abas dos módulos montados por JS ----------
+// Os módulos abaixo criam a própria janela (e as abas) em JavaScript; algumas abas só aparecem depois de abrir o módulo
+// e dependem de permissão. Para a busca achar "Módulo › Aba" sem abrir nada, a lista fica aqui e o servidor aplica a
+// MESMA regra de cada módulo (governanca.js › meta, fin-despesas.js › meta, email.js › meta). A tela só usa as abas dos
+// módulos que a pessoa vê no menu. Diretoria e Tarefas não têm abas (painel único / cartões de filtro).
+// test/176-busca-abas.test.js confere que cada aba daqui existe no arquivo da tela.
+const ehAdmin = (a) => a.user?.role === 'admin' || !!a.user?.is_superadmin;
+const verGov = (a) => can(a, 'governanca.ver') || can(a, 'governanca.gerenciar');
+export const ABAS_JS = [
+  { btn: '#btnGov', arquivo: 'governanca.js', attr: 'data-govpane', abas: [
+    ['govDec', '⏳ Minhas decisões'], ['govAcoes', '🎯 Plano de ação'], ['govReun', '📝 Reuniões e atas'], ['govObr', '📅 Obrigações societárias'],
+    ['govSla', '⏱️ SLA das aprovações', verGov], ['govEtica', '📣 Canal de ética'], ['govAvisos', '🔔 Avisos', (a) => can(a, 'governanca.gerenciar')], ['govPerm', '🔑 Permissões', ehAdmin]] },
+  { btn: '#btnDesp', arquivo: 'despesas.js', attr: 'data-dp', abas: [
+    ['dpMinhas', '🙋 Minhas solicitações'], ['dpAprovar', '✅ Para aprovar', (a) => can(a, 'financeiro.aprovar_despesas')],
+    ['dpTodas', '💸 Todas / pagar', (a, cid, u) => (can(a, 'financeiro.ver') || can(a, 'financeiro.aprovar_despesas')) && !unitScope(u, cid)], ['dpCartoes', '💳 Meus cartões']] },
+  { btn: '#btnEmail', arquivo: 'email.js', attr: 'data-epane', abas: [
+    ['emailBox', '📥 Caixa'], ['emailNew', '✏️ Escrever'], ['emailAcc', '⚙️ Minhas contas'], ['emailTeam', '👥 Contas da equipe', ehAdmin]] },
+  { btn: '#btnMig', arquivo: 'migracao.js', attr: 'data-migpane', abas: [
+    ['migLotes', '📦 Lotes'], ['migNum', '🔢 Numeração'], ['migConf', '⚖️ Conferência'], ['migHist', '🗃️ Histórico importado']] },
+  { btn: '#btnMig', arquivo: 'migracao-locavia.js', attr: 'data-migpane', abas: [
+    ['m171Conf', '🧮 Conferência LOCAVIA'], ['m171Orig', '🔎 Dados de origem'], ['m171Anx', '📎 Anexos']] },
+  { btn: '#btnFleet', arquivo: 'fleet-master.js', attr: 'data-fmpane', abas: [
+    ['fmMasters', '📑 Contratos master'], ['fmFaturar', '🧮 Faturar contrato master'], ['fmRascunhos', '🧾 Rascunhos e faturas'], ['fmMedicoes', '📏 Medições'], ['fmTarifas', '🏷️ Tarifas CaaS'], ['fmConfig', '⚙️ Configuração']] },
+  { btn: '#btnPat170', arquivo: 'patrimonio-170.js', attr: 'data-p170tab', abas: [
+    ['rasc', '🧾 Rascunhos financeiros'], ['alien', '🏦 Alienação'], ['venda', '🏷️ Venda de veículos'], ['nf', '📑 NF de entrada'], ['comp', '🔧 OS · Sinistro · Plano · Compra'], ['cad', '🗂️ Cadastros']] },
+];
+/** Abas (dos módulos montados por JS) que ESTA pessoa pode ver: [{ btn, abas: [{ id, rotulo, seletor }] }]. Só pessoas. */
+export function abasDosModulos(cid, actor) {
+  const u = human(actor);
+  const porBtn = new Map();
+  for (const m of ABAS_JS) {
+    const lista = porBtn.get(m.btn) || [];
+    for (const [id, rotulo, regra] of m.abas) {
+      let ok = true;
+      if (regra) { try { ok = !!regra(actor, cid, u); } catch { ok = false; } }
+      if (ok) lista.push({ id, rotulo, seletor: `[${m.attr}="${id}"]` });
+    }
+    porBtn.set(m.btn, lista);
+  }
+  return { modulos: [...porBtn].map(([btn, abas]) => ({ btn, abas })) };
+}
+
 export function buscaRouter({ auth }) {
   const r = express.Router();
+  r.get('/abas', auth, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { return res.json(abasDosModulos(companyOf(req.user), { type: 'user', user: req.user })); } catch (err) {
+      const status = err.status || (err.name === 'PermissionError' ? 403 : 500);
+      if (status >= 500) console.error('Busca global (abas):', err);
+      return res.status(status).json({ error: status >= 500 ? 'Não foi possível carregar as abas agora.' : err.message, code: err.code || null });
+    }
+  });
   r.get('/', auth, (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
