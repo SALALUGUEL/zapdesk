@@ -696,6 +696,7 @@
               <span class="fin-txt"><strong>Reserva ${esc(r.code)}</strong><small>${[r.vehicle ? esc(r.vehicle) : "", r.start_at ? `retirada ${dia(r.start_at)}` : "", r.end_at ? `devolução ${dia(r.end_at)}` : ""].filter(Boolean).join(" · ")}</small></span>
               <span class="fin-valor"><b>${brl(r.total_cents)}</b><span class="selo ${r.status === "confirmada" ? "selo-resolvida" : "selo-em_andamento"}">${esc(r.status_label)}</span></span>
             </div>
+            ${r.calendario && r.calendario.faixas && r.calendario.faixas.length ? `<p class="fin-comp">Diária base ${brl(r.calendario.diaria_base_cents)} × ${esc(r.calendario.dias)} diária${r.calendario.dias > 1 ? "s" : ""}. O período inclui acréscimo de calendário: ${r.calendario.faixas.map((f) => `${esc(f.nome)} +${esc(String(f.pct).replace(".", ","))}% em ${esc(f.diarias)} diária${f.diarias > 1 ? "s" : ""} (${brl(f.cents)})`).join("; ")}. O acréscimo já está somado no valor acima.</p>` : ""}
             ${r.pay ? `<div class="fin-acoes">
               ${r.pay.sandbox ? `<em class="fin-alerta">Ambiente de testes: este pagamento não vale.</em>` : ""}
               ${r.pay.link ? `<a class="btn btn-primario" href="${esc(r.pay.link)}" target="_blank" rel="noopener">Pagar (Pix ou cartão)</a>` : ""}

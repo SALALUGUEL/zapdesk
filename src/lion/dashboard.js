@@ -96,21 +96,26 @@ export function periodRange({ period = '30d', from, to } = {}, nowS = Math.floor
 }
 
 /** Indicadores principais de um intervalo (usados também para comparar e pelo Painel da diretoria, src/diretoria.js). */
-export function headline(cid, from, to) {
+export function headline(cid, from, to, units = null) {
   const p = { cid, from, to };
+  // 193 (P-183a): `units` (lista de unidades da regional) filtra pela unidade do pedido (a informada ou a de retirada);
+  // pedido sem unidade fica de fora. Sem `units` (padrão), as consultas são exatamente as de sempre.
+  const ids = Array.isArray(units) ? units.map(Number).filter((n) => Number.isInteger(n) && n > 0) : null;
+  const uPed = ids ? (ids.length ? ` AND COALESCE(unit_id, pickup_unit_id) IN (${ids.join(',')})` : ' AND 0') : '';
+  const uPag = ids ? ` AND request_id IN (SELECT id FROM reservation_requests WHERE company_id = @cid${uPed})` : '';
   const pedidos = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_cents), 0) AS valor,
       SUM(status = 'confirmada') AS confirmados
-    FROM reservation_requests WHERE company_id = @cid AND created_at >= @from AND created_at < @to`).get(p);
+    FROM reservation_requests WHERE company_id = @cid AND created_at >= @from AND created_at < @to${uPed}`).get(p);
   const aprov = db.prepare(`SELECT COUNT(*) AS n, AVG(approved_at - created_at) AS tempo
-    FROM reservation_requests WHERE company_id = @cid AND approved_at >= @from AND approved_at < @to`).get(p);
+    FROM reservation_requests WHERE company_id = @cid AND approved_at >= @from AND approved_at < @to${uPed}`).get(p);
   const pay = db.prepare(`SELECT
       COALESCE(SUM(CASE WHEN status IN ('pago', 'conciliado') THEN amount_cents END), 0) AS receita,
       COALESCE(SUM(CASE WHEN status = 'pago' THEN amount_cents END), 0) AS receita_pedidos,
       COUNT(DISTINCT CASE WHEN status = 'pago' THEN request_id END) AS pagos,
       COALESCE(SUM(CASE WHEN status = 'reembolsado' THEN amount_cents END), 0) AS reembolsado
-    FROM payments WHERE company_id = @cid AND paid_at >= @from AND paid_at < @to`).get(p);
+    FROM payments WHERE company_id = @cid AND paid_at >= @from AND paid_at < @to${uPag}`).get(p);
   const perdidos = db.prepare(`SELECT COUNT(*) AS n FROM reservation_requests
-    WHERE company_id = @cid AND status IN ('rejeitada','cancelada','expirada') AND updated_at >= @from AND updated_at < @to`).get(p).n;
+    WHERE company_id = @cid AND status IN ('rejeitada','cancelada','expirada') AND updated_at >= @from AND updated_at < @to${uPed}`).get(p).n;
   return {
     pedidos: pedidos.n,
     valor_cotado: pedidos.valor,

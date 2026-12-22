@@ -149,6 +149,20 @@ Decisão do dono de 22/12/2026 (seção 10 de `docs/DECISOES-2026-12-21.md`): a 
 - **API (`/api/tarifa-calendario`, com login e a permissão):** `GET /` · `PUT /config` · `GET /previa?retirada=&devolucao=&diaria=` · `POST /datas` · `PUT /datas/:id` · `DELETE /datas/:id` · `GET /posso`.
 - **Código e testes:** `src/tarifa-calendario-183.js`, `public/frente183.js`, `public/css/183.css`; `test/183-tarifa-calendario.test.js`.
 
+
+### Transparência do acréscimo para o cliente e para o atendente (frente 193, P-183h)
+
+Nada do valor calculado mudou: só a exibição. A composição é lida da cotação já calculada (`composicaoDaCotacao`, `calendarFaixas193` e `calendarAviso193` em `src/lion/pricing.js`) e a soma das linhas é **exatamente** o total, em centavos.
+
+- **API da cotação** (`POST /api/lion/quote`): a resposta traz `composicao` = `{ dias, diaria_base_cents, locacao_base_cents, locacao_cents, calendario: { cents, faixas: [{ nome, tipo, pct, diarias, datas, cents }], diarias: [{ dia, data, base_cents, pct, motivo, acrescimo_cents, diaria_cents }], aviso } | null, linhas: [{ chave, rotulo, cents }], total_cents, confere }`. A composição **não** entra na proposta gravada (`quote_json`) nem no hash da proposta.
+- **Pedido de reserva** (`GET /api/lion/reservations/:id`): mesma `composicao`, ao lado de `quote`.
+- **Painel** (cotação e pedido): linha "Locação (diária base R$ … × n)" e uma linha "Acréscimo de calendário" por faixa (motivo, percentual, datas e valor) — `calendarioLinhas193` em `public/frente183.js`.
+- **PDF e e-mail da reserva** (`src/reservas-175.js`): a linha "Locação" abre em diária base + acréscimo por faixa.
+- **Proposta pelo WhatsApp e cotação do Lion** (`proposalText` em `src/lion/routes.js`, `quoteText` em `src/lion/agent.js`): diária base, linha do acréscimo e a frase fixa "O período inclui acréscimo de calendário sobre a diária base: …". Na lista de opções do Lion, uma frase fixa avisa que os valores já incluem o acréscimo. Texto fixo, sem IA.
+- **Site** (Minha conta › Minhas reservas, `GET /portal/api/me/reservas`): cada reserva com acréscimo traz `calendario: { diaria_base_cents, dias, cents, faixas }` e a página escreve a explicação embaixo do valor (`site-aluguenasal/html/assets/js/portal.js`, versão `?v=20261222b`). O site é publicado à parte.
+- A página pública de reserva do site (`reservar.html`) não mostra preço (a equipe confirma os valores), por isso não mudou.
+- Testes: `test/193-composicao-calendario.test.js`.
+
 ## Pendências e decisões para o dono
 
 - ⛔ **Preço de mercado/concorrentes:** depende de uma fonte externa de dados. Nada é inventado.

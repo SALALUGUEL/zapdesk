@@ -43,7 +43,8 @@ import { DEADLINE_STATUS, code as jurCode } from './juridico.js';
 import { INVOICE_STATUS } from './faturamento.js';
 import './frota/combustivel.js';                                   // fleet_fuelings, fleet_tolls (054)
 import './empresas.js';                                            // legal_entities, units (042)
-import { scopeOf } from './core/escopo.js';                          // filtro de unidade dos relatórios (108)
+import { scopeOf } from './core/escopo.js';
+import { regionalDaConsulta, comRegional193, RELATORIOS_COM_UNIDADE, AVISO_SEM_UNIDADE } from './regional-193.js'; // 193 (P-183a): regional nos relatórios com unidade                          // filtro de unidade dos relatórios (108)
 import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
 import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
 import { buildTablePdf } from './bi-pdf.js';                         // 139: PDF do relatório (sem biblioteca nova)
@@ -961,11 +962,18 @@ export function runReport(cid, actor, key, f = {}) {
   for (const p of def.requires || []) if (!can(actor, p)) throw new PermissionError(`Sem permissão para o relatório "${def.title}" (precisa também de "${p}")`); // 139
   const p = periodArgs(f);
   if (f.entity_id) entityRow(cid, f.entity_id);
-  const out = has(def.needs) ? def.run(cid, { ...p, entity_id: f.entity_id || '', unit_id: f.unit_id || '' }, actor) : { rows: [], note: 'Módulo ainda sem dados.' };
+  // 193 (P-183a): ?regional=<id> só nos relatórios que têm unidade (RELATORIOS_COM_UNIDADE): dentro deles o escopo da pessoa
+  // vira "as unidades dela ∩ as da regional" (nunca amplia). Nos demais nada é filtrado e a resposta avisa.
+  const reg = regionalDaConsulta(cid, f.regional);
+  const regAplica = !!reg && RELATORIOS_COM_UNIDADE.has(def.key);
+  const run = () => def.run(cid, { ...p, entity_id: f.entity_id || '', unit_id: f.unit_id || '' }, actor);
+  const out = has(def.needs) ? (regAplica ? comRegional193(reg, run) : run()) : { rows: [], note: 'Módulo ainda sem dados.' };
+  if (reg) { out.criterios = [...(out.criterios || []), ['Regional', regAplica ? reg.nome : `${reg.nome} — não aplicada (relatório sem unidade: empresa toda)`]]; if (!regAplica) out.note = [AVISO_SEM_UNIDADE, out.note].filter(Boolean).join(' '); }
   // 139: o relatório pode trazer colunas próprias (ex.: um mês por coluna), indicadores, gráfico com várias séries e critérios extras
   const cols = out.columns || def.columns.map(([l, t]) => ({ label: l, type: t }));
   return { key: def.key, module: def.module, title: def.title, ...p, columns: cols, rows: out.rows, chart: out.chart || [], chart_unit: out.chart_unit || 'R$', note: out.note || null, user: u.name || null,
-    ...(out.kpis ? { kpis: out.kpis } : {}), ...(out.chart_series ? { chart_series: out.chart_series } : {}), ...(out.criterios ? { criterios: out.criterios } : {}) };
+    ...(out.kpis ? { kpis: out.kpis } : {}), ...(out.chart_series ? { chart_series: out.chart_series } : {}), ...(out.criterios ? { criterios: out.criterios } : {}),
+    ...(reg ? { regional: { id: reg.id, nome: reg.nome, aplicada: regAplica } } : {}) };
 }
 export function reportFile(cid, actor, key, fmt, f = {}) {
   const r = runReport(cid, actor, key, f);

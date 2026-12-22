@@ -206,6 +206,63 @@ export function calendarLabel183(c) {
   return [...m].map(([k, n]) => { const [nome, bp] = k.split('|'); return `${nome} +${String(Number(bp) / 100).replace('.', ',')}% em ${n} diária(s)`; }).join('; ') || 'ajuste';
 }
 
+/**
+ * 193 (P-183h) — FAIXAS do acréscimo de calendário, para mostrar ao cliente e ao atendente: uma faixa por motivo e
+ * percentual ("Fim de semana +15%", "Natal e final de ano +50%"), com quantas diárias, em quais datas e quantos centavos.
+ * Só LÊ o que calendarSurcharge já calculou (congelado na cotação): a soma das faixas é exatamente calendar.cents.
+ */
+export function calendarFaixas193(c) {
+  const m = new Map();
+  for (const d of c?.dias || []) {
+    if (!d.pctBp) continue;
+    const k = `${d.nome || 'Data'}|${d.pctBp}`;
+    const f = m.get(k) || { nome: d.nome || 'Data', tipo: d.tipo || null, pct_bp: d.pctBp, pct: d.pctBp / 100, diarias: 0, datas: [], cents: 0 };
+    f.diarias += 1; f.cents += d.cents || 0; if (d.data) f.datas.push(d.data);
+    m.set(k, f);
+  }
+  return [...m.values()];
+}
+const pctTxt193 = (bp) => String(bp / 100).replace('.', ',');
+const diaBr193 = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
+const datasTxt193 = (datas) => (datas.length ? ` (${datas.length > 6 ? `${diaBr193(datas[0])} a ${diaBr193(datas[datas.length - 1])}` : datas.map(diaBr193).join(', ')})` : '');
+/** Frase fixa e neutra para quem recebe o preço (site, Lion, PDF): diz que há acréscimo de período e de quanto. */
+export function calendarAviso193(q) {
+  const c = q?.rental?.calendar;
+  if (!c?.cents) return null;
+  const partes = calendarFaixas193(c).map((f) => `${f.nome} +${pctTxt193(f.pct_bp)}% em ${f.diarias} diária${f.diarias > 1 ? 's' : ''}${datasTxt193(f.datas)}`);
+  return `O período inclui acréscimo de calendário sobre a diária base: ${partes.join('; ')}. Total do acréscimo: ${brl(c.cents)}, já somado no valor acima.`;
+}
+/**
+ * 193 (P-183h) — COMPOSIÇÃO do preço de uma cotação já calculada (não recalcula nada, não muda nenhum valor):
+ * linhas na ordem em que o cliente lê, cada uma em centavos; a soma das linhas é EXATAMENTE q.totalCents (teste confere).
+ * Sem acréscimo de calendário, `calendario` vem null e as linhas são as de sempre.
+ */
+export function composicaoDaCotacao(q) {
+  if (!q?.rental || !Number.isInteger(q.totalCents)) return null;
+  const r = q.rental; const cal = r.calendar || null; const season = r.season || null;
+  const base = cal || season ? r.baseCents : r.cents; // locação sem os ajustes de data (diária × dias, ou a tarifa do período)
+  const porPeriodo = r.tier && r.tier !== 'diaria';
+  const linhas = [];
+  linhas.push({ chave: 'locacao_base', rotulo: porPeriodo ? `Locação (tarifa ${r.tier}, ${q.days} diárias)` : `Diária base ${brl(r.dailyCents)} × ${q.days} diária${q.days > 1 ? 's' : ''}`, cents: base });
+  if (season) linhas.push({ chave: 'temporada', rotulo: `Temporada/feriado (${(season.hits || []).map((h) => h.name).join(', ') || 'ajuste'}; média ${String(season.avgPct).replace('.', ',')}%)`, cents: season.cents });
+  const faixas = cal ? calendarFaixas193(cal) : [];
+  for (const f of faixas) linhas.push({ chave: 'acrescimo_calendario', rotulo: `Acréscimo de calendário — ${f.nome}: +${pctTxt193(f.pct_bp)}% em ${f.diarias} diária${f.diarias > 1 ? 's' : ''}${datasTxt193(f.datas)}`, cents: f.cents, pct: f.pct, diarias: f.diarias });
+  if (q.km?.cents) linhas.push({ chave: 'km', rotulo: `Quilometragem (${q.km.label})`, cents: q.km.cents });
+  if (q.discount?.cents) linhas.push({ chave: 'desconto', rotulo: `Desconto progressivo (${q.discount.pct}%)`, cents: -q.discount.cents });
+  if (q.protection?.cents) linhas.push({ chave: 'protecao', rotulo: `Proteção ${q.protection.name}`, cents: q.protection.cents });
+  for (const f of q.fees || []) if (f.cents) linhas.push({ chave: 'taxa', rotulo: f.name, cents: f.cents });
+  return {
+    dias: q.days, diaria_base_cents: r.dailyCents, locacao_base_cents: base, locacao_cents: r.cents,
+    calendario: cal ? {
+      cents: cal.cents, faixas,
+      diarias: (cal.dias || []).map((d) => ({ dia: d.dia, data: d.data, base_cents: r.dailyCents, pct: d.pctBp / 100, motivo: d.nome, acrescimo_cents: d.cents, diaria_cents: r.dailyCents + d.cents })),
+      aviso: calendarAviso193(q),
+    } : null,
+    linhas, total_cents: q.totalCents,
+    confere: linhas.reduce((s, l) => s + l.cents, 0) === q.totalCents, // sempre true; se um dia não for, a tela mostra só o total
+  };
+}
+
 /** A data (AAAA-MM-DD) cai na temporada? Igual a seasonHits da Precificação (src/precificacao.js; teste confere). */
 export function seasonHitsDay(s, iso) {
   if (!s.recurring) return iso >= s.start_date && iso <= s.end_date;

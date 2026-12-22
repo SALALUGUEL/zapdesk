@@ -58,7 +58,7 @@
           <label data-p="custom" class="hidden">Até<input type="date" name="to"></label>
           <label>CNPJ<select name="entity_id"></select></label>
           <label>Unidade (frota)<select name="unit_id"></select></label>
-          <label class="hidden">Regional (frota)<select name="regional"></select></label>
+          <label class="hidden" title="Filtra os blocos que têm unidade. Orçamento e pendências continuam sendo da empresa toda.">Regional<select name="regional"></select></label>
         </form>
         <div class="dir-actions">
           <button type="button" class="btn primary small" id="dirGo">🔄 Atualizar</button>
@@ -107,7 +107,7 @@
     f.elements.entity_id.closest('label').classList.toggle('hidden', !m.entities.length);
     f.elements.unit_id.innerHTML = `<option value="">${m.restrito ? 'Minhas unidades' : 'Todas'}</option>${m.units.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}`;
     f.elements.unit_id.closest('label').classList.toggle('hidden', !m.units.length);
-    const regs = window.regional183?.lista() || []; // 183: a regional filtra o bloco da Frota (os outros blocos não têm unidade)
+    const regs = window.regional183?.lista() || []; // 183/193: a regional filtra os blocos com unidade; os demais dizem "empresa toda"
     f.elements.regional.innerHTML = window.regional183 ? regional183.opcoes(dx.f.regional) : '';
     f.elements.regional.closest('label').classList.toggle('hidden', !regs.length);
     f.elements.mes.max = m.hoje.slice(0, 7); f.elements.to.max = m.hoje; f.elements.from.max = m.hoje;
@@ -154,7 +154,9 @@
     return null;
   }
   const sec = (title, sub = '') => `<h4 class="dir-sec">${title}${sub ? `<small class="muted">${sub}</small>` : ''}</h4>`;
-  const src = (b) => (b?.fonte ? `<p class="dir-src">Fonte: ${esc(b.fonte)}${b.nota ? ` · ${esc(b.nota)}` : ''}</p>` : '');
+  // 193 (P-183a): com a regional escolhida, cada bloco diz se foi filtrado por ela ou se o número é da empresa toda
+  const reg = (b) => (b?.regional ? `<p class="dir-src dir-reg">${b.regional.aplicada ? `🗺️ Regional ${esc(dx.data?.filtros?.regional_name || '')}: ${esc(b.regional.como)}.` : `🏢 <b>Empresa toda</b> — ${esc(b.regional.como)}.`}</p>` : '');
+  const src = (b) => `${b?.fonte ? `<p class="dir-src">Fonte: ${esc(b.fonte)}${b.nota ? ` · ${esc(b.nota)}` : ''}</p>` : ''}${reg(b)}`;
   const list = (rows) => (rows.length ? `<div class="dir-list">${rows.map(([l, v, hi]) => `<div class="${hi ? 'hi' : ''}"><span>${l}</span><span>${v}</span></div>`).join('')}</div>` : '');
 
   function render() {
@@ -169,7 +171,7 @@
     h += sec('🚨 Pendências críticas', pend.itens?.length ? `${pend.total} item(ns)` : '');
     if (pend.permitido === false) h += `<div class="dir-empty">🔒 ${esc(pend.motivo)}</div>`;
     else if (!pend.itens.length) h += '<div class="dir-empty">Nenhuma pendência crítica nos módulos que você vê. ✅</div>';
-    else h += list(pend.itens.map((x) => [`${x.nivel === 'alto' ? '🔴' : '🟠'} ${esc(x.label)}<br><small class="muted">${esc(x.onde)}${x.detalhe ? ` · ${esc(x.detalhe)}` : ''}${x.valor_cents ? ` · ${brl(x.valor_cents)}` : ''}</small>`, int(x.n), x.nivel === 'alto']));
+    else h += `${d.filtros.regional_aviso ? `<p class="dir-src dir-reg">🏢 <b>Empresa toda</b> — as pendências não têm unidade (a regional não filtra esta lista).</p>` : ''}` + list(pend.itens.map((x) => [`${x.nivel === 'alto' ? '🔴' : '🟠'} ${esc(x.label)}<br><small class="muted">${esc(x.onde)}${x.detalhe ? ` · ${esc(x.detalhe)}` : ''}${x.valor_cents ? ` · ${brl(x.valor_cents)}` : ''}</small>`, int(x.n), x.nivel === 'alto']));
     if (pend.sem_permissao?.length) h += `<p class="dir-src">Sem permissão para ver as pendências de: ${esc(pend.sem_permissao.join(', '))}.</p>`;
 
     // 078: autoaprovações (segregação de funções) — conferência posterior

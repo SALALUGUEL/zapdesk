@@ -2,7 +2,7 @@ import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { companySetting, audit } from '../core/tenancy.js';
 import * as resv from './reservations.js';
-import { brl, KM_PACKAGES, calendarLabel183 } from './pricing.js';
+import { brl, KM_PACKAGES, calendarLabel183, calendarAviso193 } from './pricing.js';
 import { linkReservation } from '../crm/customers.js';
 import { SETORES, juntarDados, faltando, encaminhar } from './setores.js'; // 132: coleta e encaminhamento ao setor
 import { responderPelaFaq, registrarAtendimento } from './gestao.js'; // 140: FAQ da empresa, registro das cotações
@@ -114,7 +114,7 @@ function vehicleOptions(companyId, s, kmPkg) {
     try {
       const q = resv.quote(companyId, { type: 'lion' }, { model_id: m.id, start_at: s.start_at, end_at: s.end_at, km_package: kmPkg });
       seen.add(m.category_id);
-      out.push({ model_id: m.id, label: `${m.category_name} — ${m.brand} ${m.model} ou similar`, total: q.totalCents, days: q.days });
+      out.push({ model_id: m.id, label: `${m.category_name} — ${m.brand} ${m.model} ou similar`, total: q.totalCents, days: q.days, ...(q.rental.calendar ? { calendar: true } : {}) }); // 193: o Lion avisa quando o período tem acréscimo de calendário
     } catch (err) {
       if (!SEM_PRECO.has(err.code)) throw err; // erro de verdade não é escondido
     }
@@ -131,13 +131,14 @@ function quoteText(q, s, protections) {
     periodLine(s),
     `🗓️ ${q.days} diária${q.days > 1 ? 's' : ''} · 🛣️ ${q.km.label}`,
     '',
-    `Locação: ${brl(q.rental.cents - (q.rental.calendar?.cents || 0))}`,
+    `Locação${q.rental.calendar ? ` (diária base ${brl(q.rental.dailyCents)} × ${q.days})` : ''}: ${brl(q.rental.cents - (q.rental.calendar?.cents || 0))}`,
     q.rental.calendar ? `Acréscimo de calendário (${calendarLabel183(q.rental.calendar)}): ${brl(q.rental.calendar.cents)}` : null, // 183
     q.km.cents ? `Quilometragem: ${brl(q.km.cents)}` : null,
     q.discount.cents ? `Desconto (${q.discount.pct}%): −${brl(q.discount.cents)}` : null,
     q.protection ? `Proteção ${q.protection.name}: ${brl(q.protection.cents)}` : null,
     ...q.fees.map((f) => `${f.name}: ${brl(f.cents)}`),
     `*Total: ${brl(q.totalCents)}*`,
+    ...(calendarAviso193(q) ? ['', `_${calendarAviso193(q)}_`] : []), // 193 (P-183h): texto fixo, sem IA
     '',
     '_Valores sujeitos à disponibilidade e à confirmação da nossa equipe._',
     '',
@@ -218,6 +219,8 @@ export function createLion({ send, extract, note, aiOn, hold = () => {}, release
       '',
       'Estas são as opções (valor total, sem proteção):',
       ...st.options.map((o, i) => `*${i + 1}* - ${o.label}: *${brl(o.total)}*`),
+      // 193 (P-183h): texto fixo — o período tem diária em fim de semana, feriado ou data comemorativa
+      ...(st.options.some((o) => o.calendar) ? ['', '_Os valores já incluem o acréscimo de calendário das diárias em fim de semana, feriado ou data comemorativa. O detalhe aparece na cotação._'] : []),
       '',
       'Responda com o *número* da opção que prefere.',
     ].join('\n'));
