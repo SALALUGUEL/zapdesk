@@ -3,5 +3,6 @@
 import './locavia-187.js';
 import './locavia-187-frota.js';
 import './locavia-187-compras.js';
+import './locavia-187-docs.js';
 export { locavia187Router } from './locavia-187.js';
 export { osQuoteGuard } from './locavia-187-frota.js';

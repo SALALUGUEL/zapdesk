@@ -318,6 +318,93 @@
     if (T.c187.portal) await T.c187.portal(el);
   };
 
+  // ------------------------------------------------------------------ cartas e e-mails de multa (12), na aba da multa
+  T.m187.cartas = async (el) => {
+    const box = el.querySelector('#lv187MC');
+    const m = await api(`${API}/multas-modelos`);
+    const todos = [...m.list.filter((t) => t.active), ...m.defaults];
+    const form = (t = {}) => `<form class="ds-form" id="lv187MT" data-id="${t.id && !t.standard ? t.id : ''}">
+        ${campo('Tipo', `<select name="kind">${opts(m.kinds, t.kind || 'carta', null)}</select>`, { obrigatorio: true })}
+        ${campo('Nome do modelo', inp('name', { v: t.standard ? '' : t.name, req: true, ph: 'ex.: Comunicação de multa ao cliente' }), { obrigatorio: true })}
+        ${campo('Assunto / título', inp('subject', { v: t.subject }), { cheio: true })}
+        ${campo('Texto', `<textarea name="body" rows="10" required>${e(t.body)}</textarea>`, { cheio: true, obrigatorio: true, dica: `Campos que o sistema preenche: ${Object.entries(m.fields).map(([k, v]) => `{{${k}}} = ${v}`).join(' · ')}` })}
+        ${t.id && !t.standard ? campo('Situação', `<select name="active"><option value="1"${t.active ? ' selected' : ''}>Ativo</option><option value="0"${t.active ? '' : ' selected'}>Desativado</option></select>`) : ''}
+        <div class="ds-form-actions"><button type="button" class="btn ghost" data-fechar>Fechar</button><button class="btn primary">${t.id && !t.standard ? 'Salvar modelo' : 'Criar modelo'}</button></div></form>`;
+    const desenhar = () => {
+      box.innerHTML = `${sec('Modelos de carta e de e-mail de multa', 'Escreva o texto da sua empresa com os campos entre chaves. Para usar, clique em "Carta" na multa. O sistema gera a carta em PDF ou o texto pronto; o envio não é feito por aqui.')}
+        ${table(['Modelo', 'Tipo', 'Situação', ''], [...m.list, ...m.defaults].map((t) => `<tr><td>${e(t.name)}${t.standard ? ` ${dsBadge('modelo de partida', 'muted')}` : ''}</td><td>${e(t.kind_label)}</td><td>${t.active ? 'Ativo' : 'Desativado'}</td>
+          <td>${m.can_edit ? `<button type="button" class="btn small ghost" data-tpl="${t.id}">${t.standard ? 'Usar como base' : 'Editar'}</button>` : ''}</td></tr>`))}
+        ${m.can_edit ? '<div class="ds-toolbar"><button type="button" class="btn" data-tpl="">+ Novo modelo</button></div>' : '<p class="ds-hint">🔒 Sem acesso para alterar modelos: precisa de "Editar a frota".</p>'}<div id="lv187MTF"></div>`;
+      box.querySelectorAll('[data-tpl]').forEach((b) => (b.onclick = () => {
+        const t = [...m.list, ...m.defaults].find((x) => String(x.id) === b.dataset.tpl) || {};
+        const alvo = box.querySelector('#lv187MTF'); alvo.innerHTML = form(t);
+        const f = alvo.querySelector('form');
+        f.querySelector('[data-fechar]').onclick = () => (alvo.innerHTML = '');
+        f.onsubmit = async (ev) => { ev.preventDefault(); try { const id = f.dataset.id; await api(`${API}/multas-modelos${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: read(f) }); dsToast('Modelo salvo'); reabrir('m187'); } catch (z) { err(z); } };
+        alvo.scrollIntoView({ block: 'nearest' });
+      }));
+    };
+    desenhar();
+    el.querySelectorAll('[data-carta]').forEach((b) => (b.onclick = async () => {
+      if (!todos.length) return dsToast('Não há modelo ativo. Crie um modelo abaixo.', 'warn');
+      const alvo = el.querySelector('#lv187MX');
+      alvo.innerHTML = `${sec('Gerar carta ou e-mail desta multa')}<div class="ds-toolbar"><label>Modelo <select id="lv187MTS">${todos.map((t) => `<option value="${t.id}">${e(t.name)} (${e(t.kind_label)})</option>`).join('')}</select></label><button type="button" class="btn primary" id="lv187MTG">Gerar texto</button><a class="btn" id="lv187MTP" download>⬇️ Carta em PDF</a></div><div id="lv187MTO"></div>`;
+      const sel = alvo.querySelector('#lv187MTS'); const pdf = alvo.querySelector('#lv187MTP');
+      const link = () => (pdf.href = `${API}/multas/${b.dataset.carta}/carta/${sel.value}/carta.pdf`);
+      sel.onchange = link; link();
+      alvo.querySelector('#lv187MTG').onclick = async () => {
+        try {
+          const r = await api(`${API}/multas/${b.dataset.carta}/carta/${sel.value}`);
+          alvo.querySelector('#lv187MTO').innerHTML = `${r.missing.length ? `<div class="ds-alert warn">Sem dado na multa para: ${r.missing.map(e).join(', ')} (saiu um traço no lugar).</div>` : ''}
+            <label>Assunto <input readonly value="${e(r.subject)}"></label><label>Texto <textarea readonly rows="12" id="lv187MTT">${e(r.body)}</textarea></label>
+            <div class="ds-toolbar"><button type="button" class="btn" id="lv187MTC">Copiar texto</button><span class="ds-hint">${e(r.note)}</span></div>`;
+          alvo.querySelector('#lv187MTC').onclick = async () => { try { await navigator.clipboard.writeText(`${r.subject}\n\n${r.body}`); dsToast('Texto copiado'); } catch { alvo.querySelector('#lv187MTT').select(); dsToast('Selecione e copie o texto (Ctrl+C).', 'warn'); } };
+        } catch (z) { err(z); }
+      };
+      alvo.scrollIntoView({ block: 'nearest' });
+    }));
+  };
+
+  // ------------------------------------------------------------------ 📊 relatórios: comparativo por cliente e medições (13)
+  T.r187 = ['📊 Comparativo e medições', async (el) => {
+    const m = await meta();
+    if (!can('faturamento.ver')) return sem(el, 'Estes relatórios precisam de "Ver o faturamento".');
+    const hoje = m.today; const ini = (d) => `${d.slice(0, 7)}-01`;
+    const mesAnt = (() => { const d = new Date(`${ini(hoje)}T12:00:00`); d.setDate(0); return d.toISOString().slice(0, 10); })();
+    el.innerHTML = `${sec('Comparativo de faturamento por cliente', 'Faturas emitidas (não canceladas) em dois períodos, lado a lado, por cliente.')}
+      <form class="ds-form" id="lv187RC">${campo('Período 1: de', inp('from', { type: 'date', v: ini(mesAnt), req: true }), { obrigatorio: true })}${campo('até', inp('to', { type: 'date', v: mesAnt, req: true }), { obrigatorio: true })}
+        ${campo('Período 2: de', inp('from2', { type: 'date', v: ini(hoje), req: true }), { obrigatorio: true })}${campo('até', inp('to2', { type: 'date', v: hoje, req: true }), { obrigatorio: true })}
+        ${campo('CPF/CNPJ (opcional)', inp('doc', { mode: 'numeric' }))}
+        <div class="ds-form-actions"><button class="btn primary">Comparar</button></div></form><div id="lv187RCO"></div>
+      ${sec('Relatório de medições', 'Medições (demonstrativos para o cliente aprovar) geradas no Faturamento, com a situação e a fatura.')}
+      <form class="ds-form" id="lv187RM">${campo('De', inp('from', { type: 'date', v: ini(mesAnt), req: true }), { obrigatorio: true })}${campo('Até', inp('to', { type: 'date', v: hoje, req: true }), { obrigatorio: true })}
+        ${campo('Situação', `<select name="status">${opts(m.measurement_status, '', 'Todas')}</select>`)}${campo('CPF/CNPJ (opcional)', inp('doc', { mode: 'numeric' }))}
+        <div class="ds-form-actions"><button class="btn primary">Listar medições</button></div></form><div id="lv187RMO"></div>`;
+    const baixar = (rota, f) => `<div class="ds-toolbar"><a class="btn ghost" href="${API}/relatorios/${rota}/arquivo?${qs({ ...f, format: 'csv' })}" download>⬇️ CSV (Excel)</a><a class="btn ghost" href="${API}/relatorios/${rota}/arquivo?${qs({ ...f, format: 'pdf' })}" download>⬇️ PDF</a></div>`;
+    const fc = el.querySelector('#lv187RC');
+    fc.onsubmit = async (ev) => {
+      ev.preventDefault(); const f = read(fc);
+      try {
+        const r = await api(`${API}/relatorios/comparativo-clientes?${qs(f)}`);
+        const pct = (x) => (x.diff_pct == null ? '—' : `${x.diff_pct > 0 ? '+' : ''}${String(x.diff_pct).replace('.', ',')}%`);
+        el.querySelector('#lv187RCO').innerHTML = `${table(['Cliente', 'CPF/CNPJ', 'Faturas (1)', 'Total (1)', 'Faturas (2)', 'Total (2)', 'Diferença', 'Variação'],
+          [...r.rows.map((x) => `<tr><td>${e(x.name)}</td><td>${e(x.doc)}</td><td>${x.n1}</td><td>${money(x.total1_cents)}</td><td>${x.n2}</td><td>${money(x.total2_cents)}</td><td>${x.diff_cents < 0 ? '−' : ''}${money(Math.abs(x.diff_cents))}</td><td>${pct(x)}</td></tr>`),
+            ...(r.rows.length ? [`<tr><td colspan="2"><b>Total</b></td><td><b>${r.totals.n1}</b></td><td><b>${money(r.totals.total1_cents)}</b></td><td><b>${r.totals.n2}</b></td><td><b>${money(r.totals.total2_cents)}</b></td><td><b>${r.totals.diff_cents < 0 ? '−' : ''}${money(Math.abs(r.totals.diff_cents))}</b></td><td></td></tr>`] : [])], 'Nenhuma fatura emitida nos dois períodos.')}
+          <p class="ds-hint">${e(r.note)}</p>${r.rows.length ? baixar('comparativo-clientes', f) : ''}`;
+      } catch (z) { err(z); }
+    };
+    const fm = el.querySelector('#lv187RM');
+    fm.onsubmit = async (ev) => {
+      ev.preventDefault(); const f = read(fm);
+      try {
+        const r = await api(`${API}/relatorios/medicoes?${qs(f)}`);
+        el.querySelector('#lv187RMO').innerHTML = `<p class="ds-hint">${Object.entries(r.totals).filter(([, v]) => v.n).map(([k, v]) => `${e(r.statuses[k])}: ${v.n} (${money(v.total_cents)})`).join(' · ') || ''}</p>
+          ${table(['Medição', 'Data', 'Situação', 'Cliente', 'Placa', 'Contrato', 'Valor', 'Fatura'], r.rows.map((x) => `<tr><td>${x.number}</td><td>${d8(x.date)}</td><td>${dsBadge(x.status_label, x.status === 'aprovada' ? 'ok' : x.status === 'reprovada' ? 'danger' : x.status === 'gerada' ? 'warn' : 'muted')}${x.reason ? `<br><span class="ds-hint">${e(x.reason)}</span>` : ''}</td><td>${e(x.customer_name)}</td><td>${e(x.plate || '—')}</td><td>${e(x.contract_number || '—')}</td><td>${money(x.total_cents)}</td><td>${x.invoice_number ? `nº ${x.invoice_number}` : '—'}</td></tr>`), 'Nenhuma medição no período.')}
+          ${r.rows.length ? baixar('medicoes', f) : ''}`;
+      } catch (z) { err(z); }
+    };
+  }];
+
   window.lv187 = { T, API, S, e, err, can, d8, dia, opts, rowOpts, table, campo, inp, read, qs, sem, money, sec, meta, marcados, reabrir };
   const registrar = () => { for (const [k, [rot, fn]] of Object.entries(T)) window.lv186.addTab(k, rot, (el) => fn(el)); };
   // as partes seguintes (locavia-187 blocos B–D, no mesmo arquivo) acrescentam abas em T antes do registro
