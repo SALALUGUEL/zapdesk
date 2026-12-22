@@ -27,7 +27,7 @@ import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { PermissionError, can } from './core/permissions.js';
 import { empresaDeLicenciado, setoresDaEmpresa } from './core/setores-empresa.js';
-import { sendMail, mailConfigured } from './core/mailer.js';
+import { sendMail, mailConfigured, mailSettings } from './core/mailer.js';
 import { isEmail } from './core/validate.js';
 import { p55Ligado, MSG_SO_GESTOR } from './core/escopo-p55.js';
 import { scopeOf } from './core/escopo.js';
@@ -274,8 +274,15 @@ export async function enviarPedidoFornecedor(cid, actor, id, b = {}) {
   if (!can(actor, 'compras.gerenciar')) throw new PermissionError('Sem permissão: enviar o pedido de compra (precisa de "Compras: gerenciar")');
   const p = purchaseDetail(cid, actor, id);
   if (!['pedido', 'parcial'].includes(p.status)) throw fail('SITUACAO', 'Só o pedido de compra EMITIDO vai ao fornecedor', 409);
-  const setor = String(companySetting(cid, 'compras_email_setor', '') || '').trim().toLowerCase();
-  if (!isEmail(setor)) throw fail('SEM_EMAIL_SETOR', 'Cadastre o e-mail do setor de compras antes (decisão P-68): o pedido sai com resposta e cópia para ele.', 409);
+  // 178 (decisão delegada de 22/12/2026, P-172a): sem e-mail próprio do setor, a resposta/cópia vai para o endereço de
+  // envio já configurado no sistema (SMTP "from"). Nenhum endereço é inventado: sem os dois, o envio é recusado.
+  let setor = String(companySetting(cid, 'compras_email_setor', '') || '').trim().toLowerCase();
+  let setorOrigem = 'compras_email_setor';
+  if (!isEmail(setor)) {
+    const from = mailConfigured() ? String(mailSettings().from || '').trim().toLowerCase() : '';
+    if (!isEmail(from)) throw fail('SEM_EMAIL_SETOR', 'Cadastre o e-mail do setor de compras ou configure o e-mail de envio do sistema (Ajustes › Portal do site › E-mail): o pedido sai com resposta e cópia para um deles. Nada foi enviado.', 409);
+    setor = from; setorOrigem = 'email_de_envio_do_sistema';
+  }
   if (!mailConfigured()) throw fail('EMAIL_DESLIGADO', 'O envio de e-mail do sistema não está configurado (Ajustes › Portal do site › E-mail). Nada foi enviado.', 503);
   let to = String(b.to || '').trim().toLowerCase();
   if (!to && p.supplier_id && tableOk('suppliers')) to = String(db.prepare('SELECT email FROM suppliers WHERE id = ? AND company_id = ?').pluck().get(p.supplier_id, cid) || '').trim().toLowerCase();
@@ -287,8 +294,8 @@ export async function enviarPedidoFornecedor(cid, actor, id, b = {}) {
     p.expected_date ? `Entrega prevista: ${p.expected_date.split('-').reverse().join('/')}` : null, '', `Dúvidas: responda este e-mail (${setor}).`, nome].filter((x) => x != null).join('\n');
   await sendMail({ to, subject: `Pedido de compra ${p.po_code} — ${nome}`, text, fromName: nome, replyTo: setor, cc: setor });
   db.prepare('INSERT INTO purchase_events (purchase_id, user_id, body, at) VALUES (?, ?, ?, ?)').run(p.id, actor.user.id, `📧 Pedido ${p.po_code} enviado ao fornecedor (${to}) por e-mail, remetente "${nome}", cópia para ${setor}`, now());
-  audit(cid, { type: 'user', id: actor.user.id }, 'compras.pedido_enviado_fornecedor', 'purchase', p.id, { po: p.po_code, para: to, copia: setor, canal: 'email' });
-  return { ok: true, enviado_para: to, copia: setor, remetente: nome };
+  audit(cid, { type: 'user', id: actor.user.id }, 'compras.pedido_enviado_fornecedor', 'purchase', p.id, { po: p.po_code, para: to, copia: setor, copia_origem: setorOrigem, canal: 'email' });
+  return { ok: true, enviado_para: to, copia: setor, copia_origem: setorOrigem, remetente: nome };
 }
 export function salvarEmailCompras(cid, actor, email) {
   if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('Só uma pessoa muda o e-mail do setor de compras.');

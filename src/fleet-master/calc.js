@@ -108,6 +108,26 @@ export function periodCharge(c, { renewal_type = 'mes_cheio', prorata_base = '30
   return { cents: period, days: fullDays, full: true, daily_cents: fullDays ? Math.round(period / fullDays) : 0, rule: 'periodo_inteiro' };
 }
 
+export const KM_FRANQUIA_QUEBRADO = { inteira: 'Franquia inteira (como era até 22/12/2026)', proporcional: 'Proporcional aos dias cobrados' };
+
+/**
+ * Franquia de km do ciclo quando o período é cobrado PRÓ-RATA (frente 178, decisão delegada de 22/12/2026, P-167b).
+ * mode 'proporcional': franquia × dias cobrados ÷ base do pró-rata (30, ou os dias do mês do início quando a base é
+ * 'mes') — a MESMA proporção usada no valor do período. mode 'inteira' (ou período cobrado inteiro): a franquia toda.
+ * ARREDONDAMENTO: para o km inteiro mais próximo (Math.round; meio km sobe), nunca acima da franquia do período.
+ * Ex.: 3.000 km, 20 dias, base 30 → 2.000 km; 1.000 km, 20 dias de um mês de 31, base 'mes' → 645 km (645,16).
+ * p: { franchise_km, mode, full, days, prorata_base, start_at }. Devolve { km, proporcional, days, base_days }.
+ */
+export function franchiseForPeriod(p) {
+  const franchise = Math.max(0, Number(p.franchise_km) || 0);
+  const days = Math.max(0, Number(p.days) || 0);
+  if (p.mode !== 'proporcional' || p.full || !(franchise > 0)) return { km: franchise, proporcional: false, days, base_days: null };
+  const d = toDate(p.start_at);
+  const base = String(p.prorata_base) === 'mes' ? daysInMonth(d.getUTCFullYear(), d.getUTCMonth()) : 30;
+  const km = Math.min(franchise, Math.round((franchise * days) / base));
+  return { km, proporcional: km < franchise, days, base_days: base };
+}
+
 /**
  * Quilometragem do contratinho.
  * k: { start_km, end_km, franchise_km, km_cents, carry_in, accumulate, charge_excess, defer }.

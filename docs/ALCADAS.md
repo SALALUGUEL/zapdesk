@@ -133,3 +133,28 @@ O dono delegou a regra de autoaprovação. Implementado: segregação de funçõ
 - Confirmações, motivos e justificativas usam a janela padrão do sistema (dsConfirm/dsPrompt) e os avisos aparecem
   no canto da tela (dsToast); mensagens longas que precisam ser lidas abrem numa janela com "Entendi".
   Cancelar a janela não faz nada. As regras e o que cada botão faz continuam os mesmos.
+
+## Desconto comercial: faixas por perfil (frente 178, decisão delegada de 22/12/2026)
+
+O tipo `desconto_comercial` (`src/desconto-alcada.js`) trabalha com o **percentual** do desconto, e as regras de
+Governança › Alçadas trabalham com **faixa de valor em R$**. Por isso as faixas decididas em 22/12/2026 foram
+gravadas como **limite por perfil** (a mesma tabela `rac_discount_limits` da tela "Desconto máximo por grupo" do
+RAC), e não como regra de valor:
+
+| Faixa | Quem concede | Onde fica |
+|---|---|---|
+| até 10% | quem atende (qualquer pessoa com a permissão da operação) | base da empresa `desconto_alcada_base_bp` |
+| acima de 10% até 15% | perfis **Gerente comercial** e **Gerente financeiro** | `rac_discount_limits` |
+| acima de 15% até 20% | perfil **Diretoria** | `rac_discount_limits` |
+| acima de 20% | só o **administrador** (fica auditado em `descontos.acima_alcada`) | `desconto_alcada_superior = admin` |
+
+- "Gerente" e "diretoria" não são papéis do sistema (papel é só administrador × funcionário): foram usados os
+  **perfis-modelo de Segurança** com esses nomes. O limite vale para quem teve o perfil aplicado (`users.perm_profile`).
+- Com `desconto_alcada_superior = admin`, a "alçada superior do módulo" (ex.: `fleet.aprovar` no Fleet master) deixa
+  de conceder desconto acima do limite do perfil. Sem a chave, tudo segue como antes.
+- Uma **regra** do tipo cadastrada em Governança › Alçadas continua valendo por cima das faixas.
+- O padrão só é gravado na empresa que não tem regra do tipo, nem limite por perfil, nem a chave — e nunca em
+  empresa de licenciado (`src/decisoes-178.js`). O administrador muda os limites na tela do RAC ("Desconto máximo
+  por grupo") e a base na Configuração do Fleet master ou nos Parâmetros do Faturamento.
+- O Lion nunca concede desconto.
+
