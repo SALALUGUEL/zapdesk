@@ -105,6 +105,48 @@
       "chaves": ["carteira", "transferir carteira", "vendedor", "responsável do cliente"]
     },
     {
+      "id": "carteira-restricao",
+      "titulo": "Restrição por carteira (quem só altera os clientes da própria carteira)",
+      "onde": { "pc": "na tela inicial, no cartão **🦁 Comercial**, clique em **📇 Clientes**; no alto da aba **👤 Clientes**, clique em **🗂️ Tabelas e regras** (ou em **💼 Carteira de vendedores**) e depois em **🔒 Restrição por carteira**.", "cel": "toque em **☰ Módulos**, depois em **📇 Clientes**; no alto da lista, toque em **🗂️ Tabelas e regras** (ou em **💼 Carteira de vendedores**) e depois em **🔒 Restrição por carteira**." },
+      "acesso": { "perms": ["crm.ver"], "nota": "Ligar ou desligar a regra é só do administrador. Marcar quem é restrito é do administrador ou de quem tem a permissão de transferir carteira. Os demais só veem a própria situação." },
+      "serve": "Fazer com que um vendedor ou atendente só altere os clientes em que ele é o responsável. A regra nasce desligada: enquanto o administrador não ligar, nada muda.",
+      "tarefas": [
+        { "titulo": "Ligar a regra na empresa (administrador)", "passos": [
+          "Abra **📇 Clientes** e clique em **🗂️ Tabelas e regras**.",
+          "No fim da janela, em **Carteira de vendedores**, clique em **🔒 Restrição por carteira**.",
+          "Clique em **Ligar a regra** e confirme em **Ligar**.",
+          "Para voltar atrás, abra a mesma janela e clique em **Desligar a regra**."
+        ] },
+        { "titulo": "Marcar quem é restrito à própria carteira", "passos": [
+          "Abra **📇 Clientes**, clique em **💼 Carteira de vendedores** e depois em **🔒 Restrição por carteira**.",
+          "Na lista **Quem é restrito à própria carteira**, marque a caixa **só a própria carteira** na linha da pessoa.",
+          "Para tirar a restrição, desmarque a mesma caixa. A mudança é gravada na hora."
+        ] },
+        { "titulo": "Saber se você pode alterar um cliente", "passos": [
+          "Abra **📇 Clientes** e clique no cliente.",
+          "Se aparecer o selo **🔒 Carteira de Fulano — só leitura para você** ao lado do nome, você pode ver o cliente, mas não alterar.",
+          "Para alterar, peça ao responsável do cliente ou à gerência (que pode transferir o cliente para a sua carteira)."
+        ] }
+      ],
+      "regras": [
+        "A regra nasce **desligada**. Só o administrador liga ou desliga, e isso fica na auditoria.",
+        "Com a regra ligada, a pessoa marcada só altera clientes em que ela é o **Responsável**: ficha do cliente (dados, condutores, endereços, contatos, categorias, unir cadastros), **Tarifa Acordo** e **taxa administrativa** do cliente.",
+        "Ninguém deixa de **ver** cliente: a regra só impede alterar.",
+        "Cliente **sem responsável** segue como sempre: quem tem a permissão altera.",
+        "Administrador, quem pode transferir carteira e quem não está marcado seguem como sempre.",
+        "Notas, lembretes, oportunidades, documentos, reservas e contratos do cliente não entram na regra: o atendimento continua.",
+        "Cada tentativa recusada fica na auditoria. O Lion nunca altera esses dados."
+      ],
+      "duvidas": [
+        ["Apareceu \"Este cliente é da carteira de Fulano\".", "Você está marcado como restrito à própria carteira e o responsável desse cliente é outra pessoa. Peça a ela ou à gerência."],
+        ["Marquei a pessoa e ela continua alterando todos os clientes.", "Confira no alto da janela se a regra está **LIGADA**. A marca só vale com a regra ligada."],
+        ["A linha da pessoa diz \"fora da regra\".", "Ela é administradora ou pode transferir carteira; essas pessoas não são restringidas."],
+        ["O vendedor saiu e os clientes dele ficaram presos.", "A gerência transfere a carteira dele para outra pessoa em **💼 Carteira de vendedores**."]
+      ],
+      "chaves": ["carteira", "restrição por carteira", "própria carteira", "restrito", "só leitura", "responsável do cliente", "vendedor", "carteira de outro"],
+      "links": [["clientes", "carteira"]]
+    },
+    {
       "id": "funil",
       "titulo": "Funil de vendas",
       "rotulo": "📊 Funil",

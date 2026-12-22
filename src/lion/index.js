@@ -112,6 +112,7 @@ import '../tarifa-calendario-183.js'; // 183 (tarifa por calendário: fim de sem
 import '../frota/vistoria-184.js'; // 184 (Vistoria: assinatura do cliente na tela, laudo em PDF e rascunho de cobrança de avaria; migração 184_vistoria_assinatura em src/frota/vistoria.js)
 import '../locavia-186.js'; // 186 (lacunas das telas do LOCAVIA: origem/voucher da reserva, ocorrências negativas, condutor principal, fornecedor PF/PJ, infrações e recursos de multa, histórico de km, itens de contrato de fornecedor; migração 186_locavia_complementos)
 import '../locavia-187-index.js'; // 187 (as 16 lacunas restantes das telas do LOCAVIA; migrações 187_*; docs/LOCAVIA-187.md)
+import '../crm/carteira-196.js'; // 196 (restrição por carteira de vendedor, desligada por padrão; migração 196_carteira_restricao; docs/CARTEIRA-RESTRICAO.md)
 import '../core/indices-137.js'; // 137 (SAL CORE + QUALITY: índices medidos com EXPLAIN QUERY PLAN, rastreio dos ajustes antigos e conferência de integridade)
 import '../decisoes-172.js'; // 172 (decisões delegadas de 21/12/2026 como configuração padrão; migração 172_decisoes_padrao)
 import '../reservas-174.js'; import '../faturamento-174.js'; import '../crm/carteira-174.js'; // 174 (reservas: veículo/mapa/kanban/exportação; substituir fatura e alterar empresa; carteira de vendedores e anexos do condutor)

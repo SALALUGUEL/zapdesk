@@ -33,6 +33,7 @@ import { registerCustomerAlert } from '../core/avisos-cliente.js';
 import { precheckHooks } from '../contracts/store.js';
 import { approveGuards } from '../lion/reservations.js';
 import { cleanHooks, writeGuards, driverHooks, CUSTOMER_REFS, createCustomer, getCustomer } from './customers.js';
+import { conferirCarteira, clienteDoVinculo } from './carteira-196.js'; // 196: restrição por carteira (desligada por padrão)
 import { anonymizeHooks } from './hooks.js';
 import { toleranciaDias, setToleranciaDias } from '../core/inadimplencia.js'; // 171
 
@@ -285,6 +286,7 @@ export function saveAddress(companyId, actor, id, b = {}) {
     country: pick(b, c, 'country', (v) => txt(v, 60)), notes: pick(b, c, 'notes', (v) => txt(v, 500)),
     is_main: pick(b, c, 'is_main', (v) => (sim(v) ? 1 : 0)) || 0, active: pick(b, c, 'active', (v) => (sim(v) ? 1 : 0)) ?? 1,
   };
+  conferirCarteira(companyId, actor, clienteDoVinculo(companyId, f), 'os endereços do cliente'); // 196
   if (f.active && !f.street && !f.city) throw fail('ENDERECO_VAZIO', 'Informe ao menos a rua ou a cidade');
   const t = now();
   if (cur) db.prepare(`UPDATE crm_addresses SET ${Object.keys(f).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...f, t, id: cur.id });
@@ -306,6 +308,7 @@ export function saveContact(companyId, actor, id, b = {}) {
     notes: pick(b, c, 'notes', (v) => txt(v, 500)),
     is_main: pick(b, c, 'is_main', (v) => (sim(v) ? 1 : 0)) || 0, active: pick(b, c, 'active', (v) => (sim(v) ? 1 : 0)) ?? 1,
   };
+  conferirCarteira(companyId, actor, clienteDoVinculo(companyId, f), 'os contatos do cliente'); // 196
   if (!f.name) throw fail('NOME_OBRIGATORIO', 'Informe o nome do contato');
   const t = now();
   if (cur) db.prepare(`UPDATE crm_contacts SET ${Object.keys(f).map((k) => `${k} = @${k}`).join(', ')}, updated_at = @t WHERE id = @id`).run({ ...f, t, id: cur.id });
@@ -318,6 +321,7 @@ export function saveContact(companyId, actor, id, b = {}) {
 export function setCategories(companyId, actor, customerId, ids = []) {
   requirePerm(actor, 'crm.editar');
   const c = getCustomer(companyId, customerId);
+  conferirCarteira(companyId, actor, c, 'as categorias do cliente'); // 196
   const list = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((x) => x > 0))].map((x) => auxOrNull(companyId, x, 'categoria_cliente', 'Categoria'));
   db.transaction(() => {
     db.prepare('DELETE FROM customer_category_links WHERE customer_id = ? AND company_id = ?').run(c.id, companyId); // vínculo (não é dado do cliente): a lista nova substitui a anterior
@@ -548,6 +552,7 @@ export function generateCustomerFromDriver(companyId, actor, origem, id) {
 export function generateDriverFromCustomer(companyId, actor, customerId) {
   requirePerm(actor, 'crm.editar');
   const c = getCustomer(companyId, customerId);
+  conferirCarteira(companyId, actor, c, 'os condutores do cliente'); // 196
   if (c.type !== 'pf') throw fail('SO_PF', 'Só cliente pessoa física vira condutor (em PJ, cadastre os condutores na ficha)');
   if (c.doc && db.prepare('SELECT 1 FROM customer_drivers WHERE customer_id = ? AND cpf = ?').get(c.id, c.doc)) throw fail('JA_CONDUTOR', 'Este cliente já está na lista de condutores dele');
   const base = { name: c.name, cpf: c.doc, cnh_number: c.cnh_number, cnh_category: c.cnh_category, cnh_expires: c.cnh_expires, phone: c.phone, birth_date: c.birth_date, email: c.email,

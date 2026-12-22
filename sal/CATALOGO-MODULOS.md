@@ -309,7 +309,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Acordo de dívida com parcelamento e aprovação humana (financeiro.negociar) | ✅ | src/cobranca.js; test/finance-cobranca.test.js |
 | Financeiro | Multa e juros por atraso conforme contrato (sem padrão; CDC art. 52 §1º para CPF) | ✅ | lateRules; test/finance-cobranca.test.js |
 | Financeiro | Aging de recebíveis e contas a pagar (CSV, escopo de unidade) | ✅ | aging; test/finance-cobranca.test.js |
-| Financeiro | Acordo/régua sobre cobrança de fatura | ⬜ | recusado de propósito |
+| Financeiro | Acordo sobre cobrança de fatura emitida (P-53: fatura "em acordo", volta a vencer se o acordo quebrar) | ✅ | 125/172 src/cobranca.js; test/frente125-opcoes.test.js, test/frente172-decisoes.test.js |
 | Financeiro | Fluxo de caixa com cenários | ✅ | 103 (src/fin-gestao.js) |
 | Financeiro | Conciliação por regras configuráveis | ✅ | 103 |
 | Financeiro | Rateio entre centros de custo | ✅ | 103 |
@@ -397,7 +397,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Compras | Mapa comparativo das cotações com justificativa da escolha | ✅ | comparativeMap; test/supply-compras.test.js |
 | Compras | Pedido de compra imprimível/PDF | ✅ | /api/compras/pedidos/:id/impressao |
 | Governança | Alçada para ajuste de inventário | ✅ | src/alcadas.js TIPOS.inventario |
-| Compras | Justificativa obrigatória (mín. 10 letras) ao escolher cotação que não é a mais barata | 🟡 | 125 pronto, desligado até decisão do dono — opção compras_justificativa_cotacao; test/frente125-opcoes.test.js |
+| Compras | Justificativa obrigatória ao escolher cotação que não é a mais barata (P-35, padrão da 172) | ✅ | src/compras.js, src/decisoes-172.js; test/frente125-opcoes.test.js, test/frente172-decisoes.test.js |
 | Estoque | Inventário cíclico (curva ABC) | ✅ | 110 (src/estoque-avancado.js) |
 | Estoque | Lote/validade/série e código de barras | ✅ | 110 (src/estoque-rastreio.js; etiqueta Code128/QR) |
 | Compras | Requisição direto da OS quando falta peça | ✅ | 107 |
@@ -500,7 +500,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Webhooks | reserva.cancelada no cancelamento por estorno do gateway | ✅ | 114 (src/lion/payments.js) |
 | Marketing | Benefício na cobrança avulsa do Financeiro (sem fatura) | ✅ | 114 (botão 🎁 no Financeiro) |
 
-| Multiempresa | WhatsApp próprio por empresa (company_id nas conversas) | ⬜ | decisão do dono (número por licenciado) |
+| Multiempresa | WhatsApp próprio por empresa | 🟡 | 172 avisos de outra empresa não saem pelo WhatsApp da SAL (src/core/canal-empresa.js); falta o número próprio de cada empresa (dono) |
 | Atendimento | Etiqueta de outra equipe escondida também no cartão da conversa | ✅ | 115 (cartaoPara) |
 | Estoque | Lote/série na tela de recebimento do pedido | ✅ | 115 (public/compras.js) |
 | Contabilidade | Provisões e encerramento por unidade | ✅ | 115_contabil_unidade |
@@ -509,7 +509,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Marketing | Marcar a origem direto no pedido e na ficha | ✅ | 114: ✏️ no cartão #cdMkt e na ficha 360º, audit antes→depois |
 | Financeiro | Baixa parcial com saldo em nova cobrança em aberto | ✅ | 114: src/fin-rotinas.js, botão 💵 Parcial |
 | Financeiro | Lançamentos recorrentes (contas fixas e mensalidades) | ✅ | 114: aba 🔁 Recorrentes |
-| Financeiro | Reajuste de recorrente/contrato por índice (% informado por pessoa, aprovação humana, histórico) | 🟡 | 125 pronto, desligado até decisão do dono — src/fin-reajuste.js, perm financeiro.reajustar |
+| Financeiro | Reajuste de recorrente/contrato por índice (IPCA padrão, P-48; o sistema calcula, uma pessoa aplica) | ✅ | src/fin-reajuste.js; test/frente172-decisoes.test.js |
 | Financeiro | Pagamento online de reserva lançado como recebido no Financeiro | ✅ | 119 (src/fin-reserva-online.js) |
 | Pagamentos | Estorno iniciado pelo sistema (devolver pelo Asaas) | ⛔ | P-05 (chave do Asaas) |
 
@@ -548,7 +548,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | Financeiro | Recibo parcial da fatura gerar movimentação/lançamento contábil do valor recebido | ⬜ | P-52 (dono + contador) |
 | Financeiro | Acordo de dívida considerar o saldo da cobrança de fatura | ✅ | 124 src/cobranca.js (openCents; migração 124_acordo_saldo), test/frente124-acordo-saldo.test.js |
 | Frota | Desfazer a reclassificação de compra do carro | ✅ | 124 POST /api/frota/veiculos/:id/conta-compra/desfazer-reclassificacao/:entryId, test/frente124-frota-desfazer-reclass.test.js |
-| Financeiro | Fatura emitida cuja cobrança ligada vai para acordo (P-53) | 🟡 | 125 modo "avisar" ativo; "bloquear"/"cancelar fatura" disponíveis até decisão do dono |
+| Financeiro | Fatura emitida cuja cobrança vai para acordo (P-53): padrão "em acordo" | ✅ | src/cobranca.js; test/frente172-decisoes.test.js |
 | Plataforma | Ajuda (/ajuda.html) com a identidade visual SAL (logomarca, cores, celular e modo escuro) | ✅ | 123 src/ajuda.js, public/ajuda.html |
 | Plataforma | Configurações no celular e tabela de Usuários rolando no computador | ✅ | 123 QA visual r2 (400 telas sem erro) |
 | Marketplace/Franquias | Esconder na tela do licenciado os módulos fora do plano (opção global; desligada = nada muda) | ✅ | 127 public/menu-modulos.js PLANO_BTN, meu-plano.esconder_modulos; Playwright |
@@ -603,7 +603,7 @@ Fonte do escopo: lista da "Missão Mestra" (16/12/2026). O documento detalhado d
 | SAL CORE | Auditoria grava a pessoa com o ator das rotas | ✅ | 137 src/core/tenancy.js |
 | SAL CORE | Conferência de integridade entre módulos (15 checagens, só leitura) | ✅ | frente 142 (ver Onda 3b) |
 | SAL FLEET | Segregação na OS: quem enviou o orçamento não aprova | ✅ | 137 src/frota/ordens.js |
-| SAL FLEET | Receita de reserva paga online na rentabilidade do carro | ⬜ | P-54 (decisão de regra de receita) |
+| SAL FLEET | Receita de reserva paga online na rentabilidade do carro utilizado (antes da retirada = adiantamento) | ✅ | 183 src/frota/rentabilidade.js; test/183-reserva-online-rentabilidade.test.js |
 | SAL FLEET | Pendências da frota calculadas em lote | ✅ | frente 141 (ver Onda 3b) |
 | SAL Security | Varredura automática de todas as 1.509 rotas (401/permissão/empresa/unidade/Lion) | ✅ | 138 test/seguranca-rotas.test.js |
 | SAL Security | Arquivo recebido de fora aberto isolado (anti-XSS) | ✅ | 138 src/server.js /media |
@@ -721,7 +721,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 |---|---|---|---|
 | Frota | Lista geral de parcelas do prêmio com placa a ligar à apólice e quadro "Pagamentos do prêmio" na apólice (total × prêmio) | ✅ | 156 GET /api/frota/apolices/pagamentos-sugeridos; divisão com payments |
 | Financeiro | Selo "parcela da apólice" no lançamento ligado | ✅ | 156 public/app.js |
-| Financeiro | Sugestão "parece parcela da apólice" dentro da própria lista do Financeiro | ⬜ | 156 — hoje aparece na Frota e na apólice |
+| Financeiro | Sugestão "parece parcela da apólice" na lista do Financeiro | ✅ | 176 public/frente176.js; test/176-acabamentos.test.js |
 | SAL Security | Bloqueio por tentativas conta erros no mesmo segundo do último acerto | ✅ | 157 src/server.js failures (id); test/157-e2e-login-2fa.test.js |
 | SAL Security | Teste ponta a ponta do login com 2FA pelo WhatsApp (envio injetado), bloqueios e sessão vencida | ✅ | test/157-e2e-login-2fa.test.js |
 | Financeiro/Contabilidade | Ponta a ponta: locação → fatura → baixa com juros e desconto → 3 partidas → DRE, estorno e baixa nova | ✅ | test/157-e2e-locacao-contabil.test.js |
@@ -741,7 +741,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | UX/UI | Painel interno com cores oficiais #B62025/#FFD41B, logo oficial no login, marca d'água, ícones do app e guia do design system | ✅ | 162 public/css/ds.css, public/css/marca.css, public/ds-guia.html#marca |
 | Comercial/Portais | Site público com logo e cores do manual (favicon, og:image, rodapé) | 🟡 | 161 site-aluguenasal/html (versão 20261221b) — falta o dono republicar (P-76) |
 | Faturamento | Documentos externos com logo oficial (contrato, aditivo, aceite, fatura, recibo, notificação, pedido de compra, relatórios contábeis, PDFs do BI, LGPD, Ajuda) | ✅ | 163 src/core/marca.js, test/163-marca-documentos.test.js |
-| Comunicação | E-mails com logo (modelo HTML) | ⬜ | 163 — e-mails hoje são texto puro |
+| Comunicação | E-mails com logo (modelo HTML com a marca; logo próprio para outra marca) | ✅ | 173/179 src/core/mailer-marca.js; test/frente173-email-marca.test.js, test/179-logo-proprio.test.js |
 | UX/UI | Painel sem marca d'água transparente: fundos lisos, cartões opacos, logo oficial opaco só em estados vazios (3x livre; no escuro em bloco branco) | ✅ | 164 public/css/marca.css; decidido pelo dono em 21/12 (P-77) |
 | Comercial/Portais | Banners da página inicial nas cores oficiais (fotos sem letreiro, frases em HTML) | 🟡 | 165 site-aluguenasal/html (versão 20261221c) — falta o dono republicar (P-76) |
 | Comercial/Portais | Vídeo tutorial do portal regravado com a marca oficial e dados fictícios (3:43) | ✅ | 165 site-aluguenasal/video/tutorial-portal-sal.mp4 (antigo em tutorial-portal-sal-antigo.mp4) |
@@ -755,7 +755,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Painel principal | Atalho ✉️ E-mail com não lidos, só com email.usar | ✅ | public/painel-exec.js, test/166 |
 | Painel principal | Busca e e-mail escondíveis no ⚙️ Personalizar | ✅ | src/painel-exec.js, test/166 |
 | Painel principal | "Perguntar ao Lion" quando a busca não acha nada (o Lion só responde) | ✅ | public/busca-global.js |
-| Painel principal | Abas dos módulos montados por JS (Diretoria, Governança, Despesas, E-mail, Migração, Tarefas) na busca | ⬜ | hoje entram só como módulo |
+| Painel principal | Abas dos módulos montados por JS na busca | ✅ | 176 src/busca-global.js (ABAS_JS); test/176-acabamentos.test.js |
 
 
 ## Frente 167: Contrato Master Fleet/CaaS (21/12/2026)
@@ -794,7 +794,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Faturamento | Campos fiscais NFS-e | 🟡 | invoice_fiscal; emissão depende de P-11 |
 | Faturamento | Emissão eletrônica NFS-e | ⛔ | P-11 |
 | Faturamento | Boleto/Pix por parcela | ⛔ | P-05 |
-| Faturamento | Alterar empresa / Substituir fatura | ⬜ | não feito |
+| Faturamento | Alterar empresa / Substituir fatura | ✅ | 174 src/faturamento-174.js; test/174-faturamento.test.js |
 
 ## Frente 169: cadastros do LOCAVIA, crédito e locação diária (21/12/2026)
 
@@ -811,8 +811,8 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | CRM | "Em débito" automático por cobrança vencida (3 dias), sem desbloqueio automático | ✅ | sweepDebts de hora em hora e na aprovação (teste) |
 | CRM | Análise de crédito manual (limite, validade, parecer) | ✅ | crm_credit_analyses, `credito.analisar` HUMAN_ONLY |
 | CRM | Consulta a birô de crédito | ⛔ | depende de contrato com Serasa/SPC |
-| CRM | Carteira de vendedores | 🟡 | existe owner_id; falta a tela de carteira |
-| CRM | Anexos do condutor | ⬜ | não feito |
+| CRM | Carteira de vendedores (tela, transferência auditada, restrição opcional por carteira) | ✅ | 174/196 src/crm/carteira-174.js, src/crm/carteira-196.js; test/174-crm.test.js, test/196-carteira-restricao.test.js |
+| CRM | Anexos do condutor (cifrados) | ✅ | 174 src/crm/carteira-174.js; test/174-crm.test.js |
 | CRM | Aba Configurações Fiscais do cadastro | ⬜ | não confirmado nos prints |
 | Locação | Tarifas Acordo com prioridade sobre a de balcão (modelo > grupo > geral) | ✅ | rac_tariff_agreements, quoteRateHooks (teste) |
 | Locação | Avalista, fiador, responsável financeiro e condutores no contrato | ✅ | rac_parties; lista no HTML do contrato antes do hash (teste) |
@@ -820,7 +820,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Locação | Desconto máximo por grupo de usuários (base de 10%) | ✅ | rac_discount_limits; erro DESCONTO_ACIMA_DO_LIMITE |
 | Locação | Taxa administrativa em % no fechamento (padrão de 20%, por empresa e por cliente) | ✅ | closingLineHooks; customers.admin_fee_pct |
 | Locação | Contrato master | ✅ | frente 167 |
-| Faturamento | Aba Fatura do cadastro | ⬜ | frente 168 |
+| Faturamento | Parâmetros de faturamento do cliente (a "aba Fatura" do cadastro; fica em Faturamento › Parâmetros) | ✅ | 168 src/faturamento-completo.js; test/168-faturamento-completo.test.js |
 
 ## Frente 170: patrimônio, OS, sinistros e compras (21/12/2026)
 
@@ -831,7 +831,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Frota/Patrimônio | Implementos/carretas: classificação e engate/desengate com histórico | ✅ | src/frota/implementos.js |
 | Manutenção | OS interna/externa com catálogo de serviços, unidades, reembolsáveis, pagamentos, OS→requisição, autorização de saída, replicar, CSV | ✅ | src/frota/os-170.js |
 | Manutenção | Plano de manutenção (km/meses, tolerâncias, modelos, desprezar, gerar OS, agenda) | ✅ | src/frota/plano-170.js |
-| Frota/Venda | Desmobilização (checklist pré-venda, desconto técnico, aprovações, liberação à venda) e venda (conta a receber em rascunho, documento de venda, devolução) | 🟡 | src/frota/desmob-170.js; status do veículo depende da frente 169 |
+| Frota/Venda | Desmobilização e venda, com o carro marcado "À venda" | ✅ | 170/171 src/frota/desmob-170.js, src/frota/situacao-patrimonial.js; test/171-amarracoes.test.js |
 | Sinistros | Tipos, local, vítima, condutor, terceiros/testemunhas, BO, seguradora, franquia, cobranças, reabertura, recuperação | ✅ | src/frota/sinistros-170.js |
 | Compras | Requisição→cotação→OC com campos extras, pagamentos da OC em rascunho, replicar, impressão | ✅ | src/compras-170.js |
 | Fiscal/Compras | NF de entrada com itens, impostos por item, retenções, CFOP (formato), natureza, chave com DV, parcelas em rascunho, importação de XML | 🟡 | src/compras-170.js; regras fiscais com o contador (P-170-01/02/07) |
@@ -859,13 +859,13 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Financeiro | Multa 2%/juros 1% aguardando o jurídico + régua −3/0/+3/+10/+30 | 🟡 | src/cobranca.js (pendente_juridico) |
 | Financeiro | Fatura "em acordo" (P-53) | ✅ | src/cobranca.js sairDoAcordo |
 | Financeiro | Reajuste anual IPCA padrão (P-48) | ✅ | src/fin-reajuste.js comPadrao |
-| Compras | Justificativa obrigatória (P-35) / envio do pedido "Compras — SAL" (P-68) | 🟡 | src/compras.js; src/decisoes-172.js (falta o e-mail do setor) |
+| Compras | Justificativa obrigatória (P-35) / envio do pedido "Compras — SAL" (P-68) | ✅ | src/decisoes-172.js, src/decisoes-178.js; test/frente178-decisoes.test.js — envio real depende do SMTP (P-10) |
 | Atendimento | SLA 15 min / 2 h fora do expediente, motivos (P-38) | ✅ | src/atendimento-avancado.js |
 | Core | Expediente e feriados de Cuiabá com fonte (P-44) | 🟡 | src/core/horas-uteis.js (falta o feriado de MT) |
 | Segurança | Perfis por papel, "CRM: somente ver", filtro P-55 | ✅ | src/seguranca.js, src/core/escopo-p55.js |
 | Licitações | Reserva pelo valor contratado (P-61) | ✅ | src/licitacoes/reserva.js |
 | Multiempresa | Canal WhatsApp por empresa (P-49), setores por empresa (P-67) | ✅ | src/core/canal-empresa.js, src/core/setores-empresa.js |
-| Locações | Tarifa por período, temporada, frota real | ⬜ | tarefas decisao_172 (após a migração) |
+| Locações | Tarifa por período, temporada, frota real | 🟡 | opções prontas e desligadas; ligar após a migração (tarefas decisao_172) |
 
 ## Frente 173: e-mails com a marca SAL e revisão de frota em lote (21/12/2026)
 
@@ -883,13 +883,13 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Reservas | Mapa de reservas com filtros empresa/grupo/modelo/veículo | ✅ | GET /api/reservas-174/mapa |
 | Reservas | Kanban de entregas e devoluções | ✅ | GET /api/reservas-174/kanban |
 | Reservas | Relatório de reservas em PDF e CSV | ✅ | /api/reservas-174/lista.csv, /lista.pdf |
-| Reservas | Anexos, impressão e e-mail da reserva | ⬜ | não feito (P-174d) |
+| Reservas | Anexos, impressão e e-mail da reserva | ✅ | 175 src/reservas-175.js; test/175-reserva-docs.test.js (envio real: P-10) |
 | Faturamento | Alterar empresa do rascunho e da fatura emitida (por substituição) | ✅ | src/faturamento-174.js |
 | Faturamento | Substituir fatura (cancela com motivo e emite a nova vinculada) | ✅ | POST /api/faturamento/faturas/:id/substituir; test/174-faturamento.test.js |
-| Faturamento | Substituição de fatura vinda do Fleet Master | 🟡 | o ciclo do master segue ligado à fatura original (P-174a) |
+| Faturamento | Substituição de fatura vinda do Fleet Master (herda o vínculo com o ciclo) | ✅ | 175 src/fleet-master/substituicao-175.js; test/175-fatura-master.test.js |
 | CRM | Carteira de vendedores e transferência auditada | ✅ | src/crm/carteira-174.js; test/174-crm.test.js |
 | CRM | Anexos do condutor (CNH etc.) cifrados | ✅ | /api/crm-174/condutores/:kind/:id/anexos |
-| Sistema | Regras de senha, logo/SMTP por CNPJ e usuário, regionais, itens por página | ⬜ | regras a definir pelo dono (P-174e) |
+| Sistema | Regras de senha, logo por CNPJ, regionais, itens por página | 🟡 | 176 src/sistema-176.js; test/176-sistema.test.js — falta SMTP por CNPJ (decisão do dono) |
 
 ## Frente 175: fatura do master substituída e documentos da reserva (21/12/2026)
 
@@ -899,7 +899,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Reservas | Anexos da reserva cifrados (anexar, ver, retirar; apagar só admin; LGPD) | ✅ | src/reservas-175.js, migração 175_b, test/175-reserva-docs.test.js |
 | Reservas | Impressão da reserva em PDF com a marca SAL | ✅ | GET /api/reservas-175/reservas/:id/pdf |
 | Reservas | Envio da reserva por e-mail ao cliente (só pessoa, nunca Lion) | 🟡 | POST /api/reservas-175/reservas/:id/email; depende do SMTP de produção (P-10) |
-| Reservas | PDF da reserva pelo WhatsApp (mídia) | ⬜ | hoje só o texto da proposta (P-175a) |
+| Reservas | PDF da reserva pelo WhatsApp (só por pessoa) | ✅ | 176 src/reservas-176.js; test/176-acabamentos.test.js |
 | Reservas | Excluir reserva | ⛔ | por regra o pedido é cancelado, nunca apagado |
 
 ## Frentes 176, 177 e 178 (22/12/2026)
@@ -908,10 +908,10 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 |---|---|---|---|
 | Sistema | Regras de senha configuráveis (mín. 8, letra + número, não repetir as 5 últimas, expiração opcional desligada) | ✅ | src/sistema-176.js, test/176-sistema.test.js, test/176-e2e-senha.test.js |
 | Sistema | Regionais (cidades e unidades) | ✅ | migração 176_b, /api/sistema-176/regionais |
-| Sistema | Filtro por regional em relatórios e painéis | ⬜ | o dono precisa dizer onde (P-176b) |
+| Sistema | Filtro por regional em relatórios e painéis | ✅ | 183/193; test/183-regional-filtro.test.js, test/193-regional-blocos.test.js |
 | Sistema | Itens por página por usuário (Auditoria e E-mail) | ✅ | /api/sistema-176/preferencias |
 | Sistema | Logo por empresa/CNPJ nos documentos (a marca SAL não muda) | ✅ | migração 176_c, src/core/marca.js |
-| Sistema | Logo próprio em e-mails, página pública do contrato e relatório da contabilidade | ⬜ | não convertidos (P-176a) |
+| Sistema | Logo próprio em e-mails, página pública do contrato e relatório da contabilidade | ✅ | 179 src/core/marca.js; test/179-logo-proprio.test.js |
 | Busca global | Abas dos módulos montados por JS | ✅ | GET /api/busca/abas, test/176-acabamentos.test.js |
 | Financeiro | "Parece parcela da apólice" na lista do Financeiro | ✅ | GET /api/frente-176/financeiro/sugestoes-apolice |
 | Reservas | PDF da reserva pelo WhatsApp (só por pessoa) | ✅ | src/reservas-176.js; em produção depende do WhatsApp conectado |
@@ -921,7 +921,7 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Faturamento | Numeração de fatura/recibo continua do histórico importado por CNPJ; fatura sobre RAC importado | ✅ | teste 177 |
 | Fleet master | Km no encerramento de contratinho importado por carro | ✅ | teste 177 |
 | Migração | Layout real da exportação do LOCAVIA | ⬜ | depende de amostra da InfoSistemas (P-171a) |
-| Migração | Itens do contrato master na importação | ⬜ | P-177c |
+| Migração | Itens do contrato master na importação | ✅ | 179 src/migracao-locavia.js; test/177-ensaio-migracao.test.js |
 | Fleet master | Franquia de km no mês quebrado: inteira × proporcional (padrão proporcional na SAL) | ✅ | src/fleet-master/calc.js, test/frente178-decisoes.test.js |
 | Governança | Desconto comercial por perfil: 10% quem atende, 15% gerentes, 20% Diretoria, acima só administrador | ✅ | src/decisoes-178.js, src/desconto-alcada.js |
 | Compras | Envio do pedido "Compras — SAL" com o e-mail do setor; sem e-mail próprio usa o de envio do sistema | ✅ | src/decisoes-172.js, src/decisoes-178.js |
@@ -980,12 +980,12 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 |---|---|---|---|
 | SAL FLEET | Receita de reserva paga online na rentabilidade do carro (carro utilizado; antes da retirada = adiantamento de clientes) | ✅ | src/frota/rentabilidade.js; test/183-reserva-online-rentabilidade.test.js |
 | Sistema | Filtro por regional em Faturamento, Financeiro, Frota, Rentabilidade, Reservas e Painel do gestor | ✅ | src/regional-183.js, src/core/escopo.js; test/183-regional-filtro.test.js |
-| Sistema | Filtro por regional na Diretoria | 🟡 | só o bloco da Frota (P-183a) |
-| Sistema | Filtro por regional no painel principal e no BI | ⬜ | P-183a |
+| Sistema | Filtro por regional na Diretoria (blocos sem unidade marcados "Empresa toda") | ✅ | 193 src/regional-193.js; test/193-regional-blocos.test.js |
+| Sistema | Filtro por regional no painel principal e no BI | ✅ | 193 test/193-regional-blocos.test.js |
 | Comercial | Tarifa por calendário: acréscimo por fim de semana, feriado e data comemorativa (padrão do dono 15/25/50%, ligada em todas as empresas) | ✅ | src/tarifa-calendario-183.js, src/lion/pricing.js; test/183-tarifa-calendario.test.js |
 | Comercial | Tarifa por calendário: tela do administrador com prévia e auditoria | ✅ | public/frente183.js |
 | Comercial | Acréscimo de calendário discriminado na cotação, no texto ao cliente e na proposta | ✅ | src/contracts/store.js, src/lion/agent.js |
-| Site | Acréscimo de calendário discriminado no site público | ⬜ | o site só mostra o total (P-183h) |
+| Site | Acréscimo de calendário discriminado em Minhas reservas | ✅ (site depende de republicação, P-76) | 193 test/193-composicao-calendario.test.js |
 
 ## Frente 184 — vistoria completa (22/12/2026)
 
@@ -1071,4 +1071,15 @@ Comparativo depois da frente: Coberto 216 · Parcial 17 · Falta 0 · Não confi
 | Frota › saída | Troca de carro ou substituto do mesmo pedido pode ser ligado na saída | ✅ | src/frota/checkout.js |
 | Tarifa por calendário | Composição do preço (diária base + acréscimo por faixa + total) na cotação, pedido, PDF/e-mail, proposta do WhatsApp, textos fixos do Lion e Minhas reservas do site | ✅ (site depende de republicação) | src/lion/pricing.js; test/193-composicao-calendario.test.js |
 | Regional | Filtro por regional nos blocos consolidados da Diretoria, no painel principal e no BI; blocos sem unidade marcados "Empresa toda" | ✅ | src/regional-193.js; test/193-regional-blocos.test.js |
+
+## Frente 196 — restrição por carteira e auditoria do catálogo (22/12/2026)
+
+Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 23 passaram a ✅, 3 de ⬜ a 🟡, 44 continuam (quase todas dependem de terceiro, contador, jurídico ou do dono).
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| CRM | Restrição por carteira de vendedor: opção da empresa (desligada por padrão, só o administrador liga); pessoa marcada só altera clientes da própria carteira na ficha, na Tarifa Acordo e na taxa administrativa; recusa 403 com o dono da carteira; tudo auditado | ✅ | src/crm/carteira-196.js; public/carteira-196.js; test/196-carteira-restricao.test.js; docs/CARTEIRA-RESTRICAO.md |
+| CRM | Selo "Carteira de Fulano — só leitura para você" na ficha; capítulo no Manual | ✅ | public/carteira-196.js; public/manual/clientes.json |
+| CRM | Esconder clientes de outra carteira (leitura), inclusive dados de origem da migração | ⬜ | P-196a |
+| Sinistros | Cobrança do cliente no fluxo antigo respeita o escopo de unidade (P-181f conferida) | ✅ | test/196-sinistro-cobranca-escopo.test.js |
 

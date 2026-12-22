@@ -4,6 +4,7 @@ import { companyOf } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
 import multer from 'multer';
 import * as crm from './customers.js';
+import { conferirCarteira } from './carteira-196.js'; // 196: restrição por carteira (desligada por padrão)
 import * as docs from './documents.js';
 import { aiEnabled, extractDocument } from '../ai.js';
 import { audit } from '../core/tenancy.js';
@@ -93,7 +94,7 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
     const salvo = crm.updateCustomer(cid(req), actor(req), req.params.id, req.body || {});
     return gravarConsentimento(req, salvo.id, c);
   }));
-  r.post('/customers/:id/merge', auth, editar, wrap((req) => crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id)));
+  r.post('/customers/:id/merge', auth, editar, wrap((req) => { for (const x of [req.params.id, req.body?.from_id]) conferirCarteira(cid(req), actor(req), x, 'o cadastro (unir cadastros)'); return crm.mergeCustomers(cid(req), actor(req), req.params.id, req.body?.from_id); })); // 196: carteira
   r.post('/customers/:id/anonymize', auth, wrap((req) => crm.anonymizeCustomer(cid(req), actor(req), req.params.id, req.body?.reason)));
   // ----- LGPD (administrador) -----
   r.get('/customers/:id/lgpd-report', auth, (req, res) => {
@@ -111,8 +112,8 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   r.post('/lgpd/retention/preview', auth, wrap((req) => lgpd.retentionPreview(cid(req), actor(req), req.body?.months)));
 
   r.post('/customers/:id/notes', auth, editar, wrap((req) => { crm.getCustomer(cid(req), req.params.id); crm.addNote(cid(req), actor(req), Number(req.params.id), req.body?.text); return { ok: true }; }));
-  r.post('/customers/:id/drivers', auth, editar, wrap((req) => ({ id: crm.saveDriver(cid(req), Number(req.params.id), null, req.body || {}) })));
-  r.put('/customers/:id/drivers/:did', auth, editar, wrap((req) => ({ id: crm.saveDriver(cid(req), Number(req.params.id), req.params.did, req.body || {}) })));
+  r.post('/customers/:id/drivers', auth, editar, wrap((req) => ({ id: (conferirCarteira(cid(req), actor(req), req.params.id, 'os condutores do cliente'), crm.saveDriver(cid(req), Number(req.params.id), null, req.body || {})) }))); // 196: carteira
+  r.put('/customers/:id/drivers/:did', auth, editar, wrap((req) => ({ id: (conferirCarteira(cid(req), actor(req), req.params.id, 'os condutores do cliente'), crm.saveDriver(cid(req), Number(req.params.id), req.params.did, req.body || {})) }))); // 196: carteira
 
   // Cliente da conversa (acha ou cria, sem duplicar)
   r.post('/from-chat', auth, editar, wrap((req) => {

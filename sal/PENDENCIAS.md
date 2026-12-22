@@ -264,3 +264,12 @@ Resolvidas: P-184d (trava de avaria em dobro), P-187b (forma de pagamento na tel
 - P-193d (dono, site): a explicação do acréscimo em "Minhas reservas" e a aba "Requisições" do fornecedor só aparecem depois de republicar o site.
 - P-193e (dev): PDF e e-mail da reserva com a composição conferidos pelas linhas geradas, não renderizados.
 
+## Frente 196 — restrição por carteira e auditoria do catálogo (22/12/2026)
+- P-182a ✅ resolvida (parte "não altera"): restrição por carteira criada, desligada por padrão. P-181d, P-181f e P-181j ✅ (as duas últimas conferidas, sem defeito).
+- P-196a (dev — a decisão do dono de 22/12 já diz "não vê nem altera"): esconder clientes de outra carteira na LEITURA (lista, busca, 360º, dados de origem da migração — P-180f). Hoje o restrito vê, mas não altera.
+- P-196b (dono): ligar a restrição em Clientes › Tabelas e regras › Restrição por carteira e marcar quem é restrito; confirmar se notas, documentos e oportunidades do cliente de outra carteira continuam abertos ao atendimento.
+- P-196c (dev): esconder Editar e os botões de alteração da ficha para quem está restrito (hoje aparece o selo e o servidor recusa).
+- P-196d (dono): SMTP por CNPJ — decidir se é necessário (hoje o SMTP é por pessoa).
+- P-196e (dev): feriado estadual de MT sem ato oficial conferido (src/core/horas-uteis.js); conferir fonte oficial e cadastrar.
+- P-196f (dev, baixa): política de estilos sem "unsafe-inline" (grande, baixo ganho).
+
