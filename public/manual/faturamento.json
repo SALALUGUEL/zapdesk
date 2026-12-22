@@ -15,6 +15,13 @@
     {
       "id": "faturas",
       "titulo": "Faturas",
+      "imagens": [
+        {
+          "arquivo": "faturamento-faturas.webp",
+          "legenda": "As faturas: os cartões somam o que há a receber, o vencido e o emitido no mês; cada linha mostra o número, a empresa, o cliente, o total, o saldo e a situação. O botão Nova fatura fica no alto, à direita.",
+          "alt": "Aba Faturas com os cartões de totais, os filtros, o botão Nova fatura e a tabela de faturas emitidas."
+        }
+      ],
       "aba": "ftList",
       "rotulo": "🧾 Faturas",
       "acesso": {
@@ -27,6 +34,13 @@
       "tarefas": [
         {
           "titulo": "Emitir uma fatura",
+          "imagens": [
+            {
+              "arquivo": "faturamento-nova-fatura.webp",
+              "legenda": "Emitindo uma fatura: os dados do cliente, as datas, a placa e, em Itens, a descrição, a quantidade e o valor de cada linha. O subtotal é somado na hora.",
+              "alt": "Formulário Nova fatura com os dados do cliente, emissão, vencimento, placa e um item com quantidade, valor unitário e total."
+            }
+          ],
           "passos": [
             "Abra **🧾 Faturamento**. A aba **🧾 Faturas** abre primeiro.",
             "Clique em **➕ Nova fatura**.",
@@ -36,6 +50,13 @@
         },
         {
           "titulo": "Acompanhar",
+          "imagens": [
+            {
+              "arquivo": "faturamento-fatura.webp",
+              "legenda": "A fatura aberta: os itens, o total e os botões Imprimir / PDF, Dar baixa (paga), Recibo parcial, Registrar nota fiscal, Cancelar fatura e enviar por WhatsApp ou e-mail.",
+              "alt": "Fatura aberta com o contrato, a placa, os itens, o subtotal e a fileira de botões de imprimir, dar baixa e enviar."
+            }
+          ],
           "passos": [
             "Use os cartões **A receber**, **Vencidas** e **Emitidas no mês**.",
             "Abra a fatura para imprimir, enviar ao cliente ou registrar o recebimento."

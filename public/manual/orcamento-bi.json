@@ -138,6 +138,13 @@
     {
       "id": "relatorios",
       "titulo": "Relatórios",
+      "imagens": [
+        {
+          "arquivo": "bi-relatorios.webp",
+          "legenda": "Um relatório aberto: escolha o relatório, o período, a empresa e a Unidade (ou a regional) e clique em Ver relatório. O resultado traz os totais, o gráfico e os botões Excel, CSV, PDF e Favoritar.",
+          "alt": "Aba Relatórios com o relatório de faturamento por período filtrado pela unidade Matriz Cuiabá, os totais e o gráfico de barras."
+        }
+      ],
       "aba": "orcRel",
       "rotulo": "📈 Relatórios",
       "acesso": {
@@ -191,6 +198,13 @@
     {
       "id": "indicadores",
       "titulo": "Indicadores",
+      "imagens": [
+        {
+          "arquivo": "bi-indicadores.webp",
+          "legenda": "Os indicadores da locadora: o período escolhido ao lado do período anterior e do ano anterior, com a seta dizendo se melhorou ou piorou.",
+          "alt": "Aba Indicadores com os filtros de período, unidade e empresa, três cartões de destaque e a tabela de indicadores da frota."
+        }
+      ],
       "aba": "biInd",
       "rotulo": "🎯 Indicadores",
       "acesso": {

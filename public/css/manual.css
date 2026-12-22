@@ -77,6 +77,30 @@
 .mn-antprox span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mn-prox { text-align: right; }
 
+/* 198: imagens das telas (figura com legenda; clique amplia) */
+.mn-figs { display: flex; flex-direction: column; gap: var(--s3); margin: var(--s3) 0 var(--s2); }
+.mn-pagina article > .mn-sec-figs { max-width: 980px; }
+.mn-fig { margin: 0; max-width: 100%; min-width: 0; }
+.mn-fig-btn { position: relative; display: block; width: 100%; max-width: 100%; min-height: 40px; padding: 0; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--r, 10px); background: #fff; cursor: zoom-in; overflow: hidden; line-height: 0; box-sizing: border-box; }
+.mn-fig-btn:hover, .mn-fig-btn:focus-visible { border-color: var(--sal-red); }
+.mn-fig-btn:focus-visible { outline: 2px solid var(--focus, var(--sal-red)); outline-offset: 2px; }
+.mn-fig img { display: block; width: 100%; max-width: 100%; height: auto; }
+.mn-fig-lupa { position: absolute; right: 8px; bottom: 8px; padding: 4px 10px; border-radius: var(--r-pill, 999px); background: rgba(20, 20, 20, .78); color: #fff; font-size: var(--fs-xs, 12px); line-height: 1.4; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.mn-fig-btn:hover .mn-fig-lupa, .mn-fig-btn:focus-visible .mn-fig-lupa { opacity: 1; }
+.mn-fig figcaption { margin-top: 6px; color: var(--muted); font-size: var(--fs-sm, 13px); line-height: 1.45; }
+.mn-tarefa .mn-figs { margin-top: var(--s3); }
+.mn-zoom { width: min(1400px, 98vw); max-width: 98vw; max-height: 96vh; max-height: 96dvh; padding: 0; border: 1px solid var(--line-strong, var(--line)); border-radius: var(--r, 10px); background: var(--panel); color: var(--text); overflow: hidden; box-sizing: border-box; }
+.mn-zoom[open] { display: flex; flex-direction: column; }
+.mn-zoom::backdrop { background: rgba(0, 0, 0, .72); }
+.mn-zoom-head { flex: 0 0 auto; display: flex; align-items: center; gap: var(--s3); padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--line); }
+.mn-zoom-leg { flex: 1 1 auto; min-width: 0; font-size: var(--fs-sm, 13px); line-height: 1.4; }
+.mn-zoom-x { flex: 0 0 auto; min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: var(--r-sm, 6px); background: transparent; color: var(--text); font-size: 18px; cursor: pointer; }
+.mn-zoom-x:hover, .mn-zoom-x:focus-visible { border-color: var(--sal-red); }
+.mn-zoom-corpo { flex: 1 1 auto; min-height: 0; overflow: auto; background: #fff; color-scheme: light; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.mn-zoom-corpo img { display: block; max-width: 100%; height: auto; margin: 0 auto; cursor: zoom-in; }
+.mn-zoom-real .mn-zoom-corpo img { max-width: none; cursor: zoom-out; }
+.mn-zoom-dica { flex: 0 0 auto; margin: 0; padding: 6px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--fs-xs, 12px); }
+
 /* botão "❓ Manual" no cabeçalho de cada módulo */
 .mn-ctx { flex: 0 0 auto; margin-left: auto; margin-right: 4px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: var(--r-pill, 999px); padding: 4px 10px; font-size: var(--fs-sm, 13px); cursor: pointer; min-height: 32px; white-space: nowrap; }
 .mn-ctx:hover, .mn-ctx:focus-visible { color: var(--text); border-color: var(--sal-red); }
@@ -119,6 +143,13 @@
   body.mn-imprimindo .mn-corpo { display: block !important; overflow: visible !important; }
   body.mn-imprimindo .mn-pagina { overflow: visible !important; height: auto !important; padding: 0 !important; font-size: 11.5pt; color: #000; }
   body.mn-imprimindo .mn-tarefa, body.mn-imprimindo .mn-duvidas > div { break-inside: avoid; background: #fff; }
+  /* 198: as imagens vão para o papel junto do texto, sem partir no meio e sem tomar a página inteira */
+  body.mn-imprimindo .mn-tarefa:has(.mn-fig) { break-inside: auto; }
+  body.mn-imprimindo .mn-fig { break-inside: avoid; }
+  body.mn-imprimindo .mn-fig-btn { border: 1px solid #999; width: auto; display: inline-block; }
+  body.mn-imprimindo .mn-fig img { width: auto; max-width: 100%; max-height: 105mm; }
+  body.mn-imprimindo .mn-fig-lupa { display: none; }
+  body.mn-imprimindo .mn-fig figcaption { color: #333; font-size: 9.5pt; }
   body.mn-imprimindo .mn-pagina mark { background: transparent; color: inherit; }
   body.mn-imprimindo .mn-pagina a { color: #000; text-decoration: none; }
 }

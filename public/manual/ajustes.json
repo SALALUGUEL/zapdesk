@@ -399,6 +399,13 @@
     {
       "id": "usuarios",
       "titulo": "Usuários e permissões",
+      "imagens": [
+        {
+          "arquivo": "ajustes-usuarios.webp",
+          "legenda": "A lista de usuários: nome, usuário, perfil, WhatsApp e setores de cada pessoa. As colunas à direita são as permissões.",
+          "alt": "Tela de Ajustes na opção Usuários, com o menu à esquerda e a tabela de pessoas com perfil, WhatsApp e setores."
+        }
+      ],
       "aba": "paneUsers",
       "rotulo": "Usuários",
       "acesso": {
@@ -417,6 +424,13 @@
         },
         {
           "titulo": "Dar ou tirar permissões",
+          "imagens": [
+            {
+              "arquivo": "ajustes-usuarios-permissoes.webp",
+              "legenda": "Role a tabela para o lado para ver as permissões: cada coluna é uma permissão (Aprova reservas, Edita frota, Financeiro…). Clique em \"Não\" para liberar; o administrador aparece como \"sempre\".",
+              "alt": "Tabela de usuários rolada para o lado, mostrando as colunas de permissões com as marcas Não e sempre."
+            }
+          ],
           "passos": [
             "Ache a pessoa na lista. Cada coluna da tabela é uma permissão (passe o mouse no título para ler o que ela libera).",
             "Clique no botão da coluna, na linha da pessoa, para ligar (**✅ Sim**) ou desligar (**Não**). Vale na hora.",
@@ -510,6 +524,13 @@
     {
       "id": "empresas",
       "titulo": "Empresas e unidades",
+      "imagens": [
+        {
+          "arquivo": "ajustes-empresas.webp",
+          "legenda": "Empresas e unidades: em cima, as empresas do grupo (a marcada como padrão é usada quando nada for escolhido); embaixo, as unidades de cada uma, com a cidade e a quantidade de carros.",
+          "alt": "Tela Empresas e unidades com a lista de empresas, o botão Nova empresa e a tabela de unidades com o botão Editar."
+        }
+      ],
       "aba": "paneEmpresas",
       "rotulo": "🏢 Empresas e unidades",
       "acesso": {

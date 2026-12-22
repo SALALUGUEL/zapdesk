@@ -278,7 +278,7 @@ Resolvidas: P-193a (relatórios do BI respeitam a unidade de quem pede; relatór
 - P-195a (dono, média): o painel do gestor e o cartão-resumo de orçamento somam a empresa toda para o usuário restrito nos cartões de jurídico, contabilidade, fiscal, orçamento e precificação (regra explícita antiga no código). Manter ou bloquear como nos relatórios?
 - P-195b (dono, baixa): com carro substituído no Fleet, a trava de avaria é por contratinho (um rascunho de avaria de qualquer carro do contratinho impede avaria no encerramento). Passar a ser por carro?
 - P-195c (dev, baixa): conferir pela tela o que a frente não exercitou — favorito com regional, Decidir da troca, caução no cartão (depende do Asaas), aviso de fornecedor repetido; confirmar que os registros de decisões (src/decisoes-172.js / 178) não aparecem em tela com código interno.
-- P-195d (dev): o QA automático de telas não percorre mais as 15 abas do Cadastros LOCAVIA no celular (viraram seletor); ajustar o roteiro.
+- P-195d: RESOLVIDA em 22/12 — o roteiro do QA passou a percorrer o seletor de abas no celular (236 telas no celular na conferência da frente 198).
 
 ## Frente 197 — restrição por carteira na leitura (22/12/2026)
 Resolvidas: P-196a, P-196c, P-180f. A regra continua desligada por padrão; ligada, tem alcance "não vê nem altera" (padrão, conforme a decisão do dono) ou "vê, mas não altera". Regra e varredura de rotas em docs/CARTEIRA-RESTRICAO.md.
@@ -288,4 +288,11 @@ Resolvidas: P-196a, P-196c, P-180f. A regra continua desligada por padrão; liga
 - P-197d (dono): o restrito por carteira fica sem a ferramenta de migração (decisão conservadora da frente). Confirmar.
 - P-197e (dono): confirmar a fronteira do balcão — registros existentes continuam visíveis com o nome do cliente; pedido novo para cliente de outra carteira é recusado dizendo de quem é a carteira.
 - P-197f (dev): a abertura recusada de ficha escondida não gera auditoria (para não distinguir de cliente inexistente); avaliar registro interno.
+
+## Frente 198 — imagens das telas no Manual (22/12/2026)
+Resolvida: P-185c (79 imagens das telas reais, com dados fictícios, nos capítulos mais usados).
+- P-198a (dev, média): Faturamento › A faturar (origem "Contratos RAC encerrados") mostra na coluna Período o número interno da data (ex.: 1798214400 → 1798560000) em vez de dd/mm/aaaa. Corrigir e depois incluir a captura dessa tela no Manual.
+- P-198b (dev, baixa): ao mudar uma tela, refazer as imagens do módulo com `node scripts/manual-capturas.mjs <módulo>`; capítulos ainda sem imagem (Funil de clientes, Rascunhos do Fleet e os módulos fora da lista) ganham captura quando houver dado de exemplo que preencha a tela. As três imagens do próprio Manual foram tiradas antes de os capítulos terem imagens.
+- P-198c (dev, avaliar): o banco novo nasce com a pessoa jurídica real da SAL (CNPJ, telefone e e-mail) cadastrada; ambientes de demonstração e de captura precisam sobrescrever, como faz scripts/manual-capturas-dados.mjs.
+- P-198d (dev, baixa): a pesquisa do Manual não busca no texto das legendas das imagens.
 

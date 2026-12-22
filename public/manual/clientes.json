@@ -11,6 +11,9 @@
     {
       "id": "cadastro",
       "titulo": "Clientes: cadastrar, achar e ver a ficha",
+      "imagens": [
+        { "arquivo": "clientes-lista.webp", "legenda": "A lista de clientes: procure por nome, documento ou telefone; os cartões contam os clientes por situação. No alto ficam Novo cliente, Importar das conversas e Carteira de vendedores.", "alt": "Aba Clientes com o campo Procurar, o botão Novo cliente, os cartões de totais e a tabela de clientes." }
+      ],
       "rotulo": "👤 Clientes",
       "aba": "crmList",
       "acesso": { "perms": ["crm.ver"], "nota": "Para **cadastrar e editar** é preciso a permissão de editar o CRM (todo atendente tem por padrão, a não ser quem está no perfil “CRM: somente ver”)." },
@@ -26,7 +29,7 @@
           "Clique em **⤵️ Importar das conversas**.",
           "Confira a lista e confirme. Os contatos das conversas viram cadastros (como Lead)."
         ] },
-        { "titulo": "Achar um cliente e abrir a ficha", "passos": [
+        { "titulo": "Achar um cliente e abrir a ficha", "imagens": [{ "arquivo": "clientes-ficha.webp", "legenda": "A ficha do cliente: no alto, o nome e os botões (Editar, Cotar, Criar tarefa…); os cartões mostram reservas, contratos, valores em aberto e multas; embaixo, as abas Dados, Comercial, Financeiro, Atendimento e Relacionamento.", "alt": "Ficha de um cliente com os botões de ação, os cartões de reservas, contratos, em aberto e multas e os dados do cadastro." }], "passos": [
           "Digite na busca o nome, o CPF/CNPJ ou o telefone, ou use os cartões **Lead**, **Cliente** e **Inativo**.",
           "Clique no cliente. A ficha mostra os dados e a linha do tempo: conversas, reservas, contratos, faturas, multas, solicitações e tarefas.",
           "Na ficha, use **✏️ Dados complementares (RG, IE, estado civil…)**, **➕ Endereço** e **➕ Contato** para completar o cadastro."
@@ -84,6 +87,9 @@
     {
       "id": "carteira",
       "titulo": "Carteira de vendedores (transferir carteira)",
+      "imagens": [
+        { "arquivo": "clientes-carteira.webp", "legenda": "A carteira de vendedores: uma linha por responsável, com a quantidade de clientes. Clique em Ver clientes para escolher quem transferir.", "alt": "Janela Carteira de vendedores com a tabela de responsáveis, a quantidade de clientes de cada um e o botão Ver clientes." }
+      ],
       "onde": { "pc": "na tela inicial, no cartão **🦁 Comercial**, clique em **📇 Clientes** e, no alto da aba **👤 Clientes**, em **💼 Carteira de vendedores**.", "cel": "toque em **☰ Módulos**, depois em **📇 Clientes** e, no alto da lista, em **💼 Carteira de vendedores**." },
       "acesso": { "perms": ["crm.carteira"] },
       "serve": "Passar os clientes de um vendedor para outro (por exemplo, quando alguém muda de função ou sai da empresa).",
@@ -108,6 +114,9 @@
     {
       "id": "carteira-restricao",
       "titulo": "Restrição por carteira (quem só vê e altera os clientes da própria carteira)",
+      "imagens": [
+        { "arquivo": "clientes-carteira-restricao.webp", "legenda": "A restrição por carteira: a faixa azul diz se a regra está ligada ou desligada; embaixo, marque \"só a própria carteira\" em cada pessoa que deve ficar restrita.", "alt": "Janela Restrição por carteira com o aviso de regra desligada, o botão Ligar a regra e a lista de pessoas com a caixa só a própria carteira." }
+      ],
       "onde": { "pc": "na tela inicial, no cartão **🦁 Comercial**, clique em **📇 Clientes**; no alto da aba **👤 Clientes**, clique em **🗂️ Tabelas e regras** (ou em **💼 Carteira de vendedores**) e depois em **🔒 Restrição por carteira**.", "cel": "toque em **☰ Módulos**, depois em **📇 Clientes**; no alto da lista, toque em **🗂️ Tabelas e regras** (ou em **💼 Carteira de vendedores**) e depois em **🔒 Restrição por carteira**." },
       "acesso": { "perms": ["crm.ver"], "nota": "Ligar, desligar e escolher o alcance da regra é só do administrador. Marcar quem é restrito é do administrador ou de quem tem a permissão de transferir carteira. Os demais só veem a própria situação." },
       "serve": "Fazer com que um vendedor ou atendente só veja e altere os clientes em que ele é o responsável. A regra nasce desligada: enquanto o administrador não ligar, nada muda.",

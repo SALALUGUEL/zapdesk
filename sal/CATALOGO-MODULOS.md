@@ -1093,3 +1093,10 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Patrimônio da frota | OS achada pelo número da OS ou pela placa, com escopo de unidade | ✅ | src/frota/os-170.js |
 | Geral | Telas sem código interno de pendência nem nome técnico de permissão; caução com títulos e avisos certos; justificativa obrigatória no Decidir | ✅ | test/195-textos-de-tela.test.js |
 
+## Frente 198 — imagens das telas no Manual (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Manual | Imagens das telas reais nos capítulos mais usados: 79 imagens WebP (2,47 MB) com dados fictícios; campo `imagens` (arquivo, legenda, alt) por capítulo e por tarefa; ampliar com clique (fecha com Esc/✕); carregamento tardio; sai na impressão | ✅ | public/manual/img/; public/manual.js; test/185-manual.test.js |
+| Manual | Capturas reproduzíveis: `node scripts/manual-capturas.mjs` sobe banco vazio, cadastra dados fictícios e refaz as imagens | ✅ | scripts/manual-capturas*.mjs; docs/MANUAL.md |
+

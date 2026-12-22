@@ -16,6 +16,13 @@
     {
       "id": "painel",
       "titulo": "Painel do gestor",
+      "imagens": [
+        {
+          "arquivo": "comercial-painel.webp",
+          "legenda": "O Painel do gestor: cada cartão é um número do momento (pedidos esperando decisão, valor a receber, carros disponíveis…). Os números em vermelho pedem atenção.",
+          "alt": "Aba Painel do módulo Comercial com o período, o botão Atualizar e os cartões de números do momento."
+        }
+      ],
       "rotulo": "📊 Painel",
       "aba": "comDash",
       "acesso": {
@@ -70,6 +77,18 @@
       "tarefas": [
         {
           "titulo": "Fazer uma cotação",
+          "imagens": [
+            {
+              "arquivo": "comercial-cotar.webp",
+              "legenda": "A cotação preenchida: à esquerda, o cliente, o veículo e o período; à direita, o preço calculado na hora, linha por linha.",
+              "alt": "Aba Cotar com os dados do cliente, o veículo e as datas preenchidos e, ao lado, a composição do preço com o total."
+            },
+            {
+              "arquivo": "comercial-cotar-composicao.webp",
+              "legenda": "A composição do preço: diárias, \"Acréscimo de calendário\" (quando o período pega fim de semana, feriado ou data especial), pacote de km, desconto progressivo, proteção e o Total. Embaixo, o botão Gerar pedido de reserva.",
+              "alt": "Parte de baixo da cotação com a escolha da proteção e dos adicionais e, à direita, as linhas do preço, incluindo o acréscimo de calendário, e o botão Gerar pedido de reserva."
+            }
+          ],
           "passos": [
             "Abra **🦁 Comercial** e clique na aba **💰 Cotar**.",
             "Em **👤 Cliente**, procure em **🔎 Cliente já cadastrado?** (por nome, CPF/CNPJ, telefone ou e-mail). Escolher um cliente do cadastro preenche os campos e evita cadastro repetido. Se for cliente novo, preencha **Nome**, **WhatsApp**, **CPF / CNPJ** e **E-mail**.",
@@ -144,6 +163,13 @@
     {
       "id": "pedidos",
       "titulo": "Pedidos de reserva: aprovar, pagar e acompanhar",
+      "imagens": [
+        {
+          "arquivo": "comercial-pedidos.webp",
+          "legenda": "A lista de pedidos de reserva: os cartões do alto contam os pedidos por situação e cada linha mostra o cliente, o veículo, o total e a situação. Clique na linha para abrir o pedido.",
+          "alt": "Aba Pedidos com os cartões de totais e a tabela de pedidos de reserva, com situações Aguardando análise e Aprovada."
+        }
+      ],
       "rotulo": "📋 Pedidos",
       "aba": "comList",
       "acesso": {
@@ -165,6 +191,18 @@
         },
         {
           "titulo": "Aprovar um pedido (quem tem a permissão de aprovar reservas)",
+          "imagens": [
+            {
+              "arquivo": "comercial-pedido.webp",
+              "legenda": "O pedido aberto: à esquerda, o cliente e a proposta com o preço; à direita, o quadro Decisão com os botões Aprovar, Pedir documentos, Pedir correção, Devolver para revisão e Rejeitar.",
+              "alt": "Pedido de reserva aberto, com a proposta de preço à esquerda e o quadro Decisão com os botões de aprovar e rejeitar à direita."
+            },
+            {
+              "arquivo": "comercial-pedido-decisao.webp",
+              "legenda": "Antes de aprovar, escreva a justificativa (é obrigatória e fica registrada com o seu nome) e só então clique em Aprovar.",
+              "alt": "Quadro Decisão de um pedido com a justificativa escrita e o botão Aprovar em destaque."
+            }
+          ],
           "passos": [
             "Abra o pedido.",
             "Confira os dados, os documentos do cliente e os avisos (por exemplo, ⚠️ restrição do cliente no CRM).",
@@ -273,6 +311,13 @@
     {
       "id": "contratos",
       "titulo": "Contratos › Contratos emitidos",
+      "imagens": [
+        {
+          "arquivo": "comercial-contratos.webp",
+          "legenda": "Os contratos emitidos, com o número, o cliente, a reserva, o valor e a situação (por exemplo, \"Emitido — aguardando aceite/assinatura\").",
+          "alt": "Aba Contratos, na opção Contratos emitidos, com a tabela de contratos e a situação de cada um."
+        }
+      ],
       "rotulo": "📄 Contratos",
       "aba": "comContracts",
       "acesso": {
@@ -563,6 +608,13 @@
     {
       "id": "tabela-de-precos",
       "titulo": "Tabela de preços",
+      "imagens": [
+        {
+          "arquivo": "comercial-tabela-precos.webp",
+          "legenda": "A tabela de preços por categoria: diária padrão, km excedente e o preço de cada pacote de km. Mude o valor e clique em Salvar na linha.",
+          "alt": "Aba Tabela de preços com uma linha por categoria e campos de diária padrão, km excedente e pacotes de km."
+        }
+      ],
       "rotulo": "⚙️ Tabela de preços",
       "aba": "comPrices",
       "acesso": {
@@ -677,6 +729,13 @@
     {
       "id": "tarifa-calendario",
       "titulo": "Tarifa por calendário (fim de semana, feriados e datas especiais)",
+      "imagens": [
+        {
+          "arquivo": "comercial-tarifa-calendario.webp",
+          "legenda": "A Tarifa por calendário: a faixa verde diz se a regra está ligada; embaixo ficam o percentual do fim de semana, os dias que contam como fim de semana e a lista de feriados e datas comemorativas.",
+          "alt": "Tela Tarifa por calendário com o aviso de regra ligada, o campo de acréscimo do fim de semana e os dias da semana marcados."
+        }
+      ],
       "rotulo": "💡 Precificação",
       "dentro": "📅 Tarifa por calendário",
       "aba": "comPricing",
@@ -765,6 +824,13 @@
     {
       "id": "loc-disponibilidade",
       "titulo": "Locações › Disponibilidade",
+      "imagens": [
+        {
+          "arquivo": "comercial-disponibilidade.webp",
+          "legenda": "O quadro de disponibilidade: uma linha por categoria e uma coluna por dia. O número é quantos carros ainda estão livres naquele dia.",
+          "alt": "Subaba Disponibilidade das Locações com a tabela de categorias por dia e o número de carros livres em cada célula."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "🗺️ Disponibilidade",
       "aba": "comRent",
@@ -821,6 +887,18 @@
       "tarefas": [
         {
           "titulo": "Fechar uma locação devolvida",
+          "imagens": [
+            {
+              "arquivo": "comercial-fechamento.webp",
+              "legenda": "Em \"A fechar\" aparecem as locações com o carro já devolvido. Clique em Conferir e fechar para abrir a conferência logo abaixo.",
+              "alt": "Subaba Fechamento com a lista A fechar, o botão Conferir e fechar e a conferência aberta com os itens sugeridos."
+            },
+            {
+              "arquivo": "comercial-fechamento-conferir.webp",
+              "legenda": "A conferência do fechamento: o sistema sugere cada cobrança (combustível que faltou, taxa administrativa…), você confere os valores, vê o total \"A lançar\" e clica em Confirmar fechamento.",
+              "alt": "Conferência do fechamento com os itens e valores sugeridos, o total de cobranças e o botão Confirmar fechamento."
+            }
+          ],
           "passos": [
             "Abra **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**.",
             "Em **A fechar**, aparecem os pedidos em que todos os carros já foram devolvidos na Frota. Clique em **🧾 Conferir e fechar**.",
@@ -833,6 +911,13 @@
         },
         {
           "titulo": "Registrar a forma de pagamento do encerramento",
+          "imagens": [
+            {
+              "arquivo": "comercial-fechamento-pagamento.webp",
+              "legenda": "Em \"Fechamentos\", o botão Forma de pagamento abre o quadro de encerramento: escolha a forma, informe o valor e clique em Salvar (use \"+ Outra forma\" quando o cliente dividir o pagamento).",
+              "alt": "Lista de fechamentos com o botão Forma de pagamento e, abaixo, o quadro de encerramento com a escolha da forma, o valor e o botão Salvar."
+            }
+          ],
           "passos": [
             "Logo depois de confirmar um fechamento com valor a receber, o formulário **Encerramento da reserva … — a receber …** abre sozinho, abaixo da lista **Fechamentos**. Para um fechamento antigo, clique em **💳 Forma de pagamento** na linha dele.",
             "Escolha a forma (Pix, boleto, cartão, transferência, dinheiro, desconto em caução ou outro), digite o **Valor (R$)** e, se quiser, uma observação (exemplo: 2x no cartão).",
@@ -1221,6 +1306,13 @@
     {
       "id": "loc-mapa-reservas",
       "titulo": "Locações › Mapa de reservas",
+      "imagens": [
+        {
+          "arquivo": "comercial-mapa-reservas.webp",
+          "legenda": "O mapa de reservas: uma linha por carro (ou por grupo, quando ainda não há carro separado) e uma barra para cada reserva, do dia da retirada ao dia da devolução.",
+          "alt": "Mapa de reservas com os dias no alto, os carros à esquerda e barras coloridas com o número da reserva e o nome do cliente."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "🗂️ Mapa de reservas",
       "aba": "comRent",
@@ -1269,6 +1361,13 @@
     {
       "id": "loc-kanban",
       "titulo": "Locações › Kanban de reservas",
+      "imagens": [
+        {
+          "arquivo": "comercial-kanban.webp",
+          "legenda": "O kanban de reservas: cada coluna é uma etapa da entrega (aguardando confirmação, confirmadas, pendentes, concluídas, canceladas) e cada cartão é uma reserva.",
+          "alt": "Kanban de reservas na opção Entregas, com colunas por etapa e cartões com o número da reserva, o cliente e a data de retirada."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "📋 Kanban de reservas",
       "aba": "comRent",

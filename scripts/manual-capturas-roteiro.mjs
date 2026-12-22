@@ -1,0 +1,140 @@
+// Frente 198 — ROTEIRO das imagens do Manual: que tela fotografar e como chegar nela.
+// Cada item vira public/manual/img/<arquivo>.webp. A legenda, o texto alternativo e o capítulo onde a imagem aparece
+// ficam no conteúdo do Manual (public/manual/<modulo>.json, campo "imagens") — aqui é só o caminho até a tela.
+//
+// Item: { arquivo, ir: async (A, D) => {…}, alvo?, alturaMax?, inteira?, semLogin? }
+//   A = funções de apoio de scripts/manual-capturas-tela.mjs (modulo, aba, clicar, clicarTexto, preencher, rolarAte…)
+//   D = o que scripts/manual-capturas-dados.mjs cadastrou (ids dos carros, clientes, pedidos…)
+//   Sem "alvo", a foto é da janela do módulo aberta (a área útil); "inteira" fotografa a tela toda.
+// Nome do arquivo: <módulo>-<assunto>, minúsculas, sem acento, com hífen. Mudou a tela? Rode o script de novo.
+
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Próxima sexta-feira às 9h e a terça seguinte (o período pega um fim de semana: aparece o acréscimo de calendário). */
+function periodoComFimDeSemana() {
+  const ini = new Date(); ini.setDate(ini.getDate() + (((5 - ini.getDay() + 7) % 7) || 7));
+  const fim = new Date(ini); fim.setDate(fim.getDate() + 4);
+  return [`${iso(ini)}T09:00`, `${iso(fim)}T09:00`];
+}
+
+const carro = (n) => async (A, D) => { await A.modulo('#btnFrota'); await A.clicar(`#frotaDlg tr.fr-row[data-id="${D.carros[n].id}"] td[data-l="Placa"]`, { espera: 900 }); };
+const abaCarro = (n, aba) => async (A, D) => { await carro(n)(A, D); await A.clicar(`[data-fr-vtab=${aba}]`, { espera: 800 }); };
+const vistoriaDevolucao = (n) => async (A, D) => { await abaCarro(n, 'vist')(A, D); await A.clicarTexto('Devolução', { seletor: 'tr', espera: 1200 }); };
+const tela = (btn, aba, sub) => async (A) => { await A.modulo(btn); if (aba) await A.aba(aba); if (sub) await A.aba(sub); await A.rolarTopo(); };
+
+async function cotacaoPreenchida(A) {
+  await A.modulo('#btnCom'); await A.aba('comQuote');
+  await A.preencher('#comDlg [name=customer_name]', 'Cliente Exemplo Três');
+  await A.preencher('#comDlg [name=customer_phone]', '65 99999-0103');
+  await A.preencher('#comDlg [name=customer_doc]', '123.456.789-09');
+  await A.escolher('#cqModel', { index: 1 });
+  const [ini, fim] = periodoComFimDeSemana();
+  await A.preencher('#comDlg [name=start]', ini);
+  await A.preencher('#comDlg [name=end]', fim);
+  await A.page.locator('#comDlg [name=protection]').nth(2).check();
+  await A.pausa(1500);
+}
+
+export const ROTEIRO = [
+  // ------------------------------------------------------------------ Primeiros passos e o próprio Manual
+  { arquivo: 'inicio-entrar', semLogin: true },
+  { arquivo: 'inicio-tela-inicial', inteira: true, ir: async (A) => { await A.fechar(); await A.clicar('[data-pe-refresh]', { espera: 1800 }); await A.rolarAte('.pe-busca'); await A.page.evaluate(() => { const e = document.querySelector('#emptyState'); if (e) e.scrollTop = 0; }); } },
+  { arquivo: 'inicio-modulos', alvo: '#emptyState', ir: async (A) => { await A.fechar(); await A.rolarAte('.mod-card'); } },
+  { arquivo: 'inicio-busca', alvo: '#emptyState', ir: async (A) => { await A.fechar(); await A.page.evaluate(() => { const e = document.querySelector('#emptyState'); if (e) e.scrollTop = 0; }); await A.page.keyboard.press('Control+k'); await A.pausa(500); await A.page.keyboard.type('cliente exemplo', { delay: 25 }); await A.pausa(1500); } },
+  { arquivo: 'inicio-unidade', alvo: '#emptyState', alturaMax: 300, ir: async (A) => { await A.page.keyboard.press('Escape'); await A.fechar(); await A.page.evaluate(() => { const i = document.querySelector('.pe-busca input'); if (i) { i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); i.blur(); } const e = document.querySelector('#emptyState'); if (e) e.scrollTop = 0; }); await A.pausa(400); } },
+  { arquivo: 'inicio-botao-manual', alturaMax: 190, ir: tela('#btnFrota') },
+  { arquivo: 'manual-inicio', ir: async (A) => { await A.manual(); } },
+  { arquivo: 'manual-pesquisa', ir: async (A) => { await A.manual(); await A.preencher('#mnBusca', 'vistoria'); await A.pausa(2500); } },
+  { arquivo: 'manual-capitulo', ir: async (A) => { await A.manual('frota', 'multas'); } },
+
+  // ------------------------------------------------------------------ Comercial
+  { arquivo: 'comercial-painel', ir: tela('#btnCom', 'comDash') },
+  { arquivo: 'comercial-cotar', ir: async (A) => { await cotacaoPreenchida(A); await A.rolarTopo(); } },
+  { arquivo: 'comercial-cotar-composicao', ir: async (A) => { await cotacaoPreenchida(A); await A.rolarAteTexto('Proteção', 'legend, h3, h4, fieldset > *'); } },
+  { arquivo: 'comercial-pedidos', ir: tela('#btnCom', 'comList') },
+  { arquivo: 'comercial-pedido', ir: async (A, D) => { await A.modulo('#btnCom'); await A.aba('comList'); await A.clicar(`#comDlg tr[data-resv="${D.resvPendente}"]`, { espera: 1200 }); await A.rolarTopo(); } },
+  { arquivo: 'comercial-pedido-decisao', ir: async (A, D) => { await A.modulo('#btnCom'); await A.aba('comList'); await A.clicar(`#comDlg tr[data-resv="${D.resvPendente}"]`, { espera: 1200 }); await A.preencher('#cdJust', 'Cadastro e CNH conferidos; cliente sem pendências.'); await A.page.evaluate(() => document.querySelector('#cdJust').scrollIntoView({ block: 'center' })); } },
+  { arquivo: 'comercial-contratos', ir: tela('#btnCom', 'comContracts') },
+  { arquivo: 'comercial-disponibilidade', ir: tela('#btnCom', 'comRent', 'mapa') },
+  { arquivo: 'comercial-mapa-reservas', ir: tela('#btnCom', 'comRent', 'mapa174') },
+  { arquivo: 'comercial-kanban', ir: tela('#btnCom', 'comRent', 'kanban174') },
+  { arquivo: 'comercial-fechamento', ir: async (A) => { await tela('#btnCom', 'comRent', 'fechar')(A); await A.clicarTexto('Conferir e fechar', { espera: 1300 }); await A.rolarTopo(); } },
+  { arquivo: 'comercial-fechamento-conferir', ir: async (A) => { await tela('#btnCom', 'comRent', 'fechar')(A); await A.clicarTexto('Conferir e fechar', { espera: 1300 }); await A.page.evaluate(() => document.querySelector('[data-rf-ok]')?.scrollIntoView({ block: 'end' })); } },
+  { arquivo: 'comercial-fechamento-pagamento', ir: async (A) => { await tela('#btnCom', 'comRent', 'fechar')(A); await A.clicar('[data-rp]', { espera: 1300 }); await A.page.evaluate(() => document.querySelector('#rpForm')?.scrollIntoView({ block: 'center' })); } },
+  { arquivo: 'comercial-tabela-precos', ir: tela('#btnCom', 'comPrices') },
+  { arquivo: 'comercial-tarifa-calendario', ir: async (A) => { await tela('#btnCom', 'comPricing')(A); await A.clicar('[data-t183]', { espera: 1200 }); await A.rolarTopo(); } },
+
+  // ------------------------------------------------------------------ Frota
+  { arquivo: 'frota-veiculos', ir: tela('#btnFrota', 'frList') },
+  { arquivo: 'frota-ficha', ir: async (A, D) => { await carro(1)(A, D); await A.rolarTopo(); } },
+  { arquivo: 'frota-saida', ir: async (A, D) => { await abaCarro(2, 'uso')(A, D); await A.clicarTexto('Registrar saída ou reserva', { seletor: 'summary', espera: 700 }); await A.rolarAteTexto('Com quem está'); } },
+  { arquivo: 'frota-devolucao', ir: async (A, D) => { await abaCarro(1, 'uso')(A, D); await A.rolarAteTexto('Com quem está'); } },
+  { arquivo: 'frota-vistoria-nova', ir: async (A, D) => { await carro(2)(A, D); await A.clicar('[data-fr-insp]', { espera: 1000 }); await A.clicarTexto('marcar tudo OK', { seletor: 'a, button' }); await A.clicar('button[data-s=avaria]', { n: 0, espera: 500 }); await A.rolarTopo(); } },
+  { arquivo: 'frota-vistoria-fotos', ir: async (A, D) => { await carro(2)(A, D); await A.clicar('[data-fr-insp]', { espera: 1000 }); await A.clicarTexto('marcar tudo OK', { seletor: 'a, button' }); await A.rolarAteTexto('Fotos'); } },
+  { arquivo: 'frota-vistorias-do-carro', ir: async (A, D) => { await abaCarro(3, 'vist')(A, D); await A.rolarAteTexto('Vistorias', 'h4'); } },
+  { arquivo: 'frota-vistoria-laudo', ir: async (A, D) => { await vistoriaDevolucao(3)(A, D); await A.rolarTopo(); } },
+  { arquivo: 'frota-vistoria-assinatura', ir: async (A, D) => { await vistoriaDevolucao(3)(A, D); await A.rolarAteTexto('Fotos (', 'h4'); } },
+  { arquivo: 'frota-avaria-cobranca', ir: async (A, D) => { await vistoriaDevolucao(3)(A, D); await A.rolarAteTexto('Laudo da vistoria', 'h4'); } },
+  { arquivo: 'frota-multas', ir: tela('#btnFrota', 'frMultas') },
+  { arquivo: 'frota-multa-ficha', ir: async (A) => { await tela('#btnFrota', 'frMultas')(A); await A.clicarTexto('AIT-EXEMPLO-001', { seletor: 'tr', espera: 1200 }); await A.rolarTopo(); } },
+  { arquivo: 'frota-os', ir: tela('#btnFrota', 'frOS') },
+  { arquivo: 'frota-os-ficha', ir: async (A) => { await tela('#btnFrota', 'frOS')(A); await A.clicarTexto('OS-00001', { seletor: 'tr', espera: 1200 }); await A.rolarTopo(); } },
+  { arquivo: 'frota-disponibilidade', ir: tela('#btnFrota', 'frDisp') },
+  { arquivo: 'frota-calendario', ir: tela('#btnFrota', 'frCal') },
+  { arquivo: 'frota-checklist', ir: tela('#btnFrota', 'frChecklist') },
+
+  // ------------------------------------------------------------------ Clientes
+  { arquivo: 'clientes-lista', ir: tela('#btnCrm', 'crmList') },
+  { arquivo: 'clientes-ficha', ir: async (A, D) => { await A.modulo('#btnCrm'); await A.clicar(`tr[data-cid="${D.clientes[0].id}"]`, { espera: 1200 }); await A.rolarTopo(); } },
+  { arquivo: 'clientes-carteira', ir: async (A) => { await A.modulo('#btnCrm'); await A.clicar('#f174Carteira', { espera: 1200 }); } },
+  { arquivo: 'clientes-carteira-restricao', ir: async (A) => { await A.modulo('#btnCrm'); await A.clicar('#f174Carteira', { espera: 1000 }); await A.clicarTexto('Restrição por carteira', { espera: 1200 }); } },
+
+  // ------------------------------------------------------------------ Financeiro
+  { arquivo: 'financeiro-lancamentos', ir: tela('#btnFin', 'finList') },
+  { arquivo: 'financeiro-a-pagar', ir: async (A) => { await tela('#btnFin', 'finList')(A); await A.escolher('#finAudience', { index: 2 }); await A.pausa(900); } },
+  { arquivo: 'financeiro-novo-lancamento', ir: async (A) => { await tela('#btnFin', 'finList')(A); await A.clicar('#finNew', { espera: 1000 }); } },
+  { arquivo: 'financeiro-contas-caixa', ir: tela('#btnFin', 'cxContas') },
+  { arquivo: 'financeiro-regua', ir: tela('#btnFin', 'cbRegua') },
+  { arquivo: 'financeiro-aging', ir: tela('#btnFin', 'cbAging') },
+
+  // ------------------------------------------------------------------ Faturamento
+  { arquivo: 'faturamento-faturas', ir: tela('#btnFat', 'ftList') },
+  { arquivo: 'faturamento-nova-fatura', ir: async (A) => { await tela('#btnFat', 'ftList')(A); await A.clicar('#ftNew', { espera: 1000 }); await A.preencher('#ftDlg [name=customer_doc]', '111.444.777-35'); await A.preencher('#ftDlg [name=customer_name]', 'Cliente Exemplo Dois'); await A.preencher('#ftDlg [name=plate]', 'EXE2B02'); await A.preencher('#ftDlg [name=it_desc]', 'Locação — 5 diárias, km e proteção'); await A.preencher('#ftDlg [name=it_qty]', '1'); await A.preencher('#ftDlg [name=it_unit]', '2.242,50'); await A.rolarAteTexto('Nova fatura', 'h4'); } },
+  { arquivo: 'faturamento-fatura', ir: async (A, D) => { await tela('#btnFat', 'ftList')(A); await A.clicar(`tr[data-ft="${D.fatura.id}"]`, { espera: 1200 }); await A.rolarAteTexto('Fatura nº', 'h3, h4, strong, b'); } },
+
+  // ------------------------------------------------------------------ Fleet
+  { arquivo: 'fleet-contratos-master', ir: tela('#btnFleet', 'fmMasters') },
+  { arquivo: 'fleet-master', ir: async (A, D) => { await tela('#btnFleet', 'fmMasters')(A); await A.clicar(`[data-open="${D.master}"]`, { espera: 1300 }); await A.rolarTopo(); } },
+  { arquivo: 'fleet-master-itens', ir: async (A, D) => { await tela('#btnFleet', 'fmMasters')(A); await A.clicar(`[data-open="${D.master}"]`, { espera: 1300 }); await A.clicar('[data-sub=itens]', { espera: 1000 }); await A.rolarTopo(); } },
+  { arquivo: 'fleet-faturar', ir: async (A) => { await tela('#btnFleet', 'fmFaturar')(A); await A.clicar('#fmDlg tbody input[type=checkbox]', { n: 0, espera: 300 }); await A.clicar('#fmDlg tbody input[type=checkbox]', { n: 1, espera: 300 }); await A.rolarTopo(); } },
+
+  // ------------------------------------------------------------------ Compras
+  { arquivo: 'compras-itens', ir: tela('#btnCompras', 'ceItens') },
+  { arquivo: 'compras-requisicoes', ir: tela('#btnCompras', 'cePed') },
+  { arquivo: 'compras-requisicao', ir: async (A, D) => { await tela('#btnCompras', 'cePed')(A); await A.clicar(`tr[data-ce-p="${D.requisicao}"]`, { espera: 1200 }); await A.rolarTopo(); } },
+  { arquivo: 'compras-cotacoes', ir: async (A, D) => { await tela('#btnCompras', 'cePed')(A); await A.clicar(`tr[data-ce-p="${D.requisicao}"]`, { espera: 1200 }); await A.rolarAteTexto('Cotações', 'h4'); } },
+  { arquivo: 'compras-pedido-receber', ir: async (A, D) => { await tela('#btnCompras', 'cePed')(A); await A.clicar(`tr[data-ce-p="${D.pedidoCompra}"]`, { espera: 1200 }); await A.rolarTopo(); } },
+  { arquivo: 'compras-alertas', ir: tela('#btnCompras', 'ceAlert') },
+
+  // ------------------------------------------------------------------ Cadastros LOCAVIA
+  { arquivo: 'locavia-reservas', ir: tela('#btnLv186', 'resv') },
+  { arquivo: 'locavia-pessoas', ir: tela('#btnLv186', 'pes') },
+  { arquivo: 'locavia-multas', ir: tela('#btnLv186', 'mul') },
+  { arquivo: 'locavia-tabelas', ir: tela('#btnLv186', 'tab') },
+  { arquivo: 'locavia-contratos-encerramento', ir: tela('#btnLv186', 'k187') },
+
+  // ------------------------------------------------------------------ Patrimônio da frota
+  { arquivo: 'patfrota-alienacao', ir: tela('#btnPat170', 'alien') },
+  { arquivo: 'patfrota-alienacao-contrato', ir: async (A) => { await tela('#btnPat170', 'alien')(A); await A.clicar('[data-al]', { espera: 1300 }); await A.rolarTopo(); } },
+  { arquivo: 'patfrota-alienacao-parcelas', ir: async (A) => { await tela('#btnPat170', 'alien')(A); await A.clicar('[data-al]', { espera: 1300 }); await A.rolarAteTexto('Simulação', 'h4'); } },
+  { arquivo: 'patfrota-rascunhos', ir: tela('#btnPat170', 'rasc') },
+  { arquivo: 'patfrota-os', ir: tela('#btnPat170', 'comp') },
+
+  // ------------------------------------------------------------------ BI e relatórios
+  { arquivo: 'bi-relatorios', ir: async (A) => { await tela('#btnOrc', 'orcRel')(A); await A.escolher('#orcRU', { index: 2 }); await A.clicar('[data-orc=ver-rel]', { espera: 1500 }); await A.rolarTopo(); } },
+  { arquivo: 'bi-indicadores', ir: tela('#btnOrc', 'biInd') },
+
+  // ------------------------------------------------------------------ Ajustes
+  { arquivo: 'ajustes-usuarios', ir: tela('#btnAdmin', 'paneUsers') },
+  { arquivo: 'ajustes-usuarios-permissoes', ir: async (A) => { await tela('#btnAdmin', 'paneUsers')(A); await A.page.evaluate(() => { const t = document.querySelector('#adminDlg table'); for (let p = t; p && p.id !== 'adminDlg'; p = p.parentElement) if (p.scrollWidth > p.clientWidth + 4) { p.scrollLeft = 520; break; } }); await A.pausa(400); } },
+  { arquivo: 'ajustes-empresas', ir: tela('#btnAdmin', 'paneEmpresas') },
+];

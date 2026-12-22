@@ -15,6 +15,18 @@
     {
       "id": "veiculos",
       "titulo": "Veículos: cadastro, saída, devolução e caução",
+      "imagens": [
+        {
+          "arquivo": "frota-veiculos.webp",
+          "legenda": "A lista de veículos: os cartões do alto contam a frota por situação; cada linha mostra a placa, a situação, com quem o carro está e o km. Clique na placa para abrir a ficha.",
+          "alt": "Aba Veículos com os cartões de totais, o botão Cadastrar veículo e a lista de carros."
+        },
+        {
+          "arquivo": "frota-ficha.webp",
+          "legenda": "A ficha do carro: no alto, a placa, a situação e os botões (Editar dados, Fazer vistoria…); embaixo, as abas Dados, Locação e uso, Vistorias, Manutenção, Documentos e custos e Histórico.",
+          "alt": "Ficha de um carro locado, com a placa, os botões de ação, os cartões de km e próxima revisão e as abas da ficha."
+        }
+      ],
       "aba": "frList",
       "rotulo": "🚗 Veículos",
       "acesso": {
@@ -44,6 +56,13 @@
         },
         {
           "titulo": "Registrar a saída do carro (entrega ao cliente)",
+          "imagens": [
+            {
+              "arquivo": "frota-saida.webp",
+              "legenda": "O quadro \"Registrar saída ou reserva\", na aba Locação e uso da ficha: escolha o tipo, as datas, o km e o combustível na saída e, de preferência, o pedido de reserva — ele preenche o cliente e o contrato.",
+              "alt": "Formulário Registrar saída ou reserva com os campos de tipo, datas, km, combustível, cliente e pedido de reserva, e o botão Registrar."
+            }
+          ],
           "passos": [
             "Abra a ficha do carro e clique na aba **🔑 Locação e uso**.",
             "Abra **🔑 Registrar saída ou reserva**.",
@@ -55,6 +74,13 @@
         },
         {
           "titulo": "Registrar a devolução",
+          "imagens": [
+            {
+              "arquivo": "frota-devolucao.webp",
+              "legenda": "Com o carro na rua, a mesma aba mostra \"Registrar devolução\": informe a data, o km, o combustível e para qual situação o carro volta, e clique em Registrar.",
+              "alt": "Quadro Registrar devolução com data, km na devolução, situação de volta e combustível, seguido da caução e do histórico de uso."
+            }
+          ],
           "passos": [
             "Abra a ficha do carro que está com o cliente e clique na aba **🔑 Locação e uso**.",
             "Em **Registrar devolução**, informe a **Data**, o **Km na devolução** e, em **Volta para**, se o carro fica **Disponível** ou vai para **Manutenção**.",
@@ -145,6 +171,18 @@
     {
       "id": "vistoria",
       "titulo": "Vistoria: fotos, assinatura do cliente, laudo em PDF e cobrança de avaria",
+      "imagens": [
+        {
+          "arquivo": "frota-vistorias-do-carro.webp",
+          "legenda": "Na ficha do carro, a aba Vistorias lista cada vistoria feita (saída e devolução), com km, combustível, fotos e observações. O botão Fazer vistoria abre uma nova.",
+          "alt": "Aba Vistorias da ficha de um carro, com o botão Fazer vistoria e a tabela com uma vistoria de saída e uma de devolução."
+        },
+        {
+          "arquivo": "frota-vistoria-laudo.webp",
+          "legenda": "Uma vistoria de devolução aberta: o quadro amarelo mostra o que mudou desde a saída (avaria, item faltando, km rodados, combustível) e, abaixo, o checklist item por item.",
+          "alt": "Vistoria de devolução aberta com o quadro de diferenças desde a saída e o checklist com itens OK, Avaria e Falta."
+        }
+      ],
       "aba": "frList",
       "rotulo": "🚗 Veículos",
       "onde": {
@@ -161,6 +199,18 @@
       "tarefas": [
         {
           "titulo": "Fazer a vistoria",
+          "imagens": [
+            {
+              "arquivo": "frota-vistoria-nova.webp",
+              "legenda": "Fazendo a vistoria: informe o tipo, o km e o combustível; em cada item marque OK, Avaria ou Falta. Ao marcar Avaria, abre um campo para dizer onde e como.",
+              "alt": "Tela de nova vistoria com os campos de tipo, km e combustível e o checklist com os botões OK, Avaria e Falta."
+            },
+            {
+              "arquivo": "frota-vistoria-fotos.webp",
+              "legenda": "No fim do checklist ficam os botões de foto (Frente, Traseira, Laterais, Painel, Avaria…): no celular cada um abre a câmera. Depois, clique em Salvar vistoria.",
+              "alt": "Fim do checklist da vistoria com os botões de foto por parte do carro, o campo Observações e o botão Salvar vistoria."
+            }
+          ],
           "passos": [
             "Abra a ficha do carro e clique em **📸 Fazer vistoria** (no alto da ficha ou na aba **📸 Vistorias**).",
             "Confira o **Tipo** (Saída, Devolução ou Vistoria avulsa) e informe o **Km**, o **Combustível** e o **Cliente que acompanhou**. O sistema sugere **Devolução** quando o carro está com o cliente e **Saída** quando está na locadora: troque o tipo se a sugestão não for a que você quer.",
@@ -172,6 +222,13 @@
         },
         {
           "titulo": "Colher a assinatura do cliente na tela",
+          "imagens": [
+            {
+              "arquivo": "frota-vistoria-assinatura.webp",
+              "legenda": "Depois de assinada, a vistoria mostra a frase que o cliente leu, a assinatura, o nome e a data. A partir daí a vistoria não muda mais: o que for acrescentado entra como \"observação posterior\".",
+              "alt": "Quadro Assinatura do cliente com a frase de declaração, o desenho da assinatura e o selo Assinada, seguido das observações posteriores."
+            }
+          ],
           "passos": [
             "Com a vistoria de saída ou de devolução aberta, desça até **✍️ Assinatura do cliente**.",
             "Mostre ao cliente a frase que aparece entre aspas.",
@@ -207,6 +264,13 @@
         },
         {
           "titulo": "Gerar o rascunho de cobrança de avaria",
+          "imagens": [
+            {
+              "arquivo": "frota-avaria-cobranca.webp",
+              "legenda": "No fim da vistoria: o quadro do laudo (Baixar PDF e Enviar PDF pelo WhatsApp) e o rascunho de cobrança de avaria, com um valor para cada item, quem paga e os botões Confirmar cobrança e Descartar rascunho.",
+              "alt": "Quadros Laudo da vistoria, com os botões de baixar e enviar o PDF, e Cobrança de avaria, com os itens, os campos de valor e o botão Confirmar cobrança."
+            }
+          ],
           "passos": [
             "Abra a vistoria de **devolução** que mostrou diferenças em relação à saída.",
             "Em **💰 Cobrança de avaria**, clique em **💰 Gerar rascunho de cobrança de avaria** e confirme em **Gerar rascunho**.",
@@ -296,6 +360,13 @@
     {
       "id": "disponibilidade",
       "titulo": "Disponibilidade da frota",
+      "imagens": [
+        {
+          "arquivo": "frota-disponibilidade.webp",
+          "legenda": "A disponibilidade da frota agora: os cartões do alto, o resumo por unidade e o quadro com os carros separados por situação.",
+          "alt": "Aba Disponibilidade com os cartões Disponíveis agora, Locados e Em manutenção, a tabela por unidade e o quadro por situação."
+        }
+      ],
       "aba": "frDisp",
       "rotulo": "📊 Disponibilidade",
       "acesso": {
@@ -333,6 +404,13 @@
     {
       "id": "calendario",
       "titulo": "Calendário da frota",
+      "imagens": [
+        {
+          "arquivo": "frota-calendario.webp",
+          "legenda": "O calendário da frota: uma linha por carro e uma coluna por dia. As barras azuis são locações e as amarelas são manutenções.",
+          "alt": "Aba Calendário com uma linha para cada placa e barras de locação e de ordem de serviço ao longo dos dias."
+        }
+      ],
       "aba": "frCal",
       "rotulo": "🗓️ Calendário",
       "acesso": {
@@ -446,6 +524,13 @@
     {
       "id": "multas",
       "titulo": "Multas",
+      "imagens": [
+        {
+          "arquivo": "frota-multas.webp",
+          "legenda": "A lista de multas: os cartões do alto mostram o que falta fazer (avisar o cliente, indicar ao órgão, prazo perto do fim). O botão Lançar multa abre o cadastro.",
+          "alt": "Aba Multas com os cartões de pendências, o botão Lançar multa e a lista com placa, infração, quem estava com o carro, valor e prazo."
+        }
+      ],
       "aba": "frMultas",
       "rotulo": "🧾 Multas",
       "acesso": {
@@ -467,6 +552,13 @@
         },
         {
           "titulo": "Acompanhar o que falta fazer",
+          "imagens": [
+            {
+              "arquivo": "frota-multa-ficha.webp",
+              "legenda": "A multa aberta: os dados da infração, o prazo para indicar o condutor, o cliente que estava com o carro e o botão Avisar o cliente e pedir o condutor.",
+              "alt": "Ficha de uma multa com infração, auto, valor, prazo para indicar, cliente e o botão Avisar o cliente e pedir o condutor."
+            }
+          ],
           "passos": [
             "Use os cartões do alto: **Em aberto**, **Falta avisar o cliente**, **Aguardando o cliente**, **Falta indicar ao órgão**, **Prazo em até 7 dias** e **A cobrar**.",
             "Abra a multa e registre cada passo: aviso ao cliente, indicação do condutor, cobrança."
@@ -516,6 +608,13 @@
     {
       "id": "ordens-de-servico",
       "titulo": "Ordens de serviço (manutenção)",
+      "imagens": [
+        {
+          "arquivo": "frota-os.webp",
+          "legenda": "As ordens de serviço: os cartões do alto contam as OS por etapa e a lista mostra o carro, a oficina, a situação e o orçamento. O botão Nova OS abre uma ordem.",
+          "alt": "Aba Ordens de serviço com os cartões de totais, o botão Nova OS e a lista de ordens com situação e orçamento."
+        }
+      ],
       "aba": "frOS",
       "rotulo": "🔧 Ordens de serviço",
       "acesso": {
@@ -537,6 +636,13 @@
         },
         {
           "titulo": "Acompanhar e aprovar",
+          "imagens": [
+            {
+              "arquivo": "frota-os-ficha.webp",
+              "legenda": "A OS aberta: situação, oficina, previsão de retorno, valor orçado e aprovado (com quem aprovou) e a lista de peças e serviços do orçamento.",
+              "alt": "Ordem de serviço em execução com os dados da oficina, os valores orçado e aprovado e a tabela do orçamento."
+            }
+          ],
           "passos": [
             "Use os cartões do alto: **OS em aberto**, **Aguardando aprovação**, **Aprovadas (a iniciar)**, **Na oficina** e **Passaram da previsão**.",
             "Abra a OS, lance o orçamento (peças e serviços) e envie para aprovação.",
@@ -1082,6 +1188,13 @@
     {
       "id": "checklist",
       "titulo": "Checklist de vistoria, frase da assinatura e rascunhos de avaria",
+      "imagens": [
+        {
+          "arquivo": "frota-checklist.webp",
+          "legenda": "A aba Checklist: no alto, os checklists enviados pelos motoristas esperando conferência; embaixo, os itens do checklist da empresa, com as marcas Ativo, Obrigatório e Motorista vê.",
+          "alt": "Aba Checklist com a lista de itens da vistoria da empresa e as caixas Ativo, Obrigatório e Motorista vê em cada linha."
+        }
+      ],
       "aba": "frChecklist",
       "rotulo": "📋 Checklist",
       "acesso": {

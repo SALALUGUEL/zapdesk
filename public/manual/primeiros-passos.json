@@ -16,6 +16,13 @@
     {
       "id": "entrar",
       "titulo": "Entrar no sistema",
+      "imagens": [
+        {
+          "arquivo": "inicio-entrar.webp",
+          "legenda": "A tela de entrada: digite o seu usuário e a sua senha e clique em Entrar.",
+          "alt": "Tela de entrada do sistema, com os campos Usuário e Senha e o botão Entrar."
+        }
+      ],
       "acesso": {
         "todos": true,
         "info": true
@@ -213,6 +220,13 @@
     {
       "id": "tela-inicial",
       "titulo": "A tela inicial e o painel de módulos",
+      "imagens": [
+        {
+          "arquivo": "inicio-tela-inicial.webp",
+          "legenda": "A tela inicial no computador: no alto, o botão Módulos, a sua situação (Online) e o Lion; à esquerda, as conversas; no meio, a saudação, a busca e os números do dia.",
+          "alt": "Tela inicial com a barra do alto, a lista de conversas à esquerda e o painel com a busca e os cartões de números do dia."
+        }
+      ],
       "acesso": {
         "todos": true,
         "info": true
@@ -225,6 +239,13 @@
       "tarefas": [
         {
           "titulo": "Abrir um módulo no computador",
+          "imagens": [
+            {
+              "arquivo": "inicio-modulos.webp",
+              "legenda": "Os módulos ficam em cartões por assunto (Atendimento, Comercial, Operação, Financeiro…). Clique no nome do módulo para abrir. A bolinha amarela mostra quantas coisas esperam por você.",
+              "alt": "Cartões de módulos da tela inicial: Atendimento, Comercial, Operação e Financeiro, cada um com a lista dos seus módulos."
+            }
+          ],
           "passos": [
             "Clique em **🏠 Módulos**, na barra de cima (fecha a conversa aberta sem finalizar).",
             "Procure o cartão do assunto: **💬 Atendimento**, **🦁 Comercial**, **🚗 Operação**, **💰 Financeiro**, **👥 Pessoas**, **🏛️ Gestão** ou **📘 Ajuda**.",
@@ -299,6 +320,13 @@
     {
       "id": "busca",
       "titulo": "Buscar qualquer coisa (busca da tela inicial)",
+      "imagens": [
+        {
+          "arquivo": "inicio-busca.webp",
+          "legenda": "A busca da tela inicial: digite um nome, uma placa ou um número e os resultados aparecem separados por tipo (clientes, contratos, faturas…). Clique na linha para abrir.",
+          "alt": "Campo de busca com o texto \"cliente exemplo\" e a lista de resultados em grupos: Clientes, Contratos e Faturas."
+        }
+      ],
       "acesso": {
         "todos": true,
         "info": true
@@ -375,6 +403,13 @@
         },
         {
           "titulo": "Usar o filtro na tela inicial, na Diretoria e no BI",
+          "imagens": [
+            {
+              "arquivo": "inicio-unidade.webp",
+              "legenda": "Na tela inicial o filtro fica no alto, à direita da saudação. Os números do painel passam a contar só o que você escolheu.",
+              "alt": "Alto da tela inicial com a saudação, o campo de filtro mostrando \"Todas as unidades\" e os botões Personalizar e Atualizar."
+            }
+          ],
           "passos": [
             "Na **tela inicial**, escolha a regional no campo **Regional**, no alto do painel. Aparece uma faixa dizendo o que foi filtrado e o que continua sendo da empresa toda.",
             "Na **🏛️ Diretoria**, escolha a **Regional** nos filtros e clique em **🔄 Atualizar**. Embaixo de cada bloco aparece **🗺️ Regional** (filtrado) ou **🏢 Empresa toda** (não filtrado).",
@@ -489,6 +524,18 @@
     {
       "id": "usar-o-manual",
       "titulo": "Como usar este Manual",
+      "imagens": [
+        {
+          "arquivo": "manual-inicio.webp",
+          "legenda": "O Manual aberto: à esquerda, os assuntos; no alto, a pesquisa; no meio, os cartões de cada módulo. A faixa azul explica os selos \"Você tem acesso\" e \"Sem acesso\".",
+          "alt": "Tela do Manual com o menu de assuntos à esquerda, o campo de pesquisa no alto e os cartões Primeiros passos, Por função e Lion."
+        },
+        {
+          "arquivo": "inicio-botao-manual.webp",
+          "legenda": "Em toda tela de módulo existe o botão ❓ Manual, no alto à direita, ao lado do ✕. Ele abre o Manual já no capítulo da aba em que você está.",
+          "alt": "Alto da tela do módulo Frota, com o botão Manual no canto direito, ao lado do botão de fechar."
+        }
+      ],
       "botao": "#btnManual",
       "acesso": {
         "todos": true
@@ -501,6 +548,13 @@
       "tarefas": [
         {
           "titulo": "Achar um assunto",
+          "imagens": [
+            {
+              "arquivo": "manual-pesquisa.webp",
+              "legenda": "Pesquisando \"vistoria\": cada resultado mostra o módulo, o capítulo e o trecho onde a palavra aparece, marcada em amarelo. Clique no resultado para abrir o capítulo.",
+              "alt": "Resultados da pesquisa do Manual para a palavra vistoria, com a palavra destacada em amarelo em cada trecho."
+            }
+          ],
           "passos": [
             "Abra o **📘 Manual**.",
             "Digite uma palavra no campo **Pesquisar no Manual** (por exemplo: vistoria, boleto, desconto).",
@@ -510,6 +564,13 @@
         },
         {
           "titulo": "Ir do Manual para a tela",
+          "imagens": [
+            {
+              "arquivo": "manual-capitulo.webp",
+              "legenda": "Um capítulo aberto. O selo verde \"Você tem acesso\" traz o botão Abrir esta tela, que leva direto para a tela explicada.",
+              "alt": "Capítulo Multas do Manual, com o selo verde Você tem acesso, o botão Abrir esta tela e as seções Para que serve e Onde fica."
+            }
+          ],
           "passos": [
             "Abra o capítulo da tela que você quer usar.",
             "Se aparecer **✅ Você tem acesso**, clique em **Abrir esta tela**: o sistema abre o módulo e a aba certos.",
