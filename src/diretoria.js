@@ -27,6 +27,8 @@ import { dreData } from './contabilidade.js';
 import { projection } from './caixa.js';
 import { profitability } from './frota/rentabilidade.js';
 import { headline } from './lion/dashboard.js';
+import { INVOICE_UNIT_SQL } from './faturamento.js'; // 193: unidade efetiva da fatura (a da fatura ou a do carro da placa)
+import { comRegional193 } from './regional-193.js'; // 193 (P-183a): regional nos blocos consolidados que têm unidade
 import { companySummary as osSummary } from './frota/ordens.js';
 import { companySummary as comprasSummary } from './compras.js';
 import { companySummary as precoSummary, hasData as precoHasData } from './precificacao.js';
@@ -148,9 +150,22 @@ function filtros(cid, actor, f) {
     scope, entity, unit, only, restrito: !!scope, regional,
     entity_id: entity ? entity.id : '',
     entity_name: entity ? `${entity.fantasia || entity.razao} · ${fmtDoc(entity.cnpj)}` : 'Grupo todo (todos os CNPJs)',
-    unit_name: `${unit ? unit.name : (scope ? 'Suas unidades' : 'Todas as unidades')}${regional ? ` · regional: ${regional.nome} (só no bloco da Frota)` : ''}`,
+    regUnits, // 193: unidades da regional (null = sem filtro). Vale nos blocos consolidados que têm unidade (REGIONAL_BLOCOS)
+    unit_name: `${unit ? unit.name : (scope ? 'Suas unidades' : 'Todas as unidades')}${regional ? ` · regional: ${regional.nome} (nos blocos com unidade; orçamento e pendências são da empresa toda)` : ''}`,
   };
 }
+// 193 (P-183a): com a regional escolhida, cada bloco diz se foi filtrado (tem unidade) ou se é da empresa toda.
+export const REGIONAL_BLOCOS = {
+  faturamento: { aplicada: true, como: 'faturas das unidades da regional (unidade da fatura ou do carro da placa)' },
+  caixa_realizado: { aplicada: true, como: 'movimentações das contas das unidades da regional (conta sem unidade fica de fora)' },
+  resultado: { aplicada: true, como: 'lançamentos contábeis com unidade da regional (lançamento sem unidade fica de fora)' },
+  caixa: { aplicada: true, como: 'contas e cobranças das unidades da regional' },
+  inadimplencia: { aplicada: true, como: 'cobranças das unidades da regional' },
+  frota: { aplicada: true, como: 'carros das unidades da regional' },
+  comercial: { aplicada: true, como: 'pedidos de reserva das unidades da regional (pedido sem unidade fica de fora)' },
+  orcamento: { aplicada: false, como: 'o orçamento não tem unidade: número da empresa toda' },
+};
+const inUnits = (expr, units) => (units.length ? ` AND ${expr} IN (${units.map(Number).filter((n) => Number.isInteger(n) && n > 0).join(',') || 'NULL'})` : ' AND 0');
 const restrictedBlock = () => ({ permitido: false, motivo: 'Você está restrito às suas unidades: os números consolidados do grupo não aparecem (só a frota das suas unidades).' });
 
 // ========================================================================== BLOCOS
@@ -165,7 +180,13 @@ function blocoFaturamento(cid, actor, p, F) {
   }
   const def = report('faturamento_cnpj');
   const calc = (r) => {
-    const rows = def.run(cid, { from: r.from, to: r.to, entity_id: F.entity_id });
+    // 193: com regional, a MESMA consulta do relatório "faturamento_cnpj" só com as faturas das unidades da regional
+    const rows = F.regUnits ? { rows: db.prepare(`SELECT substr(i.issue_date, 1, 7) AS mes, le.fantasia, le.razao, le.cnpj, COUNT(*) AS n,
+          SUM(CASE WHEN i.status != 'cancelada' THEN i.total_cents ELSE 0 END) AS emitido, SUM(CASE WHEN i.status = 'paga' THEN i.total_cents ELSE 0 END) AS pago, SUM(i.status = 'cancelada') AS canc
+        FROM invoices i JOIN legal_entities le ON le.id = i.entity_id WHERE i.company_id = ? AND i.issue_date BETWEEN ? AND ? ${F.entity_id ? 'AND i.entity_id = ?' : ''}${inUnits(INVOICE_UNIT_SQL('i'), F.regUnits)}
+        GROUP BY mes, i.entity_id ORDER BY mes, le.razao`).all(cid, r.from, r.to, ...(F.entity_id ? [Number(F.entity_id)] : []))
+      .map((x) => [x.mes, `${x.fantasia || x.razao} · ${fmtDoc(x.cnpj)}`, x.n, x.emitido, x.pago, x.canc]) }
+      : def.run(cid, { from: r.from, to: r.to, entity_id: F.entity_id });
     // colunas: Mês, CNPJ emissor, Faturas emitidas, Emitido, Recebido (pagas), Canceladas
     const faturas = sum(rows.rows, (x) => x[2] - x[5]);
     const faturado = sum(rows.rows, (x) => x[3]);
@@ -186,7 +207,11 @@ function blocoCaixaRealizado(cid, actor, p, F) {
   if (!any) return { permitido: true, sem_dados: true, nota: 'Nenhuma movimentação nas contas (💰 Contas e caixa)' + (F.entity_id ? ' deste CNPJ.' : '.') };
   const def = report('fluxo_caixa');
   const calc = (r) => {
-    const rows = def.run(cid, { from: r.from, to: r.to, entity_id: F.entity_id }).rows; // Mês, Entradas, Saídas, Resultado, Movimentações
+    // 193: com regional, a MESMA regra do relatório "fluxo_caixa" (sem transferências) só nas contas das unidades da regional
+    const rows = F.regUnits ? db.prepare(`SELECT substr(m.date, 1, 7) AS mes, SUM(CASE WHEN m.amount_cents > 0 THEN m.amount_cents ELSE 0 END) AS ent, SUM(CASE WHEN m.amount_cents < 0 THEN -m.amount_cents ELSE 0 END) AS sai, COUNT(*) AS n
+        FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE m.company_id = ? AND m.transfer_group IS NULL AND m.date BETWEEN ? AND ? ${F.entity_id ? 'AND a.entity_id = ?' : ''}${inUnits('a.unit_id', F.regUnits)} GROUP BY mes`)
+      .all(cid, r.from, r.to, ...(F.entity_id ? [Number(F.entity_id)] : [])).map((x) => [x.mes, x.ent, x.sai, x.ent - x.sai, x.n])
+      : def.run(cid, { from: r.from, to: r.to, entity_id: F.entity_id }).rows; // Mês, Entradas, Saídas, Resultado, Movimentações
     const ent = sum(rows, (x) => x[1]); const sai = sum(rows, (x) => x[2]);
     return { recebido_cents: ent, despesas_cents: sai, resultado_caixa_cents: ent - sai, movimentacoes: sum(rows, (x) => x[4]) };
   };
@@ -200,7 +225,10 @@ function blocoResultado(cid, actor, p, F) {
   const any = has('acc_entries') && db.prepare(`SELECT 1 FROM acc_entries WHERE company_id = ? AND status = 'lancado' ${F.entity_id ? 'AND entity_id = ?' : ''} LIMIT 1`).get(cid, ...(F.entity_id ? [F.entity_id] : []));
   if (!any) return { permitido: true, sem_dados: true, nota: 'Nenhum lançamento contábil lançado (📒 Contabilidade)' + (F.entity_id ? ' neste CNPJ.' : '.') };
   const calc = (r) => {
-    const d = dreData(cid, { from: r.from, to: r.to, entity_id: F.entity_id || '' });
+    // 193: com regional, soma a DRE de cada unidade da regional (mesmo filtro por unidade do relatório, 108)
+    const d = F.regUnits
+      ? F.regUnits.map((u) => dreData(cid, { from: r.from, to: r.to, entity_id: F.entity_id || '', unit_id: u })).reduce((a, x) => { for (const k of Object.keys(a)) a[k] += x[k]; return a; }, { receitas_cents: 0, custos_cents: 0, resultado_bruto_cents: 0, despesas_cents: 0, resultado_cents: 0 })
+      : dreData(cid, { from: r.from, to: r.to, entity_id: F.entity_id || '' });
     return { receitas_cents: d.receitas_cents, custos_cents: d.custos_cents, resultado_bruto_cents: d.resultado_bruto_cents, despesas_cents: d.despesas_cents, resultado_cents: d.resultado_cents, margem: d.receitas_cents ? Math.round((d.resultado_cents / d.receitas_cents) * 1000) / 10 : null };
   };
   return { permitido: true, sem_dados: false, ...triple(p, calc), fonte: '📒 Contabilidade › DRE gerencial (competência; não substitui a escrituração do contador)' };
@@ -283,7 +311,7 @@ function blocoComercial(cid, actor, p, F) {
   const any = db.prepare('SELECT 1 FROM reservation_requests WHERE company_id = ? LIMIT 1').get(cid) || db.prepare('SELECT 1 FROM payments WHERE company_id = ? LIMIT 1').get(cid);
   if (!any) return { permitido: true, sem_dados: true, nota: 'Nenhum pedido de reserva no 🦁 Comercial.' };
   const calc = (r) => {
-    const h = headline(cid, tsOf(r.from), tsOf(r.to) + DAY);
+    const h = headline(cid, tsOf(r.from), tsOf(r.to) + DAY, F.regUnits || null); // 193: com regional, só os pedidos das unidades dela
     return { pedidos: h.pedidos, receita_reservas_cents: h.receita, reservas_pagas: h.pagos, ticket_medio_cents: h.ticket_medio, conversao: h.conversao, reembolsado_cents: h.reembolsado };
   };
   return { permitido: true, sem_dados: false, ...triple(p, calc), nota: F.entity_id ? 'Reservas não têm CNPJ: este bloco é sempre do grupo todo.' : null, fonte: '🦁 Comercial › Painel (pagamentos confirmados pela data do pagamento; ticket = receita ÷ reservas pagas)' };
@@ -357,22 +385,26 @@ export function painel(cid, actor, f = {}) {
   const u = viewer(actor);
   const p = periodos(f);
   const F = filtros(cid, actor, f);
-  const safe = (key, fn) => { try { return fn(); } catch (err) { if (err.status === 403 || err.code === 'SEM_PERMISSAO') return denied(key, err.message); console.error(`Diretoria (${key}):`, err.message); return { permitido: true, sem_dados: true, erro: true, nota: 'Não foi possível calcular este bloco agora.' }; } };
+  const safe0 = (key, fn) => { try { return fn(); } catch (err) { if (err.status === 403 || err.code === 'SEM_PERMISSAO') return denied(key, err.message); console.error(`Diretoria (${key}):`, err.message); return { permitido: true, sem_dados: true, erro: true, nota: 'Não foi possível calcular este bloco agora.' }; } };
+  // 193 (P-183a): com regional, cada bloco visível leva a marca "filtrado pela regional" ou "empresa toda"
+  const safe = (key, fn) => { const b = safe0(key, fn); if (F.regional && b && b.permitido && REGIONAL_BLOCOS[key]) b.regional = { aplicada: REGIONAL_BLOCOS[key].aplicada, como: REGIONAL_BLOCOS[key].como }; return b; };
   return {
     periodo: p,
     filtros: { entity_id: F.entity_id || null, entity_name: F.entity_name, unit_id: F.unit ? F.unit.id : null, unit_name: F.unit_name, restrito: F.restrito,
-      regional_id: F.regional ? F.regional.id : null, regional_name: F.regional ? F.regional.nome : null }, // 183: a regional filtra só o bloco da Frota
+      regional_id: F.regional ? F.regional.id : null, regional_name: F.regional ? F.regional.nome : null, // 183/193: a regional filtra os blocos com unidade
+      ...(F.regional ? { regional_aviso: 'Regional aplicada nos blocos com unidade (faturamento, caixa, resultado, inadimplência, frota e comercial). Orçado × realizado, pendências e autoaprovações não têm unidade: são da empresa toda.' } : {}) },
     blocos: {
       faturamento: safe('faturamento', () => blocoFaturamento(cid, actor, p, F)),
       caixa_realizado: safe('caixa_realizado', () => blocoCaixaRealizado(cid, actor, p, F)),
       resultado: safe('resultado', () => blocoResultado(cid, actor, p, F)),
-      caixa: safe('caixa', () => blocoCaixa(cid, actor, F)),
-      inadimplencia: safe('inadimplencia', () => blocoInadimplencia(cid, actor, F)),
+      // 193: a projeção do Contas e caixa lê o escopo de unidade; com a regional aberta, lê as unidades dela (só chega aqui quem não é restrito)
+      caixa: safe('caixa', () => comRegional193(F.regional, () => blocoCaixa(cid, actor, F))),
+      inadimplencia: safe('inadimplencia', () => comRegional193(F.regional, () => blocoInadimplencia(cid, actor, F))),
       frota: safe('frota', () => blocoFrota(cid, actor, p, F)),
       comercial: safe('comercial', () => blocoComercial(cid, actor, p, F)),
       orcamento: safe('orcamento', () => blocoOrcamento(cid, actor, p, F)),
     },
-    pendencias: pendencias(cid, actor, F),
+    pendencias: { ...pendencias(cid, actor, F), ...(F.regional ? { regional: { aplicada: false, como: 'as pendências não têm unidade: lista da empresa toda' } } : {}) },
     autoaprovacoes: safe('autoaprovacoes', () => (has('alc_decisions') ? { permitido: true, pendentes: countAutoaprovacoesPendentes(cid), list: listAutoaprovacoes(cid, actor, { limit: 30 }) } : { permitido: true, pendentes: 0, list: [] })),
     usuario: u.name || null,
     gerado_em: Math.floor(Date.now() / 1000),

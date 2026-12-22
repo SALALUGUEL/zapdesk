@@ -144,11 +144,12 @@ test('Painel do gestor: os cartões com unidade (frota, financeiro, faturamento)
   assert.equal(t.escopo, null); assert.equal(t.operacao.frota.total, 3); assert.equal(t.operacao.financeiro.a_receber_cents, 70000);
 });
 
-test('Diretoria: a regional filtra o bloco da Frota; os blocos consolidados do grupo continuam inteiros (sem unidade para filtrar)', async () => {
+// 193 (P-183a): os blocos consolidados que têm unidade passaram a seguir a regional (detalhe em test/193-regional-blocos.test.js)
+test('Diretoria: a regional filtra o bloco da Frota e os blocos consolidados que têm unidade', async () => {
   const d = (await get(`/api/diretoria/painel?periodo=mes&regional=${S.R1}`, adm)).body;
   assert.equal(d.filtros.regional_id, S.R1); assert.equal(d.filtros.regional_name, 'Regional Norte'); assert.match(d.filtros.unit_name, /regional: Regional Norte/);
   assert.equal(d.blocos.frota.atual.veiculos, 1);
-  assert.equal(d.blocos.faturamento.atual.faturas, 3, 'faturamento consolidado não é filtrado');
+  assert.equal(d.blocos.faturamento.atual.faturas, 1, 'faturamento consolidado: só as faturas da unidade da regional (193)');
   assert.equal(d.filtros.restrito, false);
   const t = (await get('/api/diretoria/painel?periodo=mes', adm)).body;
   assert.equal(t.blocos.frota.atual.veiculos, 3); assert.equal(t.filtros.regional_id, null);

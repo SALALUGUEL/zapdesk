@@ -265,7 +265,8 @@
         "Os números vermelhos nos cartões mostram quantas coisas esperam por você naquele módulo.",
         "Quem é **restrito às suas unidades** vê só os carros e os registros das unidades dele.",
         "**Nada é apagado** no sistema: registros errados são cancelados, estornados ou arquivados, sempre com o motivo.",
-        "**Quem decide é uma pessoa**: aprovar reserva, emitir contrato, aprovar compra, dar baixa, fechar o mês. O Lion (assistente) e as automações nunca fazem isso."
+        "**Quem decide é uma pessoa**: aprovar reserva, emitir contrato, aprovar compra, dar baixa, fechar o mês. O Lion (assistente) e as automações nunca fazem isso.",
+        "Se a empresa tem regionais, o campo **Regional** no alto do painel filtra reservas do dia, frota, financeiro, faturamento e documentos da equipe. Atendimento, tarefas, aprovações e documentos das empresas são sempre da empresa toda (a faixa abaixo do cabeçalho avisa)."
       ],
       "duvidas": [
         [
@@ -358,7 +359,7 @@
         "info": true
       },
       "onde": {
-        "pc": "o filtro **Regional** fica ao lado dos outros filtros, nas telas de Faturamento, Financeiro, Frota (lista e rentabilidade), pedidos de reserva, reservas, Painel do gestor e Diretoria.",
+        "pc": "o filtro **Regional** fica ao lado dos outros filtros, nas telas de Faturamento, Financeiro, Frota (lista e rentabilidade), pedidos de reserva, reservas, Painel do gestor, Diretoria, na tela inicial (painel principal) e no Orçamento e BI (Relatórios e Indicadores).",
         "cel": "o filtro **Regional** fica junto dos outros filtros dessas mesmas telas."
       },
       "serve": "Ver só os números e os registros de uma região (um grupo de cidades e unidades da empresa).",
@@ -371,10 +372,19 @@
             "A lista e os totais passam a mostrar só o que é das unidades daquela regional.",
             "Para voltar, escolha **Todas as regionais**."
           ]
+        },
+        {
+          "titulo": "Usar o filtro na tela inicial, na Diretoria e no BI",
+          "passos": [
+            "Na **tela inicial**, escolha a regional no campo **Regional**, no alto do painel. Aparece uma faixa dizendo o que foi filtrado e o que continua sendo da empresa toda.",
+            "Na **🏛️ Diretoria**, escolha a **Regional** nos filtros e clique em **🔄 Atualizar**. Embaixo de cada bloco aparece **🗺️ Regional** (filtrado) ou **🏢 Empresa toda** (não filtrado).",
+            "Em **📊 Orçamento e BI**, nas abas **📈 Relatórios** e **🎯 Indicadores**, escolha a **Regional** e clique em **Ver relatório** (ou **Ver**). A regional aparece no cabeçalho do relatório e na exportação."
+          ]
         }
       ],
       "regras": [
         "Com o filtro ligado, registro **sem unidade** fica de fora.",
+        "Número que **não tem unidade** não é filtrado, e a tela avisa com **🏢 Empresa toda**: na Diretoria, o orçado × realizado e as pendências; na tela inicial, atendimento, tarefas, aprovações e documentos das empresas; no BI, os relatórios que não têm unidade (por exemplo, faturamento por CNPJ e fluxo de caixa).",
         "O filtro só muda o que você vê; não altera nenhum registro.",
         "Quem é restrito a algumas unidades continua vendo só as suas, com ou sem o filtro.",
         "As regionais são cadastradas pelo administrador em **🛡️ Compliance › ⚙️ Sistema**."
@@ -387,6 +397,10 @@
         [
           "Os totais diminuíram.",
           "O filtro está numa regional. Volte para **Todas as regionais**."
+        ],
+        [
+          "Escolhi a regional e o relatório mostra o selo **🏢 Empresa toda**.",
+          "Esse relatório não tem unidade, então a regional não foi aplicada: os números são da empresa inteira. Use um relatório por unidade (por exemplo, **Faturamento, clientes e inadimplência por unidade**)."
         ]
       ],
       "links": [
@@ -400,7 +414,10 @@
         "região",
         "filtro",
         "unidade",
-        "todas as regionais"
+        "todas as regionais",
+        "empresa toda",
+        "diretoria",
+        "indicadores"
       ]
     },
     {

@@ -5,6 +5,7 @@ import { migration } from './core/migrate.js';
 import { companyOf, audit } from './core/tenancy.js';
 import { can, PermissionError, requirePerm } from './core/permissions.js';
 import { unitScope, isRestricted, userUnitIds, selectableUnits } from './core/escopo.js';
+import { regionalDaConsulta, escopoNaRegional } from './regional-193.js'; // 193 (P-183a): filtro por regional no painel principal
 import { atendimentoDaEmpresa } from './core/empresa-ativa.js';
 import { guardaLicenciado } from './licenciamento-regras.js';
 import { fleetSummary } from './frota/store.js';
@@ -179,7 +180,10 @@ export function resumoPainel(cid, actor, t = now(), opts = {}) {
   }
   // com uma unidade só não há filtro: a unidade salva não restringe nada (registros sem unidade continuam aparecendo)
   if (opcoesUnidade.length < 2 && (opts.unidade == null || opts.unidade === '')) unidade = null;
-  const scope = unidade ? [unidade.id] : unitScope(u, cid);
+  // 193 (P-183a): regional (padrão: todas). O escopo dos blocos com unidade vira "o que a pessoa já vê ∩ unidades da regional":
+  // nunca amplia (restrito continua só nas suas unidades) e registro sem unidade fica de fora enquanto o filtro está ligado.
+  const regional = regionalDaConsulta(cid, opts.regional);
+  const scope = escopoNaRegional(unidade ? [unidade.id] : unitScope(u, cid), regional);
   const blocos = {};
   const kpis = [];
   const pendencias = [];
@@ -202,7 +206,7 @@ export function resumoPainel(cid, actor, t = now(), opts = {}) {
     const r = bloco('reservas', () => {
       const a = inicioDoDia(t), b = a + 86400;
       const ativos = "r.status IN ('aprovada','aguardando_pagamento','confirmada')";
-      const uc = unidadeDoPedido(scope, !!unidade);
+      const uc = unidadeDoPedido(scope, !!unidade || !!regional); // 193: com regional, pedido sem unidade fica de fora
       const q = (col, de, ate) => db.prepare(`SELECT COUNT(*) FROM reservation_requests r WHERE r.company_id = ? AND ${ativos} AND r.${col} >= ? AND r.${col} < ?${uc.sql}`).pluck().get(cid, de, ate, ...uc.args);
       const out = { retiradas_hoje: q('start_at', a, b), devolucoes_hoje: q('end_at', a, b) };
       if (pode('reservas.aprovar')) out.aguardando_decisao = db.prepare(`SELECT COUNT(*) FROM reservation_requests r WHERE r.company_id = ? AND r.status IN ('solicitada','em_analise','docs_pendentes','correcao')${uc.sql}`).pluck().get(cid, ...uc.args);
@@ -351,6 +355,11 @@ export function resumoPainel(cid, actor, t = now(), opts = {}) {
     tela: pt.visiveis.map((x) => x.id),
     personalizacao: { kpis: pk.catalogo, atalhos: pa.catalogo, blocos: pt.catalogo, personalizado: !!(prefs.kpis || prefs.atalhos || prefs.blocos) },
     unidades: { opcoes: opcoesUnidade.length > 1 ? opcoesUnidade : [], atual: unidade ? { id: unidade.id, name: unidade.name, code: unidade.code } : null },
+    // 193: o que a regional filtrou e o que continua sendo da empresa toda (a tela escreve isso)
+    ...(regional ? { regional: { id: regional.id, nome: regional.nome, unidades: scope.length,
+      aplicada: ['reservas do dia', 'frota', 'financeiro', 'faturamento', 'documentos da equipe (RH)'],
+      empresa_toda: ['atendimento', 'minhas tarefas', 'aprovações', 'documentos das empresas, certidões e SAL DOCS'],
+      aviso: 'Regional aplicada em reservas do dia, frota, financeiro, faturamento e documentos da equipe. Atendimento, tarefas, aprovações e documentos das empresas não têm unidade: são da empresa toda.' } } : {}),
   };
 }
 
@@ -580,7 +589,7 @@ export function painelRouter({ auth }) {
     }
   };
   const ator = (req) => ({ type: 'user', user: req.user });
-  r.get('/resumo', auth, responder((req) => resumoPainel(companyOf(req.user), ator(req), now(), { unidade: req.query.unidade })));
+  r.get('/resumo', auth, responder((req) => resumoPainel(companyOf(req.user), ator(req), now(), { unidade: req.query.unidade, regional: req.query.regional })));
   r.get('/preferencias', auth, responder((req) => preferenciasPainel(companyOf(req.user), ator(req))));
   r.put('/preferencias', auth, responder((req) => salvarPreferencias(companyOf(req.user), ator(req), req.body || {})));
   r.delete('/preferencias', auth, responder((req) => restaurarPreferencias(companyOf(req.user), ator(req))));

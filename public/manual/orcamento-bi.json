@@ -156,7 +156,8 @@
         }
       ],
       "regras": [
-        "Cada relatório respeita as suas permissões e a sua unidade."
+        "Cada relatório respeita as suas permissões e a sua unidade.",
+        "O filtro **Regional** (aparece quando a empresa tem regionais) vale nos relatórios que têm unidade: funil comercial, contratos, clientes, inadimplência e faturamento por unidade, ocupação da frota, tempo parado, DRE mês a mês, TCO por carro e aging de contas a pagar. Nos demais, o relatório mostra o selo **🏢 Empresa toda**: a regional não foi aplicada."
       ],
       "duvidas": [
         [
@@ -167,7 +168,8 @@
       "chaves": [
         "relatórios",
         "hub de relatórios",
-        "gerencial"
+        "gerencial",
+        "regional"
       ]
     },
     {
@@ -192,7 +194,8 @@
         }
       ],
       "regras": [
-        "Os indicadores são calculados na hora, com os dados do sistema."
+        "Os indicadores são calculados na hora, com os dados do sistema.",
+        "Com o filtro **Regional**, os indicadores de frota, comercial e faturamento contam só as unidades da regional (registro sem unidade fica de fora). A regional aparece no cabeçalho e na exportação."
       ],
       "duvidas": [
         [
@@ -203,7 +206,8 @@
       "chaves": [
         "indicadores",
         "kpi",
-        "bi"
+        "bi",
+        "regional"
       ]
     },
     {

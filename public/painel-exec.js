@@ -140,6 +140,10 @@
     const sel = filtro ? `<label class="ds-filter pe-unid"><span>Unidade</span><select data-pe-unidade aria-label="Filtrar o painel por unidade">
         <option value="todas"${filtro.atual ? '' : ' selected'}>${s.restrito ? 'Todas as minhas' : 'Todas as unidades'}</option>
         ${filtro.opcoes.map((u) => `<option value="${u.id}"${filtro.atual?.id === u.id ? ' selected' : ''}>${esc(u.code ? `${u.code} · ${u.name}` : u.name)}</option>`).join('')}</select></label>` : '';
+    // 193 (P-183a): filtro por regional (as opções vêm de public/frente183.js; sem regional cadastrada, não aparece)
+    const regs = window.regional183?.lista() || [];
+    const selReg = regs.length ? `<label class="ds-filter pe-unid" title="Mostra só o que é das unidades da regional. Registro sem unidade fica de fora enquanto o filtro está ligado."><span>Regional</span><select data-pe-regional aria-label="Filtrar o painel por regional">${window.regional183.opcoes(regional193)}</select></label>` : '';
+    const avisoReg = d.regional ? `<p class="ds-hint pe-regional-aviso" role="note">🗺️ <b>Regional ${esc(d.regional.nome)}</b> — ${esc(d.regional.aviso)}</p>` : '';
     const kpis = d.kpis.map((k, i) => {
       const v = variacao(k);
       return `<button type="button" class="ds-kpi pe-kpi${nivelCls(k.nivel)}" data-pe-k="${i}" title="Abrir ${esc(k.rotulo)}">
@@ -163,11 +167,11 @@
     return `<section class="pe-painel" aria-label="Painel principal">
       <header class="pe-head">
         <div class="pe-ola"><p class="pe-data">${esc(dataLonga(s.hoje))}</p><h1 class="ds-h1">${esc(s.texto)}, ${esc(s.nome)}</h1><p class="pe-ctx">${ctx}</p></div>
-        <div class="pe-head-acoes">${sel}
+        <div class="pe-head-acoes">${sel}${selReg}
           <button type="button" class="btn small pe-refresh" data-pe-config title="Escolher e ordenar indicadores e atalhos" aria-label="Personalizar o painel">⚙️<span class="pe-refresh-tx"> Personalizar</span></button>
           <button type="button" class="btn small pe-refresh" data-pe-refresh title="Atualizar os números" aria-label="Atualizar os números">↻<span class="pe-refresh-tx"> Atualizar</span></button>
         </div>
-      </header>
+      </header>${avisoReg}
       ${topo ? `<div class="pe-topo">${topo}</div>` : ''}
       ${d.kpis.length ? `<div class="ds-kpis pe-kpis">${kpis}</div>` : d.personalizacao?.kpis?.length ? '<p class="pe-nota">Todos os indicadores estão escondidos. Use ⚙️ Personalizar para mostrar de novo.</p>' : ''}
       ${ag || tend.length ? `<div class="pe-cols">${ag ? agendaHtml(ag) : ''}${tendenciaHtml(tend)}</div>` : ''}
@@ -244,13 +248,14 @@
     }
   }
 
+  let regional193 = ''; // 193: regional escolhida no painel ('' = todas)
   async function carregar(forcar = false) {
     if (carregando || (!forcar && Date.now() - ultimo < 20000 && dados)) return;
     carregando = true;
     if (!dados) esqueleto();
     ligarSocket();
     try {
-      const r = await fetch('/api/painel/resumo', { credentials: 'same-origin' });
+      const r = await fetch(`/api/painel/resumo${regional193 ? `?regional=${encodeURIComponent(regional193)}` : ''}`, { credentials: 'same-origin' }); // 193: regional escolhida na tela (não fica gravada)
       if (r.status === 401) { for (const s of slots()) s.textContent = ''; return; }
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Não foi possível carregar o painel.');
@@ -346,6 +351,13 @@
     const item = t.dataset.peK != null ? dados.kpis[t.dataset.peK] : t.dataset.peP != null ? dados.pendencias[t.dataset.peP] : dados.atalhos[t.dataset.peA];
     if (item) abrir(item);
   });
+  // 193 (P-183a): troca de regional recarrega os números; quando as opções chegam (frente183.js), o seletor aparece
+  document.addEventListener('change', (ev) => {
+    const s = ev.target.closest?.('.pe-painel [data-pe-regional]');
+    if (!s) return;
+    regional193 = s.value; carregar(true);
+  });
+  document.addEventListener('regional183:pronto', () => { if (dados) render(); });
   document.addEventListener('change', async (ev) => {
     const s = ev.target.closest?.('.pe-painel [data-pe-unidade]');
     if (!s) return;

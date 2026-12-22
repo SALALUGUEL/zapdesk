@@ -25,12 +25,13 @@
         <label class="ds-filter">Até <input type="date" id="biIT" value="${m.today}" /></label>
         <label class="ds-filter" title="Frota, comercial e faturamento (113)">Unidade <select id="biIU">${listOpts(m.units, '', m.restricted ? 'Minhas unidades' : 'Todas')}</select></label>
         <label class="ds-filter">Empresa (faturamento) <select id="biIE">${listOpts(m.entities, '', 'Todas')}</select></label>
+        ${window.regional183?.lista().length ? `<label class="ds-filter" title="Frota, comercial e faturamento só das unidades da regional. Registro sem unidade fica de fora enquanto o filtro está ligado.">Regional <select id="biIG">${regional183.opcoes('')}</select></label>` : '' /* 193 (P-183a) */}
         <button type="button" class="btn primary" data-bi="ind-ver">Ver</button>
       </div><div id="biIOut"></div>
       <p class="ds-rel-nota">Compara o período com o <b>período anterior de mesmo tamanho</b> e com o <b>mesmo período do ano anterior</b>. Só números que já estão no sistema; aparecem só os blocos que você pode ver. Detalhes por categoria, unidade, carro, vendedor e cliente: aba 📈 Relatórios › "Indicadores da locadora".</p></div>`;
     loadInd();
   }
-  const indParams = () => ({ from: el('biIF').value, to: el('biIT').value, unit_id: el('biIU').value, entity_id: el('biIE').value });
+  const indParams = () => ({ from: el('biIF').value, to: el('biIT').value, unit_id: el('biIU').value, entity_id: el('biIE').value, ...(el('biIG')?.value ? { regional: el('biIG').value } : {}) }); // 193: regional
   const selTxt = (id) => { const s = el(id); return s && s.value ? s.options[s.selectedIndex].textContent.trim() : ''; };
   async function loadInd() {
     let r;
@@ -53,7 +54,7 @@
       </tbody></table></div>` : '<div id="biIEmpty"></div>'}
       <p class="ds-rel-nota">▲/▼ = variação do período atual sobre o comparado; verde é melhor, vermelho é pior (para custo, oficina, ociosidade e inadimplência, menor é melhor).</p></div>`;
     dsRelatorioHead(el('biIHead'), { titulo: 'Indicadores da locadora', periodo: { de: r.from, ate: r.to }, empresa: selTxt('biIE') || 'Todas', unidade: selTxt('biIU') || (bx.meta?.restricted ? 'Minhas unidades' : 'Todas'),
-      criterios: [['Comparado com', `${brDate(r.anterior.from)} a ${brDate(r.anterior.to)} e ${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)}`]] });
+      criterios: [...(r.regional ? [['Regional', `${r.regional.nome} (frota, comercial e faturamento só das unidades dela; registro sem unidade fica de fora)`]] : []), ['Comparado com', `${brDate(r.anterior.from)} a ${brDate(r.anterior.to)} e ${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)}`]] });
     if (!r.items.length) dsEmpty(el('biIEmpty'), { icone: '🔒', titulo: 'Nenhum indicador disponível', texto: 'Suas permissões não incluem os módulos de origem destes indicadores.' });
   }
 

@@ -115,11 +115,27 @@ gerenciar" cria, edita e desativa (auditoria `regional.criada` / `regional.alter
 ## Filtro por regional (frente 183, decisão de 22/12/2026 — P-176b)
 
 - A regional se liga aos registros pela **unidade** (`regional_unidades`). Carro, fatura, recibo, lançamento do Financeiro, pedido de reserva e contrato já têm unidade e já seguem o escopo de unidade (`src/core/escopo.js`).
-- O filtro **"Regional"** (padrão: **todas**) aparece ao lado dos filtros de: 🧾 Faturamento (faturas e cartões), 💰 Financeiro (contas a receber e a pagar, cartões), 🚗 Frota (lista, cartões e 📈 rentabilidade), 🦁 Comercial (pedidos; mapa, quadro e lista/exportação das reservas), 📊 Painel do gestor (cartões com unidade) e 🏛️ Diretoria (bloco da Frota). Só aparece quando há regional ativa com unidade que a pessoa vê.
+- O filtro **"Regional"** (padrão: **todas**) aparece ao lado dos filtros de: 🧾 Faturamento (faturas e cartões), 💰 Financeiro (contas a receber e a pagar, cartões), 🚗 Frota (lista, cartões e 📈 rentabilidade), 🦁 Comercial (pedidos; mapa, quadro e lista/exportação das reservas), 📊 Painel do gestor (cartões com unidade) e 🏛️ Diretoria (frente 193: também os blocos consolidados com unidade, a tela inicial e o BI — ver abaixo). Só aparece quando há regional ativa com unidade que a pessoa vê.
 - **Nunca amplia:** dentro da consulta, o escopo vira "as unidades da pessoa ∩ as unidades da regional". Administrador e não restritos passam a ver só a regional; o restrito vê só as suas unidades que estão nela. Registro **sem unidade** não tem regional conhecida e fica de fora enquanto o filtro está ligado.
 - **Só leitura:** vale apenas em consultas (GET) das rotas listadas em `ROTAS` (`src/regional-183.js`): `?regional=<id>`. Em qualquer outra rota e em gravações o parâmetro é ignorado. Regional inexistente, inativa ou de outra empresa = nada aparece; valor inválido = 400.
 - **O que não filtra (não há unidade no registro):** blocos consolidados da Diretoria (faturamento por CNPJ, caixa, DRE, inadimplência, orçado × realizado) e a parte comercial do Painel do gestor (pedidos, vendas, site, CRM, conversas) — pendência P-183a.
 - Código: `filtroRegional`/`unidadesDaRegional` em `src/core/escopo.js`, `src/regional-183.js` (`GET /api/regional-183/opcoes`), `filtros()` em `src/diretoria.js`, `public/frente183.js`. Testes: `test/183-regional-filtro.test.js`.
+
+### Regional nos blocos que tinham ficado de fora (frente 193, P-183a)
+
+Mesma regra (escopo de unidade da pessoa ∩ unidades da regional; nunca amplia; registro sem unidade fica de fora), agora também em:
+
+| Tela | O que a regional filtra | O que continua da empresa toda (a tela escreve "🏢 Empresa toda") |
+|---|---|---|
+| 🏛️ Diretoria (`GET /api/diretoria/painel?regional=`) | faturamento (unidade da fatura ou do carro da placa), caixa realizado (contas da unidade), resultado/DRE (lançamentos com unidade), caixa e projeção, inadimplência, frota, comercial (unidade do pedido) | orçado × realizado, pendências críticas, autoaprovações |
+| Tela inicial / painel principal (`GET /api/painel/resumo?regional=`) | reservas do dia, frota, financeiro, faturamento, documentos da equipe (RH) | atendimento, minhas tarefas, aprovações, documentos das empresas, certidões e SAL DOCS |
+| 📊 BI › Indicadores (`GET /api/bi/indicadores?regional=`) | os três blocos (frota, comercial, faturamento e clientes) | — |
+| 📊 BI › Relatórios (`GET /api/orcamento/relatorios/:key?regional=`) | só os relatórios de `RELATORIOS_COM_UNIDADE` (`src/regional-193.js`): funil, funil por unidade, contratos por unidade, clientes (mensal e lista), inadimplência, faturamento por unidade, ocupação (categoria, unidade, mensal), tempo parado, DRE mês a mês, TCO por carro, aging de contas a pagar | todos os outros: resposta com `regional.aplicada = false`, nota "Este relatório não tem unidade…" e critério "Regional — não aplicada" (tela, CSV, Excel e PDF) |
+
+- Na Diretoria cada bloco devolve `regional: { aplicada, como }` e a tela mostra a marca embaixo do bloco. O funcionário restrito continua sem os blocos consolidados, com ou sem regional (a regional nunca libera bloco).
+- Regional inexistente, inativa ou de outra empresa = **404**; valor inválido = **400** (nunca "todas" por engano). Sem o parâmetro, as respostas são as de antes.
+- O favorito, o relatório salvo e o envio agendado do BI **não guardam** a regional (rodam sem ela).
+- Código: `src/regional-193.js` (`regionalDaConsulta`, `comRegional193`, `escopoNaRegional`), `src/diretoria.js` (`REGIONAL_BLOCOS`), `src/painel-exec.js`, `src/bi.js` (`indicators`), `src/orcamento.js` (`runReport`), `headline(cid, de, ate, unidades)` em `src/lion/dashboard.js`. Telas: `public/diretoria.js`, `public/painel-exec.js`, `public/bi.js`, `public/orcamento.js`. Testes: `test/193-regional-blocos.test.js`.
 
 ## Logo por empresa / CNPJ nos documentos (frente 176) — Compliance › ⚙️ Sistema
 - Documento da **SAL** leva o logo oficial (docs/MARCA-SAL.md), que **não pode ser trocado** (409 `MARCA_SAL`).

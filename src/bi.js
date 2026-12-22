@@ -39,6 +39,7 @@ import { isoDate, fmtDoc, isEmail, normPhone, ValidationError } from './core/val
 import { PermissionError, can } from './core/permissions.js';
 import { writeXlsx } from './core/xlsx.js';
 import { scopeOf, visibleVehicleIds } from './core/escopo.js';
+import { regionalDaConsulta, comRegional193 } from './regional-193.js'; // 193 (P-183a): regional nos indicadores (todos têm unidade)
 import { profitability } from './frota/rentabilidade.js';
 import { REPORTS, runReport, toCsv, headerRows, entityLabel, unitLabel } from './orcamento.js';
 import { mailConfigured, sendMail } from './core/mailer.js';
@@ -571,6 +572,13 @@ function snapshot(cid, actor, range, { only, entityId, units = null }) {
 const delta = (a, b) => (a == null || b == null ? { abs: null, pct: null } : { abs: a - b, pct: b ? Math.round(((a - b) / Math.abs(b)) * 1000) / 10 : null });
 /** Comparativo: período escolhido × período anterior × mesmo período do ano anterior. */
 export function indicators(cid, actor, f = {}) {
+  // 193 (P-183a): ?regional=<id> — os três blocos (frota, comercial, faturamento e clientes) leem o escopo de unidade;
+  // com a regional aberta o escopo vira "as unidades da pessoa ∩ as da regional" (nunca amplia; sem unidade fica de fora).
+  const reg = regionalDaConsulta(cid, f.regional);
+  const out = comRegional193(reg, () => indicadoresBase(cid, actor, f));
+  return reg ? { ...out, regional: { id: reg.id, nome: reg.nome, aplicada: true } } : out;
+}
+function indicadoresBase(cid, actor, f = {}) {
   const u = reportsViewer(actor);
   const range = rangeOf(f);
   const { only } = vehicleFilter(cid, actor, f.unit_id || null);
@@ -610,7 +618,7 @@ export function indicatorsFile(cid, actor, fmt, f = {}) {
   const r = indicators(cid, actor, f);
   const numeric = fmt === 'xlsx';
   const pv = (d) => (d.pct == null ? '' : numeric ? d.pct : `${String(d.pct).replace('.', ',')}%`);
-  const head = headerRows(f, [['Relatório', 'Indicadores da locadora (comparativo)'], ['Período', `${brDate(r.from)} a ${brDate(r.to)}`], ['Empresa', entityLabel(cid, f.entity_id)], ['Unidade', unitLabel(cid, actor, f.unit_id)],
+  const head = headerRows(f, [['Relatório', 'Indicadores da locadora (comparativo)'], ['Período', `${brDate(r.from)} a ${brDate(r.to)}`], ['Empresa', entityLabel(cid, f.entity_id)], ['Unidade', unitLabel(cid, actor, f.unit_id)], ...(r.regional ? [['Regional', r.regional.nome]] : []),
     ['Comparado com', `${brDate(r.anterior.from)} a ${brDate(r.anterior.to)} e ${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)}`]], actor.user); // cabeçalho padrão (131), só com ?cabecalho=1
   const data = [...head, ['Bloco', 'Indicador', `Atual (${brDate(r.from)} a ${brDate(r.to)})`, `Período anterior (${brDate(r.anterior.from)} a ${brDate(r.anterior.to)})`, 'Variação % (anterior)', `Ano anterior (${brDate(r.ano_anterior.from)} a ${brDate(r.ano_anterior.to)})`, 'Variação % (ano anterior)', 'Unidade de medida'],
     ...r.items.map((x) => [x.bloco, x.label, fmtVal(x.atual, x.type, numeric), fmtVal(x.anterior, x.type, numeric), pv(x.var_anterior), fmtVal(x.ano_anterior, x.type, numeric), pv(x.var_ano_anterior), x.type === 'money' ? 'R$' : x.type === 'pct' ? '%' : 'quantidade'])];

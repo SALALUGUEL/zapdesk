@@ -42,19 +42,25 @@
       ],
       "regras": [
         "O painel só mostra: nenhuma decisão é tomada aqui.",
-        "Os números são os mesmos dos módulos de origem."
+        "Os números são os mesmos dos módulos de origem.",
+        "Com uma **Regional** escolhida, os blocos que têm unidade (faturamento, caixa realizado, resultado, caixa e projeção, inadimplência, frota e comercial) mostram só as unidades da regional, e cada um traz a marca **🗺️ Regional**. O **orçado × realizado** e as **pendências** não têm unidade: continuam sendo da empresa toda e trazem a marca **🏢 Empresa toda**."
       ],
       "duvidas": [
         [
           "Não vejo o módulo.",
           "É preciso a permissão de ver o painel da diretoria."
+        ],
+        [
+          "Escolhi uma regional e os números diminuíram.",
+          "Com a regional, cada bloco conta só o que é das unidades dela. Fatura, conta, lançamento ou pedido **sem unidade** fica de fora. Volte para **Todas as regionais** para ver o grupo inteiro."
         ]
       ],
       "chaves": [
         "diretoria",
         "painel executivo",
         "resumo",
-        "visão geral"
+        "visão geral",
+        "regional"
       ]
     }
   ]
