@@ -1127,7 +1127,7 @@ function osComposition(cid, osId) {
   const num = `OS-${String(o.number).padStart(5, '0')}`;
   const items = rows.map((r) => item('cobranca', 'os', `${num} (${o.plate}) — ${r.description}`, r.reimb_cents ?? r.total_cents, { origin_type: 'os', origin_id: o.id }));
   if (!items.length) blocking.push('Sem item reembolsável.');
-  const fi = feeItem(cid, ob?.customer_doc, items.reduce((s, i) => s + i.total_cents, 0), 'repasse', num, { origin_type: 'os', origin_id: o.id });
+  const fi = feeItem(cid, ob?.customer_doc || oc?.doc, items.reduce((s, i) => s + i.total_cents, 0), 'repasse', num, { origin_type: 'os', origin_id: o.id }); // 180: cliente do contrato também tem taxa própria
   if (fi) items.push(fi);
   return { os: { id: o.id, number: num, plate: o.plate }, customer_doc: ob?.customer_doc || oc?.doc || null, customer_name: ob?.customer_name || oc?.name || null, contract_number: ob?.contract_number || oc?.contract_number || o.contract_ref || null, plate: o.plate, items, blocking,
     total_cents: items.reduce((s, i) => s + i.total_cents, 0) };
@@ -1679,7 +1679,7 @@ export function faturamentoCompletoRouter({ auth }) {
   }));
   r.post('/lote', auth, wrap((req) => billBatch(cid(req), actor(req), B(req))));
   r.get('/rascunhos', auth, wrap((req) => ({ list: listDrafts(cid(req), actor(req), req.query || {}) })));
-  r.post('/rascunhos', auth, wrap((req) => { const b = { ...B(req) }; if (b.meio === 'rac_final') delete b.meio; return createDraft(cid(req), actor(req), b); }));
+  r.post('/rascunhos', auth, wrap((req) => { const b = { ...B(req) }; if (b.meio === 'rac_final') delete b.meio; delete b.source_ref; /* 180: source_ref é só de código (liga a outra frente) */ return createDraft(cid(req), actor(req), b); }));
   r.post('/rascunhos/origem/:origem/:id', auth, wrap((req) => draftFromOrigin(cid(req), actor(req), req.params.origem, req.params.id, B(req))));
   r.get('/rascunhos/:id', auth, wrap((req) => { viewer(actor(req)); return draftDetail(cid(req), req.params.id, actor(req)); }));
   r.put('/rascunhos/:id', auth, wrap((req) => updateDraft(cid(req), actor(req), req.params.id, B(req))));

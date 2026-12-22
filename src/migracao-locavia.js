@@ -37,6 +37,7 @@ import { requirePerm, PermissionError, can } from './core/permissions.js';
 import { isRestricted, scopeOf, vehicleInScope } from './core/escopo.js';
 import { digits, fmtDoc } from './core/validate.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
+import { anonymizeHooks } from './crm/hooks.js';
 import * as M from './migracao.js';
 import { numberingConfig } from './contracts/store.js';
 import { FUEL_TYPES, OWNER_SITUATIONS, RESTRICTIONS } from './frota/cadastro-locavia.js';
@@ -1012,6 +1013,26 @@ export function readAttachment(cid, actor, id) {
   audit(cid, { type: 'user', id: actor.user.id }, 'migracao.anexo_baixado', 'migr_attachment', a.id, null);
   return { buffer: decrypt(fs.readFileSync(full), `migracao-anexo:${a.file}`), name: a.file_name, mime: a.mime };
 }
+
+// 180 — LGPD: anonimizar o cliente apaga também a CÓPIA DE ORIGEM dele (linha do LOCAVIA em migr_raw, com nome/CPF/RG/endereço)
+// e os anexos importados ligados ao cadastro, aos condutores, endereços, contatos e análises de crédito dele. A linha de
+// origem fica (lote, chave e registro), sem os dados. Vai na frente dos outros ganchos, que apagam endereços e contatos.
+anonymizeHooks.unshift((companyId, customerId) => {
+  const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+  if (!has('migr_raw')) return;
+  const alvos = [['customers', [customerId]]];
+  for (const t of ['crm_condutores', 'crm_addresses', 'crm_contacts', 'crm_credit_analyses', 'customer_drivers']) {
+    if (has(t) && hasColumn(t, 'customer_id')) alvos.push([t, db.prepare(`SELECT id FROM ${t} WHERE customer_id = ?${hasColumn(t, 'company_id') ? ' AND company_id = ?' : ''}`).pluck().all(...(hasColumn(t, 'company_id') ? [customerId, companyId] : [customerId]))]);
+  }
+  for (const [t, ids] of alvos) for (const id of ids) {
+    db.prepare("UPDATE migr_raw SET data_json = '{}', unmapped_json = '[]' WHERE company_id = ? AND target_table = ? AND target_id = ?").run(companyId, t, id);
+    if (!has('migr_attachments')) continue;
+    for (const a of db.prepare('SELECT id, file FROM migr_attachments WHERE company_id = ? AND target_table = ? AND target_id = ?').all(companyId, t, id)) {
+      try { fs.unlinkSync(path.join(ATT_DIR, path.basename(a.file))); } catch { /* já não existe */ }
+      db.prepare('DELETE FROM migr_attachments WHERE id = ?').run(a.id);
+    }
+  }
+});
 
 // ---------------------------------------------------------------------------- rotas (acrescentadas em /api/migracao)
 M.routeHooks.push((r, { auth, wrap, actor, cid }) => {

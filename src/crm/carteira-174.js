@@ -249,7 +249,9 @@ anonymizeHooks.push((companyId, customerId) => {
 // ------------------------------------------------------------------ rotas (/api/crm-174)
 export function crm174Router({ auth }) {
   const r = express.Router();
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES + 1024 } });
+  const multerUp = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES + 1024 } });
+  // 180: erro do envio (arquivo grande demais) responde 400 em português, não 500
+  const upload = { single: (field) => (req, res, next) => multerUp.single(field)(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? `Arquivo maior que ${Math.round(MAX_BYTES / 1024 / 1024)} MB` : 'Falha no envio do arquivo', code: 'UPLOAD' }) : next())) };
   const actor = (req) => ({ type: 'user', user: req.user });
   const cid = (req) => companyOf(req.user);
   const wrap = (fn) => async (req, res) => {

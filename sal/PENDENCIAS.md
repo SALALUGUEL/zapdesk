@@ -153,3 +153,10 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-179b (dev): e-mails sem empresa informada (avisos do portal, teste de e-mail) saem como SAL; o remetente SMTP é um só para todas as empresas.
 - P-179c (dev): a trava geral de desfazer lote compara horário com precisão de 1 segundo; faturas em aberto já têm trava própria.
 - P-179d (dev): relatório da contabilidade em HTML abre em layout de computador no celular.
+- P-180a (jurídico/DPO): LGPD × guarda contratual — a anonimização não toca contratos master, partes do RAC, pessoas de sinistro, contratos e faturas do histórico importado. Decidir o que é guarda legal e o que deve ser limpo.
+- P-180b (dono/financeiro): fatura do master cancelada no Faturamento deixa o ciclo como "emitido" — deve reabrir o ciclo?
+- P-180c (dev): substituição de fatura fora de rascunho não copia formas de pagamento e dados fiscais da original.
+- P-180d (financeiro): parcelas do financiamento (banco) e conta a pagar da compra do carro (vendedor) podem coexistir no mesmo veículo — conferir que não é pagamento em dobro.
+- P-180e (dev): sinistro tem dois caminhos de cobrança (170 em rascunho e o fluxo antigo) sem trava entre eles.
+- P-180f (dono): quem tem só "ver CRM" vê os dados de origem da migração de qualquer cliente da empresa, sem o recorte de carteira.
+- P-180g (dev): revisão em profundidade ainda não feita em rac-locavia, cadastro-locavia, revisão em lote, desconto por alçada, inadimplência, quitação de alienação e reservas-174.

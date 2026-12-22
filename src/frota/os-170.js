@@ -412,7 +412,7 @@ export function listExitAuths(cid, actor, { vehicle_id = '' } = {}) {
   return db.prepare(`SELECT * FROM p170_exit_authorizations WHERE company_id = ? ${vehicle_id ? 'AND vehicle_id = ?' : ''} ORDER BY id DESC LIMIT 500`).all(...(vehicle_id ? [cid, Number(vehicle_id)] : [cid]))
     .filter((x) => vehicleInScope(cid, scope, x.vehicle_id)).map((x) => ({ ...x, motive_label: EXIT_MOTIVES[x.motive] }));
 }
-const csvCell = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+const csvCell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = `'${s}`; /* 180: sem fórmula no Excel */ return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function reportCsv(cid, actor, { from = '', to = '' } = {}) {
   viewer(actor);
   const f = date(from, 'De') || '0000-01-01'; const t = date(to, 'Até') || '9999-12-31';

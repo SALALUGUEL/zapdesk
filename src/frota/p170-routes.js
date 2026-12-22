@@ -17,7 +17,9 @@ import * as SN from './sinistros-170.js';
 import * as CP from '../compras-170.js';
 import * as G from './gestao.js';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+const multerUp = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+// 180: erro do envio (arquivo grande demais) responde 400 em português, não 500
+const upload = { single: (field) => (req, res, next) => multerUp.single(field)(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Arquivo acima de 10 MB' : 'Falha no envio do arquivo', code: 'UPLOAD' }) : next())) };
 const HTML_HEADERS = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:" };
 
 // Quem vê / quem anexa em cada tipo de anexo genérico (p170_files). `see` confere também empresa e escopo.

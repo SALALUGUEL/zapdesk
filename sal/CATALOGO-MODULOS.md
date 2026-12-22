@@ -936,3 +936,14 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Migração | Layout real do LOCAVIA para itens do master | 🟡 | layout provável; falta amostra real (P-179a) |
 | Migração | Desfazer lote de contratinhos; fatura já recebida bloqueia o desfazer | ✅ | src/migracao.js (opção undo) |
 | Sistema | Logo próprio da empresa nos e-mails, na página pública de assinatura, na página simples do link e no relatório da contabilidade | ✅ | src/core/mailer-marca.js, src/contracts/, src/contabilidade.js, test/179-logo-proprio.test.js |
+
+## Frente 180: revisão de defeitos e segurança das frentes 167–179 (22/12/2026)
+
+| Módulo | Funcionalidade | Situação | Evidência |
+|---|---|---|---|
+| Fleet master | Fatura de despesa separada: um rascunho por grupo e por ciclo; o contratinho só fica faturado quando todos foram emitidos; sem desconto em dobro ao enviar ao Faturamento | ✅ | test/180-fleet-master.test.js |
+| Patrimônio/OS/Compras/Venda | Pagamentos ou recebíveis em rascunho (170) bloqueiam a conta do fluxo antigo (conclusão da OS, recebimento da compra, venda), e vice-versa | ✅ | test/180-patrimonio.test.js |
+| Faturamento | Taxa administrativa do cliente do contrato na OS reembolsável; rascunho avulso não fecha ciclo de master | ✅ | test/180-faturamento.test.js |
+| LGPD | Anonimização limpa os dados de origem e os anexos da migração e o condutor avulso que gerou o cliente | ✅ | test/180-lgpd.test.js |
+| Backup | Cópia dos arquivos inclui fleet-master, patrimonio-170, alienacao e migracao-anexos | ✅ | src/backup-arquivos.js |
+| Segurança | CSV sem fórmula; arquivo acima do limite responde 400 em português | ✅ | testes 180 |

@@ -52,6 +52,10 @@ export const FOLDERS = [
   { dir: 'fiscal', label: 'Comprovantes das guias de tributos pagas (Fiscal)', cifrado: true },
   { dir: 'ged', label: 'Documentos da empresa e todas as versões, inclusive os PDFs gerados dos modelos (🗂️ Documentos · SAL DOCS)', cifrado: true },
   { dir: 'email', label: 'Anexos dos e-mails de cada pessoa da equipe (📧 E-mail)', cifrado: true },
+  { dir: 'fleet-master', label: 'Anexos dos contratos master Fleet/CaaS (167)', cifrado: true }, // 180
+  { dir: 'patrimonio-170', label: 'Anexos de desmobilização, venda de veículo, NF de entrada e ordem de compra (170)', cifrado: true }, // 180
+  { dir: 'alienacao', label: 'Contratos e documentos de alienação/financiamento dos veículos (170)', cifrado: true }, // 180
+  { dir: 'migracao-anexos', label: 'Anexos importados na migração do LOCAVIA (171)', cifrado: true }, // 180
   { dir: 'media', label: 'Fotos, áudios e documentos das conversas do WhatsApp', cifrado: false },
 ];
 const MAX_FILE = 140 * 1024 * 1024;            // limite de um envio simples ao Dropbox (150 MB)

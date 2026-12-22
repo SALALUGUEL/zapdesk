@@ -1173,6 +1173,11 @@ export function receive(cid, actor, id, b = {}) {
     requirePerm(actor, 'financeiro.editar', 'Sem permissão para lançar a conta a pagar no Financeiro (precisa de financeiro.editar). Receba sem a conta a pagar e peça ao financeiro.');
     doc = docOf(p.supplier_doc);
     if (!doc) throw fail('SEM_CNPJ', 'Para gerar a conta a pagar, o fornecedor precisa de CNPJ (escolha um fornecedor cadastrado ou informe o CNPJ na cotação)');
+    // 180: pagamentos do pedido (ou da NF de entrada dele) já gerados em rascunho (170, src/compras-170.js) — outra conta aqui pagaria o fornecedor em dobro
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'p170_fin_drafts'").get() && (db.prepare("SELECT 1 FROM p170_fin_drafts WHERE company_id = ? AND origin = 'ordem_compra' AND origin_id = ? AND status <> 'descartado'").get(cid, p.id)
+      || db.prepare("SELECT 1 FROM p170_fin_drafts d JOIN p170_nf_entries n ON n.id = d.origin_id WHERE d.company_id = ? AND d.origin = 'nf_entrada' AND n.purchase_id = ? AND d.status <> 'descartado'").get(cid, p.id))) {
+      throw fail('JA_GERADO', 'Os pagamentos deste pedido já foram gerados em rascunho (formas de pagamento do pedido ou NF de entrada): receba sem marcar a conta a pagar, ou estorne os rascunhos antes', 409);
+    }
   }
   const due = payable ? dateOr(b.due_date, 'Vencimento') : null;
   const t = now();

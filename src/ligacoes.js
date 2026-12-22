@@ -433,6 +433,13 @@ function disposalOf(cid, actor, id) {
   assertVehicleInScope(cid, scopeOf(actor, cid), d.vehicle_id);
   return d;
 }
+/** 180: venda de veículo da 170 (src/frota/desmob-170.js) com recebíveis em rascunho/aprovados para esta desmobilização — a conta antiga duplicaria. */
+function saleDrafts170(cid, disposalId) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'p170_vehicle_sale_items'").get() || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'p170_fin_drafts'").get()) return false;
+  return !!db.prepare(`SELECT 1 FROM p170_vehicle_sale_items i JOIN p170_vehicle_sales s ON s.id = i.sale_id AND s.company_id = ? AND s.status = 'aprovada'
+    JOIN p170_fin_drafts d ON d.company_id = s.company_id AND d.origin = 'venda_veiculo' AND d.origin_id = s.id AND d.status <> 'descartado'
+    WHERE i.disposal_id = ? AND i.removed_at IS NULL`).get(cid, Number(disposalId));
+}
 /** Situação da conta a receber da venda (para o bloco da desmobilização). */
 export function saleReceivable(cid, actor, disposalId) {
   needAll(actor, ['frota.ver'], 'Sem permissão: ver a frota');
@@ -441,7 +448,7 @@ export function saleReceivable(cid, actor, disposalId) {
   return {
     disposal: { id: d.id, status: d.status, reason: d.reason, done_cents: d.done_cents, buyer_name: d.buyer_name, buyer_doc: d.buyer_doc, done_date: d.done_date, plate: d.plate },
     fin_entry: fin && can(actor, 'financeiro.ver') ? fin : fin ? { id: fin.id, status: fin.status } : null,
-    can_create: !fin && d.status === 'concluida' && (d.done_cents || 0) > 0 && can(actor, 'financeiro.editar'),
+    can_create: !fin && d.status === 'concluida' && (d.done_cents || 0) > 0 && can(actor, 'financeiro.editar') && !saleDrafts170(cid, d.id),
   };
 }
 /** Lança a conta a receber da venda no Financeiro (financeiro.editar, confirmando o valor). Uma por venda. */
@@ -452,6 +459,7 @@ export function createSaleReceivable(cid, actor, disposalId, b = {}) {
   if (!(d.done_cents > 0)) throw fail('SEM_VALOR', 'A baixa não tem valor de venda');
   const existing = db.prepare("SELECT id, status FROM fin_entries WHERE company_id = ? AND source = 'frota_venda' AND source_ref = ?").get(cid, `desmobilizacao:${d.id}`);
   if (d.fin_entry_id || existing) throw fail('JA_LANCADA', `A conta a receber desta venda já existe no Financeiro (lançamento #${d.fin_entry_id || existing.id}${existing?.status === 'cancelado' ? ', cancelado: reabra lá' : ''})`, 409);
+  if (saleDrafts170(cid, d.id)) throw fail('JA_GERADO', 'Os recebíveis desta venda já foram gerados em rascunho (Patrimônio › Venda de veículos): aprove-os no Financeiro em vez de lançar outra conta', 409);
   if (Number(b.confirm_cents) !== d.done_cents) throw fail('CONFIRMAR_VALOR', `Confirme o valor da venda (${brl(d.done_cents)})`);
   const doc = docOf(b.doc || d.buyer_doc);
   if (!doc) throw fail('DOC_INVALIDO', 'Informe o CPF ou CNPJ do comprador');
