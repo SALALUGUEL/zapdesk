@@ -118,7 +118,7 @@
     el('biSalvos').innerHTML = `<p class="row"><button type="button" class="btn primary" data-bi="salvo-novo">➕ Montar relatório</button></p>
       <div id="biSForm"></div><div id="biSOut"></div>
       <div class="table-wrap"><table class="table com-table">${bx.saved.length ? `<tr><th>Nome</th><th>Relatório base</th><th>Período</th><th>Dono</th><th>Envios</th><th></th></tr>${bx.saved.map((s) => `<tr>
-        <td><b>${esc(s.name)}</b>${s.shared ? ' <small class="fr-al fr-al-info">compartilhado</small>' : ''}</td><td><small>${esc(s.report_title)}</small></td><td><small>${esc(s.period_label)}</small></td><td><small>${esc(s.owner_name)}</small></td><td class="n">${s.schedules || ''}</td>
+        <td><b>${esc(s.name)}</b>${s.shared ? ' <small class="fr-al fr-al-info">compartilhado</small>' : ''}</td><td><small>${esc(s.report_title)}</small></td><td><small>${esc(s.period_label)}${s.regional_name ? ` · regional: ${esc(s.regional_name)}` : ''}</small></td><td><small>${esc(s.owner_name)}</small></td><td class="n">${s.schedules || ''}</td>
         <td><button type="button" class="btn small" data-bi-abrir="${s.id}">Abrir</button>${s.owner_id === m.user_id || m.is_admin ? ` <button type="button" class="btn small" data-bi-editar="${s.id}">Editar</button>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum relatório salvo ainda. Monte um a partir de qualquer relatório do hub.</td></tr>'}</table></div>
       ${m.can_schedule ? '<h3 style="margin:14px 0 4px">⏰ Envio agendado</h3><div id="biAg"></div>' : '<p class="muted small-note">Envio agendado por e-mail/WhatsApp: precisa da permissão "Relatórios: agendar envio".</p>'}
       ${m.is_admin ? '<h3 style="margin:14px 0 4px">👥 Quem pode (administrador)</h3><div id="biPerm"></div>' : ''}`;
@@ -136,6 +136,7 @@
         <label>Período <select name="period" id="biSP">${opts(m.periods, cfg.period || 'mes_atual')}</select></label>
         <label class="biSFix">De <input type="date" name="from" value="${cfg.from || ''}" /></label><label class="biSFix">Até <input type="date" name="to" value="${cfg.to || ''}" /></label>
         <label>Empresa <select name="entity_id">${listOpts(m.entities, cfg.entity_id, 'Todas')}</select></label>
+        ${window.regional183?.lista().length || cfg.regional ? `<label title="O relatório salvo guarda a regional. Vale nos relatórios que têm unidade; quem abre ou recebe continua vendo só as unidades que já pode ver.">Regional <select name="regional">${window.regional183?.opcoes(cfg.regional ? String(cfg.regional) : '') || '<option value="">Todas</option>'}</select></label>` : '' /* 195 (P-193b) */}
         <label>Ordenar por <select name="sort_col" id="biSSort"></select></label>
         <label>Ordem <select name="sort_dir"><option value="desc"${cfg.sort?.dir === 'asc' ? '' : ' selected'}>maior → menor</option><option value="asc"${cfg.sort?.dir === 'asc' ? ' selected' : ''}>menor → maior</option></select></label>
         <label>Limite de linhas <input name="limit" type="number" min="1" max="5000" value="${cfg.limit || ''}" style="width:90px" placeholder="todas" /></label>
@@ -160,7 +161,7 @@
   function salvoBody() {
     const f = el('biSF'); const fd = new FormData(f);
     return {
-      name: fd.get('name'), report_key: el('biSK').value, period: fd.get('period'), from: fd.get('from'), to: fd.get('to'), entity_id: fd.get('entity_id'),
+      name: fd.get('name'), report_key: el('biSK').value, period: fd.get('period'), from: fd.get('from'), to: fd.get('to'), entity_id: fd.get('entity_id'), regional: fd.get('regional') || '', // 195 (P-193b)
       sort: fd.get('sort_col') ? { column: fd.get('sort_col'), dir: fd.get('sort_dir') } : null, limit: fd.get('limit'), shared: fd.get('shared') ? 1 : 0,
       columns: fd.getAll('col'),
       filters: [...f.querySelectorAll('.biSFRow')].map((r) => ({ column: r.querySelector('.biFc').value, op: r.querySelector('.biFo').value, value: r.querySelector('.biFv').value })).filter((x) => x.column && x.value.trim()),
@@ -170,6 +171,7 @@
     const LIM = 300;
     el('biSOut').innerHTML = `<h3 style="margin:8px 0 4px">${esc(r.saved?.name || r.title)} <small class="muted">${brDate(r.from)} a ${brDate(r.to)} · ${r.rows.length} de ${r.total_rows} linha(s)</small></h3>
       ${savedId ? `<p class="row"><a class="btn small" href="/api/bi/salvos/${savedId}/exportar.xlsx">⬇️ Excel</a> <a class="btn small" href="/api/bi/salvos/${savedId}/exportar.csv">⬇️ CSV</a> <button type="button" class="btn small" data-bi="fecha-res">Fechar</button></p>` : '<p class="muted small-note">Prévia (ainda não salvo).</p>'}
+      ${r.regional ? `<p class="muted small-note">🗺️ Regional: <b>${esc(r.regional.nome)}</b>${r.regional.aplicada ? '' : ' — não aplicada (relatório sem unidade: empresa toda)'}</p>` : '' /* 195 (P-193b) */}
       ${r.note ? `<p class="muted small-note">ℹ️ ${esc(r.note)}</p>` : ''}
       <div class="table-wrap"><table class="table com-table"><tr>${r.columns.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
       ${r.rows.slice(0, LIM).map((row) => `<tr>${row.map((v, i) => `<td class="${['money', 'int', 'pct'].includes(r.columns[i].type) ? 'n' : ''}">${fmt(v, r.columns[i].type)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${r.columns.length || 1}" class="muted">Nada no período com esses filtros.</td></tr>`}</table></div>

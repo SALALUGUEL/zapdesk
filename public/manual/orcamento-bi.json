@@ -81,7 +81,8 @@
         }
       ],
       "regras": [
-        "O realizado vem das movimentações de caixa que têm centro de custo informado."
+        "O realizado vem das movimentações de caixa que têm centro de custo informado.",
+        "O comparativo usa o caixa e a contabilidade da **empresa toda** (o orçamento não tem unidade). Quem tem o acesso restrito às suas unidades não abre o comparativo, a exportação nem o detalhe: a tela mostra o aviso \"é da empresa toda; seu acesso é restrito à(s) unidade(s) …\"."
       ],
       "duvidas": [
         [
@@ -156,20 +157,35 @@
         }
       ],
       "regras": [
-        "Cada relatório respeita as suas permissões e a sua unidade.",
-        "O filtro **Regional** (aparece quando a empresa tem regionais) vale nos relatórios que têm unidade: funil comercial, contratos, clientes, inadimplência e faturamento por unidade, ocupação da frota, tempo parado, DRE mês a mês, TCO por carro e aging de contas a pagar. Nos demais, o relatório mostra o selo **🏢 Empresa toda**: a regional não foi aplicada."
+        "Cada relatório respeita as suas permissões e a sua unidade. Quem tem o acesso **restrito às suas unidades** vê cada relatório só com os dados delas — na tela, no Excel, no CSV e no PDF. Registro sem unidade não aparece para quem é restrito.",
+        "A unidade de cada registro é a mesma do módulo de origem: a da fatura ou da conta (ou a do carro da placa), a da conta bancária na movimentação de caixa, a do carro na frota, manutenção, sinistros, multas e combustível, a da compra (ou do local de entrega) e a do colaborador.",
+        "Três relatórios não têm unidade e são **só da empresa toda**: prazos jurídicos, orçado × realizado e precificação. Quem é restrito às suas unidades não abre esses relatórios; a tela mostra o aviso \"é da empresa toda; seu acesso é restrito à(s) unidade(s) …\".",
+        "Os filtros **Unidade** e **Regional** (a regional aparece quando a empresa tem regionais) valem em todos os relatórios que têm unidade. Nos três que não têm, o relatório mostra o selo **🏢 Empresa toda**: a regional não foi aplicada.",
+        "**☆ Favoritar** guarda o relatório com os filtros da tela, inclusive a regional. Ao abrir o favorito, os números continuam sendo só os das unidades que você pode ver."
       ],
       "duvidas": [
         [
           "Não vejo um relatório.",
           "Ele é de uma área a que você não tem acesso."
+        ],
+        [
+          "O relatório aparece na lista com \"só da empresa toda (fora do seu acesso)\".",
+          "Seu acesso é restrito às suas unidades e esse relatório não tem unidade. Peça os números ao gestor."
+        ],
+        [
+          "Meus totais são menores que os do gestor.",
+          "Você vê só as suas unidades; o gestor vê a empresa toda. A exportação sai com \"Unidade: Minhas unidades\" no cabeçalho."
         ]
       ],
       "chaves": [
-        "relatórios",
-        "hub de relatórios",
+        "empresa toda",
+        "favorito",
         "gerencial",
-        "regional"
+        "hub de relatórios",
+        "regional",
+        "relatórios",
+        "restrito",
+        "unidade"
       ]
     },
     {
@@ -266,24 +282,35 @@
           "titulo": "Salvar e agendar um relatório",
           "passos": [
             "Abra **📊 Orçamento e BI** e clique na aba **🧩 Relatórios salvos**.",
-            "Clique em **➕ Montar relatório** e escolha o relatório e os filtros.",
+            "Clique em **➕ Montar relatório** e escolha o relatório e os filtros. Se a empresa tem regionais, escolha a **Regional** (ou deixe \"Todas\").",
             "Se quiser, marque os dias e os destinatários do envio. Salve."
           ]
         }
       ],
       "regras": [
-        "O envio agendado só sai com um canal ligado (WhatsApp conectado ou e-mail configurado). Sem canal, nada é enviado."
+        "O envio agendado só sai com um canal ligado (WhatsApp conectado ou e-mail configurado). Sem canal, nada é enviado.",
+        "O relatório salvo e o favorito guardam a **regional** escolhida. A regional só estreita: quem abre continua vendo apenas as unidades que já pode ver.",
+        "O relatório salvo roda com o acesso de **quem abre**: um relatório compartilhado pelo gestor mostra a quem é restrito só as unidades dessa pessoa.",
+        "O **envio agendado** roda com o acesso de **quem agendou**, cruzado com o de cada destinatário: ninguém recebe unidade que o agendador não vê, nem unidade que a própria pessoa não vê.",
+        "Relatório que é só da empresa toda (prazos jurídicos, orçado × realizado e precificação) não é enviado a quem é restrito às suas unidades; no histórico do envio aparece \"sem permissão\" com o motivo."
       ],
       "duvidas": [
         [
           "O relatório agendado não chegou.",
-          "Veja nesta aba se o WhatsApp está conectado ou o e-mail configurado."
+          "Veja nesta aba se o WhatsApp está conectado ou o e-mail configurado. Se o histórico do envio mostra \"sem permissão\", a pessoa não pode ver aquele relatório."
+        ],
+        [
+          "O relatório que recebi tem menos linhas que o do colega.",
+          "Cada pessoa recebe só as unidades que pode ver, dentro das unidades de quem agendou."
         ]
       ],
       "chaves": [
         "relatório salvo",
         "agendar relatório",
-        "envio automático"
+        "envio automático",
+        "regional",
+        "unidade",
+        "restrito"
       ]
     },
     {

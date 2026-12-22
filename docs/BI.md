@@ -227,3 +227,47 @@ relatório; auditado (`relatorios.exportado`, formato `pdf`). Emoji e símbolos 
 - Relatórios salvos passam a guardar a **unidade** (opcional; fora do escopo do restrito → 404) e o envio agendado roda com ela.
 - Auditado: `bi.relatorio_favoritado`, `bi.relatorio_desfavoritado`.
 - API (`/api/relatorios`, login): `GET /favoritos`, `POST /favoritos` (`report_key`, `name?`, `from`, `to`, `entity_id?`, `unit_id?`), `POST /favoritos/:id/remover`.
+
+## 🔒 Escopo de unidade em todos os relatórios do hub (frente 195, P-193a e P-193b)
+
+Antes da 195, os relatórios **básicos** do hub (faturamento, contas a receber/pagar, caixa, frota, OS, compras,
+sinistros, multas, combustível, RH e DRE) liam a empresa toda mesmo para o funcionário **restrito às suas unidades**
+(`src/core/escopo.js`). Agora `runReport` (`src/orcamento.js`) entrega a cada relatório `p.units`
+(`unidadesDoRelatorio`): `null` = sem filtro (administrador e não restritos, **exatamente como antes**); lista = só
+essas unidades (as do restrito ∩ a unidade escolhida ∩ a regional). Registro **sem unidade não aparece** para o
+restrito. Vale igual na tela, no CSV, no Excel, no PDF, no favorito, no relatório salvo e no envio agendado (todos
+passam por `runReport`).
+
+| Relatório | Unidade do registro (mesma regra do módulo de origem) |
+|---|---|
+| `faturamento`, `faturamento_cnpj` | a da fatura ou, sem ela, a do carro da placa (`INVOICE_UNIT_SQL`, 072) |
+| `contas_receber`, `contas_pagar` | a do lançamento ou, sem ela, a do carro da placa (`ENTRY_UNIT_SQL`, 072) |
+| `fluxo_caixa`, `movimentacoes`, `centros_custo` | a da conta bancária/caixa da movimentação (072) |
+| `rentabilidade`, `ocupacao` | a do carro (`profitability` com `only` e `units`, como em 🚗 Frota › Rentabilidade) |
+| `os_manutencao`, `sinistros`, `multas`, `combustivel` | a do carro (`vehicle_id` ou, sem ele, o carro da placa) |
+| `compras` | a da compra ou, sem ela, a do local de entrega (072) |
+| `rh_headcount` | a do colaborador (050) |
+| `dre` | a do lançamento contábil (108) — soma das unidades, como no `dre_mensal` |
+| `kpi_*`, `dre_mensal`, `tco_frota`, `aging_pagar` | já filtravam (108, 113, 139) |
+| `prazos_juridicos`, `orcado_realizado`, `precificacao` | **sem unidade** (`semUnidade: true`): dado só da empresa |
+
+**Relatório sem unidade:** o restrito não recebe o consolidado. A resposta é `403 FORA_DA_UNIDADE` com a mensagem
+`O relatório "…" é da empresa toda; seu acesso é restrito à(s) unidade(s): X.` Na lista (`GET /api/orcamento/relatorios`)
+esses relatórios vêm com `empresa_toda: true` e, para o restrito, `bloqueado: "<mensagem>"`. O **comparativo orçado ×
+realizado** do módulo Orçamento (`/versoes/:id/comparativo`, `.csv/.xlsx` e `/detalhe`) segue a mesma regra.
+
+**Filtros Unidade e Regional:** passam a valer em todos os relatórios que têm unidade (antes só nos `kpi_*`, DRE mês a
+mês, TCO e aging). Unidade fora do escopo do restrito → 404.
+
+**Favorito e relatório salvo guardam a regional (P-193b):** `config.regional` (id). `POST /api/bi/salvos`,
+`PUT /api/bi/salvos/:id` e `POST /api/relatorios/favoritos` aceitam `regional` (inválida → 400; inexistente, inativa ou de
+outra empresa → 404; vazio tira). Ao rodar, a regional só **estreita** o escopo de quem roda. Regional desativada depois:
+o relatório salvo responde 404 "Regional não encontrada" (nunca "todas" por engano).
+
+**Envio agendado:** roda com o escopo de unidade (o de hoje) de **quem agendou** (`bi_schedules.created_by`), cruzado
+com o de cada destinatário (`comLimiteDeUnidades` em `src/core/escopo.js`): ninguém recebe unidade que o agendador não
+vê, nem unidade que ele próprio não vê. Relatório sem unidade não vai para destinatário restrito nem por agendamento
+de quem é restrito (`sem_permissao`, com o motivo gravado em `bi_schedule_runs.error`).
+
+Testes: `test/195-relatorios-escopo.test.js` (servidor real, relatório por relatório, exportações, salvo, favorito) e
+`test/195-bi-agendado-escopo.test.js` (envio agendado).

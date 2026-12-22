@@ -219,14 +219,19 @@ test('BI › Relatórios: os que têm unidade seguem a regional; os que não tê
   const ap = await rel('aging_pagar', `&regional=${S.R2}`);
   assert.deepEqual(ap.rows.filter((x) => x[0] !== 'Total').map((x) => x[2]), ['Unidade Sul']);
   assert.deepEqual(nomes(await rel('kpi_ocupacao_unidade', `&regional=${S.R2}`)), ['Unidade Sul']);
-  // sem unidade: faturamento por CNPJ não é filtrado e diz isso
+  // 195 (P-193a): faturamento por CNPJ passou a ler a unidade da fatura — com a regional, só as faturas das unidades dela
   const fc = await rel('faturamento_cnpj', '');
   const fcN = await rel('faturamento_cnpj', `&regional=${S.R1}`);
-  assert.deepEqual(fcN.rows, fc.rows, 'números iguais: a regional não foi aplicada');
-  assert.equal(fcN.regional.aplicada, false);
-  assert.match(fcN.note, /^Este relatório não tem unidade: a regional não foi aplicada e os números são da empresa toda\./);
-  assert.ok(fcN.criterios.some(([k, v]) => k === 'Regional' && /não aplicada \(relatório sem unidade: empresa toda\)/.test(v)));
-  assert.equal(fc.note ?? null, fc.note ?? null);
+  assert.equal(fcN.regional.aplicada, true);
+  assert.deepEqual([fc.rows[0][2], fc.rows[0][3]], [3, 70000]);
+  assert.deepEqual([fcN.rows[0][2], fcN.rows[0][3]], [1, 10000], 'só a fatura da Unidade Norte');
+  // sem unidade: orçado × realizado não é filtrado e diz isso
+  const orc = await rel('orcado_realizado', '');
+  const orcN = await rel('orcado_realizado', `&regional=${S.R1}`);
+  assert.deepEqual(orcN.rows, orc.rows, 'números iguais: a regional não foi aplicada');
+  assert.equal(orcN.regional.aplicada, false);
+  assert.match(orcN.note, /^Este relatório não tem unidade: a regional não foi aplicada e os números são da empresa toda\./);
+  assert.ok(orcN.criterios.some(([k, v]) => k === 'Regional' && /não aplicada \(relatório sem unidade: empresa toda\)/.test(v)));
   // exportação leva o critério
   const csv = await get(`/api/orcamento/relatorios/kpi_faturamento_unidade/exportar.csv?${mes}&regional=${S.R1}&cabecalho=1`, adm);
   assert.equal(csv.status, 200); assert.match(csv.text, /Regional Norte/); assert.ok(!csv.text.includes('Unidade Sul'));

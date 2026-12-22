@@ -134,8 +134,19 @@ Mesma regra (escopo de unidade da pessoa ∩ unidades da regional; nunca amplia;
 
 - Na Diretoria cada bloco devolve `regional: { aplicada, como }` e a tela mostra a marca embaixo do bloco. O funcionário restrito continua sem os blocos consolidados, com ou sem regional (a regional nunca libera bloco).
 - Regional inexistente, inativa ou de outra empresa = **404**; valor inválido = **400** (nunca "todas" por engano). Sem o parâmetro, as respostas são as de antes.
-- O favorito, o relatório salvo e o envio agendado do BI **não guardam** a regional (rodam sem ela).
+- O favorito, o relatório salvo e o envio agendado do BI **guardam** a regional desde a frente 195 (P-193b) — ver abaixo. (Na 193 não guardavam.)
+- Desde a 195 a regional vale em **todos** os relatórios do hub que têm unidade (a lista da tabela acima cresceu: ver "Relatórios do hub e envio agendado").
 - Código: `src/regional-193.js` (`regionalDaConsulta`, `comRegional193`, `escopoNaRegional`), `src/diretoria.js` (`REGIONAL_BLOCOS`), `src/painel-exec.js`, `src/bi.js` (`indicators`), `src/orcamento.js` (`runReport`), `headline(cid, de, ate, unidades)` em `src/lion/dashboard.js`. Telas: `public/diretoria.js`, `public/painel-exec.js`, `public/bi.js`, `public/orcamento.js`. Testes: `test/193-regional-blocos.test.js`.
+
+### Relatórios do hub e envio agendado (frente 195, P-193a/P-193b)
+
+Todos os relatórios do hub 📈 Relatórios leem o escopo de unidade de quem pede (tela, CSV, Excel, PDF, favorito,
+relatório salvo e envio agendado); os filtros **Unidade** e **Regional** valem em todos os que têm unidade. Só três
+não têm unidade (prazos jurídicos, orçado × realizado e precificação): com regional escolhida mostram o selo
+"🏢 Empresa toda", e quem é **restrito às suas unidades não os recebe** (403 com a mensagem "é da empresa toda; seu
+acesso é restrito à(s) unidade(s): X"). Favorito e relatório salvo guardam a regional. O envio agendado roda com o
+escopo de quem agendou ∩ o de cada destinatário (`comLimiteDeUnidades`, `src/core/escopo.js`). Detalhes e a tabela
+relatório × regra de unidade: `docs/BI.md` ("Escopo de unidade em todos os relatórios do hub").
 
 ## Logo por empresa / CNPJ nos documentos (frente 176) — Compliance › ⚙️ Sistema
 - Documento da **SAL** leva o logo oficial (docs/MARCA-SAL.md), que **não pode ser trocado** (409 `MARCA_SAL`).

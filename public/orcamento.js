@@ -214,15 +214,15 @@
     el('orcRel').innerHTML = `<div class="ds-rel">
       <div class="ds-fav" id="orcRFav" aria-label="Relatórios favoritos"></div>
       <div class="ds-toolbar">
-        <label class="ds-filter" style="flex:1 1 280px">Relatório <select id="orcRK">${mods.map((m) => `<optgroup label="${esc(m)}">${list.filter((r) => r.module === m).map((r) => `<option value="${r.key}"${r.available ? '' : ' disabled'}>${esc(r.title)}${r.available ? '' : ' (módulo sem dados)'}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <label class="ds-filter" style="flex:1 1 280px">Relatório <select id="orcRK">${mods.map((m) => `<optgroup label="${esc(m)}">${list.filter((r) => r.module === m).map((r) => `<option value="${r.key}"${r.available ? '' : ' disabled'}>${esc(r.title)}${r.available ? '' : ' (módulo sem dados)'}${r.bloqueado ? ' — só da empresa toda (fora do seu acesso)' : ''}</option>`).join('')}</optgroup>`).join('')}</select></label>
         <label class="ds-filter">De <input type="date" id="orcRF" value="${ox.meta.today.slice(0, 4)}-01-01" /></label>
         <label class="ds-filter">Até <input type="date" id="orcRT" value="${ox.meta.today}" /></label>
         <label class="ds-filter">Empresa <select id="orcRE">${ents('', 'Todas')}</select></label>
         <label class="ds-filter">Unidade <select id="orcRU"><option value="">Todas</option>${(ox.meta.report_units || []).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select></label>
-        ${window.regional183?.lista().length ? `<label class="ds-filter" title="Vale nos relatórios que têm unidade (os mesmos do filtro Unidade). Nos demais o relatório avisa que os números são da empresa toda.">Regional <select id="orcRG">${regional183.opcoes('')}</select></label>` : '' /* 193 (P-183a) */}
+        ${window.regional183?.lista().length ? `<label class="ds-filter" title="Vale em todos os relatórios que têm unidade. Nos que não têm (prazos jurídicos, orçado × realizado e precificação) o relatório avisa que os números são da empresa toda.">Regional <select id="orcRG">${regional183.opcoes('')}</select></label>` : '' /* 193 (P-183a) */}
         <button type="button" class="btn primary" data-orc="ver-rel">Ver relatório</button>
       </div><div id="orcROut"></div>
-      <p class="ds-rel-nota">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. "Regional" (quando há regionais cadastradas) vale nos mesmos relatórios do filtro "Unidade" e nos de ocupação da frota; nos demais o relatório avisa que os números são da empresa toda. "Unidade" filtra o funil comercial, os contratos, o faturamento, o DRE mês a mês, o TCO por carro e o aging de contas a pagar; os demais ignoram. A exportação (CSV com separador ;, Excel ou PDF) leva o mesmo cabeçalho de critérios. ⭐ Favoritar guarda o relatório com os filtros da tela (aparece também em 🧩 Relatórios salvos).</p></div>`;
+      <p class="ds-rel-nota">Aparecem só os relatórios dos módulos que você pode ver. "Empresa" filtra os relatórios por CNPJ (faturamento, caixa, DRE e orçamento); os demais ignoram. "Unidade" e "Regional" (quando há regionais cadastradas) valem em todos os relatórios que têm unidade; só prazos jurídicos, orçado × realizado e precificação não têm unidade — são da empresa toda e o relatório avisa. Quem tem o acesso restrito às suas unidades vê cada relatório só com os dados delas, e não abre os relatórios que são só da empresa toda. A exportação (CSV com separador ;, Excel ou PDF) leva o mesmo cabeçalho de critérios. ⭐ Favoritar guarda o relatório com os filtros da tela, inclusive a regional (aparece também em 🧩 Relatórios salvos).</p></div>`;
     loadFavs();
     if (!list.length) dsEmpty($('#orcROut'), { icone: '📈', titulo: 'Nenhum relatório disponível', texto: 'Peça ao administrador a permissão do módulo que você precisa ver.' });
     else dsEmpty($('#orcROut'), { icone: '📈', titulo: 'Escolha o relatório e o período', texto: 'Depois toque em "Ver relatório".' });
@@ -233,7 +233,7 @@
     let list = [];
     try { list = (await api('/api/relatorios/favoritos')).list; } catch { host.innerHTML = ''; return; }
     ox.favs = list;
-    host.innerHTML = `<span class="ds-fav-titulo">⭐ Favoritos</span>${list.length ? `<div class="ds-fav-lista">${list.map((f) => `<span class="ds-fav-item"><button type="button" class="ds-fav-abrir" data-orc-fav="${f.id}" title="${esc(f.report_title)} · ${esc(f.period_label)}">${esc(f.name)}</button><button type="button" class="ds-fav-tirar" data-orc-fav-del="${f.id}" aria-label="Tirar ${esc(f.name)} dos favoritos" title="Tirar dos favoritos">✕</button></span>`).join('')}</div>` : '<span class="ds-fav-vazio">Abra um relatório e toque em "☆ Favoritar" para ele aparecer aqui.</span>'}`;
+    host.innerHTML = `<span class="ds-fav-titulo">⭐ Favoritos</span>${list.length ? `<div class="ds-fav-lista">${list.map((f) => `<span class="ds-fav-item"><button type="button" class="ds-fav-abrir" data-orc-fav="${f.id}" title="${esc(f.report_title)} · ${esc(f.period_label)}${f.regional_name ? ` · regional: ${esc(f.regional_name)}` : ''}">${esc(f.name)}</button><button type="button" class="ds-fav-tirar" data-orc-fav-del="${f.id}" aria-label="Tirar ${esc(f.name)} dos favoritos" title="Tirar dos favoritos">✕</button></span>`).join('')}</div>` : '<span class="ds-fav-vazio">Abra um relatório e toque em "☆ Favoritar" para ele aparecer aqui.</span>'}`;
   }
   function openFav(id) {
     const f = (ox.favs || []).find((x) => x.id === Number(id)); if (!f) return;
@@ -242,6 +242,12 @@
     $('#orcRK').value = f.report_key; $('#orcRF').value = f.from; $('#orcRT').value = f.to;
     $('#orcRE').value = f.entity_id ? String(f.entity_id) : '';
     if ($('#orcRU')) $('#orcRU').value = f.unit_id ? String(f.unit_id) : '';
+    // 195 (P-193b): o favorito guarda a regional. Se ela não está mais entre as que a pessoa pode escolher, avisa e não abre "todas" por engano.
+    const rg = $('#orcRG');
+    if (f.regional_id) {
+      if (!rg || ![...rg.options].some((o) => o.value === String(f.regional_id))) return dsToast(`A regional deste favorito (${f.regional_name || 'regional'}) não está mais disponível para você. Tire o favorito e crie outro.`, 'warn');
+      rg.value = String(f.regional_id);
+    } else if (rg) rg.value = '';
     return loadReport();
   }
   async function addFav() {
@@ -249,7 +255,7 @@
     const name = await dsPrompt({ titulo: '⭐ Favoritar relatório', texto: 'O relatório fica no topo do hub com estes filtros. Se as datas forem um período pronto (mês atual, ano atual…), ele acompanha o calendário. Deixe o nome em branco para usar o nome do relatório.', rotulo: 'Nome do favorito (opcional)', obrigatorio: false });
     if (name == null) return;
     try {
-      const f = await api('/api/relatorios/favoritos', { method: 'POST', body: { report_key: r.key, name, ...relParams() } });
+      const f = await api('/api/relatorios/favoritos', { method: 'POST', body: { report_key: r.key, name, ...relConsulta() } }); // 195 (P-193b): com a regional da tela
       dsToast(f.already ? 'Este relatório já estava nos favoritos' : 'Relatório nos favoritos', 'ok'); loadFavs();
     } catch (err) { dsToast(err.message, 'danger'); }
   }
@@ -259,7 +265,7 @@
     try { await api(`/api/relatorios/favoritos/${id}/remover`, { method: 'POST', body: {} }); dsToast('Tirado dos favoritos', 'ok'); loadFavs(); } catch (err) { dsToast(err.message, 'danger'); }
   }
   const relParams = () => ({ from: $('#orcRF').value, to: $('#orcRT').value, entity_id: $('#orcRE').value, unit_id: $('#orcRU')?.value || '' });
-  const relConsulta = () => ({ ...relParams(), ...($('#orcRG')?.value ? { regional: $('#orcRG').value } : {}) }); // 193: a regional vale na consulta e na exportação (o favorito não guarda regional)
+  const relConsulta = () => ({ ...relParams(), ...($('#orcRG')?.value ? { regional: $('#orcRG').value } : {}) }); // 193: a regional vale na consulta e na exportação · 195 (P-193b): e fica guardada no favorito
   const fmtCell = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? (v == null ? '—' : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`) : t === 'date' ? brDate(v) : t === 'int' ? (v == null ? '—' : Number(v).toLocaleString('pt-BR')) : esc(v ?? ''));
   /** Indicadores do relatório: da linha "Total" quando o relatório traz uma; senão, soma das colunas em R$ só nos relatórios somáveis. */
   function reportKpis(r, key) {

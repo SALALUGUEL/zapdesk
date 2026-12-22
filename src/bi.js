@@ -38,7 +38,7 @@ import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, isEmail, normPhone, ValidationError } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { writeXlsx } from './core/xlsx.js';
-import { scopeOf, visibleVehicleIds } from './core/escopo.js';
+import { scopeOf, visibleVehicleIds, unitScope, comLimiteDeUnidades } from './core/escopo.js';
 import { regionalDaConsulta, comRegional193 } from './regional-193.js'; // 193 (P-183a): regional nos indicadores (todos têm unidade)
 import { profitability } from './frota/rentabilidade.js';
 import { REPORTS, runReport, toCsv, headerRows, entityLabel, unitLabel } from './orcamento.js';
@@ -848,7 +848,10 @@ export function cleanConfig(cid, actor, b = {}) {
   }
   // 139: unidade opcional (favoritos do hub); fora do escopo do restrito → 404. Sem unidade, a configuração fica como antes.
   const unitId = b.unit_id ? commercialUnits(cid, actor, b.unit_id)[0] : null;
-  return { report_key: def.key, columns: cols, filters, sort, limit, period, from, to, entity_id: entityId, ...(unitId ? { unit_id: unitId } : {}) };
+  // 195 (P-193b): regional opcional (favorito, relatório salvo e envio agendado guardam a regional escolhida). Inválida → 400;
+  // de outra empresa, inativa ou inexistente → 404. Ao rodar, a regional só ESTREITA o escopo de quem roda (src/regional-193.js).
+  const reg = regionalDaConsulta(cid, b.regional ?? b.regional_id);
+  return { report_key: def.key, columns: cols, filters, sort, limit, period, from, to, entity_id: entityId, ...(unitId ? { unit_id: unitId } : {}), ...(reg ? { regional: reg.id } : {}) };
 }
 function filterNumber(v, t) {
   const s = String(v).replace(/[R$%\s]/g, '');
@@ -859,7 +862,7 @@ function filterNumber(v, t) {
 /** Roda o relatório do hub (permissões de quem pede) e aplica colunas, filtros, ordenação e limite. */
 export function runConfig(cid, actor, cfg, t = today()) {
   const p = resolvePeriod(cfg, t);
-  const r = runReport(cid, actor, cfg.report_key, { from: p.from, to: p.to, entity_id: cfg.entity_id || '', unit_id: cfg.unit_id || '' }); // 139: unidade do favorito
+  const r = runReport(cid, actor, cfg.report_key, { from: p.from, to: p.to, entity_id: cfg.entity_id || '', unit_id: cfg.unit_id || '', regional: cfg.regional || '' }); // 139: unidade do favorito · 195 (P-193b): regional guardada
   const idx = Object.fromEntries(r.columns.map((c, i) => [c.label, i]));
   let rows = r.rows;
   for (const f of cfg.filters || []) {
@@ -897,11 +900,14 @@ function canOpenSaved(actor, s) {
   if (!anyOf(actor, reportDef(s.report_key)?.perms || ['__nunca'])) return false;
   return s.owner_id === actor.user.id || actor.user.role === 'admin' || !!s.shared;
 }
+/** 195: nome da regional guardada (mesmo inativa, para a tela dizer qual era). */
+export const nomeDaRegional = (cid, id) => { try { return db.prepare('SELECT nome FROM regionais WHERE id = ? AND company_id = ?').pluck().get(Number(id), cid) || `regional ${id}`; } catch { return `regional ${id}`; } };
 function shapeSaved(cid, s) {
   const cfg = json(s.config_json, {});
   const def = reportDef(s.report_key);
   const sch = db.prepare('SELECT COUNT(*) FROM bi_schedules WHERE saved_report_id = ? AND active = 1').pluck().get(s.id);
   return { id: s.id, name: s.name, report_key: s.report_key, report_title: def?.title || s.report_key, module: def?.module || '', config: cfg, period_label: PERIOD_PRESETS[cfg.period] || '', shared: !!s.shared, active: !!s.active,
+    regional_name: cfg.regional ? nomeDaRegional(cid, cfg.regional) : null, // 195 (P-193b)
     owner_id: s.owner_id, owner_name: db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(s.owner_id) || '—', schedules: sch, updated_at: s.updated_at, favorite: !!s.favorite }; // 139
 }
 export function listSaved(cid, actor) {
@@ -1091,7 +1097,7 @@ export function dueKey(s, ms = Date.now()) {
 const fmtCell = (v, t) => (t === 'money' ? brl(v) : t === 'pct' ? (v == null ? '—' : `${(Math.round(v * 1000) / 10).toString().replace('.', ',')}%`) : t === 'date' ? brDate(v) : String(v ?? ''));
 /** Texto da mensagem: totais e, nos relatórios agregados, as 5 primeiras linhas. */
 export function messageFor(saved, r, byName) {
-  const lines = [`📊 *${saved.name}*`, r.title, `Período: ${brDate(r.from)} a ${brDate(r.to)}`, `${r.total_rows} linha(s)${r.rows.length < r.total_rows ? ` (${r.rows.length} no limite escolhido)` : ''}.`];
+  const lines = [`📊 *${saved.name}*`, r.title, `Período: ${brDate(r.from)} a ${brDate(r.to)}`, ...(r.regional ? [`Regional: ${r.regional.nome}${r.regional.aplicada ? '' : ' (não aplicada: relatório sem unidade)'}`] : []), `${r.total_rows} linha(s)${r.rows.length < r.total_rows ? ` (${r.rows.length} no limite escolhido)` : ''}.`];
   const tots = r.columns.map((c, i) => (['money', 'int'].includes(c.type) ? `${c.label}: ${c.type === 'money' ? brl(r.rows.reduce((a, row) => a + (Number(row[i]) || 0), 0)) : r.rows.reduce((a, row) => a + (Number(row[i]) || 0), 0).toLocaleString('pt-BR')}` : null)).filter(Boolean);
   const hasTotalRow = r.rows.some((row) => row[0] === 'Total');
   if (tots.length && !hasTotalRow && !['dre', 'kpi_ocupacao_mensal', 'kpi_clientes_mensal', 'kpi_inadimplencia', 'fluxo_caixa'].includes(r.key)) lines.push(`Totais — ${tots.slice(0, 6).join(' · ')}`);
@@ -1137,16 +1143,20 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
       const cfg = json(saved.config_json, {});
       const chans = json(s.channels_json, {});
       const byName = db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(s.created_by);
+      // 195 (P-193a): o envio roda com o ESCOPO DE UNIDADE DE QUEM AGENDOU (o de hoje), cruzado com o de cada destinatário:
+      // ninguém recebe unidade que o agendador não vê, nem unidade que ele próprio não vê. Agendador não restrito = sem limite.
+      const agendador = s.created_by ? db.prepare('SELECT * FROM users WHERE id = ? AND company_id = ?').get(s.created_by, s.company_id) : null;
+      const limite = agendador ? unitScope(agendador, s.company_id) : null;
       const wa = chans.whatsapp ? channels.whatsapp() : null;
       let waOn = false; try { waOn = !!wa && !!wa.connected(); } catch { waOn = false; }
       let mailOn = false; if (chans.email) { try { mailOn = !!channels.mailReady(); } catch { mailOn = false; } }
       let waSent = 0;
       for (const uid of json(s.recipients_json, [])) {
         const u = userRow(s.company_id, uid);
-        let text = null; let rows = 0; let denied = !u || !mayReceive(u, saved.report_key); let attach = null; let waFile = null; let waFileErr = null;
+        let text = null; let rows = 0; let denied = !u || !mayReceive(u, saved.report_key); let attach = null; let waFile = null; let waFileErr = null; let deniedMsg = null;
         if (!denied) {
           try {
-            const r = runConfig(s.company_id, asActor(u), cfg, today(ms)); rows = r.total_rows; text = messageFor(saved, r, byName);
+            const r = comLimiteDeUnidades(limite, () => runConfig(s.company_id, asActor(u), cfg, today(ms))); rows = r.total_rows; text = messageFor(saved, r, byName);
             // 106: anexo XLSX com as linhas que ESTA pessoa pode ver (rodado com as permissões dela). Falha no anexo não impede o texto.
             if (chans.email && chans.xlsx) {
               try { attach = [attachmentFor(saved, r, 'xlsx')]; } catch { attach = null; }
@@ -1158,14 +1168,14 @@ export async function runSchedules({ ms = Date.now(), cid = null, scheduleId = n
                 if (waFile && waFile.content.length > ATTACH_MAX_BYTES) { waFile = null; waFileErr = 'anexo maior que 10 MB: só o texto foi enviado'; }
               } catch (err) { waFile = null; waFileErr = `anexo não gerado: ${err.message || err}`; }
             }
-          } catch (err) { if (err.code === 'SEM_PERMISSAO' || err.status === 403 || err.status === 404) denied = true; else text = null; }
+          } catch (err) { if (err.code === 'SEM_PERMISSAO' || err.status === 403 || err.status === 404) { denied = true; deniedMsg = err.code === 'FORA_DA_UNIDADE' || err.status === 404 ? err.message : null; } else text = null; }
         }
         const contact = u ? channels.contact(s.company_id, u.id) : {};
         for (const ch of ['email', 'whatsapp']) {
           if (!chans[ch]) continue;
           const id = claim(s.company_id, s.id, key, uid, ch);
           if (!id) continue;
-          if (denied) { mark(id, 'sem_permissao', { error: 'sem permissão para o relatório na hora do envio' }); res.sem_permissao += 1; continue; }
+          if (denied) { mark(id, 'sem_permissao', { error: deniedMsg || 'sem permissão para o relatório na hora do envio' }); res.sem_permissao += 1; continue; }
           if (text == null) { mark(id, 'falhou', { error: 'não foi possível gerar o relatório' }); res.falhas += 1; continue; }
           if (ch === 'email') {
             if (!mailOn || !contact.email) { mark(id, 'sem_canal', { error: !mailOn ? 'e-mail (SMTP) não configurado' : 'pessoa sem e-mail no RH' }); res.sem_canal += 1; continue; }

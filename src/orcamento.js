@@ -32,7 +32,7 @@ import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { readXlsx, writeXlsx } from './core/xlsx.js';
 import { parseCents, ensureCategories } from './caixa.js';          // fin_categories, fin_movements, fin_accounts (046)
-import { dreData } from './contabilidade.js';                      // acc_* (052)
+import { dreData, DRE_GROUPS } from './contabilidade.js';                      // acc_* (052)
 import { profitability } from './frota/rentabilidade.js';          // 037
 import { STATUS as OS_STATUS, KINDS as OS_KINDS, osNumber } from './frota/ordens.js';
 import { STATUS as SIN_STATUS, KINDS as SIN_KINDS, sinNumber } from './frota/sinistros.js';
@@ -40,11 +40,12 @@ import { STATUS as COMPRA_STATUS, rqNumber, pcNumber } from './compras.js';
 import { FINE_STATUS, CHARGE as FINE_CHARGE } from './frota/multas.js';
 import { BONDS } from './rh.js';
 import { DEADLINE_STATUS, code as jurCode } from './juridico.js';
-import { INVOICE_STATUS } from './faturamento.js';
+import { INVOICE_STATUS, INVOICE_UNIT_SQL } from './faturamento.js';
+import { ENTRY_UNIT_SQL } from './financeiro.js';                      // 195 (P-193a): unidade do lançamento (a dele ou a do carro da placa)
 import './frota/combustivel.js';                                   // fleet_fuelings, fleet_tolls (054)
 import './empresas.js';                                            // legal_entities, units (042)
-import { scopeOf } from './core/escopo.js';
-import { regionalDaConsulta, comRegional193, RELATORIOS_COM_UNIDADE, AVISO_SEM_UNIDADE } from './regional-193.js'; // 193 (P-183a): regional nos relatórios com unidade                          // filtro de unidade dos relatórios (108)
+import { scopeOf, visibleVehicleIds } from './core/escopo.js';
+import { regionalDaConsulta, comRegional193, AVISO_SEM_UNIDADE } from './regional-193.js'; // 193 (P-183a): regional nos relatórios com unidade                          // filtro de unidade dos relatórios (108)
 import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
 import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
 import { buildTablePdf } from './bi-pdf.js';                         // 139: PDF do relatório (sem biblioteca nova)
@@ -542,7 +543,8 @@ export function importBudget(cid, actor, id, { buffer = null, csv = null, fileNa
  * Itens do realizado em regime de CAIXA: movimentações das contas no período (sem transferências entre contas;
  * estorno entra com o sinal inverso e anula o original). Valor positivo = receita entrou / despesa saiu.
  */
-function caixaItems(cid, from, to, entityId = null) {
+const unitInCaixa = (units) => (!units ? '' : (units.map(Number).filter((n) => Number.isInteger(n) && n > 0).length ? ` AND a.unit_id IN (${units.map(Number).filter((n) => Number.isInteger(n) && n > 0).join(',')})` : ' AND 0'));
+function caixaItems(cid, from, to, entityId = null, units = null) { // 195: units = unidades da conta (null = todas)
   if (!has('fin_movements')) return [];
   const { byId } = categories(cid);
   const match = ccMatcher(cid);
@@ -550,7 +552,7 @@ function caixaItems(cid, from, to, entityId = null) {
   return db.prepare(`SELECT m.id, m.date, m.amount_cents, m.description, m.category_id, m.cost_center, m.kind, m.reversal_of, m.reversed_at, a.name AS account_name,
       (SELECT o.amount_cents FROM fin_movements o WHERE o.id = m.reversal_of) AS orig_amount, (SELECT o.kind FROM fin_movements o WHERE o.id = m.reversal_of) AS orig_kind
     FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id
-    WHERE m.company_id = ? AND m.date BETWEEN ? AND ? AND m.transfer_group IS NULL ${entityId ? 'AND a.entity_id = ?' : ''}
+    WHERE m.company_id = ? AND m.date BETWEEN ? AND ? AND m.transfer_group IS NULL ${entityId ? 'AND a.entity_id = ?' : ''}${unitInCaixa(units)}
     ORDER BY m.date, m.id`).all(cid, from, to, ...(entityId ? [entityId] : [])).flatMap((m) => {
     const item = (amount, categoryId, ccText, splitId = null) => {
       const c = categoryId ? byId.get(categoryId) : null;
@@ -656,6 +658,9 @@ function build(cid, budget, basis) {
  */
 export function compare(cid, actor, id, f = {}) {
   viewer(actor);
+  // 195 (P-193a): o realizado do comparativo é o caixa/contabilidade da empresa toda (o orçamento não tem unidade):
+  // quem é restrito às suas unidades não recebe o consolidado — vale na tela, no CSV/Excel e no detalhe das movimentações.
+  { const sc = scopeOf(actor, cid); if (sc) throw relatorioDaEmpresaToda(cid, sc, 'O comparativo orçado × realizado'); }
   const budget = budgetRow(cid, id);
   const basis = f.basis === 'competencia' ? 'competencia' : 'caixa';
   if (basis === 'competencia') requirePerm(actor, 'contabil.ver', 'A base COMPETÊNCIA usa a Contabilidade: precisa também de "Contabilidade: ver"');
@@ -692,6 +697,7 @@ export function compare(cid, actor, id, f = {}) {
 /** DRILL-DOWN: movimentações (caixa) ou partidas (competência) que formam o realizado de uma linha. month: 1..12 ou 'ytd' (com ate). */
 export function drill(cid, actor, id, f = {}) {
   viewer(actor);
+  { const sc = scopeOf(actor, cid); if (sc) throw relatorioDaEmpresaToda(cid, sc, 'O detalhe do orçado × realizado'); } // 195 (P-193a)
   const budget = budgetRow(cid, id);
   const basis = f.basis === 'competencia' ? 'competencia' : 'caixa';
   if (basis === 'competencia') requirePerm(actor, 'contabil.ver', 'Para ver as partidas contábeis precisa de "Contabilidade: ver"');
@@ -752,13 +758,71 @@ const chartBy = (rows, labelIdx, valueIdx, top = 15) => {
   return [...m.entries()].map(([label, value]) => ({ label: String(label), value })).sort((a, b) => b.value - a.value).slice(0, top);
 };
 
+// ---------------------------------------------------------------------------
+// 195 (P-193a, SEGURANÇA) — ESCOPO DE UNIDADE NOS RELATÓRIOS DO HUB.
+// Antes, os relatórios básicos (faturamento, contas, caixa, frota, OS, compras, sinistros, multas, combustível, RH, DRE)
+// liam a empresa toda mesmo para o funcionário "restrito às suas unidades" (src/core/escopo.js). Agora todo relatório
+// lê `p.units` (unidadesDoRelatorio): null = sem filtro (administrador e não restritos, exatamente como antes);
+// lista = só essas unidades (as do restrito, ∩ a unidade escolhida, ∩ a regional). Registro SEM unidade não aparece
+// para o restrito. A unidade de cada registro segue a MESMA regra do módulo de origem:
+//   fatura: a dela ou a do carro da placa (043/072) · conta a receber/pagar: a dela ou a do carro da placa (072) ·
+//   movimentação de caixa: a da conta (072) · carro, OS, sinistro, multa, combustível, pedágio: a do carro (059) ·
+//   compra: a dela ou a do local de entrega (072) · colaborador: a dele (050) · DRE: a do lançamento contábil (108).
+// Relatório que NÃO tem unidade (semUnidade: true — prazos jurídicos, orçado × realizado, precificação) é dado só da
+// empresa: o restrito não recebe o consolidado; recebe a mensagem de relatorioDaEmpresaToda (403 FORA_DA_UNIDADE).
+// Vale igual na tela, no CSV/Excel/PDF, no favorito, no relatório salvo e no envio agendado (todos passam por runReport).
+// ---------------------------------------------------------------------------
+/** Trecho SQL "a unidade (expr) está na lista" — ids inteiros vindos do banco. Lista null = trecho vazio. */
+const unitIn = (expr, units) => {
+  if (!units) return '';
+  const ids = units.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  return ids.length ? ` AND ${expr} IN (${ids.join(',')})` : ' AND 0';
+};
+/** Trecho SQL "o carro do registro (vehicle_id ou, sem ele, o da placa) é de uma das unidades". `t` = alias/tabela. */
+const carIn = (t, units) => unitIn(`(SELECT sv.unit_id FROM fleet_vehicles sv WHERE sv.company_id = ${t}.company_id AND (sv.id = ${t}.vehicle_id OR (${t}.vehicle_id IS NULL AND sv.plate = ${t}.plate)))`, units);
+/** Unidades do relatório: escopo de quem pede (∩ regional, se aberta) ∩ unidade escolhida. null = sem filtro. */
+export function unidadesDoRelatorio(cid, actor, unitId) {
+  const scope = scopeOf(actor, cid);
+  if (unitId) {
+    const u = db.prepare('SELECT id FROM units WHERE id = ? AND company_id = ?').get(Number(unitId), cid);
+    if (!u) throw notFound('Unidade não encontrada');
+    if (scope && !scope.includes(u.id)) throw notFound('Unidade não encontrada (ou fora das suas unidades)');
+    return [u.id];
+  }
+  return scope ? [...scope] : null;
+}
+/** Nomes das unidades do escopo, para a mensagem ("Centro, Aeroporto" ou "nenhuma unidade"). */
+export function nomesDasUnidades(cid, scope) {
+  if (!scope || !scope.length) return 'nenhuma unidade (peça ao gestor para incluir você em uma)';
+  const names = new Map(db.prepare('SELECT id, name FROM units WHERE company_id = ?').all(cid).map((u) => [u.id, u.name]));
+  return scope.map((id) => names.get(Number(id)) || `unidade ${id}`).join(', ');
+}
+/** Erro (403) do relatório que só existe para a empresa toda, pedido por quem é restrito às suas unidades. */
+export function relatorioDaEmpresaToda(cid, scope, oQue = 'Este relatório') {
+  return Object.assign(new Error(`${oQue} é da empresa toda; seu acesso é restrito à(s) unidade(s): ${nomesDasUnidades(cid, scope)}.`), { code: 'FORA_DA_UNIDADE', status: 403 });
+}
+/** DRE do período: grupo todo (units null) ou a soma das unidades da lista (lista vazia = zero) — mesma regra do dre_mensal. */
+function dreDasUnidades(cid, from, to, entityId, units) {
+  if (!units) return dreData(cid, { from, to, entity_id: entityId || '' });
+  const parts = units.map((u) => dreData(cid, { from, to, entity_id: entityId || '', unit_id: u }));
+  const groups = DRE_GROUPS.map((g) => {
+    const m = new Map();
+    for (const p of parts) for (const c of p.groups.find((x) => x.key === g.key)?.contas || []) { const cur = m.get(c.id) || { ...c, valor_cents: 0 }; cur.valor_cents += c.valor_cents; m.set(c.id, cur); }
+    const contas = [...m.values()].filter((c) => c.valor_cents);
+    return { key: g.key, label: g.label, total_cents: contas.reduce((x, c) => x + c.valor_cents, 0), contas };
+  });
+  const [rec, cus, des] = groups.map((g) => g.total_cents);
+  return { groups, resultado_bruto_cents: rec - cus, resultado_cents: rec - cus - des };
+}
+const NOTA_UNIDADE = 'Filtro por unidade: só os registros das unidades escolhidas (registro sem unidade não entra).';
+
 export const REPORTS = [
   {
     key: 'faturamento', module: 'Faturamento', title: 'Faturamento por período (faturas emitidas)', perms: ['faturamento.ver'], needs: 'invoices',
     columns: [['Fatura', 'text'], ['CNPJ emissor', 'text'], ['Cliente', 'text'], ['CPF/CNPJ do cliente', 'text'], ['Competência', 'text'], ['Emissão', 'date'], ['Vencimento', 'date'], ['Situação', 'text'], ['Total', 'money']],
-    run(cid, { from, to, entity_id }) {
+    run(cid, { from, to, entity_id, units }) {
       const rows = db.prepare(`SELECT i.*, le.fantasia, le.razao, le.cnpj FROM invoices i JOIN legal_entities le ON le.id = i.entity_id
-        WHERE i.company_id = ? AND i.issue_date BETWEEN ? AND ? ${entity_id ? 'AND i.entity_id = ?' : ''} ORDER BY i.issue_date, i.number`).all(cid, from, to, ...(entity_id ? [Number(entity_id)] : []))
+        WHERE i.company_id = ? AND i.issue_date BETWEEN ? AND ? ${entity_id ? 'AND i.entity_id = ?' : ''}${unitIn(INVOICE_UNIT_SQL('i'), units)} ORDER BY i.issue_date, i.number`).all(cid, from, to, ...(entity_id ? [Number(entity_id)] : []))
         .map((i) => [String(i.number), `${i.fantasia || i.razao} · ${fmtDoc(i.cnpj)}`, i.customer_name, fmtDoc(i.customer_doc), i.competence || '', i.issue_date, i.due_date, INVOICE_STATUS[i.status] || i.status, i.status === 'cancelada' ? 0 : i.total_cents]);
       return { rows, chart: chartBy(rows, 1, 8), note: 'Faturas canceladas aparecem com total zero.' };
     },
@@ -766,10 +830,10 @@ export const REPORTS = [
   {
     key: 'faturamento_cnpj', module: 'Faturamento', title: 'Faturamento por CNPJ e mês (emitido × recebido)', perms: ['faturamento.ver'], needs: 'invoices',
     columns: [['Mês', 'text'], ['CNPJ emissor', 'text'], ['Faturas emitidas', 'int'], ['Emitido', 'money'], ['Recebido (pagas)', 'money'], ['Canceladas', 'int']],
-    run(cid, { from, to, entity_id }) {
+    run(cid, { from, to, entity_id, units }) {
       const rows = db.prepare(`SELECT substr(i.issue_date, 1, 7) AS mes, le.fantasia, le.razao, le.cnpj, COUNT(*) AS n,
           SUM(CASE WHEN i.status != 'cancelada' THEN i.total_cents ELSE 0 END) AS emitido, SUM(CASE WHEN i.status = 'paga' THEN i.total_cents ELSE 0 END) AS pago, SUM(i.status = 'cancelada') AS canc
-        FROM invoices i JOIN legal_entities le ON le.id = i.entity_id WHERE i.company_id = ? AND i.issue_date BETWEEN ? AND ? ${entity_id ? 'AND i.entity_id = ?' : ''}
+        FROM invoices i JOIN legal_entities le ON le.id = i.entity_id WHERE i.company_id = ? AND i.issue_date BETWEEN ? AND ? ${entity_id ? 'AND i.entity_id = ?' : ''}${unitIn(INVOICE_UNIT_SQL('i'), units)}
         GROUP BY mes, i.entity_id ORDER BY mes, le.razao`).all(cid, from, to, ...(entity_id ? [Number(entity_id)] : []))
         .map((r) => [r.mes, `${r.fantasia || r.razao} · ${fmtDoc(r.cnpj)}`, r.n, r.emitido, r.pago, r.canc]);
       return { rows, chart: chartBy(rows, 0, 3, 24).sort((a, b) => a.label.localeCompare(b.label)) };
@@ -779,9 +843,9 @@ export const REPORTS = [
     key: aud === 'cliente' ? 'contas_receber' : 'contas_pagar', module: 'Financeiro', title: aud === 'cliente' ? 'Contas a receber em aberto (vencimento até o fim do período)' : 'Contas a pagar em aberto (vencimento até o fim do período)',
     perms: ['financeiro.ver'], needs: 'fin_entries',
     columns: [['Vencimento', 'date'], [aud === 'cliente' ? 'Cliente' : 'Fornecedor', 'text'], ['CPF/CNPJ', 'text'], ['Descrição', 'text'], ['Origem', 'text'], ['Valor', 'money'], ['Dias em atraso', 'int']],
-    run(cid, { to }) {
+    run(cid, { to, units }) {
       const t = today();
-      const rows = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND audience = ? AND status = 'aberto' AND (due_date IS NULL OR due_date <= ?) ORDER BY due_date IS NULL, due_date, id`).all(cid, aud, to)
+      const rows = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ? AND audience = ? AND status = 'aberto' AND (due_date IS NULL OR due_date <= ?)${unitIn(ENTRY_UNIT_SQL('fin_entries'), units)} ORDER BY due_date IS NULL, due_date, id`).all(cid, aud, to)
         .map((e) => [e.due_date || '', e.name || '', fmtDoc(e.doc), e.description, e.source || 'manual', e.amount_cents, e.due_date && e.due_date < t ? Math.round((Date.parse(`${t}T12:00:00Z`) - Date.parse(`${e.due_date}T12:00:00Z`)) / 86400000) : 0]);
       return { rows, chart: chartBy(rows, 1, 5), note: 'Sem filtro de início: mostra tudo que está em aberto com vencimento até a data final.' };
     },
@@ -789,9 +853,9 @@ export const REPORTS = [
   {
     key: 'fluxo_caixa', module: 'Financeiro', title: 'Fluxo de caixa realizado por mês (entradas, saídas e resultado)', perms: ['financeiro.ver'], needs: 'fin_movements',
     columns: [['Mês', 'text'], ['Entradas', 'money'], ['Saídas', 'money'], ['Resultado do mês', 'money'], ['Movimentações', 'int']],
-    run(cid, { from, to, entity_id }) {
+    run(cid, { from, to, entity_id, units }) {
       const data = new Map(db.prepare(`SELECT substr(m.date, 1, 7) AS mes, SUM(CASE WHEN m.amount_cents > 0 THEN m.amount_cents ELSE 0 END) AS ent, SUM(CASE WHEN m.amount_cents < 0 THEN -m.amount_cents ELSE 0 END) AS sai, COUNT(*) AS n
-        FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE m.company_id = ? AND m.transfer_group IS NULL AND m.date BETWEEN ? AND ? ${entity_id ? 'AND a.entity_id = ?' : ''} GROUP BY mes`)
+        FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE m.company_id = ? AND m.transfer_group IS NULL AND m.date BETWEEN ? AND ? ${entity_id ? 'AND a.entity_id = ?' : ''}${unitIn('a.unit_id', units)} GROUP BY mes`)
         .all(cid, from, to, ...(entity_id ? [Number(entity_id)] : [])).map((r) => [r.mes, r]));
       const rows = monthsBetween(from, to).map((mes) => { const r = data.get(mes) || { ent: 0, sai: 0, n: 0 }; return [mes, r.ent, r.sai, r.ent - r.sai, r.n]; });
       return { rows, chart: rows.map((r) => ({ label: r[0], value: r[3] })), note: 'Transferências entre contas não entram; estornos entram com o sinal inverso. Projeção futura: 💰 Contas e caixa › Fluxo.' };
@@ -800,10 +864,10 @@ export const REPORTS = [
   {
     key: 'movimentacoes', module: 'Financeiro', title: 'Movimentações de caixa do período (com categoria e centro de custo)', perms: ['financeiro.ver'], needs: 'fin_movements',
     columns: [['Data', 'date'], ['Conta', 'text'], ['Descrição', 'text'], ['Categoria', 'text'], ['Centro de custo', 'text'], ['Entrada', 'money'], ['Saída', 'money']],
-    run(cid, { from, to, entity_id }) {
+    run(cid, { from, to, entity_id, units }) {
       const { byId } = categories(cid);
       const sp = splitsByMovement(cid); // 103: rateio aparece no centro de custo (o valor da movimentação não se repete)
-      const rows = db.prepare(`SELECT m.*, a.name AS account_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE m.company_id = ? AND m.date BETWEEN ? AND ? ${entity_id ? 'AND a.entity_id = ?' : ''} ORDER BY m.date, m.id`)
+      const rows = db.prepare(`SELECT m.*, a.name AS account_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE m.company_id = ? AND m.date BETWEEN ? AND ? ${entity_id ? 'AND a.entity_id = ?' : ''}${unitIn('a.unit_id', units)} ORDER BY m.date, m.id`)
         .all(cid, from, to, ...(entity_id ? [Number(entity_id)] : [])).map((m) => [m.date, m.account_name, m.description, m.category_id ? byId.get(m.category_id)?.label || '' : '', sp.has(m.id) ? `Rateio: ${splitLabel(sp.get(m.id), m.amount_cents)}` : m.cost_center || '', m.amount_cents > 0 ? m.amount_cents : 0, m.amount_cents < 0 ? -m.amount_cents : 0]);
       return { rows, chart: chartBy(rows, 3, 6) };
     },
@@ -811,11 +875,11 @@ export const REPORTS = [
   {
     key: 'centros_custo', module: 'Financeiro', title: 'Realizado por centro de custo (caixa, com rateio)', perms: ['financeiro.ver'], needs: 'fin_movements',
     columns: [['Centro de custo', 'text'], ['Tipo', 'text'], ['Categoria', 'text'], ['Valor', 'money'], ['Lançamentos', 'int']],
-    run(cid, { from, to, entity_id }) { // 103: cada parte do rateio conta no seu centro; movimentação rateada não conta inteira
+    run(cid, { from, to, entity_id, units }) { // 103: cada parte do rateio conta no seu centro; movimentação rateada não conta inteira
       const { byId } = categories(cid);
       const ccs = new Map(ccAll(cid).map((c) => [c.id, c]));
       const agg = new Map();
-      for (const it of caixaItems(cid, from, to, entity_id ? Number(entity_id) : null)) {
+      for (const it of caixaItems(cid, from, to, entity_id ? Number(entity_id) : null, units)) {
         const cc = it.cc_id ? ccs.get(it.cc_id) : null;
         const k = `${cc ? cc.id : 0}|${it.kind}|${it.category_id || 0}`;
         const g = agg.get(k) || { cc: cc ? ccLabel(cc) : (it.ref.cost_center_text ? `${it.ref.cost_center_text} (não cadastrado)` : 'Sem centro de custo'), kind: it.kind === 'receita' ? 'Receita' : 'Despesa', cat: it.category_id ? byId.get(it.category_id)?.label || '' : 'Sem categoria', v: 0, n: 0 };
@@ -828,8 +892,8 @@ export const REPORTS = [
   {
     key: 'rentabilidade', module: 'Frota', title: 'Rentabilidade por carro', perms: ['painel.ver', 'financeiro.ver'], needs: 'fleet_vehicles',
     columns: [['Placa', 'text'], ['Modelo', 'text'], ['Receita', 'money'], ['Manutenção', 'money'], ['Combustível', 'money'], ['Outros custos', 'money'], ['Custos', 'money'], ['Resultado', 'money'], ['Margem', 'pct'], ['Ocupação', 'pct']],
-    run(cid, { from, to }) {
-      const r = profitability(cid, { from, to });
+    run(cid, { from, to, units }) {
+      const r = profitability(cid, { from, to, ...(units ? { only: visibleVehicleIds(cid, units), units } : {}) });
       const list = Array.isArray(r) ? r : r.list || r.vehicles || [];
       const rows = list.map((v) => [v.plate, v.model || '', v.revenue_cents, v.maintenance_cents, v.fuel_cents, v.costs_cents - v.maintenance_cents - v.fuel_cents, v.costs_cents, v.result_cents, v.margin, v.occupancy]);
       return { rows, chart: chartBy(rows, 0, 7), note: 'Mesmo cálculo de 🚗 Frota › Rentabilidade (inclui o custo fixo mensal informado em cada carro — parcela, rastreador e outros — e o seguro e o IPVA/licenciamento dos documentos do carro, rateados pela vigência, mais a parte de cada carro nas apólices, dividida automaticamente).' };
@@ -838,8 +902,8 @@ export const REPORTS = [
   {
     key: 'ocupacao', module: 'Frota', title: 'Ocupação da frota (dias locados ÷ dias ativos)', perms: ['frota.ver'], needs: 'fleet_vehicles',
     columns: [['Placa', 'text'], ['Modelo', 'text'], ['Categoria', 'text'], ['Situação', 'text'], ['Dias ativos', 'int'], ['Dias locados', 'int'], ['Ocupação', 'pct'], ['Locações', 'int'], ['Km rodados', 'int']],
-    run(cid, { from, to }) {
-      const r = profitability(cid, { from, to });
+    run(cid, { from, to, units }) {
+      const r = profitability(cid, { from, to, ...(units ? { only: visibleVehicleIds(cid, units), units } : {}) });
       const list = Array.isArray(r) ? r : r.list || r.vehicles || [];
       const rows = list.map((v) => [v.plate, v.model || '', v.category || '', v.status, v.active_days, v.rented_days, v.occupancy, v.rentals, v.km]);
       return { rows, chart: rows.map((x) => ({ label: x[0], value: Math.round((x[6] || 0) * 1000) / 10 })).sort((a, b) => b.value - a.value).slice(0, 15), chart_unit: '%', note: 'Conta as saídas de locação e carro substituto (Frota › com quem está o carro). Dias distintos: reserva + substituto não contam dobrado.' };
@@ -848,8 +912,8 @@ export const REPORTS = [
   {
     key: 'os_manutencao', module: 'Manutenção', title: 'Ordens de serviço de manutenção abertas no período', perms: ['manutencao.ver'], needs: 'fleet_work_orders',
     columns: [['OS', 'text'], ['Placa', 'text'], ['Tipo', 'text'], ['Situação', 'text'], ['Aberta em', 'date'], ['Concluída em', 'date'], ['Oficina', 'text'], ['Orçamento', 'money'], ['Custo final', 'money']],
-    run(cid, { from, to }) {
-      const rows = db.prepare('SELECT * FROM fleet_work_orders WHERE company_id = ? AND opened_date BETWEEN ? AND ? ORDER BY opened_date, number').all(cid, from, to)
+    run(cid, { from, to, units }) {
+      const rows = db.prepare(`SELECT * FROM fleet_work_orders WHERE company_id = ? AND opened_date BETWEEN ? AND ?${carIn('fleet_work_orders', units)} ORDER BY opened_date, number`).all(cid, from, to)
         .map((w) => [osNumber(w.number), w.plate, OS_KINDS[w.kind] || w.kind, OS_STATUS[w.status] || w.status, w.opened_date, w.finished_date || '', w.supplier_name || '', w.total_cents, w.final_cost_cents ?? 0]);
       return { rows, chart: chartBy(rows, 1, 8) };
     },
@@ -857,8 +921,8 @@ export const REPORTS = [
   {
     key: 'compras', module: 'Compras', title: 'Compras (requisições e pedidos) do período', perms: ['compras.solicitar', 'compras.gerenciar', 'compras.aprovar', 'estoque.ver'], needs: 'purchases',
     columns: [['Requisição', 'text'], ['Pedido', 'text'], ['Criada em', 'date'], ['O que é', 'text'], ['Fornecedor', 'text'], ['Situação', 'text'], ['Total', 'money'], ['Total aprovado', 'money']],
-    run(cid, { from, to }) {
-      const rows = db.prepare("SELECT * FROM purchases WHERE company_id = ? AND date(created_at, 'unixepoch', '-4 hours') BETWEEN ? AND ? ORDER BY number").all(cid, from, to)
+    run(cid, { from, to, units }) {
+      const rows = db.prepare(`SELECT * FROM purchases WHERE company_id = ? AND date(created_at, 'unixepoch', '-4 hours') BETWEEN ? AND ?${unitIn('COALESCE(purchases.unit_id, (SELECT l.unit_id FROM stock_locations l WHERE l.id = purchases.location_id))', units)} ORDER BY number`).all(cid, from, to)
         .map((p) => [rqNumber(p.number), pcNumber(p.po_number) || '', new Date((p.created_at - 4 * 3600) * 1000).toISOString().slice(0, 10), p.title, p.supplier_name || '', COMPRA_STATUS[p.status] || p.status, p.total_cents, p.approved_total_cents ?? 0]);
       return { rows, chart: chartBy(rows, 4, 6) };
     },
@@ -866,8 +930,8 @@ export const REPORTS = [
   {
     key: 'sinistros', module: 'Sinistros', title: 'Sinistros ocorridos no período', perms: ['sinistros.ver'], needs: 'fleet_claims',
     columns: [['Sinistro', 'text'], ['Placa', 'text'], ['Tipo', 'text'], ['Situação', 'text'], ['Data', 'date'], ['Estimativa', 'money'], ['Indenização', 'money'], ['Cobrado do cliente', 'money']],
-    run(cid, { from, to }) {
-      const rows = db.prepare('SELECT * FROM fleet_claims WHERE company_id = ? AND occurred_date BETWEEN ? AND ? ORDER BY occurred_date, number').all(cid, from, to)
+    run(cid, { from, to, units }) {
+      const rows = db.prepare(`SELECT * FROM fleet_claims WHERE company_id = ? AND occurred_date BETWEEN ? AND ?${carIn('fleet_claims', units)} ORDER BY occurred_date, number`).all(cid, from, to)
         .map((c) => [sinNumber(c.number), c.plate, SIN_KINDS[c.kind] || c.kind, SIN_STATUS[c.status] || c.status, c.occurred_date, c.estimated_cents ?? 0, c.indemnity_cents ?? 0, c.charged_cents ?? 0]);
       return { rows, chart: chartBy(rows, 2, 5) };
     },
@@ -875,8 +939,8 @@ export const REPORTS = [
   {
     key: 'multas', module: 'Frota', title: 'Multas de trânsito (infração no período)', perms: ['frota.ver'], needs: 'fleet_fines',
     columns: [['Placa', 'text'], ['AIT', 'text'], ['Órgão', 'text'], ['Data da infração', 'date'], ['Descrição', 'text'], ['Valor', 'money'], ['Situação', 'text'], ['Cobrança', 'text'], ['Cliente', 'text']],
-    run(cid, { from, to }) {
-      const rows = db.prepare('SELECT * FROM fleet_fines WHERE company_id = ? AND infraction_date BETWEEN ? AND ? ORDER BY infraction_date').all(cid, from, to)
+    run(cid, { from, to, units }) {
+      const rows = db.prepare(`SELECT * FROM fleet_fines WHERE company_id = ? AND infraction_date BETWEEN ? AND ?${carIn('fleet_fines', units)} ORDER BY infraction_date`).all(cid, from, to)
         .map((f) => [f.plate, f.ait || '', f.organ || '', f.infraction_date, f.description || '', f.amount_cents ?? 0, FINE_STATUS[f.status] || f.status, FINE_CHARGE[f.charge] || f.charge, f.customer_name || '']);
       return { rows, chart: chartBy(rows, 0, 5), note: 'Sem dados do condutor (CPF/CNH): veja em 🚗 Frota › Multas.' };
     },
@@ -884,10 +948,10 @@ export const REPORTS = [
   {
     key: 'combustivel', module: 'Frota', title: 'Combustível e pedágio por carro', perms: ['frota.ver'], needs: 'fleet_fuelings',
     columns: [['Placa', 'text'], ['Abastecimentos', 'int'], ['Litros', 'int'], ['Combustível (empresa)', 'money'], ['Combustível (cliente)', 'money'], ['Pedágios', 'money'], ['Total da empresa', 'money']],
-    run(cid, { from, to }) {
+    run(cid, { from, to, units }) {
       const fuel = db.prepare(`SELECT plate, COUNT(*) AS n, SUM(liters_milli) AS l, SUM(CASE WHEN paid_by = 'empresa' THEN amount_cents ELSE 0 END) AS emp, SUM(CASE WHEN paid_by != 'empresa' THEN amount_cents ELSE 0 END) AS cli
-        FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND date BETWEEN ? AND ? GROUP BY plate`).all(cid, from, to);
-      const tolls = new Map(db.prepare("SELECT plate, SUM(amount_cents) AS v FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND date BETWEEN ? AND ? GROUP BY plate").all(cid, from, to).map((t) => [t.plate, t.v]));
+        FROM fleet_fuelings WHERE company_id = ? AND status = 'ativo' AND date BETWEEN ? AND ?${carIn('fleet_fuelings', units)} GROUP BY plate`).all(cid, from, to);
+      const tolls = new Map(db.prepare(`SELECT plate, SUM(amount_cents) AS v FROM fleet_tolls WHERE company_id = ? AND status = 'ativo' AND date BETWEEN ? AND ?${carIn('fleet_tolls', units)} GROUP BY plate`).all(cid, from, to).map((t) => [t.plate, t.v]));
       const plates = [...new Set([...fuel.map((f) => f.plate), ...tolls.keys()])].sort();
       const rows = plates.map((p) => { const f = fuel.find((x) => x.plate === p) || { n: 0, l: 0, emp: 0, cli: 0 }; const t = tolls.get(p) || 0; return [p, f.n, Math.round((f.l || 0) / 1000), f.emp, f.cli, t, f.emp + t]; });
       return { rows, chart: chartBy(rows, 0, 6) };
@@ -896,9 +960,9 @@ export const REPORTS = [
   {
     key: 'rh_headcount', module: 'RH', title: 'RH: quadro de colaboradores (headcount) por setor, unidade e vínculo', perms: ['rh.ver', 'rh.gerenciar'], needs: 'hr_employees',
     columns: [['Setor', 'text'], ['Unidade', 'text'], ['Vínculo', 'text'], ['Ativos no fim do período', 'int'], ['Admissões no período', 'int'], ['Desligamentos no período', 'int']],
-    run(cid, { from, to }) {
+    run(cid, { from, to, units }) {
       const list = db.prepare(`SELECT e.admission_date, e.termination_date, e.bond, d.name AS dept, u.name AS unit FROM hr_employees e
-        LEFT JOIN departments d ON d.id = e.department_id LEFT JOIN units u ON u.id = e.unit_id WHERE e.company_id = ?`).all(cid);
+        LEFT JOIN departments d ON d.id = e.department_id LEFT JOIN units u ON u.id = e.unit_id WHERE e.company_id = ?${unitIn('e.unit_id', units)}`).all(cid);
       const m = new Map();
       for (const e of list) {
         const k = `${e.dept || '—'}|${e.unit || '—'}|${BONDS[e.bond] || e.bond}`;
@@ -913,7 +977,7 @@ export const REPORTS = [
     },
   },
   {
-    key: 'prazos_juridicos', module: 'Jurídico', title: 'Prazos jurídicos com vencimento no período', perms: ['juridico.ver'], needs: 'legal_deadlines',
+    key: 'prazos_juridicos', module: 'Jurídico', title: 'Prazos jurídicos com vencimento no período', perms: ['juridico.ver'], needs: 'legal_deadlines', semUnidade: true, // 195: o processo não tem unidade
     columns: [['Vencimento', 'date'], ['Processo', 'text'], ['Nº CNJ', 'text'], ['Prazo', 'text'], ['Situação', 'text'], ['Responsável', 'text']],
     run(cid, { from, to }) {
       const rows = db.prepare(`SELECT d.*, c.number AS case_number, c.cnj_number, u.name AS resp FROM legal_deadlines d JOIN legal_cases c ON c.id = d.case_id LEFT JOIN users u ON u.id = d.responsible_id
@@ -925,8 +989,8 @@ export const REPORTS = [
   {
     key: 'dre', module: 'Contabilidade', title: 'DRE gerencial do período (lançamentos contábeis)', perms: ['contabil.ver'], needs: 'acc_accounts',
     columns: [['Código', 'text'], ['Descrição', 'text'], ['Valor', 'money']],
-    run(cid, { from, to, entity_id }) {
-      const r = dreData(cid, { from, to, entity_id: entity_id || '' });
+    run(cid, { from, to, entity_id, units }) {
+      const r = dreDasUnidades(cid, from, to, entity_id, units);
       const rows = [];
       r.groups.forEach((g, i) => { rows.push(['', g.label, g.total_cents]); for (const c of g.contas) rows.push([c.code, `  ${c.name}`, c.valor_cents]); if (i === 1) rows.push(['', '= Resultado bruto', r.resultado_bruto_cents]); });
       rows.push(['', '= Resultado do período', r.resultado_cents]);
@@ -934,7 +998,7 @@ export const REPORTS = [
     },
   },
   {
-    key: 'orcado_realizado', module: 'Orçamento', title: 'Orçado × realizado (versão aprovada do ano do início do período, regime de caixa)', perms: ['orcamento.ver', 'orcamento.editar', 'orcamento.aprovar'], needs: 'budgets',
+    key: 'orcado_realizado', module: 'Orçamento', title: 'Orçado × realizado (versão aprovada do ano do início do período, regime de caixa)', perms: ['orcamento.ver', 'orcamento.editar', 'orcamento.aprovar'], needs: 'budgets', semUnidade: true, // 195: o orçamento é do grupo/CNPJ
     columns: [['Tipo', 'text'], ['Categoria', 'text'], ['Centro de custo', 'text'], ['Orçado acumulado', 'money'], ['Realizado acumulado', 'money'], ['Variação R$', 'money'], ['Variação %', 'text'], ['Orçado no ano', 'money']],
     run(cid, { from, to, entity_id }, actor) {
       const year = Number(from.slice(0, 4));
@@ -952,7 +1016,9 @@ const reportByKey = (k) => REPORTS.find((r) => r.key === k);
 /** Relatórios que a pessoa pode ver (relatorios.ver + a permissão do módulo de cada um). */
 export function listReports(cid, actor) {
   reportsViewer(actor);
-  return REPORTS.filter((r) => any(actor, r.perms) && (r.requires || []).every((p) => can(actor, p))).map((r) => ({ key: r.key, module: r.module, title: r.title, columns: r.columns.map(([l, t]) => ({ label: l, type: t })), available: has(r.needs) }));
+  const scope = scopeOf(actor, cid); // 195 (P-193a): o restrito vê na lista quais relatórios são só da empresa toda (não abrem para ele)
+  return REPORTS.filter((r) => any(actor, r.perms) && (r.requires || []).every((p) => can(actor, p))).map((r) => ({ key: r.key, module: r.module, title: r.title, columns: r.columns.map(([l, t]) => ({ label: l, type: t })), available: has(r.needs),
+    ...(r.semUnidade ? { empresa_toda: true, ...(scope ? { bloqueado: relatorioDaEmpresaToda(cid, scope).message } : {}) } : {}) }));
 }
 export function runReport(cid, actor, key, f = {}) {
   const u = reportsViewer(actor);
@@ -960,14 +1026,19 @@ export function runReport(cid, actor, key, f = {}) {
   if (!def) throw notFound('Relatório não encontrado');
   if (!any(actor, def.perms)) throw new PermissionError(`Sem permissão para o relatório "${def.title}" (é do módulo ${def.module})`);
   for (const p of def.requires || []) if (!can(actor, p)) throw new PermissionError(`Sem permissão para o relatório "${def.title}" (precisa também de "${p}")`); // 139
+  // 195 (P-193a): relatório sem unidade é dado só da empresa — quem é restrito às suas unidades não recebe o consolidado
+  const escopo = scopeOf(actor, cid); // fora do filtro de regional: a regional sozinha não bloqueia ninguém
+  if (def.semUnidade && escopo) throw relatorioDaEmpresaToda(cid, escopo, `O relatório "${def.title}"`);
   const p = periodArgs(f);
   if (f.entity_id) entityRow(cid, f.entity_id);
   // 193 (P-183a): ?regional=<id> só nos relatórios que têm unidade (RELATORIOS_COM_UNIDADE): dentro deles o escopo da pessoa
   // vira "as unidades dela ∩ as da regional" (nunca amplia). Nos demais nada é filtrado e a resposta avisa.
   const reg = regionalDaConsulta(cid, f.regional);
-  const regAplica = !!reg && RELATORIOS_COM_UNIDADE.has(def.key);
-  const run = () => def.run(cid, { ...p, entity_id: f.entity_id || '', unit_id: f.unit_id || '' }, actor);
+  const regAplica = !!reg && !def.semUnidade; // 195: todo relatório que tem unidade lê o escopo (RELATORIOS_COM_UNIDADE ficou só como registro dos da 193)
+  // 195: `units` = escopo de quem pede ∩ unidade escolhida (∩ regional, quando aberta) — null = sem filtro, tudo como antes
+  const run = () => { const units = def.semUnidade ? null : unidadesDoRelatorio(cid, actor, f.unit_id || null); const o = def.run(cid, { ...p, entity_id: f.entity_id || '', unit_id: f.unit_id || '', units }, actor); o.units_filtradas = !!units; return o; };
   const out = has(def.needs) ? (regAplica ? comRegional193(reg, run) : run()) : { rows: [], note: 'Módulo ainda sem dados.' };
+  if (out.units_filtradas && !/unidade/i.test(out.note || '')) out.note = [out.note, NOTA_UNIDADE].filter(Boolean).join(' ');
   if (reg) { out.criterios = [...(out.criterios || []), ['Regional', regAplica ? reg.nome : `${reg.nome} — não aplicada (relatório sem unidade: empresa toda)`]]; if (!regAplica) out.note = [AVISO_SEM_UNIDADE, out.note].filter(Boolean).join(' '); }
   // 139: o relatório pode trazer colunas próprias (ex.: um mês por coluna), indicadores, gráfico com várias séries e critérios extras
   const cols = out.columns || def.columns.map(([l, t]) => ({ label: l, type: t }));
