@@ -1,5 +1,438 @@
 # Pendências e aprovações
 
+Este arquivo responde a uma pergunta: **o que falta, e de quem depende?** Cada pendência (P-xx) aparece **uma vez só** em uma das quatro listas de situação: aberta com o dono, aberta com terceiros, aberta com o desenvolvimento ou resolvida. O texto original de cada frente está preservado no fim, em "Histórico por frente".
+
+## Quadro-resumo
+
+Situação em **22/12/2026** (frente 202), conferida no código, nos testes e no histórico.
+
+| Situação | Quantidade |
+|---|---|
+| Abertas — dependem do dono | 91 |
+| Abertas — dependem de terceiros | 32 |
+| Abertas — desenvolvimento | 21 |
+| Resolvidas | 109 |
+| **Total de pendências** | **253** |
+
+Dentro de "dependem do dono":
+
+| Grupo | Quantidade |
+|---|---|
+| Ações do dono (com passo a passo) | 22 |
+| Decisões do dono | 41 |
+| Contratações e credenciais | 6 |
+| Adiadas pelo dono | 3 |
+| Tarefas da equipe | 12 |
+| Testes com aparelho ou conta real | 7 |
+
+Como ler: **"não confirmado"** quer dizer que não deu para provar no código nem nos testes (por exemplo, o que só existe no servidor, no Dropbox ou numa conta de terceiro); nesses casos a pendência continua aberta. Regra de sempre: nenhuma senha ou chave vai no WhatsApp, no e-mail ou na conversa — é digitada pelo dono na tela do painel.
+
+A coerência deste arquivo é conferida por `test/202-pendencias.test.js`: cada código em exatamente uma lista, e as contagens do quadro batendo com as listas.
+
+## Abertas — dependem do dono
+
+Em ordem de impacto. Enquanto uma decisão não vem, o sistema segue no padrão descrito na última coluna.
+
+### 1. Ações do dono
+
+| Código | O que é | Enquanto não fizer |
+|---|---|---|
+| **P-14** | Baixar as chaves de recuperação da cópia de segurança e guardar fora do Dropbox. | Se o servidor se perder, a cópia do banco e os arquivos do Dropbox não abrem. Não confirmado se já foi feito (só dá para ver no painel). |
+| **P-50** | Guardar, junto com as chaves acima, a chave dos documentos do servidor. | Ao restaurar o banco sem ela, as senhas e chaves guardadas no painel (e-mail, WhatsApp oficial) precisam ser digitadas de novo. O arquivo baixado na P-14 já traz essa chave. |
+| **P-75** | Ligar a proteção (cifra) da cópia diária do banco no Dropbox — só depois da P-14. | A cópia diária, com nome, CPF, telefone e conversas de clientes, sobe legível para o Dropbox. A proteção está pronta e desligada. |
+| **P-178b** | Aplicar os perfis "Gerente comercial", "Gerente financeiro" e "Diretoria" às pessoas certas. | Sem perfil aplicado, só o administrador concede desconto acima de 10% — inclusive quem antes aprovava pelo Fleet. As demais funções novas também ficam só com o administrador. |
+| **P-05** | Abrir a conta no Asaas e colar a chave na Central de integrações. | Não há Pix, boleto nem link de pagamento com baixa automática; a reserva paga pelo site e a caução no cartão não funcionam. Tudo segue por baixa manual. |
+| **P-76** | Republicar o site (uma vez só resolve também a P-187c e a P-193d). | O site continua na versão anterior: sem a marca padronizada e os banners novos. Não confirmado se já foi feito (só dá para ver no ar). |
+| **P-187c** | Republicar o site — mesma ação da P-76. | A aba "Requisições" não aparece na área do fornecedor no site. |
+| **P-193d** | Republicar o site — mesma ação da P-76. | A explicação do acréscimo de tarifa em "Minhas reservas" e a aba "Requisições" do fornecedor não aparecem no site. |
+| **P-23** | Abrir a conversa de WhatsApp com o suporte do LOCAVIA e com a contabilidade (Agilize) e enviar o pedido de exportação à InfoSistemas. | A migração do LOCAVIA (P-04) e os ajustes com a contabilidade não andam. |
+| **P-16** | Cadastrar os demais CNPJs do grupo, o regime tributário de cada um, os sócios, os documentos e as unidades com os funcionários. | Só existe a empresa padrão (SAL). Faturamento por CNPJ e fiscal ficam sem dados reais. |
+| **P-196b** | Decidir se liga a restrição por carteira (cada vendedor só vê os próprios clientes) e marcar quem fica restrito; dizer se notas, documentos e oportunidades do cliente de outra carteira continuam abertos ao atendimento. | A regra está pronta e desligada: todos veem todos os clientes, como sempre. |
+| **P-73** | Conferir no servidor, sem alterar nada, que a senha inicial do administrador foi trocada e que o servidor da frente (proxy) está configurado como o relatório de segurança pede. | Risco de segurança apontado e não conferido (itens R7 e R8 do relatório de segurança). |
+| **P-173a** | Mandar um e-mail de teste real e conferir o logo no Gmail e no Outlook do celular. | O e-mail com a marca foi testado só em simulação. |
+| **P-172d** | Conferir, em Ajustes, os padrões aplicados pelas decisões de 21/12. | Os padrões já valem; falta só o administrador olhar se estão como quer. |
+| **P-178a** | Conferir os padrões aplicados pelas decisões de 22/12 (franquia proporcional, faixas de desconto, e-mail de compras). | Os padrões já valem; falta só o administrador olhar se estão como quer. |
+| **P-29** | Nomear o encarregado de dados (DPO) e dizer qual é o canal do titular no site. | O prazo interno de 15 dias para responder pedidos de LGPD já está proposto; sem o encarregado nomeado, a conformidade com a LGPD fica incompleta. |
+| **P-39** | Nomear as pessoas do comitê de ética, decidir se o canal de ética é público e cadastrar as obrigações societárias com data e fonte. | Só o administrador usa a Governança; a lista de obrigações fica vazia. |
+| **P-43** | Preencher as premissas dos cenários de caixa, os centros de custo, os cartões corporativos e dizer quem aprova as despesas da equipe. | Os cenários de caixa ficam vazios e as despesas da equipe ficam sem aprovador. |
+| **P-28** | Informar as faixas salariais dos cargos (a Agilize confirma o formato do arquivo mensal do RH). | Não há alerta de salário fora da faixa; a exportação do RH segue em formato genérico. |
+| **P-32** | Cadastrar os planos de revisão preventiva (intervalos de cada modelo, do manual do fabricante) e a política de renovação da frota. | A agenda de revisões preventivas fica vazia. |
+| **P-51** | Cadastrar a regra de repasse de cada carro de parceiro e marcar quais documentos o proprietário vê; definir uma cópia do banco para a importação de teste do LOCAVIA. | O portal do proprietário mostra "a definir". |
+| **P-01** | Entregar o documento detalhado do escopo SAL (colocar em `sal/escopo/` ou colar na conversa). | O catálogo de módulos segue a lista da Missão Mestra; o percentual de conclusão não reflete o escopo original. |
+
+#### Passo a passo
+
+**Chaves de recuperação e chave dos documentos (P-14 e P-50)** — fonte: `docs/BACKUP-RECUPERACAO.md`
+1. No painel, clique em **⚙️** e na aba **Backup** (o Dropbox precisa estar conectado).
+2. Desça até **🔑 Chaves de recuperação**.
+3. Clique em **🔑 Baixar chaves de recuperação**. Baixa o arquivo `zapdesk-sal-chaves-de-recuperacao.txt`.
+4. Abra o arquivo e confira que ele mostra a linha `DOCS_ENCRYPTION_KEY=` (é a chave dos documentos da P-50).
+5. Guarde **fora do Dropbox** (gerenciador de senhas ou pen drive no cofre). Nunca mande por WhatsApp ou e-mail.
+
+**Proteção da cópia do banco (P-75)** — só depois do passo acima; fonte: `docs/BACKUP-RECUPERACAO.md`, seção 1.6
+1. **⚙️** › aba **Backup**.
+2. Em **🔒 Cifra da cópia do banco**, marque **"Já baixei e guardei as chaves de recuperação fora do Dropbox — cifrar a cópia do banco"**.
+3. Clique em **🔒 Ligar a cifra do banco**. Deve aparecer **"🔒 Ligada por (seu nome) em (data)"**.
+4. Para conferir na hora: clique em **Fazer backup agora** e veja no Dropbox o arquivo `zapdesk-dia-DD.db.zde` do dia.
+5. Depois de ver os arquivos `.db.zde` chegando, decida se apaga à mão, no Dropbox, as cópias antigas `zapdesk-dia-DD.db` (sem proteção). O sistema não apaga nada lá.
+
+**Perfis das pessoas (P-178b)** — fonte: `docs/MANUAL-ADMINISTRATIVO.md`, seção 1.3
+1. Abra **🛡️ Compliance** › **👥 Perfis e acessos**.
+2. Em **👥 Perfis de permissão**, confira a lista de permissões do perfil ("Gerente comercial", "Gerente financeiro" ou "Diretoria").
+3. Na linha **Aplicar … a …**, escolha o perfil na primeira caixa e a pessoa na segunda, e clique em **Aplicar**. As permissões avulsas da pessoa passam a ser exatamente as do perfil (fica na auditoria, com o antes e o depois).
+4. Confira em **Quem tem acesso a quê**.
+
+**Asaas (P-05)** — fonte: `docs/MANUAL-ADMINISTRATIVO.md`, seção 4.2, e `docs/PAGAMENTOS.md`
+1. Crie a conta de testes em **sandbox.asaas.com**.
+2. No Asaas: menu do usuário › **Integrações** › **Chaves de API** › **Gerar chave de API** (nome: "Plataforma SAL") e copie a chave (aparece uma vez só).
+3. Na SAL: **🔌 Integrações** › linha **Gateway de pagamento — Asaas** › **Ambiente: Sandbox** › cole a chave em **Chave de API do Asaas** › **💾 Guardar** › **Testar a chave** (deve aparecer "Chave conferida").
+4. Na mesma linha: **🔑 Gerar token do webhook** e copie o token e o **Endereço do webhook**.
+5. No Asaas: **Integrações › Webhooks › Adicionar webhook** — cole o endereço e o token, versão v3, fila de sincronização ativada, envio sequencial, eventos de **Cobranças** (no mínimo recebida, confirmada, removida, estornada, vencida).
+6. Teste: gere uma cobrança Pix numa fatura de teste e use "Confirmar pagamento" no sandbox; a fatura deve ficar paga sozinha.
+7. Produção: conta real com o CNPJ que recebe, chave real na mesma tela (troca a de testes), **Ambiente: Produção**, token novo e webhook na conta real.
+8. Peça ao Asaas o enquadramento **MCC 7512** (locação de veículos) e o **prazo estendido de pré-autorização** para a caução no cartão.
+
+**Republicar o site (P-76, P-187c e P-193d)** — fonte: `site-aluguenasal/LEIA-ME.md`; é o mesmo comando já usado na P-13 e na P-70
+1. Entre no **hPanel** da Hostinger e abra o **terminal do navegador** do servidor.
+2. Cole e rode: `curl -fsSL https://raw.githubusercontent.com/SALALUGUEL/zapdesk/claude/compassionate-meitner-msxhq6/site-aluguenasal/deploy/no-servidor.sh | bash -s arquivos`
+3. Esse modo só troca os arquivos do site; não mexe no painel nem no servidor da frente.
+4. Abra o site no celular e confira: a página inicial com os banners novos, "Minhas reservas" e a área do fornecedor com a aba **Requisições**.
+
+**Conversas com o LOCAVIA e a contabilidade (P-23)**
+1. Tenha em mãos os números de WhatsApp do suporte do LOCAVIA e da contabilidade (Agilize).
+2. Envie a **primeira mensagem** pelo painel (isso abre a conversa). Para a InfoSistemas, o texto pronto está em `sal/PEDIDO-INFOSISTEMAS.md`.
+3. Gere a chave de ação em **⚙️ › Canal oficial › Chaves do Claude (MCP)**. Cada mensagem proposta só sai depois que um administrador aprova no painel.
+
+**Empresas do grupo (P-16)** — fonte: `docs/MANUAL-ADMINISTRATIVO.md`, seção 2.1
+1. **⚙️ › 🏢 Empresas e unidades**.
+2. **➕ Nova empresa (CNPJ)**: razão social, CNPJ, nome fantasia, inscrições, atividade e endereço.
+3. **Regime tributário por período**: uma linha por regime, "a partir de" uma data.
+4. **Quadro societário** (a soma vai até 100%).
+5. **Documentos societários**, com validade.
+6. Na mesma tela, as **unidades** de cada CNPJ e os **funcionários** de cada unidade.
+
+**Restrição por carteira (P-196b)** — fonte: `docs/CARTEIRA-RESTRICAO.md`
+1. Abra **📇 Clientes › 🗂️ Tabelas e regras** (bloco "Carteira de vendedores") ou **📇 Clientes › 💼 Carteira de vendedores**.
+2. Clique em **🔒 Restrição por carteira**. A janela mostra se a regra está ligada.
+3. Clique em **Ligar a regra** e, em **Alcance da regra**, escolha "não vê nem altera" (padrão) ou "vê, mas não altera".
+4. Na lista de pessoas, marque a caixa **só a própria carteira** de quem fica restrito. Administrador e gerência não são restritos.
+
+**Conferência no servidor (P-73)** — só leitura; se algo estiver diferente, a correção é mudança no servidor e só é feita com a autorização do dono
+1. Confirmar que a porta interna do painel não está aberta para fora.
+2. Confirmar que o servidor da frente (Caddy) não repassa o endereço informado pelo visitante.
+3. Confirmar que a senha inicial do administrador está definida e já foi trocada no primeiro acesso.
+4. Confirmar que as chaves do servidor existem e estão guardadas também fora dele (é a P-14).
+
+### 2. Decisões do dono
+
+Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a decisão.
+
+| Código | O que decidir | Padrão aplicado hoje |
+|---|---|---|
+| **P-192a** | No fechamento da locação, a hora de devolução sugerida deve ser a hora registrada na devolução do carro, em vez do horário previsto? | Sugere o horário previsto de término; a pessoa pode informar a devolução real à mão. Mudar altera a conta das diárias extras. |
+| **P-192b** | No Fleet, quem gera o rascunho de fatura pode também aprovar e emitir? | Pode. Separar seria regra nova. |
+| **P-195a** | O painel do gestor e o cartão de orçamento devem esconder, para quem é restrito a uma unidade, os totais da empresa toda (jurídico, contabilidade, fiscal, orçamento, preços)? | Esses cartões somam a empresa toda para todos. Os relatórios já respeitam a unidade. |
+| **P-197a** | As telas de gestão (faturamento por cliente, painel executivo, filas da governança, LGPD e inadimplência) devem respeitar a restrição por carteira? | Não filtram: quem tem a permissão dessas telas vê todos os clientes. |
+| **P-196d** | Cada CNPJ precisa de um e-mail de envio próprio? | Há um e-mail de envio do sistema e a caixa de cada pessoa; os avisos saem em nome da SAL. |
+| **P-171d** | Na migração, os contratos de locação diária abertos no dia do corte entram como "uso aberto" na Frota e são encerrados e faturados à mão. Isso basta? | É assim que o ensaio da migração está montado. |
+| **P-174c** | No quadro de reservas, "Aguardando confirmação" fica separada de "Confirmadas"? | Ficam separadas. |
+| **P-178c** | A franquia de km proporcional vale também na devolução antes do fim do período? | Vale (franquia proporcional aos dias cobrados). |
+| **P-178e** | A empresa Pantanal também deve usar a franquia proporcional e as faixas de desconto? | Recebeu as duas, como a SAL. O e-mail de compras é só da SAL. |
+| **P-181g** | Quem pode editar a frota pode passar um carro "inativo" para "disponível" pela entrada inicial? | Pode. |
+| **P-181h** | O limite geral de desconto da locação diária vale para quem não tem limite próprio no perfil? | Vale. |
+| **P-182b** | Acordo de diária fixa por categoria (ou para todas) deve ser comparado com a MAIOR diária de tabela para medir o desconto? | Compara com a maior — é a escolha mais cautelosa. |
+| **P-182c** | Crédito avulso no fechamento, sem nenhuma cobrança sugerida para comparar, conta como 100% de desconto? | Conta: só passa com aprovação acima da alçada. |
+| **P-182d** | Fatura antecipada do contrato master cancelada depois de o adiantamento já ter sido abatido em outra fatura: o que fazer? | Só desfaz o adiantamento se ele ainda não foi abatido; se já foi, fica um aviso no histórico. |
+| **P-183d** | O acréscimo de calendário (fim de semana, feriado) entra na base do desconto progressivo? | Entra, igual à diária e à temporada. |
+| **P-183e** | Locação cobrada por tarifa semanal ou mensal recebe acréscimo de calendário? | Não recebe. |
+| **P-183f** | As Temporadas da Precificação e o acréscimo de calendário podem valer juntos? | Se as duas estiverem ligadas, os dois ajustes se somam na cotação (a tela avisa). |
+| **P-183g** | Diárias extras por atraso recebem acréscimo de calendário? E as diárias a mais de uma prorrogação? | Atraso não recebe; prorrogação usa a regra do dia da venda. |
+| **P-183i** | Quando o cliente troca de carro no meio da locação, a receita da reserva paga online fica toda no primeiro carro? | Fica no carro da primeira saída. |
+| **P-183k** | Incluir feriados estaduais, municipais e Corpus Christi no calendário de tarifas? | Não estão no padrão; o administrador cadastra na tela se quiser. |
+| **P-184c** | Avaria de locação diária pode virar rascunho de cobrança pela vistoria, ou só pelo fechamento da locação? | Só pelo fechamento da locação. |
+| **P-186a** | A ordem de serviço e a ordem de compra devem nascer sozinhas na aprovação? | Só nascem por ação de uma pessoa. |
+| **P-186b** | A saída (autorização) do carro deve ser automática ao gravar o contrato? | É um ato separado. |
+| **P-186c** | Quer hora extra e faixa de dias na tarifa, adicional em percentual e reajuste de tarifa em lote, como no LOCAVIA? | Não foram construídos porque mudam regra comercial já aprovada. |
+| **P-186d** | Pedir a senha de novo ao conceder desconto no faturamento? | Não pede a senha de novo. |
+| **P-186e** | Qual a regra de comissão de vendas e por mídia (seminovos)? | Não há comissão calculada. |
+| **P-187d** | Aplicar a tarifa de balcão por canal automaticamente ao Lion e ao site? | Só uma pessoa escolhe a tarifa na cotação. |
+| **P-187f** | Avisar a oficina (ou desligar): "exigir etapas do orçamento" e "implemento acompanha o trator" entram ligadas. | Ligadas, como no LOCAVIA: gerar a compra pela ordem de serviço exige as datas do orçamento solicitado e recebido. O administrador desliga em Cadastros LOCAVIA › Ordens de serviço. |
+| **P-189a** | O atualizador do servidor deve tentar de novo sozinho quando a montagem de uma versão falha? (mexe na configuração do servidor: precisa da sua autorização) | Não tenta de novo; uma falha custa uma publicação até a próxima versão. |
+| **P-193c** | Orçado × realizado e as pendências da Diretoria devem ter unidade? | Não têm unidade: com a regional escolhida continuam mostrando a empresa toda (a tela avisa). |
+| **P-195b** | No Fleet, com carro substituído, a trava contra avaria em dobro deve ser por carro? | É por contratinho: um rascunho de avaria de qualquer carro do contratinho impede outra avaria no encerramento. |
+| **P-197d** | Quem é restrito à própria carteira deve ficar sem a ferramenta de migração? | Fica sem (escolha cautelosa). |
+| **P-197e** | No balcão, registros já existentes continuam visíveis com o nome do cliente de outra carteira? | Continuam visíveis; pedido novo para cliente de outra carteira é recusado, dizendo de quem é a carteira. |
+| **P-199a** | Indicação registrada pelo código do indicador deve ser recusada quando o indicador é de outra carteira? | É aceita; a resposta sai sem o nome do indicador. |
+| **P-199b** | Na lista de indicações, o restrito vê a linha em que só um dos lados é da carteira dele? | Vê, com o outro lado como "Cliente de outra carteira". |
+| **P-200a** | No sinistro, o CPF de quem está com o carro vem preenchido; se for de cliente de outra carteira, aceitar esse vínculo? | O sistema recusa e a pessoa restrita precisa apagar o CPF. |
+| **P-201a** | "Ver detalhe técnico" da Auditoria deve aparecer só para o administrador? | Aparece para todos que têm "Segurança: ver". |
+| **P-168a** | Conferir as escolhas técnicas do faturamento completo: base da taxa administrativa de 20%, repasse de multa ao órgão e prazo de bloqueio. | Valem as escolhas feitas na frente 168. |
+| **P-186j** | Mostrar print ou explicar o que fazem, no LOCAVIA: relatórios de ativos e do sistema, aba Faturas do contrato, base do plano pela data da compra e "confirmar leitura". | Não foram construídos: não deu para saber o que a tela faz. |
+| **P-169a** | Mostrar print da aba "Configurações Fiscais" do cadastro no LOCAVIA. | A carteira de vendedores e os anexos do condutor já existem (frente 174); essa aba não foi construída por não estar nos prints. |
+| **P-08** | Autorizar (ou não) um servidor separado só para testes (homologação). Pode ter custo. | Cada versão é testada por testes automáticos e navegador antes de publicar; não há ambiente separado. |
+
+### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
+
+Para cada uma: o dono contrata ou obtém o acesso, entrega ao desenvolvimento a documentação (nunca a senha) e digita a credencial em **🔌 Integrações**. Depois disso o desenvolvimento ainda precisa construir a ligação.
+
+| Código | O que é | Enquanto não fizer |
+|---|---|---|
+| **P-06** | Dizer qual é o fornecedor do rastreador já contratado e entregar a documentação e o acesso. | Sem rastreamento nem telemetria no sistema. |
+| **P-07** | Abrir conta na Clicksign e gerar o acesso (ambiente de testes primeiro). | Contrato segue por aceite no link ou em papel; sem assinatura digital. |
+| **P-12** | Obter convênio ou credencial do SENATRAN/DETRAN para consulta de multas. | As multas são lançadas à mão. |
+| **P-36** | Obter as credenciais das plataformas de licitação (ComprasNet e outras) e de certidões/SICAF. | Propostas e certidões seguem manuais. |
+| **P-169b** | Decidir se contrata consulta automática da FIPE e de birô de crédito (Serasa/SPC). | Valor de mercado e análise de crédito são informados à mão. |
+| **P-78** | Decidir se compra a licença da fonte Neo Sans Std para usar nos textos (opcional, tem custo). | Banners e vídeo já estão na marca oficial; os textos usam a fonte atual. |
+
+### 4. Adiadas pelo dono (nada a fazer até o dono retomar)
+
+| Código | O que é | Situação |
+|---|---|---|
+| **P-19** | Regras do repasse ao proprietário/investidor do carro. | Adiada por você em 17/12. Há um padrão proposto em 21/12 (mensal até o dia 10, sobre a receita recebida menos custos diretos, taxa de 20%), ainda NÃO aplicado: depende do contrato com cada parceiro. O portal mostra "Repasse a definir". |
+| **P-21** | Quais plataformas de reserva externas a SAL quer usar. | Adiada por você em 17/12 ("veremos depois"). Aparecem como bloqueadas na Central de integrações. |
+| **P-22** | Modelo comercial do licenciamento/franquia (valores de adesão, mensalidade, royalty, contrato padrão). | Adiada por você em 17/12 (foco em uso próprio). Há três planos propostos em 21/12 sem valores; nenhuma cobrança é gerada. |
+
+### 5. Tarefas da equipe (o dono manda fazer)
+
+| Código | O que fazer | Enquanto não fizer |
+|---|---|---|
+| **P-65** | Frota: revisar o custo fixo mensal dos carros com aviso (tirar seguro e IPVA, que agora vêm dos documentos) e clicar "Já revisei". Tela: Frota › ✅ Revisão em lote. | Esses carros contam seguro e IPVA duas vezes no custo. |
+| **P-69** | Frota: nos carros com documento de seguro e também apólice, clicar "Ligar à apólice"; cadastrar a lista de carros da apólice de frota. Mesma tela da P-65. | Os dois valores contam no custo até alguém ligar. |
+| **P-72** | Frota/Financeiro: conferir as parcelas do prêmio sugeridas e clicar "Ligar à apólice". Mesma tela da P-65. | As parcelas contam duas vezes no custo do carro. |
+| **P-176c** | Avisar as pessoas da regra de senha nova (letra e número, sem repetir as 5 últimas). | A regra vale na próxima troca de senha de cada um; ninguém foi avisado pelo sistema. |
+| **P-178d** | Concluir à mão a tarefa antiga "Cadastrar o e-mail do setor de compras" (o e-mail já foi cadastrado). | A tarefa continua aparecendo como aberta. |
+| **P-175b** | Olhar o histórico dos contratos master cujas faturas foram substituídas (a atualização da frente 175 religou os ciclos). | Nada quebra; é só conferência. |
+| **P-180d** | Financeiro: conferir, em carros financiados, que as parcelas do banco e a conta da compra do carro não são pagamento em dobro. | As duas contas podem existir para o mesmo carro. |
+| **P-174b** | Fiscal: quando uma fatura substituída já tinha nota fiscal, cancelar ou substituir a nota no emissor da prefeitura. | O sistema só registra; a nota no emissor externo não muda sozinha. |
+| **P-171e** | No dia do corte: conferir os contratos master importados antes de religar o faturamento automático. | O faturamento automático dos importados fica desligado até alguém conferir. |
+| **P-177d** | No dia do corte: conferir a numeração dos contratos novos e religar o faturamento automático (roteiro em docs/ENSAIO-MIGRACAO-177.md). | Vale para o dia da migração. |
+| **P-15** | Revisar o nome de 129 pastas de clientes no Dropbox. | Essas pastas ficam sem vínculo com o cliente. |
+| **P-62** | Comercial: reenviar como arquivo as fotos de modelo marcadas "foto por endereço" na Tabela de preços. | Impacto baixo (segurança); as fotos continuam aparecendo. |
+
+### 6. Testes com aparelho ou conta real (o dono ou a equipe)
+
+| Código | O que testar | Situação hoje |
+|---|---|---|
+| **P-185b** | Fazer, com uma pessoa de cada área, os fluxos do Manual de ponta a ponta com dados (vistoria, caução, prorrogação e troca, lista de espera, contrato de balcão, Fleet, compras, licitações e as abas novas do Cadastros LOCAVIA). | O Manual foi escrito com os nomes reais das telas, mas esses fluxos não foram executados com dados reais. |
+| **P-192f** | Testar com o WhatsApp da empresa conectado: envio do PDF da vistoria e da reserva e a entrada do fornecedor por código. A caução no cartão depende do Asaas (P-05). | Só foi testado com envio simulado. |
+| **P-184f** | Testar "Enviar PDF pelo WhatsApp" da vistoria com o WhatsApp real (faz parte da P-192f). | Só foi testado com envio simulado. |
+| **P-200f** | Emitir de verdade o que não pôde ser testado por falta de dado: recibo, medição do Fleet, impressos de sinistro e de venda, licenciamento devido, razão contábil, e a caução no cartão (com Asaas). | Essas saídas foram conferidas só pelo código. |
+| **P-191c** | Clicar de ponta a ponta "Encerrar contrato" do Fleet com avaria quando já existe rascunho da vistoria. | A mensagem foi conferida por teste automático, não pela tela inteira. |
+| **P-191b** | Conferir num celular de verdade o seletor de abas e os cartões do Cadastros LOCAVIA. | Conferido só no simulador de celular. |
+| **P-201e** | Conferir, num aparelho em português, o campo de data e hora (ele segue o idioma do aparelho). | Conferido só no simulador. |
+
+## Abertas — dependem de terceiros
+
+Agrupadas por quem precisa responder. O dono só precisa cobrar ou levar a pergunta.
+
+### InfoSistemas (suporte do LOCAVIA)
+
+O pedido pronto está em `sal/PEDIDO-INFOSISTEMAS.md`; quem envia é o dono (P-23). Quando a exportação chegar e a migração for feita, o administrador liga o que ficou "para depois da migração": tarifa semanal/mensal (P-31, P-41), temporadas (P-46), disponibilidade pela frota real (P-71) e taxas de devolução (P-24). As tarefas já estão criadas no sistema.
+
+| Código | O que falta | Enquanto não vem |
+|---|---|---|
+| **P-04** | Último número de contrato e de fatura de cada CNPJ no LOCAVIA e a exportação dos dados. | A migração está em andamento desde 17/12, parada no inventário. As numerações novas não continuam as do LOCAVIA. |
+| **P-171a** | O formato real de cada arquivo da exportação do LOCAVIA e os anexos em lote. | O importador foi feito pelos manuais e por dados fictícios. |
+| **P-179a** | Uma amostra real da exportação com os itens do contrato master e os serviços adicionais. | O ensaio da migração precisa ser refeito com a amostra real. |
+| **P-177a** | Se a exportação vier em planilha antiga (.xls), salvar como .xlsx ou .csv. | O leitor não abre .xls antigo. |
+| **P-177b** | Com a amostra em mãos, decidir como ler valores como "1.500" (ponto sem vírgula). | Esses valores são recusados na importação, em vez de adivinhados. |
+| **P-167c** | Confirmar se o "Tipo pró-rata" do LOCAVIA tem outras opções além de "30 dias" e "dias do mês". | O sistema tem essas duas opções. |
+
+### Contador (Agilize)
+
+Roteiro sugerido para a reunião: P-18 → P-66 → P-40 → P-11 → P-52/P-53 → P-28/P-42 → P-17.
+
+| Código | O que falta | Enquanto não vem |
+|---|---|---|
+| **P-18** | Sistema contábil usado e formato de importação; plano de contas oficial de cada CNPJ; datas de reconhecimento; juros e descontos na baixa; depreciação e provisões. | A Contabilidade exporta em formato genérico e usa um plano de contas sugerido. |
+| **P-11** | Dados fiscais de cada CNPJ (regime, tabelas, ISS, tipos de receita, calendário de obrigações) e certificado digital para a NFS-e. A NFS-e foi adiada pelo dono em 17/12 ("NFS depois vejo"). | O Fiscal funciona como estimativa marcada "conferir"; não há emissão de NFS-e. |
+| **P-66** | Confirmar as contas sugeridas para juros e descontos na baixa e definir a conta de adiantamentos a funcionários. | O resultado bate, mas a demonstração de resultado infla receita e despesa nos adiantamentos. |
+| **P-40** | Regras de retenção de tributos, taxas de depreciação e como dar baixa no carro vendido. | Os rascunhos ficam sem taxa até informar. |
+| **P-52** | Dizer "sim" ao tratamento do recibo parcial (movimento no caixa e baixa parcial do cliente pelo valor recebido). | O recibo parcial não vira movimento no Caixa nem lançamento contábil; o saldo de Clientes no balancete pode divergir. |
+| **P-53** | Dizer como fica o lançamento contábil quando uma cobrança já faturada entra em acordo. | A regra da fatura já vale (fica "em acordo", sem cancelar). O lançamento contábil não é refeito. |
+| **P-183b** | Classificar "adiantamento de clientes" (reserva paga online antes da retirada). | Nenhum lançamento contábil foi criado para isso. |
+| **P-168b** | Ajuste contábil das cobranças substituídas que já estavam contabilizadas. | Sem ajuste automático. |
+| **P-167d** | Recibo ou nota de débito na locação? | Falta a regra do contador; nada foi mudado por conta própria. |
+| **P-170-01** | Regras fiscais da nota de entrada (situação tributária, alíquotas, natureza por item). | O sistema guarda os valores do documento e não calcula imposto. |
+| **P-170-06** | Nota de venda do carro e transferência no Detran (com o despachante). | A venda é registrada no sistema; a nota e a transferência são feitas fora. |
+| **P-186f** | Formato do "Excel Contábil" das notas de entrada. | Não foi construído. |
+| **P-42** | Com o médico do trabalho: de quanto em quanto tempo cada cargo faz o exame (ASO); descanso mínimo nas escalas; a Agilize confirma a conta das férias coletivas. | Os alertas de exame são limitados e as férias coletivas são estimativa. |
+
+### Jurídico (advogado) e encarregado de dados (DPO)
+
+| Código | O que falta | Enquanto não vem |
+|---|---|---|
+| **P-172b** | Conferir a cláusula de multa de 2% e juros de 1% ao mês. | Nenhum encargo por atraso é calculado até uma pessoa confirmar em Financeiro › Régua › Encargos. |
+| **P-17** | Definir, com o contador, por quanto tempo guardar cada tipo de dado (clientes, conversas, documentos, financeiro, RH, jurídico, registros). | Os prazos estão vazios de propósito; o sistema só relata o que passou do prazo e nunca apaga sozinho. Há uma proposta de prazos de 21/12 para o advogado conferir. |
+| **P-180a** | Decidir o que é guarda obrigatória e o que deve ser limpo na anonimização: contratos master, partes do contrato, pessoas de sinistro e o histórico importado. | A anonimização não toca nesses registros. |
+| **P-184b** | Prazo de guarda da assinatura do cliente na vistoria e do documento informado. | São apagados na anonimização; fotos e nome do condutor na vistoria não. |
+| **P-184a** | Revisar a frase da assinatura da vistoria e dizer se a assinatura na tela basta como prova. | Vale a frase atual ("Declaro que acompanhei a vistoria e confiro o estado do veículo descrito acima."). |
+| **P-185d** | O mesmo da P-184a (o Manual avisa que a frase precisa de revisão). | Vale a frase atual. |
+| **P-30** | Revisar a cláusula de devolução antecipada e de franquia de avaria. | A regra proposta em 21/12 (cobra os dias usados, sem multa; franquia do plano de proteção) NÃO foi aplicada; os valores são informados à mão no fechamento. |
+| **P-34** | Escrever o modelo de notificação de cobrança. | Sem modelo aprovado não há notificação. |
+| **P-168c** | Conferir o texto da nota de débito e o modelo da medição. | Valem os textos atuais. |
+| **P-186g** | Com o contador: modelo legal de duplicata e nota promissória. | Não foram construídos. |
+| **P-33** | Dizer se a SAL pode usar a consulta de processos do CNJ (Datajud), cujo termo de uso diz "não comercial". | Recomendação: não usar. Os andamentos dos processos continuam manuais. |
+| **P-46** | Advogado: validar o WhatsApp como meio de notificação extrajudicial. Contador: contas de cada tributo retido. Gestor do atendimento: escrever as mensagens de fora do horário. | As demais opções desta pendência já foram decididas e aplicadas em 21/12; as mensagens de fora do horário vêm desligadas. |
+
+### Meta (WhatsApp oficial)
+
+Passos do dono em `docs/WHATSAPP-OFICIAL.md`, seção 3.
+
+| Código | O que falta | Enquanto não vem |
+|---|---|---|
+| **P-09** | A Meta aprovar a verificação da empresa (enviada pelo dono em 21/12, "Em revisão"). | O WhatsApp funciona pelo celular conectado. Sem o canal oficial, a pesquisa de satisfação automática e a cópia do pedido de compra pelo WhatsApp ficam desligadas. |
+
+## Abertas — desenvolvimento
+
+O que ainda dá para construir sem depender de ninguém, em ordem de valor para o dia a dia. Nenhuma trava o uso.
+
+| Código | O que é | Como está hoje |
+|---|---|---|
+| **P-186h** | Enviar por e-mail, direto do sistema, a ordem de serviço, o fechamento da locação, o contrato e a carta de multa; e o "esqueci minha senha". | Hoje gera o PDF e o texto para a pessoa enviar. |
+| **P-187a** | Enviar por e-mail a requisição de compra (faz par com a P-186h). | Hoje gera o PDF e o texto. |
+| **P-200g** | Ligar o chamado da Assistência 24h ao cadastro do cliente. | O chamado guarda só placa, telefone e nome; por isso também não segue a regra de carteira. |
+| **P-182e** | Fazer a importação da migração passar pela mesma conferência dos "dias de débito" e "débito automático" do cliente. | A importação grava esses dois campos direto. |
+| **P-183l** | Levar a unidade de quem pede para a conta de rentabilidade do painel de indicadores e da Diretoria. Não confirmado se as frentes 193/195 já cobriram. | Para quem é restrito a uma unidade, o "adiantamento de clientes" aparece zerado nessas duas telas. |
+| **P-179b** | E-mails sem empresa informada (avisos do portal, teste de e-mail) saírem com a empresa certa. | Saem como SAL; o e-mail de envio é um só para todas as empresas (ver a decisão P-196d). |
+| **P-199f** | Criar a tela do campo "carro reservado para cliente". | O campo existe sem tela; hoje só é preenchido por integração. |
+| **P-170-02** | Conferir o código da operação fiscal (CFOP) da nota de entrada contra a tabela oficial. | Só o formato (4 dígitos) é conferido. |
+| **P-170-07** | Conferir no manual oficial a regra do dígito verificador da chave da nota fiscal eletrônica. Não confirmado: o portal estava fora do ar em 21/12. | A chave é aceita pelo formato. |
+| **P-193e** | Abrir o PDF e o e-mail da reserva e conferir, olhando, a composição do preço. Não confirmado se a homologação da frente 200 cobriu. | Conferido só pelas linhas geradas. |
+| **P-179d** | Relatório da contabilidade abrir bem no celular. | Abre com o desenho de computador. |
+| **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
+| **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). |
+| **P-201b** | Pôr um nome comum ao lado dos identificadores de integração que ainda aparecem na tela (avisos automáticos, variáveis de modelos, pastas do Dropbox). | Aparecem como nomes técnicos, porque são usados assim na integração. |
+| **P-198b** | Tirar as imagens dos capítulos do Manual que ainda não têm (Funil de clientes, Rascunhos do Fleet e outros) e refazer as imagens sempre que uma tela mudar. | Esses capítulos estão só em texto. |
+| **P-198c** | Avaliar: banco novo nasce com o CNPJ, telefone e e-mail reais da SAL; ambientes de demonstração precisam trocar esses dados. | O gerador de imagens do Manual já troca. |
+| **P-179c** | Refinar a trava de "desfazer lote" da migração, que compara o horário com precisão de 1 segundo. | Faturas em aberto já têm trava própria. |
+| **P-189b** | Trocar as esperas fixas curtas de alguns testes automáticos. | Passam hoje; podem falhar num servidor muito mais lento. |
+| **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
+| **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
+| **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
+
+## Resolvidas
+
+Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e os registros que não pedem ação.
+
+| Código | Resolvida em (frente/data) | Prova (arquivo/teste) |
+|---|---|---|
+| **P-02** | 16/12/2026 | `.github/workflows/testes.yml` roda com sucesso |
+| **P-03** | 16/12/2026 (decisão do dono: 3218/1, 3218/2…) | numeração de contratos (M03) |
+| **P-10** | 21/12/2026 (decisão D5: caixas configuradas pelo dono) | `docs/DECISOES-2026-12-21.md` D5; o envio real é conferido na P-173a |
+| **P-13** | 19/12/2026 (dono publicou o site) | conferido no ar |
+| **P-20** | 21/12/2026 (decisão D6) | `docs/DECISOES-2026-12-21.md` D6 |
+| **P-24** | 21/12/2026, frente 172 (tolerância de 1 h; combustível e lavagem vêm com a migração) | `src/decisoes-172.js`, `test/frente172-decisoes.test.js` |
+| **P-25** | 21/12/2026, frente 172 (2% e 1% a.m. gravados; falta o jurídico: P-172b) | `src/decisoes-172.js`, `src/cobranca.js` |
+| **P-26** | 21/12/2026, frente 172 (modelos de perfil; aplicar às pessoas: P-178b) | `src/seguranca.js` (perfis-modelo) |
+| **P-27** | 21/12/2026, frente 172 (fidelidade desligada; tarefa para 22/03/2027) | `src/decisoes-172.js` |
+| **P-31** | 21/12/2026, frente 172 (chave pronta; ligar após a migração) | `src/decisoes-172.js` |
+| **P-35** | 21/12/2026, frentes 171 e 172 | `src/compras.js` (justificativa obrigatória), `src/alcadas.js` (ajuste de inventário) |
+| **P-37** | 21/12/2026, frente 172 | `src/decisoes-172.js`, `src/marketing-crescimento.js` |
+| **P-38** | 21/12/2026, frente 172 | `src/decisoes-172.js`, `src/atendimento-avancado.js` |
+| **P-41** | 21/12/2026, frente 172 (chaves prontas; ligar após a migração) | `src/decisoes-172.js` |
+| **P-44** | 21/12/2026, frente 172; feriado estadual conferido na frente 200 | `src/core/horas-uteis.js`, `test/200-homologacao.test.js` |
+| **P-45** | 21/12/2026, frente 172 | `src/marketing-beneficios.js` |
+| **P-47** | 19/12/2026 | `test/multiempresa-ativa.test.js` |
+| **P-48** | 21/12/2026, frente 172 | `src/fin-reajuste.js` |
+| **P-49** | 21/12/2026, frente 172 | `src/core/canal-empresa.js` |
+| **P-54** | 22/12/2026, frente 183 (decisão do dono) | `test/183-reserva-online-rentabilidade.test.js` |
+| **P-55** | 21/12/2026, frente 172 | `src/core/escopo-p55.js` |
+| **P-56** | 22/12/2026 — encerrada por decisão do dono: não cadastrar a chave do Claude; não cobrar de novo | registro no histórico abaixo |
+| **P-57** | 20/12/2026, frente 149 (decisão do dono) | `test/frente149-custo-documentos.test.js` |
+| **P-58** | 20/12/2026 (decisão do dono) | permissão `lion.faq.revisar` em `src/core/permissions.js` |
+| **P-59** | 21/12/2026, frente 172 | `src/seguranca.js` (modelo Diretoria) |
+| **P-60** | 21/12/2026, frente 172 | `src/core/permissions.js` (modelo "CRM: somente ver") |
+| **P-61** | 21/12/2026, frente 172 | `src/licitacoes/reserva.js` |
+| **P-63** | 20/12/2026 (decisão do dono) | `src/precificacao.js`, `test/precificacao.test.js` |
+| **P-64** | 21/12/2026, frente 150 (decisão do dono) | `test/frente150-apolice-coletiva.test.js` |
+| **P-67** | 21/12/2026, frente 172 | `src/core/setores-empresa.js` |
+| **P-68** | 21 e 22/12/2026, frentes 172, 178 e 200 (e-mail do setor informado; cópia no WhatsApp depende da P-09) | `src/decisoes-172.js`, `public/compras.js`, `test/200-homologacao.test.js` |
+| **P-70** | 21/12/2026 12h41 (dono publicou o site) | conferido no ar |
+| **P-71** | 21/12/2026, frente 172 (chave pronta; ligar após importar a frota) | `src/decisoes-172.js` |
+| **P-74** | 21/12/2026 | nodemailer 10.6.8 em `package.json` |
+| **P-77** | 21/12/2026, frente 164 (decisão do dono) | `test/163-marca-documentos.test.js`, `public/css/marca.css` |
+| **P-167a** | 22/12/2026 (decisão delegada; nada a gravar) | `test/frente178-decisoes.test.js` |
+| **P-167b** | 22/12/2026, frente 178 | `src/fleet-master/calc.js`, `test/frente178-decisoes.test.js` |
+| **P-167e** | 21/12/2026, frente 171 | `docs/FLEET-MASTER.md`, `test/171-amarracoes.test.js` |
+| **P-167f** | 21/12/2026, frente 171 | `test/171-migracao-locavia.test.js` |
+| **P-168d** | 21/12/2026, frente 174 | `src/faturamento-174.js`, `test/174-faturamento.test.js` |
+| **P-170-05** | 21/12/2026, frente 171 | `src/frota/desmob-170.js`, `src/frota/sinistros-170.js` |
+| **P-171b** | 22/12/2026, frente 178 | `src/desconto-alcada.js`, `test/frente178-decisoes.test.js` |
+| **P-171c** | 22/12/2026 (decisão delegada; nada a gravar) | `src/core/inadimplencia.js`, `test/frente178-decisoes.test.js` |
+| **P-172a** | 22/12/2026, frente 178 (e-mail informado pelo dono) | `src/decisoes-178.js` |
+| **P-172c** | 22/12/2026, frente 200 (Lei Estadual 7.879/2002: só o 20/11, que já é nacional) | `src/core/horas-uteis.js`, `test/200-homologacao.test.js` |
+| **P-174a** | 21/12/2026, frente 175 | `test/175-fatura-master.test.js` |
+| **P-174d** | 21/12/2026, frente 175 | `test/175-reserva-docs.test.js` |
+| **P-174e** | 22/12/2026, frente 176 (e-mail por CNPJ ficou na P-196d) | `src/sistema-176.js`, `test/176-sistema.test.js` |
+| **P-175a** | 22/12/2026, frente 176 | `src/reservas-176.js`, `test/176-acabamentos.test.js` |
+| **P-176a** | 22/12/2026, frente 179 | `test/179-logo-proprio.test.js` |
+| **P-176b** | 22/12/2026, frente 183 | `test/183-regional-filtro.test.js` |
+| **P-177c** | 22/12/2026, frente 179 | `test/177-ensaio-migracao.test.js` |
+| **P-177e** | 22/12/2026 — registro (regra do roteiro do corte, nada a fazer) | `docs/ENSAIO-MIGRACAO-177.md` |
+| **P-180b** | 22/12/2026, frente 182 | `test/182-decisoes-delegadas.test.js` |
+| **P-180c** | 22/12/2026, frente 181 | `test/181-faturamento.test.js` |
+| **P-180e** | 22/12/2026, frente 181 | `test/181-patrimonio.test.js` |
+| **P-180f** | 22/12/2026, frente 197 | `test/197-carteira-leitura.test.js` |
+| **P-180g** | 22/12/2026, frente 181 | `test/181-crm-rac.test.js`, `test/181-faturamento.test.js`, `test/181-patrimonio.test.js`, `test/181-telas.test.js` |
+| **P-181a** | 22/12/2026, frente 182 | `test/182-decisoes-delegadas.test.js` |
+| **P-181b** | 22/12/2026, frente 182 | `test/182-decisoes-delegadas.test.js` |
+| **P-181c** | 22/12/2026, frente 182 | `test/182-decisoes-delegadas.test.js` |
+| **P-181d** | 22/12/2026, frentes 196 e 197 | `test/196-carteira-restricao.test.js`, `test/197-carteira-leitura.test.js` |
+| **P-181e** | 22/12/2026, frente 182 | `src/frota/alienacao.js`, `test/182-decisoes-delegadas.test.js` |
+| **P-181f** | 22/12/2026, frente 196 (conferida, sem defeito) | `test/196-sinistro-cobranca-escopo.test.js` |
+| **P-181i** | 22/12/2026, frente 184 | `public/css/184.css` (conferência visual; sem teste automático) |
+| **P-181j** | 22/12/2026, frente 196 (conferida, sem defeito) | registro da frente 196 (sem teste próprio) |
+| **P-182a** | 22/12/2026, frentes 196 e 197 | `src/crm/carteira-197.js`, `docs/CARTEIRA-RESTRICAO.md` |
+| **P-182f** | 22/12/2026, frente 184 | `test/184-vistoria.test.js` |
+| **P-182g** | 22/12/2026, frente 184 | `public/css/184.css` (conferência visual; sem teste automático) |
+| **P-183a** | 22/12/2026, frente 193 | `test/193-regional-blocos.test.js` |
+| **P-183h** | 22/12/2026, frente 193 | `test/193-composicao-calendario.test.js` |
+| **P-184d** | 22/12/2026, frente 191 | `test/191-avaria-trava.test.js` |
+| **P-185a** | 22/12/2026 — regra permanente em vigor | `test/185-manual.test.js` (falha quando aba nova fica sem capítulo) |
+| **P-185c** | 22/12/2026, frente 198 | `public/manual/img/`, `test/185-manual.test.js` |
+| **P-185e** | 22/12/2026, frente 191 | `public/contratos-extra.js`, `public/app.js` |
+| **P-185f** | 22/12/2026, frente 191 | `public/css/191.css`, `test/191-locavia-abas.test.js` |
+| **P-186i** | 22/12/2026, frente 187 | `docs/LOCAVIA-187.md`, `test/187-a-registros.test.js` a `test/187-f-portal-fornecedor.test.js` |
+| **P-187b** | 22/12/2026, frente 191 | `public/rent.js`, `docs/LOCAVIA-187.md` |
+| **P-187e** | 22/12/2026, frente 191 (reconferida na 202: 216/17/0/7/34 = 274) | `test/191-comparativo-locavia.test.js` |
+| **P-187g** | 22/12/2026, frente 191 | `test/191-locavia-abas.test.js` |
+| **P-189e** | 22/12/2026, frente 189 | `test/apoio-relogio.js`, `test/189-apoio-relogio.test.js` |
+| **P-190a** | 22/12/2026, frente 192 (conferida no navegador) | `test/192-homologacao.test.js` |
+| **P-190b** | 22/12/2026, frente 192; teste na 202 | `public/manual/solicitacoes.json`, `test/202-apresentacao.test.js` |
+| **P-190c** | 22/12/2026, frente 192 | `test/185-manual.test.js` ("192: as permissões do módulo Cadastros LOCAVIA…") |
+| **P-191a** | 22/12/2026, frente 195 | `test/195-avaria-trava-troca.test.js` |
+| **P-191d** | 22/12/2026 — regra permanente em vigor | `docs/MANUAL.md` |
+| **P-192c** | 22/12/2026, frente 195 | `test/195-textos-de-tela.test.js` |
+| **P-192d** | 22/12/2026, frente 195 | `public/rent.js`, `public/cadastros-169.js`, `test/195-textos-de-tela.test.js` |
+| **P-192e** | 22/12/2026, frente 195 | `src/frota/os-170.js`, `public/patrimonio-170.js` |
+| **P-193a** | 22/12/2026, frente 195 | `test/195-relatorios-escopo.test.js` |
+| **P-193b** | 22/12/2026, frente 195 | `test/195-bi-agendado-escopo.test.js` |
+| **P-195c** | 22/12/2026, frentes 199 e 200 (restou a caução no cartão, que está na P-200f) | `test/200-homologacao.test.js`, `test/199-textos-decisoes.test.js` |
+| **P-195d** | 22/12/2026, frente 198 | registro da frente 198 (roteiro do QA; sem teste próprio no repositório) |
+| **P-196a** | 22/12/2026, frente 197 | `test/197-carteira-leitura.test.js` |
+| **P-196c** | 22/12/2026, frente 197 | `public/carteira-196.js`, `docs/CARTEIRA-RESTRICAO.md` |
+| **P-196e** | 22/12/2026, frente 200 | `src/core/horas-uteis.js`, `test/200-homologacao.test.js` |
+| **P-197b** | 22/12/2026, frente 199 | `test/199-carteira-vinculos.test.js` |
+| **P-197c** | 22/12/2026, frente 199 | `test/199-carteira-vinculos.test.js` |
+| **P-198a** | 22/12/2026, frente 199 | `test/199-datas-na-tela.test.js` |
+| **P-198d** | 22/12/2026, frente 202 | `src/manual.js`, `public/manual.js`, `test/202-apresentacao.test.js` |
+| **P-199c** | 22/12/2026, frente 200 | `test/200-homologacao.test.js` |
+| **P-199d** | 22/12/2026, frente 200 | `public/compras.js`, `test/200-homologacao.test.js` |
+| **P-199e** | 22/12/2026 — registro (nada a fazer) | migração `199_tarefas_decisao_texto`, `test/199-textos-decisoes.test.js` |
+| **P-200b** | 22/12/2026, frente 201 | `test/201-linguagem-de-tela.test.js` |
+| **P-200c** | 22/12/2026, frente 201 | `test/201-linguagem-de-tela.test.js` |
+| **P-200d** | 22/12/2026, frente 201 | `test/201-linguagem-de-tela.test.js` |
+| **P-200e** | 22/12/2026, frente 201 | `test/201-linguagem-de-tela.test.js` |
+| **P-201c** | 22/12/2026, frente 202 | `src/locavia-186.js`, `src/seguranca.js`, `test/202-apresentacao.test.js` |
+| **P-201d** | 22/12/2026, frente 202 | `src/core/auditoria-acoes-202.js`, `public/ds-guia.js`, `test/202-apresentacao.test.js` |
+
+## Histórico por frente
+
+Texto original de cada frente, preservado como foi escrito (só os títulos desceram um nível). **A situação que vale é a das listas acima**: uma linha escrita aqui como "aberta" pode já estar resolvida.
+
+### Pendências iniciais (P-01 a P-23)
+
 Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem resolve e o impacto (coluna "Bloqueia"). O resto do projeto segue em paralelo. Quando a dependência for resolvida, a tarefa volta para `MISSOES.md`.
 
 | ID | O que falta | Quem resolve | Bloqueia | Situação |
@@ -28,7 +461,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 | P-22 | **Modelo comercial do licenciamento/franquia** (M22): planos reais (nome e módulos de cada um), limites (usuários, carros, unidades), taxa de adesão, mensalidade, royalty (percentual e **base de cálculo**: faturamento bruto, receita de locação…), periodicidade e forma de cobrança, território e **exclusividade** (cidade, região, raio), regras de suspensão e encerramento e o **contrato padrão**. Hoje a tela 🤝 Licenciados tem os campos prontos e vazios ("definir (P-22)"); nenhum valor, percentual ou cláusula foi inventado e nenhuma cobrança é gerada (ver docs/LICENCIAMENTO.md). | Dono e jurídico | Valores dos planos, relatório de royalties com números, exclusividade territorial, contrato padrão | adiada pelo dono em 17/12/2026: foco em uso próprio da plataforma |
 | P-23 | Conversas pelo WhatsApp com o **suporte do LOCAVIA** e com a **contabilidade (Agilize)**: números de WhatsApp de cada um; o dono envia a primeira mensagem pelo ZapDesk (abre a conversa) e gera a chave de ação do MCP (Configurações) para o Claude ler a conversa e propor respostas. Cada mensagem do Claude só sai depois que um administrador aprova no painel. | Dono | Inventário do LOCAVIA (P-04) e ajustes de férias com a contabilidade | aberta |
 
-## Novas pendências da onda 1 das frentes (19/12/2026)
+### Novas pendências da onda 1 das frentes (19/12/2026)
 
 | ID | O que falta | Quem resolve | Impacto |
 |---|---|---|---|
@@ -97,7 +530,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
   - **21/12:** banners e vídeo refeitos na marca oficial (frente 165, a pedido do dono). Resta só a licença da Neo Sans Std, se o dono quiser (custo).
 
 
-## Pendências das frentes 167–173 (21/12/2026)
+### Pendências das frentes 167–173 (21/12/2026)
 
 - P-167a — **DECIDIDA (22/12, delegada): mantém hora extra.** (dono): atraso depois do término do contrato master cobra hora extra (padrão atual) ou diária pró-rata? A opção já existe em Configuração.
 - P-167b — **DECIDIDA (22/12, delegada): proporcional, aplicada na frente 178.** (dono): no mês quebrado, a franquia de km deve ser proporcional? Hoje é a franquia inteira.
@@ -134,7 +567,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-175a — **feita na frente 176 (envio só por pessoa).** (dono): enviar o PDF da reserva pelo WhatsApp como mídia, ou manter só o texto da proposta.
 - P-175b (equipe): depois da publicação da 175, olhar o histórico dos contratos master — a migração religa ao vigente o ciclo de faturas do master que já tenham sido substituídas.
 
-## Pendências das frentes 176–178 (22/12/2026)
+### Pendências das frentes 176–178 (22/12/2026)
 
 - P-176a — **feita na frente 179.** (dev): logo próprio de empresa ainda não entra em e-mails, na página pública de assinatura do contrato e no relatório da contabilidade.
 - P-176b (dono): dizer em quais relatórios e painéis quer filtrar por regional (hoje é só agrupamento).
@@ -161,7 +594,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-180f (dono): quem tem só "ver CRM" vê os dados de origem da migração de qualquer cliente da empresa, sem o recorte de carteira.
 - P-180g (dev) ✅ RESOLVIDA na frente 181: revisão em profundidade ainda não feita em rac-locavia, cadastro-locavia, revisão em lote, desconto por alçada, inadimplência, quitação de alienação e reservas-174.
 
-## Frente 181 — segunda parte da revisão (22/12/2026)
+### Frente 181 — segunda parte da revisão (22/12/2026)
 - P-181a (dono) ✅ RESOLVIDA na frente 182: Tarifa Acordo no modo "diária fixa" não passa pela alçada de desconto (só o modo percentual passa).
 - P-181b (dono) ✅ RESOLVIDA na frente 182: linha de "crédito avulso" no fechamento do RAC não conta para a alçada de desconto.
 - P-181c (dono) ✅ RESOLVIDA na frente 182: "dias de débito" e "débito automático" do cliente são editáveis por quem tem só "editar CRM" e, na prática, desligam o bloqueio por inadimplência daquele cliente.
@@ -173,7 +606,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-181i (dev) ✅ RESOLVIDA na frente 184: Frota › Checklist no iPhone — a tabela rola de lado dentro dela mesma (frente 101); mantido.
 - P-181j (dev): telas com lista vazia não cobertas — cartões que só aparecem dentro de um registro (detalhe de fatura, de pedido de reserva, ficha do cliente) e abas do Financeiro.
 
-## Frente 182 — decisões delegadas, segunda rodada (22/12/2026)
+### Frente 182 — decisões delegadas, segunda rodada (22/12/2026)
 - P-182a (dono): a decisão da carteira não pôde ser aplicada — o sistema não tem restrição de carteira. Definir quem só enxerga a própria carteira (permissão, perfil ou marca no usuário) para aplicar no CRM inteiro, incluindo acordos, taxa administrativa, ficha e dados de origem da migração. P-181d e P-180f continuam abertas.
 - P-182b (dono): acordo de diária fixa por categoria ou para todas as categorias compara com a MAIOR diária de tabela alcançada — confirmar.
 - P-182c (dono): crédito avulso sem nenhuma cobrança sugerida no fechamento conta como 100% de desconto — confirmar.
@@ -182,7 +615,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-182f (dono) ✅ RESOLVIDA na frente 184: vistoria não tem assinatura do cliente, PDF/laudo nem cobrança de avaria (só o nome de quem acompanhou e o resumo pelo WhatsApp) — o dono decide se quer.
 - P-182g (dev) ✅ RESOLVIDA na frente 184: no celular, Frota › Checklist (tabela mais larga que a tela) e a lista de vistorias da ficha do carro (colunas Fotos e Checklist cortadas).
 
-## Frente 183 — regional, receita de reserva e tarifa por calendário (22/12/2026)
+### Frente 183 — regional, receita de reserva e tarifa por calendário (22/12/2026)
 - P-54 ✅ RESOLVIDA na leitura (frente 183): receita de reserva paga online entra na rentabilidade do carro utilizado; antes da retirada é adiantamento de clientes. Fica P-183b.
 - P-176b ✅ RESOLVIDA por decisão delegada (frente 183): filtro por regional. Fica P-183a.
 - P-183a (dono): o filtro por regional não cobre os blocos consolidados da Diretoria, a parte comercial do Painel do gestor, o painel principal nem o BI, porque esses registros não têm unidade — decidir se quer e por qual vínculo.
@@ -196,7 +629,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-183k (dono): feriados estaduais/municipais e Corpus Christi não estão no padrão (o administrador cadastra na tela).
 - P-183l (dev): BI e Diretoria chamam a rentabilidade sem as unidades; neles o adiantamento de clientes aparece zerado para quem é restrito.
 
-## Frente 184 — vistoria: assinatura, laudo em PDF e rascunho de avaria (22/12/2026)
+### Frente 184 — vistoria: assinatura, laudo em PDF e rascunho de avaria (22/12/2026)
 - P-184a (jurídico): revisar a frase da assinatura da vistoria ("Declaro que acompanhei a vistoria e confiro o estado do veículo descrito acima.") e dizer se a assinatura na tela basta como prova.
 - P-184b (jurídico/DPO): prazo de guarda da assinatura e do documento informado. Hoje são apagados na anonimização; fotos e nome do condutor na vistoria não são tocados.
 - P-184c (dono): avarias de locação RAC continuam só pelo fechamento da locação, ou também podem virar rascunho pela vistoria?
@@ -204,7 +637,7 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-184e (dev): "sharp" não é dependência declarada; sem ele as miniaturas do laudo entram sem redução.
 - P-184f (operação): testar "Enviar PDF pelo WhatsApp" com o WhatsApp real de uma empresa (só testado com remetente simulado).
 
-## Frente 186 — reauditoria LOCAVIA × SAL e cadastros que faltavam (22/12/2026)
+### Frente 186 — reauditoria LOCAVIA × SAL e cadastros que faltavam (22/12/2026)
 Ordem do dono (22/12/2026): "Construa tudo que tem no LOCAVIA, e faça como você achar melhor e sem me pedir autorização." Vale para o que não depende de terceiro nem de regra fiscal, contábil ou jurídica.
 - P-186a (dono): OS e ordem de compra nascerem sozinhas na aprovação, ou continuar por ação de pessoa.
 - P-186b (dono): saída/autorização do carro automática ao gravar o contrato, ou ato separado.
@@ -217,7 +650,7 @@ Ordem do dono (22/12/2026): "Construa tudo que tem no LOCAVIA, e faça como voc�
 - P-186i (dev): 16 lacunas restantes que não dependem de ninguém — em construção na frente 187.
 - P-186j (não confirmado): relatórios de ativos e do sistema, aba Faturas do contrato, base do plano pela data da compra, "confirmar leitura" — precisam de print ou explicação do dono para saber o que a tela faz.
 
-## Frente 187 — as 16 lacunas restantes das telas do LOCAVIA (22/12/2026)
+### Frente 187 — as 16 lacunas restantes das telas do LOCAVIA (22/12/2026)
 - P-186i: ✅ resolvida pela frente 187 (16 itens construídos; docs/LOCAVIA-187.md).
 - P-187a (terceiro, SMTP P-10): enviar por e-mail a requisição de compra e a carta de multa direto do sistema. Hoje gera PDF e texto.
 - P-187b (dev, melhoria): levar o registro da forma de pagamento para dentro da própria tela de fechamento da locação (hoje fica em Cadastros LOCAVIA › Contratos e encerramento).
@@ -227,7 +660,7 @@ Ordem do dono (22/12/2026): "Construa tudo que tem no LOCAVIA, e faça como voc�
 - P-187f (dono, aviso à oficina): "exigir etapas do orçamento" e "implemento acompanha o trator" entram LIGADAS (padrão LOCAVIA); o "Gerar compra" da OS passa a exigir as datas de orçamento solicitado e recebido. O administrador desliga em Cadastros LOCAVIA › Ordens de serviço.
 - P-187g (dev, corrigido antes de publicar): a frente 187 passou a entregar a área da aba a todas as abas do módulo e a aba Tabelas pedia uma tabela inexistente (404). Pego pelo QA de telas; corrigido em public/locavia-186.js. Falta um teste automático de tela para isso.
 
-## Manual da plataforma — frentes 185, 188 e 190 (22/12/2026)
+### Manual da plataforma — frentes 185, 188 e 190 (22/12/2026)
 Ordem do dono (22/12/2026): Manual completo dentro da plataforma, com pesquisa, passo a passo de tudo, selo de "sem acesso" para quem não tem a permissão, e atualizado a cada melhoria.
 - P-185a (dev, regra permanente): toda frente que criar ou mudar aba, botão ou regra visível atualiza o capítulo em public/manual/ no mesmo commit e roda test/185-manual.test.js (o teste falha quando aba nova fica sem capítulo).
 - P-185b (QA/dono): fluxos escritos com os rótulos reais do código, mas não executados de ponta a ponta com dados — vistoria (assinar, recusar, rascunho de avaria, enviar PDF pelo WhatsApp), caução, decidir prorrogação e troca, lista de espera → pedido, contrato de balcão, quitação antecipada e desfazer, Fleet (calcular → fechar → faturar), compras (cotação → aprovação → pedido → recebimento), importar do PNCP, e as abas da frente 187 (anexar em multa, aplicar mapa de cotação, reabrir OS, replicar taxa). Revisar com alguém de cada área depois das férias.
@@ -239,14 +672,14 @@ Ordem do dono (22/12/2026): Manual completo dentro da plataforma, com pesquisa, 
 - P-190b (dev): Solicitações › Fornecedores ainda não remete ao capítulo "Área do fornecedor no site: requisições".
 - P-190c (dev): a lista de permissões do módulo Cadastros LOCAVIA no Manual é repetida à mão; ampliar o teste para conferir contra a lista do sistema.
 
-## Frente 189 — estabilidade da suíte de testes (22/12/2026)
+### Frente 189 — estabilidade da suíte de testes (22/12/2026)
 - P-189a (dono, configuração do servidor — precisa de autorização): o atualizador do servidor não tenta de novo depois de um build que falha; qualquer instabilidade residual custa uma publicação até o próximo commit. Decidir se deve tentar de novo.
 - P-189b (dev): testes com esperas fixas curtas que passaram sob carga, mas podem falhar em servidor muito mais lento — crm-segmentos (6,5 s), frente142-painel (3,3 s), integracoes-testar (2 s), robot/manutencao/inatividade (4 s), atendimento-canais, wa-meta, portal, 154-varredura-rotas (8 s por rota).
 - P-189c (dev): 176-e2e-senha e 176-sistema não foram validados em datas futuras (a data da troca de senha vem do relógio do banco, que a simulação não troca).
 - P-189d (dev): virada do dia amostrada em três pontos por arquivo; suíte validada em 11 datas simuladas (até 06/2030) e o subconjunto de calendário em 51 — não é o ano todo.
 - P-189e (dev, corrigido): a suíte passaria a falhar em 01/01/2027 (frente150-apolice-coletiva, 177-ensaio-migracao) e em outras datas; corrigido com relógio fixo (test/apoio-relogio.js) e datas relativas.
 
-## Frentes 191, 192 e 193 (22/12/2026)
+### Frentes 191, 192 e 193 (22/12/2026)
 Resolvidas: P-184d (trava de avaria em dobro), P-187b (forma de pagamento na tela de fechamento), P-185e (corrida de abas; espera do Manual retirada), P-185f (Cadastros LOCAVIA em cartões no celular), P-187e (comparativo recontado: 216/17/0/7/34 = 274, agora com teste), P-187g (teste do despachante de abas), P-183h (composição do acréscimo de calendário à vista), P-183a (regional na Diretoria, painel principal e BI), P-190a/b/c (área do fornecedor conferida no navegador; remissão; teste de permissões do módulo).
 - P-191a (dev, baixa): a trava de avaria não cobre o carro substituído no contratinho do Fleet nem dois cliques simultâneos em telas diferentes.
 - P-191b (QA): conferir em aparelho físico o seletor de aba e os cartões do Cadastros LOCAVIA.
@@ -264,7 +697,7 @@ Resolvidas: P-184d (trava de avaria em dobro), P-187b (forma de pagamento na tel
 - P-193d (dono, site): a explicação do acréscimo em "Minhas reservas" e a aba "Requisições" do fornecedor só aparecem depois de republicar o site.
 - P-193e (dev): PDF e e-mail da reserva com a composição conferidos pelas linhas geradas, não renderizados.
 
-## Frente 196 — restrição por carteira e auditoria do catálogo (22/12/2026)
+### Frente 196 — restrição por carteira e auditoria do catálogo (22/12/2026)
 - P-182a ✅ resolvida (parte "não altera"): restrição por carteira criada, desligada por padrão. P-181d, P-181f e P-181j ✅ (as duas últimas conferidas, sem defeito).
 - P-196a (dev — a decisão do dono de 22/12 já diz "não vê nem altera"): esconder clientes de outra carteira na LEITURA (lista, busca, 360º, dados de origem da migração — P-180f). Hoje o restrito vê, mas não altera.
 - P-196b (dono): ligar a restrição em Clientes › Tabelas e regras › Restrição por carteira e marcar quem é restrito; confirmar se notas, documentos e oportunidades do cliente de outra carteira continuam abertos ao atendimento.
@@ -273,14 +706,14 @@ Resolvidas: P-184d (trava de avaria em dobro), P-187b (forma de pagamento na tel
 - P-196e (dev): feriado estadual de MT sem ato oficial conferido (src/core/horas-uteis.js); conferir fonte oficial e cadastrar.
 - P-196f (dev, baixa): política de estilos sem "unsafe-inline" (grande, baixo ganho).
 
-## Frente 195 — escopo de unidade nos relatórios, textos de tela e trava de avaria (22/12/2026)
+### Frente 195 — escopo de unidade nos relatórios, textos de tela e trava de avaria (22/12/2026)
 Resolvidas: P-193a (relatórios do BI respeitam a unidade de quem pede; relatório sem unidade é recusado ao restrito com mensagem), P-193b (favorito, salvo e agendado guardam a regional), P-192c/d/e (códigos internos fora da tela, caução, Decidir, busca da OS), P-191a (trava de avaria cobre carro substituído e confirmação simultânea).
 - P-195a (dono, média): o painel do gestor e o cartão-resumo de orçamento somam a empresa toda para o usuário restrito nos cartões de jurídico, contabilidade, fiscal, orçamento e precificação (regra explícita antiga no código). Manter ou bloquear como nos relatórios?
 - P-195b (dono, baixa): com carro substituído no Fleet, a trava de avaria é por contratinho (um rascunho de avaria de qualquer carro do contratinho impede avaria no encerramento). Passar a ser por carro?
 - P-195c (dev, baixa): conferir pela tela o que a frente não exercitou — favorito com regional, Decidir da troca, caução no cartão (depende do Asaas), aviso de fornecedor repetido; confirmar que os registros de decisões (src/decisoes-172.js / 178) não aparecem em tela com código interno.
 - P-195d: RESOLVIDA em 22/12 — o roteiro do QA passou a percorrer o seletor de abas no celular (236 telas no celular na conferência da frente 198).
 
-## Frente 197 — restrição por carteira na leitura (22/12/2026)
+### Frente 197 — restrição por carteira na leitura (22/12/2026)
 Resolvidas: P-196a, P-196c, P-180f. A regra continua desligada por padrão; ligada, tem alcance "não vê nem altera" (padrão, conforme a decisão do dono) ou "vê, mas não altera". Regra e varredura de rotas em docs/CARTEIRA-RESTRICAO.md.
 - P-197a (dono): BI/faturamento por cliente, painel executivo, filas da governança, LGPD/conformidade e inadimplência NÃO filtram por carteira (telas de gestão com permissão própria). Devem filtrar?
 - P-197b (dev): conferir a carteira ao trocar o cliente de uma reserva já existente.
@@ -289,14 +722,14 @@ Resolvidas: P-196a, P-196c, P-180f. A regra continua desligada por padrão; liga
 - P-197e (dono): confirmar a fronteira do balcão — registros existentes continuam visíveis com o nome do cliente; pedido novo para cliente de outra carteira é recusado dizendo de quem é a carteira.
 - P-197f (dev): a abertura recusada de ficha escondida não gera auditoria (para não distinguir de cliente inexistente); avaliar registro interno.
 
-## Frente 198 — imagens das telas no Manual (22/12/2026)
+### Frente 198 — imagens das telas no Manual (22/12/2026)
 Resolvida: P-185c (79 imagens das telas reais, com dados fictícios, nos capítulos mais usados).
 - P-198a (dev, média): Faturamento › A faturar (origem "Contratos RAC encerrados") mostra na coluna Período o número interno da data (ex.: 1798214400 → 1798560000) em vez de dd/mm/aaaa. Corrigir e depois incluir a captura dessa tela no Manual.
 - P-198b (dev, baixa): ao mudar uma tela, refazer as imagens do módulo com `node scripts/manual-capturas.mjs <módulo>`; capítulos ainda sem imagem (Funil de clientes, Rascunhos do Fleet e os módulos fora da lista) ganham captura quando houver dado de exemplo que preencha a tela. As três imagens do próprio Manual foram tiradas antes de os capítulos terem imagens.
 - P-198c (dev, avaliar): o banco novo nasce com a pessoa jurídica real da SAL (CNPJ, telefone e e-mail) cadastrada; ambientes de demonstração e de captura precisam sobrescrever, como faz scripts/manual-capturas-dados.mjs.
 - P-198d (dev, baixa): a pesquisa do Manual não busca no texto das legendas das imagens.
 
-## Frente 199 — datas cruas, carteira nos vínculos e textos de decisão (22/12/2026)
+### Frente 199 — datas cruas, carteira nos vínculos e textos de decisão (22/12/2026)
 Resolvidas: P-198a (Período em dd/mm/aaaa; varredura de datas cruas em telas e exportações), P-197b (troca do cliente de reserva existente confere a carteira), P-197c (vínculo de cliente em sinistros, assistência, carro reservado, contrato master e indicação), parte de P-195c (tarefas criadas pelo sistema sem código interno).
 - P-199a (dono): indicação registrada pelo código IND-XXXXX não é recusada quando o indicador é de outra carteira (a resposta sai sem o nome dele). Manter ou recusar?
 - P-199b (dono): na lista de indicações, o restrito vê a indicação em que só um dos lados é da carteira dele, com o outro lado como "Cliente de outra carteira". Manter ou esconder a linha inteira?
@@ -305,7 +738,7 @@ Resolvidas: P-198a (Período em dd/mm/aaaa; varredura de datas cruas em telas e 
 - P-199e (registro): a migração 199_tarefas_decisao_texto reescreve a descrição de até 6 tarefas criadas pelo sistema em produção (só as não editadas; texto anterior guardado na auditoria).
 - P-199f (dev, baixa): o campo "carro reservado para cliente" não tem tela; a regra de carteira vale só pela API.
 
-## Frente 200 — homologação pela tela das frentes 195–199 (22/12/2026)
+### Frente 200 — homologação pela tela das frentes 195–199 (22/12/2026)
 Resolvidas: P-195c (restou só a caução no cartão, que depende do Asaas), P-199c, P-199d (tela do e-mail do setor de compras), P-196e (feriado estadual de MT conferido: Lei Estadual 7.879/2002 — 20/11, que já é nacional; nada a cadastrar).
 - P-200a (dono): Sinistro — o formulário preenche sozinho o CPF de quem está com o carro; se esse cliente é de outra carteira, o servidor recusa o vínculo e a pessoa restrita precisa apagar o CPF. Aceitar esse vínculo herdado ou continuar recusando?
 - P-200b (dev, baixa): Compliance › Auditoria (tela e exportação) mostra o detalhe em formato técnico, com datas AAAA-MM-DD e nomes internos; traduzir para leitura comum.
@@ -315,11 +748,10 @@ Resolvidas: P-195c (restou só a caução no cartão, que depende do Asaas), P-1
 - P-200f (QA): exportações não exercitadas por falta de dado (recibo, medição do Fleet, impressos de sinistro/venda, licenciamento devido, razão contábil) e caução no cartão com Asaas.
 - P-200g (dev, baixa): Assistência 24h abre chamado sem vínculo ao cadastro do cliente (só placa/telefone/nome); avaliar ligar ao cadastro, o que traria a regra de carteira junto.
 
-## Frente 201 — leitura comum nas telas (22/12/2026)
+### Frente 201 — leitura comum nas telas (22/12/2026)
 Resolvidas: P-200b (Auditoria em leitura comum), P-200c (telefone com máscara nas telas), P-200d (códigos internos), P-200e (estrela do favorito e pergunta com data e hora).
 - P-201a (dono, baixa): "Ver detalhe técnico" da Auditoria aparece para todos com "Segurança: ver"; decidir se fica só para o administrador.
 - P-201b (dev, baixa): identificadores que continuam em tela por serem literais de integração ou modelo (eventos dos Webhooks de saída, variáveis dos modelos, escopos do Dropbox, coluna codigo_referencial); avaliar um nome comum ao lado.
 - P-201c (dev, baixa): exportações CSV/PDF com telefone sem máscara (Pessoas do LOCAVIA e outras) e rótulos de permissão com o número da frente na planilha da matriz.
 - P-201d (dev, baixa): ampliar o dicionário de ações da auditoria (ações sem nome próprio saem com texto derivado, às vezes sem concordância) e incluir o tipo data+hora no guia vivo.
 - P-201e (QA): o campo nativo de data e hora segue o idioma do aparelho; conferir em aparelho em português.
-
