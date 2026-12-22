@@ -998,3 +998,22 @@ Regra: o prêmio da apólice é dividido automaticamente entre os carros coberto
 | Frota › Vistoria | Texto da assinatura editável por empresa | 🟡 | aguarda revisão do jurídico (P-184a) |
 | Frota › Checklist | Tabela de itens e lista de vistorias em cartões no celular | ✅ | public/css/184.css |
 
+## Frente 186 — Cadastros LOCAVIA e reauditoria do comparativo (22/12/2026)
+
+Comparativo reauditado linha a linha (274 linhas): Coberto 201 · Parcial 32 · Falta 2 · Não confirmado 7 · Depende de terceiro/dono/contador 32 (docs/COMPARATIVO-LOCAVIA-SAL.md).
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Reservas | Origem comercial e voucher da reserva; aviso de feriado na retirada/devolução | ✅ | src/locavia-186.js; test/186-locavia-complementos.test.js |
+| Reservas | Ocorrências negativas (motivos, registro, relatório CSV/PDF) | ✅ | src/locavia-186.js |
+| CRM | Condutor principal do cliente | ✅ | src/locavia-186.js |
+| Fornecedores | Cadastro PF/PJ pela equipe, dados fiscais de registro, gerar cliente | ✅ | src/locavia-186.js |
+| CRM | Relatório de pessoas (clientes, condutores, fornecedores) CSV/PDF | ✅ | src/locavia-186.js |
+| Multas | Tabela de infrações, órgão ligado a fornecedor, recurso com datas e resultado; pagamentos nos próximos 5 dias | ✅ | src/locavia-186.js |
+| Frota | Histórico de km, km em lote e restrição em lote | ✅ | src/locavia-186.js |
+| Compras | Itens do contrato com fornecedor | ✅ | src/locavia-186.js |
+| Financeiro | Pagamentos abertos por fornecedor CSV/PDF | ✅ | src/locavia-186.js |
+| Locação | Fechamento da locação em PDF | 🟡 | envio por e-mail depende do SMTP (P-10) |
+| Manutenção | OS em PDF; listagem de OS em PDF/CSV; preventiva e planos em PDF | 🟡 | envio por e-mail depende do SMTP |
+| Compras | Lista de NF de entrada em CSV/PDF | 🟡 | "Excel Contábil" depende do contador (P-186f) |
+

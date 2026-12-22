@@ -204,3 +204,16 @@ Tudo o que está bloqueado por algo externo. Cada linha diz o que falta, quem re
 - P-184e (dev): "sharp" não é dependência declarada; sem ele as miniaturas do laudo entram sem redução.
 - P-184f (operação): testar "Enviar PDF pelo WhatsApp" com o WhatsApp real de uma empresa (só testado com remetente simulado).
 
+## Frente 186 — reauditoria LOCAVIA × SAL e cadastros que faltavam (22/12/2026)
+Ordem do dono (22/12/2026): "Construa tudo que tem no LOCAVIA, e faça como você achar melhor e sem me pedir autorização." Vale para o que não depende de terceiro nem de regra fiscal, contábil ou jurídica.
+- P-186a (dono): OS e ordem de compra nascerem sozinhas na aprovação, ou continuar por ação de pessoa.
+- P-186b (dono): saída/autorização do carro automática ao gravar o contrato, ou ato separado.
+- P-186c (dono): hora extra e faixa de dias na tarifa; adicional em percentual/ajustável/incluído; reajuste de tarifa em lote — não construídos porque mudam regra comercial aprovada.
+- P-186d (dono): pedir a senha de novo ao conceder desconto no faturamento.
+- P-186e (dono): regra de comissão de vendas e por mídia (seminovos).
+- P-186f (contador): layout do "Excel Contábil" das notas de entrada.
+- P-186g (contador/jurídico): modelo legal de duplicata e nota promissória.
+- P-186h (terceiro, SMTP P-10): envio por e-mail de OS, fechamento da locação, contrato e carta de multa; "esqueci minha senha".
+- P-186i (dev): 16 lacunas restantes que não dependem de ninguém — em construção na frente 187.
+- P-186j (não confirmado): relatórios de ativos e do sistema, aba Faturas do contrato, base do plano pela data da compra, "confirmar leitura" — precisam de print ou explicação do dono para saber o que a tela faz.
+
