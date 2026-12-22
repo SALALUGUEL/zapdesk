@@ -47,6 +47,8 @@ before(async () => {
   cat.saveKmPrices(1, catA, 0, { 1: 0, 100: 2000, 300: 4000, 1000: 6000 });
   cat.saveKmPrices(1, catB, 0, { 1: 0, 100: 3000, 300: 5000, 1000: 7000 });
   cust = crm.createCustomer(1, agent, { name: 'Cliente 115', doc: '52998224725', phone: '65988887777', street: 'Rua A', number: '1', city: 'Cuiabá', state: 'MT', cnh_number: '01234567890', cnh_expires: '2035-01-01' });
+  // 183: este arquivo confere preços exatos de tabela; a tarifa por calendário (padrão do dono, ligada por padrão) fica DESLIGADA aqui
+  for (const c of db.prepare('SELECT id FROM companies').all()) db.prepare('INSERT INTO tarifa_calendario (company_id, ativo, updated_at) VALUES (?, 0, 0) ON CONFLICT(company_id) DO UPDATE SET ativo = 0').run(c.id);
 });
 
 test('desligada (padrão): prorrogação, troca e devolução antecipada idênticas mesmo com temporada cadastrada', () => {

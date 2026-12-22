@@ -32,6 +32,8 @@ before(async () => {
   const mid = cat.saveModel(1, null, { category_id: catId, brand: 'Marca', model: 'Modelo', daily_cents: 10000, units: 5 });
   cat.saveKmPrices(1, catId, 0, { 1: 0, 100: 2000, 300: 4000, 1000: 6000 });
   M = db.prepare('SELECT * FROM vehicle_models WHERE id = ?').get(mid);
+  // 183: este arquivo confere preços exatos de tabela; a tarifa por calendário (padrão do dono, ligada por padrão) fica DESLIGADA aqui
+  for (const c of db.prepare('SELECT id FROM companies').all()) db.prepare('INSERT INTO tarifa_calendario (company_id, ativo, updated_at) VALUES (?, 0, 0) ON CONFLICT(company_id) DO UPDATE SET ativo = 0').run(c.id);
 });
 
 const input = (start, end) => ({ model_id: M.id, start_at: ts(start), end_at: ts(end), km_package: '100', protection: null, fees: [] });

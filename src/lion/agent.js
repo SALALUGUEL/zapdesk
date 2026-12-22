@@ -2,7 +2,7 @@ import { db } from '../db.js';
 import { migration } from '../core/migrate.js';
 import { companySetting, audit } from '../core/tenancy.js';
 import * as resv from './reservations.js';
-import { brl, KM_PACKAGES } from './pricing.js';
+import { brl, KM_PACKAGES, calendarLabel183 } from './pricing.js';
 import { linkReservation } from '../crm/customers.js';
 import { SETORES, juntarDados, faltando, encaminhar } from './setores.js'; // 132: coleta e encaminhamento ao setor
 import { responderPelaFaq, registrarAtendimento } from './gestao.js'; // 140: FAQ da empresa, registro das cotações
@@ -131,7 +131,8 @@ function quoteText(q, s, protections) {
     periodLine(s),
     `🗓️ ${q.days} diária${q.days > 1 ? 's' : ''} · 🛣️ ${q.km.label}`,
     '',
-    `Locação: ${brl(q.rental.cents)}`,
+    `Locação: ${brl(q.rental.cents - (q.rental.calendar?.cents || 0))}`,
+    q.rental.calendar ? `Acréscimo de calendário (${calendarLabel183(q.rental.calendar)}): ${brl(q.rental.calendar.cents)}` : null, // 183
     q.km.cents ? `Quilometragem: ${brl(q.km.cents)}` : null,
     q.discount.cents ? `Desconto (${q.discount.pct}%): −${brl(q.discount.cents)}` : null,
     q.protection ? `Proteção ${q.protection.name}: ${brl(q.protection.cents)}` : null,

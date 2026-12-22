@@ -1,0 +1,19 @@
+/* Frente 183 — filtro por regional e tarifa por calendário (public/frente183.js). Só o que o ds.css não tem. */
+.f183-reg select { max-width: 100%; }
+.f183 { display: grid; gap: var(--s4); min-width: 0; }
+.f183-sec { min-width: 0; }
+.f183-sec .ds-card-head { flex-wrap: wrap; }
+.f183-check { display: flex; align-items: center; gap: 8px; min-height: 40px; overflow-wrap: anywhere; }
+.f183-check input { width: 20px; height: 20px; flex: none; }
+.f183-dias, .f183-dlg fieldset.ds-field { border: 1px solid var(--line); border-radius: var(--r); padding: var(--s2) var(--s3); margin: 0; min-width: 0; }
+.f183-dias { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.f183-dias legend { font-size: var(--fs-sm); font-weight: 650; padding: 0 var(--s1); }
+.f183-inativa td { opacity: .65; }
+.f183 .ds-actions { white-space: normal; }
+.f183 .ds-alert { overflow-wrap: anywhere; }
+#t183PrevOut { margin-top: var(--s3); min-width: 0; }
+#t183PrevOut p { overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .f183 .btn, .f183 .btn.small, .f183-reg select { min-height: 40px; }
+  .f183-dlg .dlg-head .icon { min-width: 40px; min-height: 40px; }
+}

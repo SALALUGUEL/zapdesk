@@ -1,5 +1,6 @@
 import { db } from '../db.js';
 import { companyOf } from './tenancy.js';
+import { AsyncLocalStorage } from 'node:async_hooks'; // 183: filtro por regional (só leitura)
 
 // ---------------------------------------------------------------------------
 // Escopo por unidade (Missão M07, migração 059 em src/unidades.js).
@@ -45,9 +46,39 @@ export function userUnitIds(userId, companyId) {
  */
 export function unitScope(user, companyId = companyOf(user)) {
   if (!user?.id) return null;
+  return comRegional(escopoBase(user, companyId), companyId); // 183: sem filtro de regional, exatamente o escopo de sempre
+}
+function escopoBase(user, companyId) {
   if (user.role === 'admin' || user.is_superadmin) return null;
   if (!isRestricted(user.id, companyId)) return null;
   return userUnitIds(user.id, companyId);
+}
+
+// ---------------------------------------------------------------------------
+// 183 — FILTRO POR REGIONAL nos relatórios e painéis (decisão de 22/12/2026, seção 10 de docs/DECISOES-2026-12-21.md).
+// A regional se liga ao registro pela UNIDADE (regional_unidades, src/sistema-176.js): o filtro é o escopo de unidade
+// da pessoa ∩ as unidades da regional ativa escolhida. Por isso NUNCA amplia o que a pessoa vê: administrador e não
+// restritos passam a ver só as unidades da regional; o restrito vê só as SUAS unidades que estão na regional.
+// Registro sem unidade não tem regional conhecida e fica de fora enquanto o filtro está ligado.
+// O filtro vale só dentro de uma consulta de leitura (GET) das rotas listadas em src/regional-183.js, que abre o
+// contexto com filtroRegional.run({ regionalId }, ...). Fora desse contexto nada muda. Regional de outra empresa,
+// inativa ou inexistente = nenhuma unidade (lista vazia).
+// ---------------------------------------------------------------------------
+export const filtroRegional = new AsyncLocalStorage();
+/** Há filtro de regional nesta consulta? */
+export const regionalAtiva = () => !!filtroRegional.getStore()?.regionalId;
+/** Unidades da regional ATIVA desta empresa (ids). Tabela ainda não criada, regional inativa ou de outra empresa = []. */
+export function unidadesDaRegional(companyId, regionalId) {
+  try {
+    return db.prepare(`SELECT ru.unit_id FROM regional_unidades ru JOIN regionais r ON r.id = ru.regional_id AND r.company_id = ru.company_id
+      WHERE ru.company_id = ? AND ru.regional_id = ? AND r.ativo = 1 ORDER BY ru.unit_id`).pluck().all(Number(companyId), Number(regionalId));
+  } catch { return []; }
+}
+function comRegional(scope, companyId) {
+  const f = filtroRegional.getStore();
+  if (!f?.regionalId) return scope;
+  const units = unidadesDaRegional(companyId, f.regionalId);
+  return scope ? scope.filter((id) => units.includes(Number(id))) : units;
 }
 
 /** Escopo a partir do ator ({type:'user', user}); outros atores (Lion, sistema) não têm escopo. */
@@ -240,7 +271,7 @@ const resvUnitExpr = () => {
   const a = hasCol('reservation_requests', 'unit_id'); const b = hasCol('reservation_requests', 'pickup_unit_id');
   return a && b ? 'COALESCE(r.unit_id, r.pickup_unit_id)' : a ? 'r.unit_id' : b ? 'r.pickup_unit_id' : 'NULL';
 };
-const unitVisible = (scope, u) => !scope || u == null || scope.includes(Number(u));
+const unitVisible = (scope, u) => !scope || (u == null ? !regionalAtiva() : scope.includes(Number(u))); // 183: com filtro de regional, pedido sem unidade fica de fora
 
 /** Unidade efetiva do pedido (ou null). undefined = pedido não existe nesta empresa. */
 export function reservationUnit(companyId, resvId) {

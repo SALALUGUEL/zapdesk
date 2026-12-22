@@ -11,7 +11,7 @@
   const TITULO_DLG = '🏛️ Diretoria'; // título dos diálogos deste módulo (dsPrompt/dsConfirm direto, 148)
   const note = (texto) => { const p = dsConfirm({ titulo: '🏛️ Diretoria', texto: String(texto), confirmar: 'Entendi' }); const d = [...document.querySelectorAll('body > dialog.dlg')].pop(); d?.querySelector('p')?.style.setProperty('white-space', 'pre-line'); const n = d?.querySelector('[data-n]'); if (n) n.hidden = true; return p; }; // aviso longo que precisa ser lido
   const sure = (texto, perigo = false) => dsConfirm({ titulo: TITULO_DLG, texto: String(texto), perigo });
-  const dx = { meta: null, data: null, f: { periodo: 'mes', mes: '', ano: '', from: '', to: '', entity_id: '', unit_id: '' }, install: null };
+  const dx = { meta: null, data: null, f: { periodo: 'mes', mes: '', ano: '', from: '', to: '', entity_id: '', unit_id: '', regional: '' }, install: null };
   const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
   const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')}%`);
   const int = (v) => (v == null ? '—' : Number(v).toLocaleString('pt-BR'));
@@ -58,6 +58,7 @@
           <label data-p="custom" class="hidden">Até<input type="date" name="to"></label>
           <label>CNPJ<select name="entity_id"></select></label>
           <label>Unidade (frota)<select name="unit_id"></select></label>
+          <label class="hidden">Regional (frota)<select name="regional"></select></label>
         </form>
         <div class="dir-actions">
           <button type="button" class="btn primary small" id="dirGo">🔄 Atualizar</button>
@@ -93,7 +94,7 @@
     $('#dirXlsx').href = `/api/diretoria/exportar.xlsx?${q}&cabecalho=1`;
     $('#dirCsv').href = `/api/diretoria/exportar.csv?${q}&cabecalho=1`;
   }
-  const qs = () => new URLSearchParams(Object.entries(dx.f).filter(([k, v]) => v && (k === 'periodo' || k === 'entity_id' || k === 'unit_id' || (dx.f.periodo === 'mes' && k === 'mes') || (dx.f.periodo === 'ano' && k === 'ano') || (dx.f.periodo === 'custom' && (k === 'from' || k === 'to'))))).toString();
+  const qs = () => new URLSearchParams(Object.entries(dx.f).filter(([k, v]) => v && (k === 'periodo' || k === 'entity_id' || k === 'unit_id' || k === 'regional' || (dx.f.periodo === 'mes' && k === 'mes') || (dx.f.periodo === 'ano' && k === 'ano') || (dx.f.periodo === 'custom' && (k === 'from' || k === 'to'))))).toString();
 
   async function open() {
     build();
@@ -106,6 +107,9 @@
     f.elements.entity_id.closest('label').classList.toggle('hidden', !m.entities.length);
     f.elements.unit_id.innerHTML = `<option value="">${m.restrito ? 'Minhas unidades' : 'Todas'}</option>${m.units.map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('')}`;
     f.elements.unit_id.closest('label').classList.toggle('hidden', !m.units.length);
+    const regs = window.regional183?.lista() || []; // 183: a regional filtra o bloco da Frota (os outros blocos não têm unidade)
+    f.elements.regional.innerHTML = window.regional183 ? regional183.opcoes(dx.f.regional) : '';
+    f.elements.regional.closest('label').classList.toggle('hidden', !regs.length);
     f.elements.mes.max = m.hoje.slice(0, 7); f.elements.to.max = m.hoje; f.elements.from.max = m.hoje;
     syncForm();
     const d = $('#dirDlg');

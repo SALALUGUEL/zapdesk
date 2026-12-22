@@ -5,7 +5,7 @@ import { requirePerm, userPermissions, PERMISSIONS, HUMAN_ONLY } from '../core/p
 import * as catalog from './catalog.js';
 import * as resv from './reservations.js';
 import * as pay from './payments.js';
-import { brl } from './pricing.js';
+import { brl, calendarLabel183 } from './pricing.js';
 import { linkReservation } from '../crm/customers.js';
 import { lionSettings } from './agent.js';
 import { aiEnabled } from '../ai.js';
@@ -177,7 +177,8 @@ export function proposalText(d) {
     `🗓️ ${q.days} diária${q.days > 1 ? 's' : ''}`,
     `🛣️ ${q.km.label}${q.km.franchiseKm ? ` (franquia total de ${q.km.franchiseKm.toLocaleString('pt-BR')} km)` : ''}`,
     '',
-    `Locação: ${brl(q.rental.cents)}`,
+    `Locação: ${brl(q.rental.cents - (q.rental.calendar?.cents || 0))}`,
+    q.rental.calendar ? `Acréscimo de calendário (${calendarLabel183(q.rental.calendar)}): ${brl(q.rental.calendar.cents)}` : null, // 183
     `Quilometragem: ${brl(q.km.cents)}`,
     q.discount.cents ? `Desconto (${q.discount.pct}%): −${brl(q.discount.cents)}` : null,
     q.protection ? `Proteção ${q.protection.name}: ${brl(q.protection.cents)}` : 'Proteção: não incluída',

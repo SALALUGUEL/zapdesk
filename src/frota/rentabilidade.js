@@ -16,6 +16,11 @@
 //              (já conta pela saída do estoque na montagem). OS em garantia aceita (fleet_warranty_claims) é só
 //              informativa (warranty_os_cents), não soma de novo. Conta a receber da venda do carro (frota_venda)
 //              não é receita de locação.
+//            + 183 (decisão do dono de 22/12/2026, P-54): pagamento ONLINE de reserva (lançamento 'reserva_online') entra como
+//              receita do carro UTILIZADO na reserva (o da saída ligada ao pedido). Sem carro retirado ainda, fica como
+//              "adiantamento de cliente" num total separado (totals.adiantamento_clientes_cents) e não é receita de carro
+//              nenhum. Não soma em dobro com o valor da locação lançado na saída nem com fatura da mesma reserva; pagamento
+//              estornado (lançamento cancelado) sai. Só leitura: nenhum lançamento é criado nem alterado (ver reservaOnline).
 //   Ocupação = dias locado ÷ dias na frota no período.
 // Documentação: docs/RENTABILIDADE.md
 // ---------------------------------------------------------------------------
@@ -74,10 +79,12 @@ export function profitability(companyId, opts = {}) {
     // combustível/pedágio (M12): conta a pagar com source 'combustivel'/'pedagio' também não (o custo entra pelos lançamentos
     // da aba ⛽); a conta a RECEBER do repasse de pedágio (source 'pedagio', audience 'cliente') entra como receita normalmente.
     // 122: a conta a pagar da COMPRA do carro (source 'frota_compra') também não: a depreciação (compra − venda/mercado) já é esse custo.
-    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras', 'frota_venda', 'frota_compra')
+    ? db.prepare(`SELECT plate, audience, amount_cents FROM fin_entries WHERE company_id = ? AND plate IS NOT NULL AND status != 'cancelado' AND source NOT IN ('manutencao', 'seguro', 'compras', 'frota_venda', 'frota_compra', 'reserva_online')
       AND NOT (audience = 'fornecedor' AND source IN ('combustivel', 'pedagio'))${finDocPaymentClause()}
       AND COALESCE(due_date, date(created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end)
     : [];
+  // 183 (P-54): pagamento online de reserva → receita do carro utilizado, ou adiantamento de cliente (nunca os dois, nunca em dobro)
+  const online = reservaOnline(companyId, from, end, { only: opts.only || null, units: opts.units });
   // M11: peças do estoque usadas no carro (único caminho do custo da peça; devolução ao estoque desconta)
   const parts = new Map(has('stock_movements')
     ? db.prepare(`SELECT vehicle_id, -SUM(total_cents) AS cents FROM stock_movements WHERE company_id = ? AND vehicle_id IS NOT NULL
@@ -141,7 +148,8 @@ export function profitability(companyId, opts = {}) {
     const tollPending = tolls.get(v.id)?.pending || 0;
     const tireCost = tires.get(v.id) || 0;
     const dc = docCosts.get(v.id) || { seguro_cents: 0, impostos_cents: 0, total_cents: 0, sinalizados: 0, apolice_cents: 0 };
-    const revenue = revUses + revFin;
+    const revOnline = online.porCarro.get(v.id) || 0; // 183 (P-54)
+    const revenue = revUses + revFin + revOnline;
     const costs = maint + costFin + finesCost + fixed + fuelCost + tollCost + tireCost + dc.total_cents;
     if (!stillHere && !revenue && !costs) continue;
     const result = revenue - costs;
@@ -154,7 +162,7 @@ export function profitability(companyId, opts = {}) {
     list.push({
       id: v.id, plate: v.plate, model: [v.brand, v.model].filter(Boolean).join(' ') || null, year: v.year, status: v.status, category: v.category,
       active_days: activeDays, rented_days: rentedDays, occupancy, rentals, km,
-      revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin,
+      revenue_cents: revenue, revenue_uses_cents: revUses, revenue_fin_cents: revFin, revenue_reserva_online_cents: revOnline,
       maintenance_cents: maint, stock_parts_cents: stockParts, supplier_cents: costFin, fines_cents: finesCost, fines_pending_cents: finesPending, fixed_cents: fixed,
       fuel_cents: fuelCost, tolls_cents: tollCost, tolls_pending_cents: tollPending,
       tires_cents: tireCost, insurance_cents: dc.seguro_cents, insurance_policy_cents: dc.apolice_cents || 0, vehicle_taxes_cents: dc.impostos_cents, docs_cents: dc.total_cents, docs_flagged: dc.sinalizados,
@@ -174,6 +182,7 @@ export function profitability(companyId, opts = {}) {
   return {
     from, to: end, days: days(from, end),
     list,
+    adiantamentos: online.adiantamentos, // 183 (P-54): reservas pagas online ainda sem carro retirado (fora da receita)
     totals: {
       vehicles: list.length, revenue_cents: sum('revenue_cents'), costs_cents: sum('costs_cents'), result_cents: sum('result_cents'),
       maintenance_cents: sum('maintenance_cents'), stock_parts_cents: sum('stock_parts_cents'), supplier_cents: sum('supplier_cents'), fines_cents: sum('fines_cents'), fixed_cents: sum('fixed_cents'),
@@ -183,8 +192,60 @@ export function profitability(companyId, opts = {}) {
       fines_pending_cents: sum('fines_pending_cents'), occupancy: act ? sum('rented_days') / act : 0, km: sum('km'),
       prejuizo: list.filter((x) => x.result_cents < 0 && (x.revenue_cents || x.costs_cents)).length,
       sem_receita: list.filter((x) => x.missing.revenue).length, sem_custo_fixo: list.filter((x) => x.missing.fixed).length,
+      // 183 (P-54): reservas pagas online — o que virou receita de carro, o que ainda é adiantamento (fora da receita) e o que já estava contado
+      revenue_reserva_online_cents: sum('revenue_reserva_online_cents'),
+      adiantamento_clientes_cents: online.adiantamentoCents, adiantamento_clientes_n: online.adiantamentos.length,
+      reserva_online_ja_contada_cents: online.jaContadaCents,
     },
   };
+}
+
+/**
+ * 183 (P-54, decisão do dono de 22/12/2026): pagamentos ONLINE de reserva do período (lançamento source 'reserva_online',
+ * não cancelado — o estorno no gateway cancela o lançamento, src/fin-reserva-online.js).
+ *  - Reserva COM carro utilizado (primeira saída 'locacao' ligada ao pedido): o valor pago é receita desse carro, MENOS o
+ *    que já entra por outro caminho da mesma reserva — o valor da locação lançado nas saídas do pedido e as faturas do
+ *    pedido/contrato cuja cobrança tem placa (nunca fica negativo). Assim não conta em dobro.
+ *  - Reserva SEM carro utilizado: adiantamento de cliente — fica no total separado, fora da receita de qualquer carro.
+ * opts.only = carros visíveis (restrito); opts.units = unidades visíveis (restrito ou filtro de regional), usadas para o
+ * adiantamento (pela unidade do lançamento); com `only` e sem `units`, o adiantamento não é mostrado.
+ * Só leitura. A classificação contábil do adiantamento é do contador (pendência).
+ */
+export function reservaOnline(companyId, from, end, { only = null, units } = {}) {
+  const out = { porCarro: new Map(), adiantamentos: [], adiantamentoCents: 0, jaContadaCents: 0 };
+  if (!has('fin_entries') || !has('payments') || !has('fleet_uses') || !hasColumn('fleet_uses', 'reservation_id')) return out;
+  const unitCol = hasColumn('fin_entries', 'unit_id') ? 'e.unit_id' : 'NULL';
+  const rows = db.prepare(`SELECT e.id, e.amount_cents, ${unitCol} AS unit_id, e.ref, p.request_id, COALESCE(e.due_date, date(e.created_at, 'unixepoch', '-4 hours')) AS dia
+    FROM fin_entries e JOIN payments p ON p.company_id = e.company_id AND e.source_ref = 'pagamento:' || p.id
+    WHERE e.company_id = ? AND e.source = 'reserva_online' AND e.status != 'cancelado'
+      AND COALESCE(e.due_date, date(e.created_at, 'unixepoch', '-4 hours')) BETWEEN ? AND ?`).all(companyId, from, end);
+  if (!rows.length) return out;
+  const usoDe = db.prepare("SELECT vehicle_id FROM fleet_uses WHERE company_id = ? AND reservation_id = ? AND kind = 'locacao' ORDER BY id LIMIT 1").pluck();
+  const saidas = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) FROM fleet_uses WHERE company_id = ? AND reservation_id = ?').pluck();
+  const faturas = has('invoices') && hasColumn('invoices', 'fin_entry_id') && hasColumn('invoices', 'reservation_id')
+    ? db.prepare(`SELECT COALESCE(SUM(f.amount_cents), 0) FROM invoices i JOIN fin_entries f ON f.id = i.fin_entry_id AND f.company_id = i.company_id
+        WHERE i.company_id = ? AND i.status <> 'cancelada' AND f.status != 'cancelado' AND f.plate IS NOT NULL
+          AND (i.reservation_id = ? OR i.contract_id IN (SELECT k.id FROM contracts k WHERE k.company_id = i.company_id AND k.reservation_id = ?))`).pluck()
+    : null;
+  const pagoPorReserva = new Map();
+  for (const e of rows) { const g = pagoPorReserva.get(e.request_id) || { cents: 0, rows: [] }; g.cents += e.amount_cents; g.rows.push(e); pagoPorReserva.set(e.request_id, g); }
+  for (const [rid, g] of pagoPorReserva) {
+    const vid = usoDe.get(companyId, rid);
+    if (vid == null) { // ainda sem carro retirado: adiantamento de cliente
+      if (only && units === undefined) continue;
+      for (const e of g.rows) {
+        if (Array.isArray(units) && !(e.unit_id != null && units.includes(e.unit_id))) continue;
+        out.adiantamentos.push({ fin_entry_id: e.id, reserva: e.ref || null, amount_cents: e.amount_cents, date: e.dia, unit_id: e.unit_id ?? null });
+        out.adiantamentoCents += e.amount_cents;
+      }
+      continue;
+    }
+    if (only && !only.has(vid)) continue;
+    const jaContado = Math.min(g.cents, saidas.get(companyId, rid) + (faturas ? faturas.get(companyId, rid, rid) : 0));
+    out.jaContadaCents += jaContado;
+    if (g.cents - jaContado > 0) out.porCarro.set(vid, (out.porCarro.get(vid) || 0) + g.cents - jaContado);
+  }
+  return out;
 }
 
 /**
