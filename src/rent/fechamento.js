@@ -29,6 +29,7 @@ import { compare, FUEL } from '../frota/vistoria.js';
 import { createEntry } from '../financeiro.js';
 import { seasonDaysFor } from '../lion/catalog.js';
 import { temporadaCotacaoOn } from './config.js';
+import { travarAvariaNoFechamento } from '../frota/avaria-trava-191.js'; // 191 (P-184d)
 import { fail, now, parseTs, isoDay, todayIso, brl, fmt, parse, ruleFor, frozenTotal, effectiveQuote, resvEvent, customerDoc, plateOf, activeContract, EXT_OK } from './locacoes.js';
 
 migration('086_rent_fechamento', (d) => {
@@ -242,6 +243,8 @@ export function confirmClosing(companyId, actor, reservationId, input = {}) {
   if (p.missing.length) throw Object.assign(fail('VALOR_PENDENTE', `Informe o valor de: ${p.missing.join('; ')}`), { missing: p.missing });
   const just = txt(input.justification, 1000);
   if (p.changed.length && (!just || just.length < 5)) throw fail('JUSTIFICATIVA_OBRIGATORIA', `Você mudou valores sugeridos (${p.changed.join('; ')}): escreva a justificativa`);
+  // 191 (P-184d): linha de avaria com valor é recusada quando a vistoria daquela saída já tem rascunho ou cobrança de avaria
+  for (const useId of new Set(p.lines.filter((l) => /^avaria:\d+:/.test(l.key || '') && l.amount_cents > 0).map((l) => Number(l.key.split(':')[1])))) travarAvariaNoFechamento(companyId, useId, 'feche a locação com o valor 0 nas linhas de avaria');
   for (const fn of confirmClosingHooks) fn(companyId, actor, p); // 169: desconto máximo por grupo (sem limite cadastrado = como sempre)
   const due = input.due_date ? String(input.due_date).slice(0, 10) : todayIso();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) throw fail('DATA_INVALIDA', 'Vencimento inválido');

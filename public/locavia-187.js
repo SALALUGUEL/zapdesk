@@ -107,6 +107,35 @@
     if (T.c187.extra) await T.c187.extra(el, reqs);
   }];
 
+  /**
+   * Formulário "forma de pagamento do encerramento" (6), desenhado em `box`. É o MESMO da aba 📄 Contratos e
+   * encerramento; a frente 191 (P-187b) também o abre na tela de fechamento da locação (public/rent.js), pela mesma
+   * rota. Só registro: não cobra nem dá baixa. `done` roda depois de salvar.
+   */
+  async function formaPagamento(closingId, box, done) {
+    if (!box) return;
+    try {
+      const x = await api(`${API}/fechamentos/${closingId}/pagamento`);
+      const linha = (p = {}) => `<div class="lv187-linha"><select name="method" aria-label="Forma de pagamento">${opts(x.methods, p.method)}</select><input name="amount" inputmode="decimal" placeholder="Valor (R$)" aria-label="Valor" value="${p.amount_cents ? (p.amount_cents / 100).toFixed(2).replace('.', ',') : ''}"><input name="note" placeholder="Observação (ex.: 2x no cartão)" aria-label="Observação" value="${e(p.note)}"></div>`;
+      if (!x.can_edit) {
+        box.innerHTML = `<div class="lv187-fp">${sec(`Encerramento da reserva ${e(x.reservation_code)} — a receber ${money(Math.max(x.net_cents, 0))}`, 'Forma de pagamento informada (só registro).')}<p>${x.payments.length ? x.payments.map((p) => `${e(p.method_label)} ${money(p.amount_cents)}${p.note ? ` (${e(p.note)})` : ''}`).join(' + ') : 'Não informada.'}</p><p class="ds-hint">${x.status === 'fechado' ? 'Para registrar é preciso a permissão de fechar locações.' : 'Fechamento cancelado: não há o que registrar.'}</p></div>`;
+        return;
+      }
+      box.innerHTML = `<form class="ds-form lv187-fp" id="lv187KPF">${sec(`Encerramento da reserva ${e(x.reservation_code)} — a receber ${money(Math.max(x.net_cents, 0))}`, 'Uma linha por forma de pagamento. A soma não pode passar do valor a receber. Deixe tudo vazio para limpar. É só registro: a cobrança e a baixa continuam no Financeiro.')}
+        <div class="ds-full" id="lv187KPL">${(x.payments.length ? x.payments : [{}]).map(linha).join('')}</div>
+        <div class="ds-form-actions"><button type="button" class="btn ghost" data-mais>+ Outra forma</button><button class="btn primary">Salvar</button></div></form>`;
+      const f = box.querySelector('#lv187KPF');
+      f.querySelector('[data-mais]').onclick = () => f.querySelector('#lv187KPL').insertAdjacentHTML('beforeend', linha());
+      f.onsubmit = async (ev) => {
+        ev.preventDefault();
+        const payments = [...f.querySelectorAll('.lv187-linha')].map((l) => ({ method: l.querySelector('[name=method]').value, amount: l.querySelector('[name=amount]').value, note: l.querySelector('[name=note]').value })).filter((p) => p.method || p.amount);
+        try { await api(`${API}/fechamentos/${x.closing_id}/pagamento`, { method: 'PUT', body: { payments } }); dsToast('Forma de pagamento registrada'); done?.(); } catch (z) { err(z); }
+      };
+      box.scrollIntoView({ block: 'nearest' });
+    } catch (z) { err(z); }
+  }
+  window.lv187FormaPagamento = formaPagamento; // 191: usado em Locações › Fechamento (public/rent.js)
+
   // ------------------------------------------------------------------ 📄 contratos: observação (5) e forma de pagamento no encerramento (6)
   T.k187 = ['📄 Contratos e encerramento', async (el) => {
     await meta();
@@ -133,23 +162,7 @@
       }));
     };
     if (kf) kf.onsubmit = (ev) => { ev.preventDefault(); abrir(kf.ref.value.trim()).catch((z) => { el.querySelector('#lv187KX').innerHTML = ''; err(z); }); };
-    el.querySelectorAll('[data-fp]').forEach((b) => (b.onclick = async () => {
-      try {
-        const x = await api(`${API}/fechamentos/${b.dataset.fp}/pagamento`); const box = el.querySelector('#lv187KP');
-        const linha = (p = {}) => `<div class="lv187-linha"><select name="method" aria-label="Forma de pagamento">${opts(x.methods, p.method)}</select><input name="amount" inputmode="decimal" placeholder="Valor (R$)" aria-label="Valor" value="${p.amount_cents ? (p.amount_cents / 100).toFixed(2).replace('.', ',') : ''}"><input name="note" placeholder="Observação (ex.: 2x no cartão)" aria-label="Observação" value="${e(p.note)}"></div>`;
-        box.innerHTML = `<form class="ds-form" id="lv187KPF">${sec(`Encerramento da reserva ${e(x.reservation_code)} — a receber ${money(Math.max(x.net_cents, 0))}`, 'Uma linha por forma de pagamento. A soma não pode passar do valor a receber. Deixe tudo vazio para limpar.')}
-          <div class="ds-full" id="lv187KPL">${(x.payments.length ? x.payments : [{}]).map(linha).join('')}</div>
-          <div class="ds-form-actions"><button type="button" class="btn ghost" data-mais>+ Outra forma</button><button class="btn primary">Salvar</button></div></form>`;
-        const f = box.querySelector('#lv187KPF');
-        f.querySelector('[data-mais]').onclick = () => f.querySelector('#lv187KPL').insertAdjacentHTML('beforeend', linha());
-        f.onsubmit = async (ev) => {
-          ev.preventDefault();
-          const payments = [...f.querySelectorAll('.lv187-linha')].map((l) => ({ method: l.querySelector('[name=method]').value, amount: l.querySelector('[name=amount]').value, note: l.querySelector('[name=note]').value })).filter((p) => p.method || p.amount);
-          try { await api(`${API}/fechamentos/${x.closing_id}/pagamento`, { method: 'PUT', body: { payments } }); dsToast('Forma de pagamento registrada'); reabrir('k187'); } catch (z) { err(z); }
-        };
-        box.scrollIntoView({ block: 'nearest' });
-      } catch (z) { err(z); }
-    }));
+    el.querySelectorAll('[data-fp]').forEach((b) => (b.onclick = () => formaPagamento(b.dataset.fp, el.querySelector('#lv187KP'), () => reabrir('k187'))));
   }];
 
   // ------------------------------------------------------------------ 🤝 vendedores (4)

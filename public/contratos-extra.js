@@ -32,12 +32,20 @@
         O preço é recalculado pela tabela e o pedido passa pela aprovação normal. Ao emitir o contrato desse pedido, ele sai com o mesmo número-base e o próximo sufixo (ex.: 3218/1 → 3218/2).
         Renovação <b>não</b> é aditivo.</p>
       <div class="table-wrap"><table class="table com-table" id="ctxTable"><tr><td class="muted">Carregando…</td></tr></table></div>`;
-    $('#ctxDias').onchange = (e) => { ctx.dias = Number(e.target.value) || 15; load(); };
+    // 191 (P-185e): a tabela desta chamada fica guardada. Se a pessoa trocou de aba/sub-aba (ou abriu "A vencer" de novo)
+    // enquanto a lista carregava, esta tabela já saiu da tela: a resposta antiga é descartada em vez de desenhar por cima
+    // da tela nova ou de procurar #ctxTable que não existe mais (era o erro de JS ao trocar rápido).
+    const tbl = body.querySelector('#ctxTable');
+    let pedido = 0;
+    body.querySelector('#ctxDias').onchange = (e) => { ctx.dias = Number(e.target.value) || 15; load(); };
     const canRenew = com.perms.has('reservas.criar');
     const load = async () => {
+      const meu = ++pedido;
+      const velho = () => meu !== pedido || !tbl.isConnected;
       let r;
-      try { r = await api(`/api/contracts/vencendo?dias=${ctx.dias}`); } catch (err) { $('#ctxTable').innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; return; }
-      $('#ctxTable').innerHTML = '<tr><th>Contrato</th><th>Cliente</th><th>Veículo</th><th>Fim da locação</th><th>Faltam</th><th>Renovação</th><th></th></tr>'
+      try { r = await api(`/api/contracts/vencendo?dias=${ctx.dias}`); } catch (err) { if (!velho()) tbl.innerHTML = `<tr><td class="error">${esc(err.message)}</td></tr>`; return; }
+      if (velho()) return;
+      tbl.innerHTML = '<tr><th>Contrato</th><th>Cliente</th><th>Veículo</th><th>Fim da locação</th><th>Faltam</th><th>Renovação</th><th></th></tr>'
         + (r.list.map((x) => `<tr data-ctx-row="${x.id}">
           <td><b>${esc(x.number)}</b><br><small class="muted">${esc(x.reservation_code)} · ${esc(x.status === 'aceito' ? 'aceito' : 'assinado')}</small></td>
           <td>${esc(x.customer_name || '')}${x.phone ? `<br><small class="muted">${esc(x.phone)}</small>` : ''}</td>
@@ -49,7 +57,7 @@
             ${!x.renovacao && canRenew ? `<button type="button" class="btn small primary" data-ctx-renew="${x.id}">🔁 Renovar</button>` : ''}
             <button type="button" class="btn small" data-tk-new data-tk-type="contrato" data-tk-ref="${esc(x.number)}" data-tk-title="Renovação do contrato ${esc(x.number)}: ">📋 Tarefa</button></td>
         </tr>`).join('') || `<tr><td colspan="7" class="muted">Nenhum contrato ativo terminando em até ${ctx.dias} dias.</td></tr>`);
-      $('#ctxTable').onclick = async (e) => {
+      tbl.onclick = async (e) => {
         const o = e.target.closest('[data-ctx-open]');
         if (o) { e.preventDefault(); openComDetail(Number(o.dataset.ctxOpen)); return; }
         const b = e.target.closest('[data-ctx-renew]');

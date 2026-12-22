@@ -29,22 +29,38 @@
   dlg.className = 'dlg com-dlg p170-dlg';
   const TABS = [['resv', '🧭 Reservas'], ['pes', '👥 Pessoas'], ['mul', '🚦 Multas'], ['fro', '🚗 Frota'], ['com', '🛒 Compras'], ['imp', '🖨️ Impressos'], ['tab', '🗂️ Tabelas']];
   dlg.innerHTML = `<header class="dlg-head"><strong>🗂️ Cadastros LOCAVIA</strong><button class="icon" type="button" data-close aria-label="Fechar">✕</button></header>
+    <label class="lv191-tabsel">Aba <select id="lv191TabSel" aria-label="Escolher a aba">${TABS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
     <nav class="ds-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" class="ds-tab" role="tab" data-lv186tab="${k}">${l}</button>`).join('')}</nav>
     <div class="p170-body" id="lv186Body"></div>`;
   document.body.appendChild(dlg);
   dlg.querySelector('[data-close]').onclick = () => dlg.close();
   const body = () => dlg.querySelector('#lv186Body');
   dlg.querySelectorAll('[data-lv186tab]').forEach((b) => (b.onclick = () => go(b.dataset.lv186tab)));
+  // 191 (P-185f): no celular a barra de abas dá lugar a um seletor (public/css/191.css); no computador ele fica escondido
+  const tabSel = dlg.querySelector('#lv191TabSel');
+  tabSel.onchange = () => go(tabSel.value);
+  // 191 (P-185f): no celular as tabelas viram cartões. O rótulo de cada célula vem do cabeçalho da coluna (data-l),
+  // posto aqui para todas as tabelas do módulo (as desta tela e as das abas de window.lv186.addTab).
+  const rotular = () => {
+    for (const t of body().querySelectorAll('table.p170-table:not([data-lv191])')) {
+      t.setAttribute('data-lv191', '1');
+      const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      for (const tr of t.querySelectorAll('tbody tr')) [...tr.children].forEach((td, i) => { if (!td.hasAttribute('colspan') && heads[i]) td.setAttribute('data-l', heads[i]); });
+    }
+  };
+  if (typeof MutationObserver === 'function') new MutationObserver(rotular).observe(body(), { childList: true, subtree: true });
   const EXT = {};
   // 187: outra frente acrescenta abas neste mesmo módulo (public/locavia-187.js). fn(el) desenha a aba.
   window.lv186 = { addTab(key, label, fn) {
     if (EXT[key]) return; EXT[key] = fn;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ds-tab'; b.setAttribute('role', 'tab'); b.dataset.lv186tab = key; b.textContent = label; b.onclick = () => go(key);
     dlg.querySelector('.ds-tabs').appendChild(b);
+    const o = document.createElement('option'); o.value = key; o.textContent = label; tabSel.appendChild(o);
   }, go: (tab) => open(tab), body };
   function go(tab) {
     S.tab = tab;
     dlg.querySelectorAll('[data-lv186tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.lv186tab === tab)));
+    tabSel.value = tab;
     dsLoading(body());
     const propria = { resv: tabResv, pes: tabPes, mul: tabMul, fro: tabFro, com: tabCom, imp: tabImp, tab: tabTab }[tab];
     // 187: abas acrescentadas por window.lv186.addTab recebem a área da aba; as próprias não recebem nada

@@ -386,7 +386,8 @@
       if (!id) continue;
       const el = await esperar(() => achaAba(id));
       if (!el) { window.dsToast?.('O módulo abriu, mas esta aba não está disponível para você.', 'info'); return; }
-      if (!el.classList.contains('active')) { el.click(); if (id === cap.aba && (cap.sub || cap.dentro)) await new Promise((r) => setTimeout(r, 500)); } // 188: deixa a aba terminar de desenhar antes de clicar na sub-aba
+      // 191 (P-185e): sem espera fixa — as telas de Contratos e Locações passaram a descartar a resposta atrasada da aba anterior
+      if (!el.classList.contains('active')) el.click();
     }
     // 188: aba acrescentada dentro de outra, sem id próprio (ex.: "📅 Tarifa por calendário"): acha pelo rótulo, só em barras de abas
     if (cap?.aba && cap.dentro && !cap.sub) {

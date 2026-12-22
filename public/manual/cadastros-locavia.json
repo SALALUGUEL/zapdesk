@@ -32,7 +32,8 @@
     ],
     "nota": "O módulo aparece para quem tem pelo menos uma dessas permissões. Cada aba pede a sua: sem ela, a aba mostra **Sem acesso**."
   },
-  "resumo": "Cadastros, registros e relatórios que vieram das telas do sistema antigo (LOCAVIA): origem e voucher da reserva, ocorrências negativas, relatório de pessoas, fornecedores, recurso de multa, km em lote, itens de contrato com fornecedor e impressos em PDF. Também: anexos e cartas de multa, cópia de taxas do veículo, equipamentos do modelo, mapa de cotação, etapas do orçamento e reabertura de ordem de serviço, observação no contrato, vendedores e canais de venda, comparativo de faturamento e tarifas de balcão.",
+  "resumo": "Cadastros, registros e relatórios que vieram das telas do sistema antigo (LOCAVIA): origem e voucher da reserva, ocorrências negativas, relatório de pessoas, fornecedores, recurso de multa, km em lote, itens de contrato com fornecedor e impressos em PDF. Também: anexos e cartas de multa, cópia de taxas do veículo, equipamentos do modelo, mapa de cotação, etapas do orçamento e reabertura de ordem de serviço, observação no contrato, vendedores e canais de venda, comparativo de faturamento e tarifas de balcão. No celular, as abas viram uma lista **Aba** no alto da tela e as tabelas aparecem como cartões.",
+  "onde": { "pc": "na tela inicial, clique em **🗂️ Cadastros LOCAVIA**. As abas ficam numa barra no alto da janela.", "cel": "toque em **☰ Módulos** e depois em **🗂️ Cadastros LOCAVIA**. No lugar da barra de abas há a lista **Aba**: toque nela e escolha a aba. Cada linha das tabelas aparece como um cartão, com o nome de cada campo à esquerda." },
   "capitulos": [
     {
       "id": "reservas",
@@ -1019,7 +1020,7 @@
             "Se o cliente pagou de mais de um jeito, clique em **+ Outra forma** e preencha outra linha.",
             "Clique em **Salvar**. A coluna **Forma informada** passa a mostrar o que foi registrado."
           ],
-          "obs": "Para limpar o que foi informado, abra de novo, deixe todas as linhas vazias e salve."
+          "obs": "Para limpar o que foi informado, abra de novo, deixe todas as linhas vazias e salve. O mesmo registro pode ser feito sem sair do fechamento: em **🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**, botão **💳 Forma de pagamento**."
         }
       ],
       "regras": [

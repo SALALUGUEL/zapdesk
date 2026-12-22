@@ -36,7 +36,7 @@ Regras que valem para tudo:
 
 1. **Replicar taxa**: copia a taxa com os vencimentos deslocados para o novo ano e valores pendentes; nunca cria conta a
    pagar. Mesma taxa/placa/ano já existente = 409.
-2. **Forma de pagamento no encerramento**: é só registro (a soma não passa do valor do fechamento). Não cobra, não baixa.
+2. **Forma de pagamento no encerramento**: é só registro (a soma não passa do valor do fechamento). Não cobra, não baixa. Desde a frente 191 (P-187b) o mesmo formulário (`window.lv187FormaPagamento`, mesma rota `PUT /api/locavia-187/fechamentos/:id/pagamento`) também abre em **Comercial › Locações › Fechamento** (logo depois de confirmar um fechamento com valor a receber e no botão **💳 Forma de pagamento** da lista) e no cartão **🗓️ Locação** do pedido já fechado.
 3. **Reabrir OS**: bloqueada se a conta a pagar da OS está paga **ou em aberto** (o Financeiro cancela a conta antes) —
    assim nunca há conta em dobro. A manutenção lançada na conclusão é cancelada e o carro volta para manutenção.
    **Desfazer cancelamento** devolve a OS para "aberta" ou "aprovada", nunca direto para execução.

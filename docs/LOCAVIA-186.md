@@ -46,6 +46,15 @@ dentro do pedido de reserva, em Comercial (bloco de documentos do pedido).
   por e-mail não existe aqui (depende do SMTP, P-10).
 - CSV com separador `;` e fórmulas neutralizadas; PDF com a marca da empresa.
 
+## No celular (frente 191, P-185f)
+
+Em telas de até 720 px o módulo não depende mais de rolagem lateral: a barra de abas dá lugar a um seletor **Aba**
+(`#lv191TabSel`, uma opção por aba, inclusive as acrescentadas por `window.lv186.addTab`) e toda tabela do módulo
+(`table.p170-table` dentro de `#lv186Body`) vira uma lista de cartões — `public/locavia-186.js` copia o cabeçalho de
+cada coluna para `data-l` da célula e `public/css/191.css` desenha o cartão (mesmo padrão de `fr-mcards` da Frota). No
+computador nada muda. O despachante de abas tem teste de tela com DOM simulado (`test/191-locavia-abas.test.js`): aba
+própria é chamada sem argumento; aba de `addTab` recebe a área.
+
 ## Rotas
 
 `GET /meta` · `GET|POST /tabelas/:kind`, `PUT /tabelas/:kind/:id` · `GET|PUT /reservas/:id` (id ou código) ·

@@ -828,6 +828,16 @@
             "Se mudar um valor, escreva a justificativa. Clique em **🔄 Recalcular** se alterou dados da devolução.",
             "Clique em **✅ Confirmar fechamento**. O sistema lança **uma conta a receber em aberto** no Financeiro."
           ]
+        },
+        {
+          "titulo": "Registrar a forma de pagamento do encerramento",
+          "passos": [
+            "Logo depois de confirmar um fechamento com valor a receber, o formulário **Encerramento da reserva … — a receber …** abre sozinho, abaixo da lista **Fechamentos**. Para um fechamento antigo, clique em **💳 Forma de pagamento** na linha dele.",
+            "Escolha a forma (Pix, boleto, cartão, transferência, dinheiro, desconto em caução ou outro), digite o **Valor (R$)** e, se quiser, uma observação (exemplo: 2x no cartão).",
+            "Se o cliente pagou de mais de um jeito, clique em **+ Outra forma** e preencha outra linha.",
+            "Clique em **Salvar**."
+          ],
+          "obs": "É **só registro**: não cobra, não dá baixa e não muda a conta a receber. O botão **💳 Forma de pagamento** também aparece no cartão **🗓️ Locação** do pedido já fechado, e a lista completa fica em **🗂️ Cadastros LOCAVIA › 📄 Contratos e encerramento**."
         }
       ],
       "regras": [
@@ -835,7 +845,9 @@
         "**Nada é cobrado sozinho**: o fechamento só cria a conta a receber. A cobrança é feita pelo Financeiro.",
         "**Desconto no fechamento tem alçada.** Conta como desconto o que foi reduzido das cobranças sugeridas **mais o crédito avulso** digitado na hora. Acima da sua alçada (a base é 10%), só quem tem alçada maior ou o administrador confirma. Crédito calculado pelo próprio sistema (devolução antecipada, temporada) não entra nessa conta.",
         "Devolução antecipada: cobra-se pelos dias usados, pela tarifa do período efetivamente cumprido, sem multa adicional.",
-        "Fechamento errado não é apagado: cancela-se, com motivo, e faz-se de novo."
+        "Fechamento errado não é apagado: cancela-se, com motivo, e faz-se de novo.",
+        "**Avaria não é cobrada duas vezes.** Se a vistoria daquela saída já tem rascunho ou cobrança de avaria (**🚗 Frota › 📋 Checklist**), o fechamento recusa a linha de avaria com valor e diz onde está a cobrança. Feche com **0** na avaria ou descarte o rascunho antes.",
+        "A forma de pagamento do encerramento é só registro e exige a permissão de fechar locações. A soma das formas não passa do valor a receber."
       ],
       "duvidas": [
         [
@@ -845,6 +857,10 @@
         [
           "Não vejo o botão de fechar.",
           "Você não tem a permissão de fechar locações."
+        ],
+        [
+          "O sistema recusou o fechamento dizendo que a avaria já tem cobrança.",
+          "A vistoria já gerou um rascunho de cobrança de avaria para aquele carro. A mensagem diz o número do rascunho e onde ele está. Cobre por um caminho só: coloque 0 na avaria do fechamento, ou descarte o rascunho (ou cancele as cobranças avulsas) e lance aqui."
         ],
         [
           "O sistema recusou o fechamento por causa do desconto.",
@@ -866,7 +882,9 @@
         "conferir e fechar",
         "crédito avulso",
         "item avulso",
-        "alçada de desconto"
+        "alçada de desconto",
+        "forma de pagamento",
+        "avaria em dobro"
       ],
       "links": [
         [

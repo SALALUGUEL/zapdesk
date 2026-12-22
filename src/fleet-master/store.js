@@ -41,6 +41,7 @@ import { createDraft as createDraft168, draftEmitHooks, draftDiscardHooks } from
 import { invoiceCancelHooks } from '../faturamento.js'; // 182: fatura do master cancelada reabre o ciclo
 import { situacaoInadimplencia, motivoTexto } from '../core/inadimplencia.js'; // 171: conceito único de inadimplente (168 + 169)
 import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from '../desconto-alcada.js'; // 171: tipo comum de alçada de desconto
+import { travarAvariaNoFechamento } from '../frota/avaria-trava-191.js'; // 191 (P-184d): a mesma avaria não é cobrada pela vistoria e pelo encerramento
 
 migration('167_fleet_master', (d) => {
   d.exec(`
@@ -1234,12 +1235,17 @@ function cleanClose(b, c) {
     notes: longTxt(b.notes, 2000),
   };
 }
+/** 191 (P-184d): avaria com valor no encerramento é recusada (409) quando a vistoria desta locação já tem rascunho ou cobrança de avaria. */
+function travaAvaria191(cid, c, close) {
+  if (c.fleet_use_id && (close.damages || []).some((d) => d.cents > 0)) travarAvariaNoFechamento(cid, c.fleet_use_id, 'encerre o contratinho');
+}
 /** Simular o encerramento (3º passo do manual 01): mostra o resumo sem gravar. */
 export function simulateClose(cid, actor, id, b = {}) {
   P.encerrar(actor);
   const { c, m } = contractRow(cid, actor, id);
   if (c.status !== 'aberto') throw fail('SITUACAO', `Contratinho ${CONTRACT_STATUS[c.status]}`, 409);
   const close = cleanClose(b, c);
+  travaAvaria191(cid, c, close);
   return computeContract(cid, { ...c, close_json: JSON.stringify(close) }, m);
 }
 /** Encerrar o contratinho: status "Fechado", pronto para faturar, não inicia novo ciclo. */
@@ -1249,6 +1255,7 @@ export function closeContract(cid, actor, id, b = {}) {
   if (c.status !== 'aberto') throw fail('SITUACAO', `Contratinho ${CONTRACT_STATUS[c.status]}`, 409);
   if (c.billing_id) throw fail('RASCUNHO', 'Há rascunho de fatura (antecipada ou do ciclo) para este contratinho: aprove ou descarte antes', 409);
   const close = cleanClose(b, c);
+  travaAvaria191(cid, c, close);
   const r = computeContract(cid, { ...c, close_json: JSON.stringify(close) }, m);
   const closeDisc = close.discounts.reduce((s, x) => s + x.cents, 0);
   const gross = r.lines.filter((l) => l.cents > 0).reduce((s, l) => s + l.cents, 0);

@@ -228,6 +228,7 @@
         "O sistema **nunca sugere valor** de avaria e nada é cobrado sozinho: uma pessoa gera o rascunho e outra, com a permissão de emitir faturas, informa os valores e confirma.",
         "Um rascunho por vistoria. Rascunho descartado libera gerar outro.",
         "**Locação com reserva:** as avarias já entram no fechamento da locação (**🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**). Nesse caso o botão de rascunho não aparece e a tela aponta para o fechamento, para não cobrar em dobro.",
+        "**Carro de contrato Fleet:** a avaria é cobrada por um caminho só. Se o contratinho já foi encerrado com avaria (**📑 Fleet › Encerrar contrato**), a vistoria não gera nem confirma rascunho e diz qual é o contratinho. Se a vistoria já tem rascunho ou cobrança, o encerramento do Fleet recusa a avaria e diz onde ela está.",
         "**📲 Enviar PDF pelo WhatsApp** só aparece quando a empresa tem o WhatsApp dela conectado. Sem isso, baixe o PDF e envie pelo seu canal.",
         "O km do carro é atualizado pela vistoria quando o km informado é maior que o atual.",
         "São até 30 fotos por vistoria. Só pessoas registram assinatura, recusa, observação e cobrança; o Lion não.",
@@ -240,7 +241,7 @@
         ],
         [
           "Não aparece o botão de gerar o rascunho de cobrança.",
-          "A tela explica o motivo: a vistoria não é de devolução, não há vistoria de saída da mesma locação para comparar, nenhum item piorou, ou a locação tem reserva e as avarias são cobradas no fechamento."
+          "A tela explica o motivo: a vistoria não é de devolução, não há vistoria de saída da mesma locação para comparar, nenhum item piorou, a locação tem reserva e as avarias são cobradas no fechamento, ou o contratinho do Fleet já foi encerrado com a avaria lançada."
         ],
         [
           "O rascunho está parado.",

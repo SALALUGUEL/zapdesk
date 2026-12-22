@@ -46,13 +46,16 @@
     $('#rmDays').onchange = (e) => { st.days = Number(e.target.value); renderMapa(body); };
     if ($('#rmUnit')) $('#rmUnit').onchange = (e) => { st.unit = e.target.value; renderMapa(body); };
     let m;
-    try { m = await api(`/api/rent/disponibilidade?from=${st.from}&days=${st.days}${st.unit && st.meta?.options?.rent_capacidade_frota?.on ? `&unit_id=${st.unit}` : ''}`); } catch (err) { $('#rmOut').innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+    // 191 (P-185e): a área desta chamada fica guardada; se a pessoa trocou de sub-aba enquanto carregava, a resposta é descartada
+    const out = body.querySelector('#rmOut');
+    try { m = await api(`/api/rent/disponibilidade?from=${st.from}&days=${st.days}${st.unit && st.meta?.options?.rent_capacidade_frota?.on ? `&unit_id=${st.unit}` : ''}`); } catch (err) { if (out.isConnected) out.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
+    if (!out.isConnected) return;
     const cell = (c) => {
       const cls = c.free < 0 ? 'error' : c.free === 0 ? 'muted' : '';
       const tip = `Frota ${c.capacity} · bloqueados ${c.blocked} · reservados ${c.reserved} · em análise ${c.pending} · lista de espera ${c.waiting}`;
       return `<td title="${esc(tip)}" class="nowrap"><b class="${cls}">${c.free}</b>${c.pending ? ` <small class="muted">+${c.pending}?</small>` : ''}${c.waiting ? ` <small>⏳${c.waiting}</small>` : ''}${c.blocked ? ' <small>⛔</small>' : ''}</td>`;
     };
-    $('#rmOut').innerHTML = `${m.alerts.length ? `<div class="small-note error"><b>⚠️ Overbooking</b> (mais reservas aprovadas do que carros livres):<ul>${m.alerts.slice(0, 30).map((a) => `<li>${esc(a.category)} em ${brDay(a.date)}: faltam ${a.over_by} carro(s) — ${esc(a.reservations.join(', '))}</li>`).join('')}</ul></div>` : ''}
+    out.innerHTML = `${m.alerts.length ? `<div class="small-note error"><b>⚠️ Overbooking</b> (mais reservas aprovadas do que carros livres):<ul>${m.alerts.slice(0, 30).map((a) => `<li>${esc(a.category)} em ${brDay(a.date)}: faltam ${a.over_by} carro(s) — ${esc(a.reservations.join(', '))}</li>`).join('')}</ul></div>` : ''}
       <p class="muted small-note">Número = carros livres no dia. <b>+N?</b> = pedidos em análise (ainda não ocupam), ⏳ = lista de espera, ⛔ = há bloqueio. ${esc(m.note)}</p>
       ${m.capacity_source === 'frota' && (m.unmatched || []).length ? `<p class="small-note">⚠️ Carros da Frota sem categoria reconhecida (acerte a categoria do carro ou os apelidos na Precificação): ${esc(m.unmatched.map((v) => `${v.plate}${v.category ? ` (${v.category})` : ''}`).join(', '))}</p>` : ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Categoria</th><th>Frota</th>${m.capacity_source === 'frota' ? '<th title="Unidades da Tabela de preços (usadas na aprovação)">Tabela</th>' : ''}${m.dates.map((d) => `<th class="nowrap">${brDay(d).slice(0, 5)}</th>`).join('')}</tr>
@@ -73,10 +76,14 @@
       <h4>Fechamentos</h4><div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Diárias</th><th>Cobranças</th><th>Créditos</th><th>Financeiro</th><th>Fechado</th><th></th></tr>
       ${r.list.map((c) => `<tr class="${c.status === 'cancelado' ? 'inactive' : ''}"><td><a href="#" data-ro="${c.reservation_id}">${esc(c.reservation_code)}</a></td><td>${esc(c.customer_name)}</td><td>${c.days_charged}/${c.days_contracted}</td>
         <td>${money(c.charges_cents)}</td><td>${money(c.credits_cents)}</td><td>${c.fin_entry_id ? esc(c.fin_status || '') : '—'}</td><td>${fmtDT2(c.closed_at)}<br><small class="muted">${esc(c.closed_by_name || '')}${c.status === 'cancelado' ? ' · CANCELADO' : ''}</small></td>
-        <td>${c.status === 'fechado' && st.meta.perms.fechar ? `<button type="button" class="btn small danger" data-rc="${c.id}">Cancelar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nenhum fechamento.</td></tr>'}</table></div>`;
+        <td>${c.status === 'fechado' && st.meta.perms.fechar ? `${window.lv187FormaPagamento ? `<button type="button" class="btn small" data-rp="${c.id}" title="Registrar como o cliente pagou (ou vai pagar) este fechamento. Só registro: não cobra nem dá baixa.">💳 Forma de pagamento</button> ` : ''}<button type="button" class="btn small danger" data-rc="${c.id}">Cancelar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nenhum fechamento.</td></tr>'}</table></div>
+      <div id="rpForm"></div>`;
+    // 191 (P-187b): forma de pagamento do encerramento na própria tela de fechamento — mesmo formulário e mesma rota de Cadastros LOCAVIA › Contratos e encerramento
+    const formaPg = (id) => window.lv187FormaPagamento?.(id, $('#rpForm'), () => { const b = $('#rpForm'); if (b) b.innerHTML = '<p class="small-note">✅ Forma de pagamento registrada.</p>'; });
     body.onclick = async (e) => {
       const o = e.target.closest('[data-ro]'); if (o) { e.preventDefault(); comPane('comDetail'); openComDetail(Number(o.dataset.ro)); return; }
-      const f = e.target.closest('[data-rf]'); if (f) { closingForm($('#rfForm'), Number(f.dataset.rf), () => renderFechar(body)); $('#rfForm').scrollIntoView({ behavior: 'smooth' }); return; }
+      const f = e.target.closest('[data-rf]'); if (f) { closingForm($('#rfForm'), Number(f.dataset.rf), (c) => renderFechar(body).then(() => { if (c?.id && c.net_cents > 0 && st.meta.perms.fechar) formaPg(c.id); })); $('#rfForm').scrollIntoView({ behavior: 'smooth' }); return; }
+      const rp = e.target.closest('[data-rp]'); if (rp) { formaPg(Number(rp.dataset.rp)); return; }
       const c = e.target.closest('[data-rc]');
       if (c) {
         const reason = (await cxPrompt({ titulo: 'Locações', rotulo: 'Motivo do cancelamento do fechamento (a conta a receber em aberto também é cancelada):' })); if (!reason) return;
@@ -136,8 +143,8 @@
         try { readAmounts(); } catch (err) { return fail(err); }
         if (!(await dsConfirm({ titulo: 'Locações', texto: 'Confirmar o fechamento? As linhas ficam congeladas e a cobrança entra EM ABERTO no Financeiro (nada é enviado ao cliente).' }))) return;
         try {
-          await api(`/api/rent/reservas/${rid}/fechamento`, { method: 'POST', body: { ...input, justification: el.querySelector('[data-rf-just]').value, due_date: el.querySelector('[data-rf-due]').value } });
-          toast('Locação fechada'); el.innerHTML = ''; done?.();
+          const fechado = await api(`/api/rent/reservas/${rid}/fechamento`, { method: 'POST', body: { ...input, justification: el.querySelector('[data-rf-just]').value, due_date: el.querySelector('[data-rf-due]').value } });
+          toast('Locação fechada'); el.innerHTML = ''; done?.(fechado);
         } catch (err) { fail(err); }
       });
     };
@@ -360,11 +367,13 @@
       ${trocas.length ? `<ul class="com-hist">${trocas.map((c) => `<li>🔁 ${esc(c.from_category)} → <b>${esc(c.to_category)}</b> · ${esc(c.kind_label)} ${money(c.status === 'aprovada' ? c.agreed_cents : Math.abs(c.diff_cents))} · ${esc(c.status_label)}${c.overbooking ? ' · <span class="error">overbooking</span>' : ''}${c.decision_note ? ` <small class="muted">“${esc(c.decision_note)}”</small>` : ''}
         ${c.status === 'pendente' && m.perms.aprovar ? ` <button type="button" class="btn small primary" data-rx-tdec="${c.id}">Decidir</button>` : ''}</li>`).join('')}</ul>` : ''}
       ${un ? `<p class="small-note">🏢 Unidade: <b>${esc(un.unit_name || 'não informada')}</b>${un.from_pickup ? ' <small class="muted">(a de retirada)</small>' : ''}${m.perms.criar && !closed ? ' <button type="button" class="btn small" data-rx-unit>Alterar</button>' : ''}</p>` : ''}
-      ${closed ? `<p class="small-note">✅ Locação fechada em ${fmtDT2(closed.closed_at)} · ${money(closed.net_cents)}</p>` : ''}
+      ${closed ? `<p class="small-note">✅ Locação fechada em ${fmtDT2(closed.closed_at)} · ${money(closed.net_cents)}${m.perms.fechar && window.lv187FormaPagamento ? ' <button type="button" class="btn small" data-rx-fp>💳 Forma de pagamento</button>' : ''}</p>` : ''}
       <div class="com-dec">${!closed && m.perms.criar ? '<button type="button" class="btn small" data-rx-ext>⏩ Prorrogar</button> <button type="button" class="btn small" data-rx-troca>🔁 Trocar categoria</button>' : ''}
         ${!closed && pv && !pv.blocking.length && pv.uses.length ? '<button type="button" class="btn small primary" data-rx-close>🧾 Conferir e fechar</button>' : ''}</div>
       <div data-rx-form></div>`;
     box.querySelector('[data-rx-close]')?.addEventListener('click', () => closingForm(box.querySelector('[data-rx-form]'), d.id, reload));
+    // 191 (P-187b): forma de pagamento do encerramento (só registro) também no cartão do pedido já fechado
+    box.querySelector('[data-rx-fp]')?.addEventListener('click', () => window.lv187FormaPagamento(closed.id, box.querySelector('[data-rx-form]'), () => { box.querySelector('[data-rx-form]').innerHTML = '<p class="small-note">✅ Forma de pagamento registrada.</p>'; }));
     box.querySelectorAll('[data-rx-dec]').forEach((b) => b.onclick = () => decideExt({ ...ext.find((x) => x.id === Number(b.dataset.rxDec)), reservation_code: d.code }, reload));
     box.querySelectorAll('[data-rx-tdec]').forEach((b) => b.onclick = () => decideTroca({ ...trocas.find((x) => x.id === Number(b.dataset.rxTdec)), reservation_code: d.code }, reload));
     box.querySelector('[data-rx-unit]')?.addEventListener('click', async () => {
