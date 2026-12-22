@@ -125,6 +125,10 @@ export function trechosDoCapitulo(c) {
   if (c.serve) t.push([3, c.serve, 'serve']);
   (c.regras || []).forEach((r) => t.push([3, r, 'regras']));
   (c.duvidas || []).forEach((d, i) => { t.push([3, d[0], `d${i}`]); t.push([3, d[1], `d${i}`]); });
+  // 202 (P-198d): legenda e texto alternativo das imagens também são pesquisáveis (as do capítulo levam ao topo; as da tarefa, à tarefa)
+  const figuras = (lista, ancora) => (Array.isArray(lista) ? lista : []).forEach((f) => { if (f?.legenda) t.push([3, f.legenda, ancora]); if (f?.alt) t.push([3, f.alt, ancora]); });
+  figuras(c.imagens, '');
+  (c.tarefas || []).forEach((x, i) => figuras(x.imagens, `t${i}`));
   return t.map(([peso, texto, ancora]) => [peso, semMarca(texto), ancora]);
 }
 

@@ -21,6 +21,7 @@ import { audit } from '../core/tenancy.js';
 import { ValidationError, phoneVariants } from '../core/validate.js';
 import { can, PermissionError } from '../core/permissions.js';
 import { carteiraDe, sqlCarteira } from './carteira-197.js'; // 197
+import { fmtTel } from '../core/formato-tela.js'; // 202 (P-201c)
 import { customerOriginMap, CHANNELS as MKT_CHANNELS } from '../marketing.js';
 
 migration('069_crm_360_segmentos', (d) => {
@@ -340,7 +341,7 @@ export function segmentCsv(cid, actor, id) {
   checkFilterPerms(actor, f);
   const r = evaluate(cid, f, carteiraDe(cid, actor));
   const head = ['id', 'tipo', 'nome', 'nome_fantasia', 'cpf_cnpj', 'whatsapp', 'email', 'cidade', 'uf', 'situacao', 'autorizou_marketing', 'respondeu_sair', 'tem_conversa_whatsapp', 'pode_receber_disparo'];
-  const lines = r.list.map((x) => [x.id, x.type.toUpperCase(), x.name, x.trade_name, x.doc, x.whatsapp, x.email, x.city, x.state, x.stage, x.consent_marketing ? 'sim' : 'nao', x.saiu ? 'sim' : 'nao', x.conversa ? 'sim' : 'nao', x.pode_receber ? 'sim' : 'nao'].map(csvCell).join(';'));
+  const lines = r.list.map((x) => [x.id, x.type.toUpperCase(), x.name, x.trade_name, x.doc, fmtTel(x.whatsapp), x.email, x.city, x.state, x.stage, x.consent_marketing ? 'sim' : 'nao', x.saiu ? 'sim' : 'nao', x.conversa ? 'sim' : 'nao', x.pode_receber ? 'sim' : 'nao'].map(csvCell).join(';'));
   audit(cid, { type: 'user', id: actor.user.id }, 'crm.segmento_exportado', 'crm_segment', s.id, { total: r.total });
   const slug = norm(s.name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'segmento';
   return { filename: `segmento-${slug}.csv`, csv: `\uFEFF${[head.join(';'), ...lines].join('\r\n')}\r\n` };

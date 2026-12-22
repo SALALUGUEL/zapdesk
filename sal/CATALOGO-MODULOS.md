@@ -1133,3 +1133,13 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Compliance / Alçadas / Governança | Permissão mostrada pelo nome; código só na dica e na exportação | ✅ | public/seguranca.js, public/alcadas.js, public/governanca.js |
 | Contabilidade | Origens de cobrança com nome de tela no de-para | ✅ | src/contabilidade.js |
 
+## Frente 202 — pendências em ordem e apresentação (22/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Governança do projeto | Pendências organizadas por quem deve (dono, terceiros, desenvolvimento, resolvidas) com quadro-resumo | ✅ | sal/PENDENCIAS.md, test/202-pendencias.test.js |
+| Segurança / Auditoria | Ações da Auditoria com nome próprio (mais 416 rótulos; nenhuma sai com código) | ✅ | src/core/auditoria-acoes-202.js, test/202-apresentacao.test.js |
+| Segurança / Compliance | Planilha da matriz de permissões igual à tela (nome da permissão, código em coluna própria) | ✅ | src/seguranca.js |
+| Exportações | Telefone com máscara em CSV, PDF e impressos pelo formatador único | ✅ | src/core/formato-tela.js, src/locavia-186.js |
+| Manual | Pesquisa também nas legendas e textos alternativos das imagens | ✅ | src/manual.js, public/manual.js |
+

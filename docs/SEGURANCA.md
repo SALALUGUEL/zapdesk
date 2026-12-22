@@ -110,7 +110,7 @@ As duas permissões são **só de pessoas** (HUMAN_ONLY): o Lion nunca recebe. P
 - `GET /meta`, `PUT /politica`, `GET /bloqueados`, `POST /bloqueados/:userId/desbloquear`.
 - `GET /sessoes`, `POST /sessoes/:id/encerrar`, `POST /usuarios/:id/encerrar-sessoes`.
 - `GET|POST /perfis`, `PUT /perfis/:id`, `POST /perfis/:id/arquivar`, `POST /usuarios/:id/aplicar-perfil` (`{ perfil: 'financeiro' | 'p12' }`).
-- `GET /matriz`, `GET /matriz/exportar?formato=csv|xlsx`.
+- `GET /matriz`, `GET /matriz/exportar?formato=csv|xlsx`. Desde a frente 202 a planilha segue a tela: uma linha por permissão (nome por extenso, sem o número interno da frente), o código numa coluna própria ("Código interno") e uma coluna por pessoa; as três primeiras linhas trazem o login, a situação e o perfil de cada pessoa.
 - `GET /auditoria?de=&ate=&user_id=&actor_type=&acao=&entidade=&entidade_id=&limit=&offset=`, `GET /auditoria/filtros`, `GET /auditoria/exportar?…&formato=csv|xlsx`.
 - `GET /lgpd/meta`, `GET|POST /lgpd/pedidos`, `GET|PUT /lgpd/pedidos/:id`, `POST /lgpd/pedidos/:id/anonimizar` (`{ confirm: true }`).
 - 105: `GET /lgpd/pedidos/:id/portabilidade?formato=json|csv`, `POST /lgpd/pedidos/:id/comunicacoes`, `GET /lgpd/destinatarios`.
@@ -331,6 +331,10 @@ A aba **📜 Auditoria** e a exportação mostram cada registro para quem não �
   `ACOES` para as mais vistas; as demais são derivadas do nome do módulo em `MODULOS` + as palavras do código com acento — nunca
   o código cru); `entidadeLegivel('fleet_inspection')` → "Vistoria"; `detalheItens(detail)` → lista `[{ rotulo, valor }]` com
   data em dd/mm/aaaa (e hh:mm de Cuiabá), valor em R$ (campos `*_cents`), percentual, sim/não e situação por extenso.
+- **Frente 202:** o dicionário ganhou os nomes próprios das ações do dia a dia (reservas, locações, frota, financeiro,
+  faturamento, clientes, compras, segurança/acesso) em `src/core/auditoria-acoes-202.js` — lá fica só o texto depois do nome do
+  módulo. Ação nova e frequente: acrescente uma linha lá (frase completa, com concordância). `test/202-apresentacao.test.js`
+  falha se alguma ação do código sair com sublinhado ou ponto, ou se o dicionário citar ação que o código não registra.
 - `GET /api/seguranca/auditoria` **acrescenta** a cada linha `action_label`, `entity_label`, `detail_itens` e `quando`; os campos
   `action`, `entity`, `detail` e `at` continuam como eram. `GET /api/seguranca/auditoria/filtros` acrescenta `acoes_label` e
   `entidades_label` (o valor enviado ao filtro continua sendo o código).

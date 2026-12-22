@@ -234,12 +234,14 @@ dsError(el, erro, () =&gt; carregar())      dsLoading(el, 4)</pre>
           <button class="btn" id="guiaPrompt">dsPrompt (motivo)</button>
           <button class="btn" id="guiaAlert">dsAlert</button>
           <button class="btn" id="guiaData">dsPrompt (data)</button>
+          <button class="btn" id="guiaDataHora">dsPrompt (data e hora)</button>
           <button class="btn" id="guiaEsc">dsEscolher</button>
           <button class="btn" id="guiaDlg">Diálogo .dlg comum</button>
         </div>
         <pre class="guia-code">if (await dsConfirm({ titulo: 'Cancelar contrato?', texto: 'Não dá para desfazer.', confirmar: 'Cancelar contrato', perigo: true })) …
 const motivo = await dsPrompt({ titulo: 'Estornar', rotulo: 'Motivo do estorno', min: 10 });   // null se cancelou
 const nova = await dsPrompt({ titulo: 'Prorrogar', rotulo: 'Nova data', tipo: 'date', valor: '2026-12-31' });
+const quando = await dsPrompt({ titulo: 'Prorrogar', rotulo: 'Nova devolução', tipo: 'datahora', valor: '2026-12-31T10:00' });   // devolve "AAAA-MM-DDTHH:MM"
 const un = await dsEscolher({ titulo: 'Unidade', opcoes: [{ valor: 'cba', rotulo: 'Cuiabá' }, { valor: 'vg', rotulo: 'Várzea Grande' }] });   // null se cancelou
 await dsAlert({ titulo: 'Atenção', texto: 'A CNH do condutor vence amanhã.', tipo: 'warn' });   // um botão "Entendi"</pre>
       </section>

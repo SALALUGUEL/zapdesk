@@ -5,6 +5,8 @@
 // técnico"; exportação: colunas técnicas no fim).
 // Ordem de busca do nome: dicionário exato → nome do módulo + palavras do código com acento → nunca o código cru.
 
+import { ACOES_202 } from './auditoria-acoes-202.js';
+
 const TZ = 'America/Cuiaba';
 
 /** Nome de tela de cada módulo (o trecho antes do primeiro ponto da ação). */
@@ -94,6 +96,12 @@ export const ACOES = {
   'integracoes.credencial_rotacionada': 'Integrações · Credencial substituída',
   'integracoes.credencial_revogada': 'Integrações · Credencial revogada',
 };
+
+// Frente 202 (P-201d): mais nomes próprios (src/core/auditoria-acoes-202.js traz só o texto; o módulo entra aqui).
+for (const [codigo, texto] of Object.entries(ACOES_202)) {
+  const mod = codigo.slice(0, codigo.indexOf('.'));
+  if (!ACOES[codigo]) ACOES[codigo] = `${MODULOS[mod] || mod} · ${texto}`;
+}
 
 // palavras dos códigos que precisam de acento ou são sigla (o resto sai como está escrito)
 const PALAVRAS = {

@@ -95,6 +95,9 @@ Use-o para conferir o visual antes de criar uma tela.
   atributo (`href="tel:…"`, `data-…`) continuam com o número cru. **Código interno** (ação da auditoria, nome de tabela, nome de
   permissão com ponto, situação com sublinhado) **não é texto de tela**: mostre o nome comum e deixe o código, se preciso, na dica
   (`title`) ou num bloco recolhido.
+  **Arquivo exportado segue a mesma regra (frente 202):** CSV, Excel, PDF e impressos com telefone usam `fmtTel` de
+  `src/core/formato-tela.js` (o mesmo arquivo da tela); a consulta que alimenta a tela continua devolvendo o número cru.
+  Guia vivo: o botão "dsPrompt (data e hora)" mostra o tipo `datahora`.
 - Cabeçalho padrão `dsRelatorioHead(el, { titulo, periodo, empresa, unidade, criterios })` e gráficos em SVG
   sem biblioteca externa (`dsChart(el, { tipo: 'barras'|'linha'|'rosca', series, rotulos })`) em `public/ds-chart.js`.
   Parâmetros extras: `formato` (como mostrar os valores), `horizontal` (barras deitadas), `empilhado` (séries somadas) e
