@@ -43,7 +43,7 @@ import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { createTask } from './tarefas.js';
 import { getSender as getWhatsappSender } from './avisos.js';
 import { mailConfigured, sendMail } from './core/mailer.js';
-import { setoresDaEmpresa } from './core/setores-empresa.js'; // 154
+import { setoresDaEmpresa, setorPertence } from './core/setores-empresa.js'; // 154; 210
 
 migration('061_qualidade_treinamento', (d) => {
   d.exec(`
@@ -350,10 +350,10 @@ function cleanHours(v) {
   if (!Number.isFinite(h) || h <= 0 || h > 2000) throw fail('CARGA', 'Carga horária inválida (em horas, ex.: 2 ou 1,5)');
   return Math.round(h * 100) / 100;
 }
-function cleanDept(v) {
+function cleanDept(v, cid) {
   if (v === '' || v == null) return null;
   const id = Number(v);
-  if (!db.prepare('SELECT 1 FROM departments WHERE id = ?').get(id)) throw fail('SETOR', 'Setor não encontrado');
+  if (!setorPertence(cid, id)) throw fail('SETOR', 'Setor não encontrado'); // 210: setor de outra empresa = não encontrado
   return id;
 }
 function cleanUrl(v) {
@@ -389,13 +389,13 @@ function snapshot(m, userId, note) {
   db.prepare(`INSERT OR IGNORE INTO qa_material_versions (company_id, material_id, version, title, body, url, file, file_name, mime, size, quiz, min_score, revised_at, change_note, created_by, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(m.company_id, m.id, m.version, m.title, m.body, m.url, m.file, m.file_name, m.mime, m.size, m.quiz, m.min_score, m.revised_at, note || null, userId, now());
 }
-function cleanMaterial(b, cur = {}) {
+function cleanMaterial(b, cur = {}, cid = null) {
   const v = {};
   if (!cur.id || b.title !== undefined) { v.title = txt(b.title, 200); if (!v.title || v.title.length < 3) throw fail('TITULO', 'Dê um título ao material (3 letras ou mais)'); }
   if (!cur.id) { if (!KINDS[b.kind]) throw fail('TIPO', 'Escolha o tipo: texto, link ou arquivo'); v.kind = b.kind; }
   if (b.body !== undefined) v.body = longTxt(b.body);
   if (b.url !== undefined) v.url = cleanUrl(b.url);
-  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id);
+  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id, cid);
   if (b.role_title !== undefined) v.role_title = txt(b.role_title, 120);
   if (b.hours !== undefined) v.hours = cleanHours(b.hours); // carga horária não muda a versão
   if (b.quiz !== undefined) v.quiz = parseQuiz(b.quiz);
@@ -428,7 +428,7 @@ export function materialDetail(cid, actor, id) {
 }
 export function createMaterial(cid, actor, b = {}, file = null) {
   const u = manager(actor);
-  const v = cleanMaterial(b);
+  const v = cleanMaterial(b, {}, cid);
   const f = storeFile(file, 'mat', { video: true, images: false });
   if (v.kind === 'texto' && !v.body) throw fail('CONTEUDO', 'Escreva o conteúdo do material');
   if (v.kind === 'link' && !v.url) throw fail('LINK', 'Informe o link');
@@ -446,7 +446,7 @@ export function updateMaterial(cid, actor, id, b = {}, file = null) {
   const u = manager(actor);
   const m = matRow(cid, id);
   if (m.status !== 'ativo') throw fail('ARQUIVADO', 'Material arquivado', 409);
-  const v = cleanMaterial(b, m);
+  const v = cleanMaterial(b, m, cid);
   const f = storeFile(file, 'mat', { video: true, images: false });
   if (f) Object.assign(v, f); // o arquivo anterior continua guardado (versões antigas)
   const changed = Object.keys(v).filter((k) => (m[k] ?? null) !== (v[k] ?? null));
@@ -525,7 +525,7 @@ function cleanTrack(cid, b, cur = {}) {
   const v = {};
   if (!cur.id || b.name !== undefined) { v.name = txt(b.name, 200); if (!v.name || v.name.length < 3) throw fail('NOME', 'Dê um nome à trilha (3 letras ou mais)'); }
   if (b.description !== undefined) v.description = longTxt(b.description, 3000);
-  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id);
+  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id, cid);
   if (b.role_title !== undefined) v.role_title = txt(b.role_title, 120);
   if (b.hours !== undefined) v.hours = cleanHours(b.hours);
   if (b.mandatory !== undefined || !cur.id) v.mandatory = b.mandatory === undefined ? 1 : truthy(b.mandatory) ? 1 : 0;
@@ -823,7 +823,7 @@ export function createPop(cid, actor, b = {}, file = null) {
   if (!title || title.length < 3) throw fail('TITULO', 'Dê um título ao POP (3 letras ou mais)');
   const code = txt(b.code, 40);
   if (code && db.prepare('SELECT 1 FROM qa_pops WHERE company_id = ? AND code = ?').get(cid, code)) throw fail('CODIGO', 'Já existe um POP com este código');
-  const dep = cleanDept(b.department_id);
+  const dep = cleanDept(b.department_id, cid);
   const f = storeFile(file, 'pop', { images: false });
   const ver = cleanPopVersion(b, f);
   const t = now();
@@ -862,7 +862,7 @@ export function updatePop(cid, actor, id, b = {}) {
     v.code = txt(b.code, 40);
     if (v.code && db.prepare('SELECT 1 FROM qa_pops WHERE company_id = ? AND code = ? AND id <> ?').get(cid, v.code, p.id)) throw fail('CODIGO', 'Já existe um POP com este código');
   }
-  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id);
+  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id, cid);
   const changed = Object.keys(v).filter((k) => (p[k] ?? null) !== (v[k] ?? null));
   if (changed.length) {
     db.prepare(`UPDATE qa_pops SET ${changed.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).run(...changed.map((k) => v[k] ?? null), now(), p.id);
@@ -919,7 +919,7 @@ function cleanNc(cid, b, cur = {}) {
   const v = {};
   if (!cur.id || b.title !== undefined) { v.title = txt(b.title, 200); if (!v.title || v.title.length < 3) throw fail('TITULO', 'Dê um título curto à não conformidade'); }
   if (!cur.id || b.description !== undefined) { v.description = longTxt(b.description, 5000); if (!v.description) throw fail('DESCRICAO', 'Descreva a não conformidade'); }
-  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id);
+  if (b.department_id !== undefined) v.department_id = cleanDept(b.department_id, cid);
   if (!cur.id || b.origin !== undefined) { if (!ORIGINS[b.origin]) throw fail('ORIGEM', 'Escolha a origem: reclamação de cliente, auditoria ou interna'); v.origin = b.origin; }
   if (!cur.id || b.severity !== undefined) { if (!SEVERITIES[b.severity]) throw fail('GRAVIDADE', 'Escolha a gravidade'); v.severity = b.severity; }
   if (b.responsible_id !== undefined) {

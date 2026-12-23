@@ -31,6 +31,7 @@ import express from 'express';
 import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
+import { setorPertence } from './core/setores-empresa.js'; // 210
 import { can, userPermissions } from './core/permissions.js';
 import { bus, getChat, updateChat, systemNote } from './chats.js';
 import { emitEvent } from './webhooks-saida.js';
@@ -132,7 +133,7 @@ function info(ticketId) {
 export function listRules(actor) {
   gestor(actor);
   const rules = new Map(db.prepare('SELECT * FROM atd_queue_rules WHERE company_id = ?').all(ATD_COMPANY).map((r) => [r.department_id, r]));
-  return db.prepare('SELECT id, name, active FROM departments ORDER BY position, id').all().map((dp) => {
+  return db.prepare('SELECT id, name, active FROM departments ORDER BY position, id').all().filter((dp) => setorPertence(ATD_COMPANY, dp.id)).map((dp) => { // 210: sem os setores próprios de outras empresas (P-67)
     const r = rules.get(dp.id) || {};
     const membros = db.prepare(`SELECT u.id, u.name, u.presence FROM user_departments ud JOIN users u ON u.id = ud.user_id
       WHERE ud.department_id = ? AND u.active = 1 ORDER BY u.name`).all(dp.id);
@@ -372,7 +373,7 @@ export function setQuickReplyDept(actor, id, departmentId) {
   const q = db.prepare('SELECT * FROM quick_replies WHERE id = ?').get(Number(id));
   if (!q) throw new AtdError('Resposta rápida não encontrada.', 404, 'NAO_ENCONTRADO');
   const dep = departmentId == null || departmentId === '' ? null : Number(departmentId);
-  if (dep != null && !db.prepare('SELECT 1 FROM departments WHERE id = ?').get(dep)) throw new AtdError('Setor não encontrado.');
+  if (dep != null && !setorPertence(ATD_COMPANY, dep)) throw new AtdError('Setor não encontrado.'); // 210: setor próprio de outra empresa não entra
   db.prepare('UPDATE quick_replies SET department_id = ? WHERE id = ?').run(dep, q.id);
   audit(ATD_COMPANY, { type: 'user', id: actor.user.id }, 'atendimento.resposta_setor', 'quick_reply', q.id, { shortcut: q.shortcut, department_id: dep });
   return { id: q.id, department_id: dep };

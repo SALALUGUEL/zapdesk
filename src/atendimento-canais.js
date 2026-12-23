@@ -22,6 +22,7 @@ import express from 'express';
 import { db, getSetting } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
+import { setorPertence } from './core/setores-empresa.js'; // 210
 import { can } from './core/permissions.js';
 
 export const ATD_COMPANY = 1;
@@ -291,7 +292,7 @@ export function createTag(user, b = {}) {
   let dep = null;
   if (b.department_id != null && b.department_id !== '') {
     dep = Number(b.department_id);
-    if (!db.prepare('SELECT 1 FROM departments WHERE id = ?').get(dep)) throw new AtdError('Setor não encontrado.');
+    if (!setorPertence(ATD_COMPANY, dep)) throw new AtdError('Setor não encontrado.'); // 210: setor próprio de outra empresa não entra
     if (!vêTodas(user) && !userDepts(user.id).includes(dep)) throw new AtdError('Você só cria etiquetas dos seus setores.', 403, 'SEM_PERMISSAO');
   }
   const r = db.prepare('INSERT OR IGNORE INTO tags (name, color, department_id) VALUES (?, ?, ?)').run(name, color, dep);

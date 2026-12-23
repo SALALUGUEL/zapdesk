@@ -34,6 +34,8 @@ export function flowRouter({ auth }) {
   // Simulador: roda o MESMO motor do WhatsApp com o fluxo do editor (sem enviar nada)
   r.post('/:channel/simulate', auth, wrap((req) => {
     const b = req.body || {};
+    // 210: sem o fluxo (ou com algo que não é um fluxo) a resposta era o erro de programação cru ("Cannot read properties of undefined")
+    if (!b.flow || typeof b.flow !== 'object' || Array.isArray(b.flow) || !b.flow.nodes || typeof b.flow.nodes !== 'object') throw Object.assign(new Error('Envie o fluxo para simular.'), { code: 'FLUXO_OBRIGATORIO' });
     const ctx = { isOpen: b.ctx?.isOpen !== false, isLunch: !!b.ctx?.isLunch };
     const out = b.state ? stepFlow(b.flow, b.state, b.input, ctx) : startFlow(b.flow, ctx);
     return out;

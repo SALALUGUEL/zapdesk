@@ -31,6 +31,7 @@ import { db, DATA_DIR } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
+import { scopeOf, assertVehicleInScope } from '../core/escopo.js'; // 210: proprietário do carro respeita o escopo de unidade
 import { isoDate, digits, normPhone, phoneVariants, isCpf, isCnpj } from '../core/validate.js';
 import '../crm/customers.js'; // 004: customers, customer_drivers (antes da 058)
 import { anonymizeHooks } from '../crm/hooks.js';
@@ -701,6 +702,7 @@ export function staffVehicleOwner(cid, actor, vehicleId) {
   requirePerm(actor, 'frota.ver');
   const v = db.prepare('SELECT id, plate, owner_customer_id, owner_since, owner_set_at FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), cid);
   if (!v) throw fail('NAO_ENCONTRADO', 'Veículo não encontrado', 404);
+  assertVehicleInScope(cid, scopeOf(actor, cid), v.id); // 210: carro de outra unidade = 404 para o funcionário restrito
   const c = v.owner_customer_id ? db.prepare('SELECT id, name, doc FROM customers WHERE id = ? AND company_id = ?').get(v.owner_customer_id, cid) : null;
   return {
     vehicle_id: v.id, plate: v.plate, owner: c ? { customer_id: c.id, name: c.name, doc: c.doc } : null, owner_since: v.owner_since, owner_set_at: v.owner_set_at,
@@ -714,6 +716,7 @@ export function staffSetVehicleOwner(cid, actor, vehicleId, b = {}) {
   requirePerm(actor, 'frota.editar');
   const v = db.prepare('SELECT * FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), cid);
   if (!v) throw fail('NAO_ENCONTRADO', 'Veículo não encontrado', 404);
+  assertVehicleInScope(cid, scopeOf(actor, cid), v.id); // 210: o restrito às suas unidades não troca o proprietário de carro de outra unidade
   const t = now();
   const doc = digits(b.doc);
   if (!doc) {

@@ -31,6 +31,7 @@ import express from 'express';
 import { db } from './db.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
+import { setorPertence } from './core/setores-empresa.js'; // 210
 import { PermissionError, can } from './core/permissions.js';
 import { unitInScope, unitClause, outOfScope } from './core/escopo.js';
 import { _rh, today, addDays, addYears, addMonths, daysBetween, startBlockReason, hourRules, assertMonthOpen, ASO_KINDS, LEAVE_KINDS, BONDS } from './rh.js';
@@ -695,7 +696,7 @@ function collScope(cid, b) {
   const entity = b.entity_id === '' || b.entity_id == null ? null : db.prepare('SELECT id FROM legal_entities WHERE id = ? AND company_id = ?').pluck().get(Number(b.entity_id), cid);
   if (b.entity_id !== '' && b.entity_id != null && !entity) throw fail('REFERENCIA_INVALIDA', 'Empresa empregadora não encontrada');
   const units = ids(b.unit_ids).filter((u) => db.prepare('SELECT 1 FROM units WHERE id = ? AND company_id = ?').get(u, cid));
-  const deps = ids(b.department_ids).filter((d) => db.prepare('SELECT 1 FROM departments WHERE id = ?').get(d));
+  const deps = ids(b.department_ids).filter((d) => setorPertence(cid, d)); // 210: só setores desta empresa
   return { entity, units, deps, excluded: ids(b.excluded) };
 }
 /** Calcula quem entra, quantos dias de férias de cada um e os alertas — sem gravar. */

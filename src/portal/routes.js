@@ -398,7 +398,13 @@ export function portalRouter({ auth }) {
   // Pastas da empresa no Dropbox (conexão separada da do backup; só as pastas de clientes e fornecedores)
   r.post('/dbx/start', auth, admin, principal, wrap((req) => ({ url: dropbox.companyStart(req.body?.app_key) })));
   r.post('/dbx/finish', auth, admin, principal, wrap(async (req) => {
-    const st = await dropbox.companyFinish(req.body?.code);
+    // 210: sem o código (ou sem conseguir falar com o Dropbox) a resposta era um 500 genérico
+    if (!String(req.body?.code || '').trim()) throw store.fail('CODIGO_OBRIGATORIO', 'Cole o código que o Dropbox mostrou.');
+    let st;
+    try { st = await dropbox.companyFinish(req.body.code); } catch (err) {
+      if (err.status) throw err;
+      throw Object.assign(new Error('Não foi possível falar com o Dropbox agora. Tente de novo em instantes.'), { status: 502, code: 'DROPBOX_INDISPONIVEL' });
+    }
     accounts._clearRootCache();
     return { ...st, test: await accounts.testDocs() };
   }));

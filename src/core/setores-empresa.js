@@ -25,5 +25,20 @@ export function setoresDaEmpresa(companyId) {
   if (empresaDeLicenciado(cid)) return db.prepare('SELECT id, name FROM departments WHERE active = 1 AND company_id = ? ORDER BY position, id').all(cid);
   return db.prepare('SELECT id, name FROM departments WHERE active = 1 AND (company_id IS NULL OR company_id = ?) ORDER BY position, id').all(cid);
 }
+/**
+ * 210 (auditoria de acesso): o setor PERTENCE a esta empresa? Usado ao GRAVAR um vínculo com setor (cargo, POP,
+ * trilha, etiqueta, fila…). Antes, várias telas conferiam só "o setor existe" (SELECT … WHERE id = ?): quem informasse
+ * o número do setor próprio de OUTRA empresa (P-67) gravava o vínculo e via o nome daquele setor na resposta.
+ * Regra igual à da lista, mas aceita setor inativo (registro antigo que continua apontando para ele).
+ */
+export function setorPertence(companyId, departmentId) {
+  const id = Number(departmentId); const cid = Number(companyId);
+  if (!Number.isInteger(id) || id <= 0) return false;
+  if (!temColuna()) return !empresaDeLicenciado(cid) && !!db.prepare('SELECT 1 FROM departments WHERE id = ?').get(id);
+  const d = db.prepare('SELECT company_id FROM departments WHERE id = ?').get(id);
+  if (!d) return false;
+  if (d.company_id == null) return !empresaDeLicenciado(cid); // setor do grupo: o licenciado não usa
+  return Number(d.company_id) === cid;
+}
 /** O setor pode ser usado por esta empresa? (mesma regra da lista) */
 export const setorDaEmpresa = (companyId, departmentId) => setoresDaEmpresa(companyId).some((d) => d.id === Number(departmentId));
