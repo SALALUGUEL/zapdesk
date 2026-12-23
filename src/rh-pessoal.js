@@ -26,6 +26,7 @@ import express from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { setorPertence } from './core/setores-empresa.js'; // 210
@@ -458,7 +459,8 @@ export function listRequests(cid, actor, { status = 'pendente', kind = '', emplo
   if (REQUEST_STATUS[status]) { where.push('r.status = ?'); args.push(status); }
   if (REQUEST_KINDS[kind]) { where.push('r.kind = ?'); args.push(kind); }
   if (employee_id) { where.push('r.employee_id = ?'); args.push(Number(employee_id)); }
-  return db.prepare(`${REQ_SELECT} WHERE ${where.join(' AND ')} ORDER BY CASE r.status WHEN 'pendente' THEN 0 ELSE 1 END, r.id DESC LIMIT 500`).all(...args).map((r) => requestShape(r, { manage: true }));
+  const rows = comTeto(`${REQ_SELECT} WHERE ${where.join(' AND ')} ORDER BY CASE r.status WHEN 'pendente' THEN 0 ELSE 1 END, r.id DESC`, args, 500); // 219 (P-215a)
+  return levarTeto(rows, rows.map((r) => requestShape(r, { manage: true })));
 }
 /** RH registra uma solicitação em nome do colaborador (ex.: entregou o atestado no balcão). */
 export function createRequestFor(cid, actor, empId, b = {}, file = null) {
@@ -710,7 +712,7 @@ export function rhPessoalRouter({ auth }) {
   r.get('/eu', auth, wrap((req) => myArea(cid(req), actor(req))));
   r.post('/eu/solicitacoes', auth, upload.single('file'), wrap((req) => createMyRequest(cid(req), actor(req), b(req), req.file)));
   r.post('/eu/solicitacoes/:id/cancelar', auth, wrap((req) => cancelMyRequest(cid(req), actor(req), req.params.id)));
-  r.get('/solicitacoes', auth, wrap((req) => ({ list: listRequests(cid(req), actor(req), qs(req)), kinds: REQUEST_KINDS, status: REQUEST_STATUS })));
+  r.get('/solicitacoes', auth, wrap((req) => comLista(listRequests(cid(req), actor(req), qs(req)), { kinds: REQUEST_KINDS, status: REQUEST_STATUS }))); // 219: + total, limite, cortada
   r.post('/colaboradores/:id/solicitacoes', auth, upload.single('file'), wrap((req) => createRequestFor(cid(req), actor(req), req.params.id, b(req), req.file)));
   r.post('/solicitacoes/:id/aprovar', auth, upload.single('file'), wrap((req) => approveRequest(cid(req), actor(req), req.params.id, b(req), req.file)));
   r.post('/solicitacoes/:id/recusar', auth, wrap((req) => rejectRequest(cid(req), actor(req), req.params.id, b(req))));

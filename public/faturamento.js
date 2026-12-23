@@ -391,7 +391,8 @@
   async function loadReceipts() {
     const q = new URLSearchParams({ entity_id: $('#ftRecEntity').value, status: $('#ftRecStatus').value, q: $('#ftRecSearch').value });
     try {
-      const { list } = await api(`/api/faturamento/recibos?${q}`);
+      const resp = await api(`/api/faturamento/recibos?${q}`); const { list } = resp;
+      window.avisoTeto?.('#ftRecTable', resp, 'recibos', 'Aparecem os de pagamento mais recente. Para achar os demais, escolha a empresa ou a situação, ou procure pelo pagador, pela descrição ou pelo número — a procura olha todos.'); // 219 (P-215a)
       $('#ftRecTable').innerHTML = '<tr><th>Nº</th><th>Empresa</th><th>Pagador</th><th>Referente a</th><th>Data</th><th class="ds-num">Valor</th><th>Situação</th><th></th></tr>'
         + (list.map((r) => `<tr class="${r.status === 'cancelado' ? 'inactive' : ''}"><td><b>${r.number}</b></td><td>${esc(r.entity_fantasia || r.entity_razao)}</td><td>${esc(r.payer_name)}${r.payer_doc ? `<br><small class="muted">${fmtDoc(r.payer_doc)}</small>` : ''}</td>
           <td>${esc(r.description)}${r.invoice_number ? `<br><small class="muted">Fatura nº ${r.invoice_number}</small>` : ''}</td><td>${brDate(r.paid_at)}</td><td class="ds-num">${brl(r.amount_cents)}</td><td>${BADGE[r.status]}</td>

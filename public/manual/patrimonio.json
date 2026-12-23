@@ -47,7 +47,8 @@
       "regras": [
         "Aqui ficam os bens que **não são veículos** (os carros ficam na 🚗 Frota).",
         "Valor contábil = custo − depreciação dos meses completos.",
-        "Nada é apagado: bem que sai vira “baixado” ou “vendido”."
+        "Nada é apagado: bem que sai vira “baixado” ou “vendido”.",
+        "**Lista grande:** a aba mostra até 1.000 bens, os de número mais alto. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por descrição, código, série ou local olha **todos**."
       ],
       "duvidas": [
         [
@@ -140,7 +141,8 @@
         }
       ],
       "regras": [
-        "A transferência, a baixa e a venda são registradas na ficha de cada bem."
+        "A transferência, a baixa e a venda são registradas na ficha de cada bem.",
+        "**Lista grande:** a aba mostra as 500 movimentações mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por bem, responsável ou observação olha **todas**."
       ],
       "duvidas": [
         [

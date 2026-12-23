@@ -32,6 +32,9 @@ import { createEntry, docOf } from '../financeiro.js';
 import { separadorCsv } from '../core/csv-separador.js'; // 214 (P-209e): separador pelo arquivo, não só pela primeira linha
 import './rentabilidade.js'; // fin_entries.plate (037)
 import { scopeOf, scopeGuard, denyRestricted, keepInScope, vehicleInScope, outOfScope, unitScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
+import { vehicleRecordScopeSql } from '../core/escopo.js'; // 219 (P-215b): filtro de unidade na consulta
+import { comTeto, levarTeto, tetoDe } from '../core/lista-teto.js'; // 219 (P-215a)
+import { semAcento } from '../core/sem-acento.js'; // 219 (P-215c)
 
 migration('054_combustivel_logistica', (d) => {
   if (!hasColumn('fleet_vehicles', 'tank_liters')) d.exec('ALTER TABLE fleet_vehicles ADD COLUMN tank_liters INTEGER'); // capacidade do tanque (opcional)
@@ -317,15 +320,19 @@ export function cancelFuel(cid, actor, id, b = {}) {
   return vehicleFuel(cid, actor, f.vehicle_id);
 }
 
+export const FUEL_MAX = 1000; // 219: teto das listas de abastecimentos e de pedágios (o mesmo de sempre, agora com aviso)
 /** Lista geral (aba ⛽): filtros por período, placa e "só com alerta". */
 export function listFuel(cid, actor, { from = '', to = '', q = '', alert = '' } = {}) {
   viewer(actor);
   const a = isoDate(from) || `${today().slice(0, 8)}01`; const z = isoDate(to) || today();
   const pq = normPlate(q);
-  const rows = keepInScope(cid, scopeOf(actor, cid), db.prepare(`SELECT f.* FROM fleet_fuelings f WHERE f.company_id = ? AND f.date BETWEEN ? AND ?
-      AND (? = '' OR f.plate LIKE ? OR upper(COALESCE(f.station,'') || ' ' || COALESCE(f.who_name,'')) LIKE ?)
-    ORDER BY f.date DESC, COALESCE(f.time, '') DESC, f.id DESC LIMIT 1000`).all(cid, a, z, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`)
-  ); // M07: restrito vê só carros das suas unidades
+  // 219 (P-215a/P-215b): o filtro de unidade vai na consulta (antes: cortava 1.000 da empresa e só depois tirava os de
+  // outra unidade) e a lista informa total/limite/cortada; posto e motorista procurados sem acento (P-215c).
+  const sc219 = scopeOf(actor, cid);
+  const brutas = comTeto(`SELECT f.* FROM fleet_fuelings f WHERE f.company_id = ? AND f.date BETWEEN ? AND ?
+      AND (? = '' OR f.plate LIKE ? OR upper(COALESCE(f.station,'') || ' ' || COALESCE(f.who_name,'')) LIKE ? OR instr(crm_norm(COALESCE(f.station,'') || ' ' || COALESCE(f.who_name,'')), ?) > 0)${vehicleRecordScopeSql(sc219, 'f')}
+    ORDER BY f.date DESC, COALESCE(f.time, '') DESC, f.id DESC`, [cid, a, z, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`, semAcento(String(q).trim())], FUEL_MAX);
+  const rows = keepInScope(cid, sc219, brutas); // M07: restrito vê só carros das suas unidades (segunda conferência)
   // consumo/alertas calculados com o histórico inteiro de cada carro envolvido
   const calc = new Map();
   for (const vid of new Set(rows.map((r) => r.vehicle_id))) {
@@ -336,7 +343,7 @@ export function listFuel(cid, actor, { from = '', to = '', q = '', alert = '' } 
   if (alert === 'sim') list = list.filter((r) => r.alerts.length);
   const act = list.filter((r) => r.status === 'ativo');
   return {
-    from: a, to: z, list,
+    from: a, to: z, list, ...tetoDe(levarTeto(brutas, list)), // 219: "só com alerta" é filtrado depois do banco — cortada sem total
     totals: { fills: act.length, liters_milli: act.reduce((s, r) => s + r.liters_milli, 0), cost_cents: act.filter((r) => r.paid_by === 'empresa').reduce((s, r) => s + r.amount_cents, 0), alerts: list.reduce((s, r) => s + r.alerts.length, 0) },
   };
 }
@@ -456,13 +463,17 @@ export function listTolls(cid, actor, { from = '', to = '', q = '', charge = '' 
   const a = isoDate(from) || `${today().slice(0, 8)}01`; const z = isoDate(to) || today();
   const pq = normPlate(q);
   // "repassar" mostra todos os pendentes, de qualquer data
-  const rows = keepInScope(cid, scopeOf(actor, cid), db.prepare(`SELECT * FROM fleet_tolls WHERE company_id = ?
+  // 219 (P-215a/P-215b/P-215c): filtro de unidade na consulta, total/limite/cortada e praça/cliente procurados sem acento
+  const sc219 = scopeOf(actor, cid);
+  const brutas = comTeto(`SELECT * FROM fleet_tolls WHERE company_id = ?
       AND ((? = 'repassar' AND charge = 'repassar' AND status = 'ativo') OR (? <> 'repassar' AND date BETWEEN ? AND ? AND (? = '' OR charge = ?)))
-      AND (? = '' OR plate LIKE ? OR upper(COALESCE(plaza,'') || ' ' || COALESCE(customer_name,'')) LIKE ?)
-    ORDER BY date DESC, COALESCE(time, '') DESC, id DESC LIMIT 1000`).all(cid, charge, charge, a, z, charge, charge, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`)).map(tollRow);
+      AND (? = '' OR plate LIKE ? OR upper(COALESCE(plaza,'') || ' ' || COALESCE(customer_name,'')) LIKE ? OR instr(crm_norm(COALESCE(plaza,'') || ' ' || COALESCE(customer_name,'')), ?) > 0)${vehicleRecordScopeSql(sc219, 'fleet_tolls')}
+    ORDER BY date DESC, COALESCE(time, '') DESC, id DESC`, [cid, charge, charge, a, z, charge, charge, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`, semAcento(String(q).trim())], FUEL_MAX);
+  const visiveis = keepInScope(cid, sc219, brutas);
+  const rows = visiveis.map(tollRow);
   const act = rows.filter((t) => t.status === 'ativo');
   return {
-    from: a, to: z, list: rows,
+    from: a, to: z, list: rows, ...tetoDe(levarTeto(brutas, visiveis)),
     totals: { tolls: act.length, cost_cents: act.reduce((s, t) => s + t.amount_cents, 0), to_charge: act.filter((t) => t.charge === 'repassar').length, to_charge_cents: act.filter((t) => t.charge === 'repassar').reduce((s, t) => s + t.amount_cents, 0) },
   };
 }

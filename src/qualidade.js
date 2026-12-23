@@ -35,6 +35,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { isoDate, isEmail, normPhone, ValidationError } from './core/validate.js';
@@ -653,10 +654,10 @@ export function listCompletions(cid, actor, { user_id = '', material_id = '', fr
   const f = dateOr(from, 'De'); const tt = dateOr(to, 'Até');
   if (f) { where.push('c.completed_at >= ?'); args.push(Math.floor(Date.parse(`${f}T04:00:00Z`) / 1000)); }
   if (tt) { where.push('c.completed_at < ?'); args.push(Math.floor(Date.parse(`${addDays(tt, 1)}T04:00:00Z`) / 1000)); }
-  return db.prepare(`SELECT c.id, c.user_id, c.material_id, c.material_version, c.track_id, c.acknowledged, c.score, c.passed, c.completed_at, us.name AS user_name, m.title AS material_title, m.version AS material_current_version
+  const rows = comTeto(`SELECT c.id, c.user_id, c.material_id, c.material_version, c.track_id, c.acknowledged, c.score, c.passed, c.completed_at, us.name AS user_name, m.title AS material_title, m.version AS material_current_version
     FROM qa_completions c LEFT JOIN users us ON us.id = c.user_id JOIN qa_materials m ON m.id = c.material_id
-    WHERE ${where.join(' AND ')} ORDER BY c.completed_at DESC, c.id DESC LIMIT 1000`).all(...args)
-    .map((r) => ({ ...r, passed: !!r.passed, acknowledged: !!r.acknowledged, outdated: r.material_version < r.material_current_version }));
+    WHERE ${where.join(' AND ')} ORDER BY c.completed_at DESC, c.id DESC`, args, 1000); // 219 (P-215a)
+  return levarTeto(rows, rows.map((r) => ({ ...r, passed: !!r.passed, acknowledged: !!r.acknowledged, outdated: r.material_version < r.material_current_version })));
 }
 
 // ---------- treinamentos externos/presenciais ----------
@@ -709,9 +710,10 @@ export function listExternal(cid, actor, { status = 'ativo', validity = '', q = 
   const day = today();
   const where = ['company_id = ?', status === 'arquivado' ? "status = 'arquivado'" : "status = 'ativo'"]; const args = [cid];
   if (q) { where.push('(person_name LIKE ? OR title LIKE ? OR provider LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-  let list = db.prepare(`SELECT * FROM qa_external WHERE ${where.join(' AND ')} ORDER BY done_at DESC, id DESC LIMIT 1000`).all(...args).map((x) => extShape(x, day));
+  const rows = comTeto(`SELECT * FROM qa_external WHERE ${where.join(' AND ')} ORDER BY done_at DESC, id DESC`, args, 1000); // 219 (P-215a)
+  let list = rows.map((x) => extShape(x, day));
   if (validity) list = list.filter((x) => x.validity === validity);
-  return list;
+  return levarTeto(rows, list);
 }
 export function createExternal(cid, actor, b = {}, file = null) {
   const u = manager(actor);
@@ -943,7 +945,8 @@ export function listNcs(cid, actor, { status = 'abertas', origin = '', severity 
   if (severity) { where.push('severity = ?'); args.push(severity); }
   if (department_id) { where.push('department_id = ?'); args.push(Number(department_id)); }
   const day = today();
-  return db.prepare(`SELECT * FROM qa_nonconformities WHERE ${where.join(' AND ')} ORDER BY (due_date IS NULL), due_date, id DESC LIMIT 1000`).all(...args).map((n) => ncShape(n, day));
+  const rows = comTeto(`SELECT * FROM qa_nonconformities WHERE ${where.join(' AND ')} ORDER BY (due_date IS NULL), due_date, id DESC`, args, 1000); // 219 (P-215a)
+  return levarTeto(rows, rows.map((n) => ncShape(n, day)));
 }
 export function ncDetail(cid, actor, id) {
   viewer(actor);
@@ -1533,8 +1536,8 @@ export function qualidadeRouter({ auth }) {
   r.put('/trilhas/:id', auth, wrap((req) => updateTrack(cid(req), actor(req), req.params.id, b(req))));
   r.post('/trilhas/:id/arquivar', auth, wrap((req) => archiveTrack(cid(req), actor(req), req.params.id)));
   // registros
-  r.get('/registros', auth, wrap((req) => ({ list: listCompletions(cid(req), actor(req), qs(req)) })));
-  r.get('/externos', auth, wrap((req) => ({ list: listExternal(cid(req), actor(req), qs(req)) })));
+  r.get('/registros', auth, wrap((req) => comLista(listCompletions(cid(req), actor(req), qs(req))))); // 219: { list, total, limite, cortada }
+  r.get('/externos', auth, wrap((req) => comLista(listExternal(cid(req), actor(req), qs(req))))); // 219
   r.post('/externos', auth, up(small), wrap((req) => createExternal(cid(req), actor(req), b(req), req.file)));
   r.put('/externos/:id', auth, up(small), wrap((req) => updateExternal(cid(req), actor(req), req.params.id, b(req), req.file)));
   r.post('/externos/:id/arquivar', auth, wrap((req) => archiveExternal(cid(req), actor(req), req.params.id)));
@@ -1549,7 +1552,7 @@ export function qualidadeRouter({ auth }) {
   r.post('/pops/:id/arquivar', auth, wrap((req) => archivePop(cid(req), actor(req), req.params.id)));
   r.get('/pops/:id/arquivo', auth, send((req) => readPopFile(cid(req), actor(req), req.params.id, req.query.versao)));
   // não conformidades
-  r.get('/ncs', auth, wrap((req) => ({ list: listNcs(cid(req), actor(req), qs(req)) })));
+  r.get('/ncs', auth, wrap((req) => comLista(listNcs(cid(req), actor(req), qs(req))))); // 219
   r.post('/ncs', auth, wrap((req) => createNc(cid(req), actor(req), b(req))));
   r.get('/ncs/:id', auth, wrap((req) => ncDetail(cid(req), actor(req), req.params.id)));
   r.put('/ncs/:id', auth, wrap((req) => updateNc(cid(req), actor(req), req.params.id, b(req))));

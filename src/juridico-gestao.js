@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, digits, fmtDoc, isCpf, isCnpj, isEmail, ValidationError } from './core/validate.js';
@@ -271,13 +272,13 @@ export function listContracts(cid, actor, { q = '', status = 'vigente', kind = '
     where.push(`(${parts.join(' OR ')})`);
   }
   const day = today();
-  let rows = db.prepare(`SELECT k.*, u.name AS responsible_name, le.razao AS entity_razao, le.fantasia AS entity_fantasia FROM legal_third_contracts k
+  const brutas = comTeto(`SELECT k.*, u.name AS responsible_name, le.razao AS entity_razao, le.fantasia AS entity_fantasia FROM legal_third_contracts k
     LEFT JOIN users u ON u.id = k.responsible_id AND u.company_id = k.company_id
     LEFT JOIN legal_entities le ON le.id = k.entity_id AND le.company_id = k.company_id
-    WHERE ${where.join(' AND ')} ORDER BY CASE k.status WHEN 'vigente' THEN 0 ELSE 1 END, COALESCE(k.end_date, '9999'), k.number DESC LIMIT 2000`).all(...args)
-    .map((k) => ({ ...contractShape(k, day), entity_name: k.entity_fantasia || k.entity_razao || null }));
+    WHERE ${where.join(' AND ')} ORDER BY CASE k.status WHEN 'vigente' THEN 0 ELSE 1 END, COALESCE(k.end_date, '9999'), k.number DESC`, args, 2000); // 219 (P-215a)
+  let rows = brutas.map((k) => ({ ...contractShape(k, day), entity_name: k.entity_fantasia || k.entity_razao || null }));
   if (truthy(alerta)) rows = rows.filter((k) => k.alerts.length);
-  return rows;
+  return levarTeto(brutas, rows);
 }
 
 export function createContract(cid, actor, b = {}) {
@@ -539,8 +540,8 @@ export function createNotice(cid, actor, b = {}) {
 
 export function listNotices(cid, actor, { status = '' } = {}) {
   viewer(actor);
-  const rows = db.prepare(`SELECT * FROM legal_notices WHERE company_id = ? ${NOTICE_STATUS[status] ? 'AND status = ?' : ''} ORDER BY id DESC LIMIT 1000`).all(cid, ...(NOTICE_STATUS[status] ? [status] : []));
-  return rows.map((x) => noticeShape(cid, x));
+  const rows = comTeto(`SELECT * FROM legal_notices WHERE company_id = ? ${NOTICE_STATUS[status] ? 'AND status = ?' : ''} ORDER BY id DESC`, [cid, ...(NOTICE_STATUS[status] ? [status] : [])], 1000); // 219 (P-215a)
+  return levarTeto(rows, rows.map((x) => noticeShape(cid, x)));
 }
 export function noticeDetail(cid, actor, id) { viewer(actor); return noticeShape(cid, noticeRow(cid, id), true); }
 
@@ -894,7 +895,7 @@ export function juridicoGestaoRouter({ auth }) {
   };
   r.get('/gestao/meta', auth, wrap((req) => gestaoMeta(cid(req), actor(req))));
   // contratos com terceiros
-  r.get('/contratos-terceiros', auth, wrap((req) => ({ list: listContracts(cid(req), actor(req), qs(req)) })));
+  r.get('/contratos-terceiros', auth, wrap((req) => comLista(listContracts(cid(req), actor(req), qs(req))))); // 219: { list, total, limite, cortada }
   r.post('/contratos-terceiros', auth, wrap((req) => createContract(cid(req), actor(req), b(req))));
   r.get('/contratos-terceiros/:id', auth, wrap((req) => contractDetail(cid(req), actor(req), req.params.id)));
   r.put('/contratos-terceiros/:id', auth, wrap((req) => updateContract(cid(req), actor(req), req.params.id, b(req))));
@@ -905,7 +906,7 @@ export function juridicoGestaoRouter({ auth }) {
   r.post('/contratos-terceiros-documentos/:id/arquivar', auth, wrap((req) => archiveContractFile(cid(req), actor(req), req.params.id)));
   // notificações de cobrança
   r.get('/notificacoes/candidatos', auth, wrap((req) => ({ list: noticeCandidates(cid(req), actor(req), qs(req)) })));
-  r.get('/notificacoes', auth, wrap((req) => ({ list: listNotices(cid(req), actor(req), qs(req)) })));
+  r.get('/notificacoes', auth, wrap((req) => comLista(listNotices(cid(req), actor(req), qs(req))))); // 219
   r.post('/notificacoes', auth, wrap((req) => createNotice(cid(req), actor(req), b(req))));
   r.get('/notificacoes/:id', auth, wrap((req) => noticeDetail(cid(req), actor(req), req.params.id)));
   r.get('/notificacoes/:id/pagina', auth, html((req) => noticePage(cid(req), actor(req), req.params.id)));

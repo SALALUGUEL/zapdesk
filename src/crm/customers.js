@@ -335,8 +335,7 @@ export function possibleDuplicates(companyId, id, { carteira = null } = {}) { //
 // ignora maiúsculas de letras SEM acento, então "conceição" não achava o cadastro gravado como "CONCEIÇÃO" (o sistema
 // antigo exporta nomes em maiúsculas). Número só procura em CPF/CNPJ e telefone quando o termo não tem letras: antes,
 // "3 irmãos" trazia todo mundo que tem um 3 no documento.
-const semAcento = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-db.function('crm_norm', { deterministic: true }, (x) => (x == null ? '' : semAcento(x)));
+import { semAcento } from '../core/sem-acento.js'; // 219: a função crm_norm é registrada lá (a mesma, agora usada também por Pedidos, Contratos, Faturas, OS e Multas)
 function filtroClientes({ q = '', stage = '', type = '', carteira = null }) {
   const termo = semAcento(String(q).trim());
   const dq = /[a-z]/.test(termo) ? '' : digits(q);

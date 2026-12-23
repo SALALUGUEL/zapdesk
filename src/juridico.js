@@ -33,6 +33,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, digits, fmtDoc, ValidationError } from './core/validate.js';
@@ -437,14 +438,15 @@ export function listCases(cid, actor, { q = '', status = 'abertos', kind = '', e
     where.push(`(${parts.join(' OR ')})`);
   }
   const day = today(); const lim = addDays(day, ALERT_DAYS);
-  return db.prepare(`${CASE_SELECT} WHERE ${where.join(' AND ')} ORDER BY CASE c.status WHEN 'ativo' THEN 0 WHEN 'suspenso' THEN 1 ELSE 2 END, c.number DESC LIMIT 2000`).all(...args).map((c) => {
+  const rows219 = comTeto(`${CASE_SELECT} WHERE ${where.join(' AND ')} ORDER BY CASE c.status WHEN 'ativo' THEN 0 WHEN 'suspenso' THEN 1 ELSE 2 END, c.number DESC`, args, 2000); // 219 (P-215a)
+  return levarTeto(rows219, rows219.map((c) => {
     const x = shape(c);
     x.parties = db.prepare('SELECT role, name FROM legal_parties WHERE case_id = ? AND removed_at IS NULL ORDER BY id').all(c.id).map((p) => ({ ...p, role_label: ROLES[p.role] }));
     x.next_deadline = db.prepare("SELECT title, due_date FROM legal_deadlines WHERE case_id = ? AND status = 'aberto' ORDER BY due_date LIMIT 1").get(c.id) || null;
     if (x.next_deadline) x.next_deadline.alert = x.next_deadline.due_date < day ? 'vencido' : x.next_deadline.due_date <= lim ? 'vencendo' : null;
     x.next_hearing = db.prepare("SELECT date, time, kind FROM legal_hearings WHERE case_id = ? AND status = 'agendada' AND date >= ? ORDER BY date, time LIMIT 1").get(c.id, day) || null;
     return x;
-  });
+  }));
 }
 
 export function createCase(cid, actor, b = {}) {
@@ -942,12 +944,13 @@ export function cancelCost(cid, actor, costId, b = {}) {
 /** Todos os custos (aba Custos), com totais. */
 export function listCosts(cid, actor, { status = 'registrado' } = {}) {
   viewer(actor);
-  const rows = db.prepare(`SELECT x.*, c.number AS case_number, c.subject, f.status AS fin_status FROM legal_costs x JOIN legal_cases c ON c.id = x.case_id AND c.company_id = x.company_id
+  const brutas = comTeto(`SELECT x.*, c.number AS case_number, c.subject, f.status AS fin_status FROM legal_costs x JOIN legal_cases c ON c.id = x.case_id AND c.company_id = x.company_id
     LEFT JOIN fin_entries f ON f.id = x.fin_entry_id AND f.company_id = x.company_id
-    WHERE x.company_id = ? AND (? = '' OR x.status = ?) ORDER BY x.date DESC, x.id DESC LIMIT 2000`).all(cid, status === 'todos' ? '' : status, status).map((x) => ({ ...costShape(x), case_code: code(x.case_number) }));
+    WHERE x.company_id = ? AND (? = '' OR x.status = ?) ORDER BY x.date DESC, x.id DESC`, [cid, status === 'todos' ? '' : status, status], 2000); // 219 (P-215a)
+  const rows = brutas.map((x) => ({ ...costShape(x), case_code: code(x.case_number) }));
   const reg = rows.filter((x) => x.status === 'registrado');
   return {
-    list: rows,
+    list: rows, ...tetoDe(brutas),
     totals: { pagar_cents: reg.filter((x) => x.direction === 'pagar').reduce((s, x) => s + x.amount_cents, 0), receber_cents: reg.filter((x) => x.direction === 'receber').reduce((s, x) => s + x.amount_cents, 0) },
   };
 }
@@ -1212,7 +1215,7 @@ export function juridicoRouter({ auth }) {
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
   r.get('/cnj', auth, wrap((req) => { viewer(actor(req)); return validateCnj(req.query.numero); }));
   r.get('/buscar', auth, wrap((req) => ({ list: lookup(cid(req), actor(req), qs(req)) })));
-  r.get('/processos', auth, wrap((req) => ({ list: listCases(cid(req), actor(req), qs(req)) })));
+  r.get('/processos', auth, wrap((req) => comLista(listCases(cid(req), actor(req), qs(req))))); // 219: { list, total, limite, cortada }
   r.post('/processos', auth, wrap((req) => createCase(cid(req), actor(req), b(req))));
   r.get('/processos/:id', auth, wrap((req) => caseDetail(cid(req), actor(req), req.params.id)));
   r.put('/processos/:id', auth, wrap((req) => updateCase(cid(req), actor(req), req.params.id, b(req))));

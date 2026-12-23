@@ -17,6 +17,8 @@
 // ---------------------------------------------------------------------------
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { contractScopeSql } from '../core/escopo.js'; // 219 (P-215b): filtro de unidade na consulta da lista
+import { semAcento } from '../core/sem-acento.js'; // 219 (P-215c): procura sem acento (função crm_norm)
 import { migration } from '../core/migrate.js';
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
@@ -688,11 +690,13 @@ export function contractDetail(companyId, id) {
 // banco) para a rota montar o "Mostrando X de Y" depois do filtro de unidade.
 export const CONTRATOS_MAX = 300;
 export const listContracts = (companyId, f = {}) => listContractsInfo(companyId, f).list;
-export function listContractsInfo(companyId, { reservation_id = null, status = '', q = '' } = {}) {
+// 219 (P-215b): `scope` = unidades de quem é restrito (null = tudo); o filtro de unidade entra na consulta, antes do corte.
+// 219 (P-215c): a procura pelo nome do cliente não diferencia acento nem maiúsculas; número e código como antes.
+export function listContractsInfo(companyId, { reservation_id = null, status = '', q = '', scope = null } = {}) {
   const like = `%${txt(q, 80)}%`;
   const de = `FROM contracts k JOIN reservation_requests r ON r.id = k.reservation_id
-    WHERE k.company_id = ? AND (? IS NULL OR k.reservation_id = ?) AND (? = '' OR k.status = ?) AND (? = '%%' OR k.number LIKE ? OR r.customer_name LIKE ? OR r.code LIKE ?)`;
-  const args = [companyId, reservation_id, reservation_id, status, status, like, like, like, like];
+    WHERE k.company_id = ? AND (? IS NULL OR k.reservation_id = ?) AND (? = '' OR k.status = ?) AND (? = '%%' OR k.number LIKE ? OR r.customer_name LIKE ? OR r.code LIKE ? OR instr(crm_norm(r.customer_name), ?) > 0)${contractScopeSql(scope, 'k', 'r')}`;
+  const args = [companyId, reservation_id, reservation_id, status, status, like, like, like, like, semAcento(txt(q, 80))];
   const list = db.prepare(`SELECT k.*, r.code AS reservation_code, r.customer_name ${de}
     ORDER BY k.created_at DESC LIMIT ${CONTRATOS_MAX}`).all(...args)
     .map((k) => ({ ...pub(k), reservation_code: k.reservation_code, customer_name: k.customer_name }));

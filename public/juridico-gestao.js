@@ -41,7 +41,8 @@
   async function loadContracts() {
     const q = new URLSearchParams({ q: el('jgCtQ').value, status: el('jgCtSt').value, kind: el('jgCtKind').value, alerta: el('jgCtAl').checked ? '1' : '' });
     try {
-      const { list: rows } = await api(`/api/juridico/contratos-terceiros?${q}`);
+      const resp219 = await api(`/api/juridico/contratos-terceiros?${q}`); const { list: rows } = resp219;
+      window.avisoTeto?.(el('jgCtTable'), resp219, 'contratos', 'Os vigentes vêm primeiro, pelo término. Para achar os demais, escolha a situação ou o tipo, ou procure pela outra parte, objeto, CPF/CNPJ ou código — a procura olha todos.'); // 219 (P-215a)
       el('jgCtTable').innerHTML = rows.length ? `<tr><th>Contrato</th><th>Outra parte</th><th>Objeto</th><th>Vigência</th><th>Valor</th><th>Responsável</th><th>Alertas</th></tr>${rows.map((k) => `
         <tr class="fr-row" data-jg-ct="${k.id}"><td><b>${esc(k.code)}</b><br><small class="muted">${esc(k.kind_label.split(' (')[0])}</small></td>
         <td>${esc(k.counterparty)}${k.doc_fmt ? `<br><small>${esc(k.doc_fmt)}</small>` : ''}</td><td>${esc(k.object)}</td>
@@ -165,7 +166,8 @@
   async function loadNotices() {
     const m = g.meta;
     try {
-      const { list: rows } = await api(`/api/juridico/notificacoes?status=${el('jgNSt').value}`);
+      const resp219 = await api(`/api/juridico/notificacoes?status=${el('jgNSt').value}`); const { list: rows } = resp219;
+      window.avisoTeto?.(el('jgNList'), resp219, 'notificações', 'Aparecem as mais recentes. Para ver as demais, escolha a situação.'); // 219 (P-215a)
       el('jgNList').innerHTML = rows.length ? `<tr><th>Notificação</th><th>Cliente</th><th>Total</th><th>Prazo</th><th>Situação</th><th>Contas hoje</th><th></th></tr>${rows.map((x) => `<tr>
         <td><b>${esc(x.code)}</b><br><small class="muted">${esc(x.template_name || '')} · ${brDT(x.created_at)}</small></td><td>${esc(x.name || '—')}<br><small>${esc(x.doc_fmt)}</small></td>
         <td>${brl(x.total_cents)}</td><td>${brDate(x.pay_by)}</td>

@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { reservationScopeSql } from '../core/escopo.js'; // 219 (P-215b): filtro de unidade na consulta da lista
+import { semAcento } from '../core/sem-acento.js'; // 219 (P-215c): procura sem acento (função crm_norm)
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
@@ -442,11 +444,14 @@ export function assertCheckoutAllowed(r) {
 // para a rota montar o "Mostrando X de Y" depois do filtro de unidade.
 export const PEDIDOS_MAX = 500;
 export const listRequests = (companyId, f = {}) => listRequestsInfo(companyId, f).list;
-export function listRequestsInfo(companyId, { status = '', q = '' } = {}) {
+// 219 (P-215b): `scope` = unidades de quem é restrito (null = tudo). O filtro de unidade entra na consulta: o corte e a
+// contagem já são só dos pedidos que a pessoa enxerga (antes: cortava 500 da empresa e só depois tirava os de outra unidade).
+// 219 (P-215c): a procura pelo nome não diferencia acento nem maiúsculas ("joao" acha "João"); código e telefone como antes.
+export function listRequestsInfo(companyId, { status = '', q = '', scope = null } = {}) {
   sweepExpired();
   const like = `%${String(q).trim()}%`;
-  const where = "r.company_id = ? AND (? = '' OR r.status = ?) AND (? = '%%' OR r.customer_name LIKE ? OR r.code LIKE ? OR r.customer_phone LIKE ?)";
-  const args = [companyId, status, status, like, like, like, like];
+  const where = `r.company_id = ? AND (? = '' OR r.status = ?) AND (? = '%%' OR r.customer_name LIKE ? OR r.code LIKE ? OR r.customer_phone LIKE ? OR instr(crm_norm(r.customer_name), ?) > 0)${reservationScopeSql(scope, 'r')}`;
+  const args = [companyId, status, status, like, like, like, like, semAcento(String(q).trim())];
   const list = db.prepare(`SELECT r.id, r.code, r.status, r.origin, r.customer_name, r.customer_phone, r.chat_id, r.version, r.total_cents, r.approved_version,
       r.created_at, r.updated_at, r.approval_expires_at, r.quote_json, u.name AS reviewer_name
     FROM reservation_requests r LEFT JOIN users u ON u.id = r.reviewer_id

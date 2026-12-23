@@ -602,7 +602,8 @@
         "A multa é repassada ao cliente pelo valor da multa mais a **taxa administrativa** (padrão de 20%, ajustável em **🧾 Faturamento › ⚙️ Parâmetros**).",
         "A cobrança ao cliente vira conta a receber no Financeiro; nada é cobrado sozinho.",
         "A indicação do condutor ao órgão é feita por uma pessoa, fora do sistema; aqui fica o registro e o prazo.",
-        "A ficha da multa mostra o quadro **✉️ Cartas enviadas por e-mail**: cada carta desta multa enviada pelo sistema, com a data, o endereço de destino e quem enviou. A carta é enviada em **🗂️ Cadastros LOCAVIA › 📎 Multa: anexos e cartas › ✉️ Carta › ✉️ Enviar por e-mail**."
+        "A ficha da multa mostra o quadro **✉️ Cartas enviadas por e-mail**: cada carta desta multa enviada pelo sistema, com a data, o endereço de destino e quem enviou. A carta é enviada em **🗂️ Cadastros LOCAVIA › 📎 Multa: anexos e cartas › ✉️ Carta › ✉️ Enviar por e-mail**.",
+        "A procura pelo nome não diferencia acento nem maiúsculas: joao acha João. Vale para o cliente e para o condutor; placa e auto de infração são procurados como sempre. Quem é restrito às suas unidades vê só os registros das suas unidades, e o aviso **Lista cortada** conta só esses."
       ],
       "duvidas": [
         [
@@ -702,7 +703,8 @@
         "As revisões que estão chegando aparecem nesta aba, calculadas pela última revisão e pelo intervalo de km/meses de cada carro.",
         "A OS só gera a **requisição de compra** depois que as duas **etapas do orçamento** estão registradas: quando o orçamento foi solicitado à oficina e quando foi recebido. As etapas são registradas em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**. O administrador pode desligar essa exigência na mesma aba.",
         "OS concluída ou cancelada por engano pode voltar: **Reabrir** e **Desfazer cancelamento** ficam em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, pedem a permissão de aprovar a manutenção e um motivo.",
-        "**Duas pessoas na mesma OS:** se alguém alterar e salvar enquanto você está com ela aberta, ao salvar aparece o aviso **Alterada por outra pessoa**, dizendo quem mexeu por último e quando — e nada é gravado por cima. Feche, abra de novo para ver o que mudou e refaça a sua alteração."
+        "**Duas pessoas na mesma OS:** se alguém alterar e salvar enquanto você está com ela aberta, ao salvar aparece o aviso **Alterada por outra pessoa**, dizendo quem mexeu por último e quando — e nada é gravado por cima. Feche, abra de novo para ver o que mudou e refaça a sua alteração.",
+        "A procura pelo problema e pela oficina não diferencia acento nem maiúsculas: oleo acha Óleo. Quem é restrito às suas unidades vê só os registros das suas unidades, e o aviso **Lista cortada** conta só esses."
       ],
       "duvidas": [
         [
@@ -937,7 +939,8 @@
       "regras": [
         "O consumo (km/l) é calculado entre dois abastecimentos de tanque cheio com km informado.",
         "“Pago pelo cliente” entra só no consumo, não no custo do carro.",
-        "Integração direta com cartão de combustível e tag de pedágio **ainda não está disponível**: use a importação de arquivo."
+        "Integração direta com cartão de combustível e tag de pedágio **ainda não está disponível**: use a importação de arquivo.",
+        "**Lista grande:** as listas de abastecimentos e de pedágios mostram até 1.000 registros do período, os mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os totais do alto somam só o que está na tela: para o total do período, diminua o período até o aviso sumir. A procura por placa, posto, motorista, praça ou cliente olha **todos** os registros e não diferencia acento nem maiúsculas. Quem é restrito às suas unidades vê só os registros das suas unidades, e o aviso **Lista cortada** conta só esses."
       ],
       "duvidas": [
         [

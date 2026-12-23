@@ -55,7 +55,8 @@
       "regras": [
         "Contabilidade gerencial: organiza os números e gera arquivos para o contador. **Não substitui a escrituração do contador** e não transmite nada ao governo.",
         "Rascunho só entra no balancete e na DRE depois de lançado por uma pessoa.",
-        "Mês fechado não aceita lançamento novo."
+        "Mês fechado não aceita lançamento novo.",
+        "**Lista grande:** a aba mostra até 500 lançamentos, os de data mais recente. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura por histórico, documento ou número olha **todos** os lançamentos; para ver os demais, diminua o período ou escolha a empresa, a situação ou a origem."
       ],
       "duvidas": [
         [

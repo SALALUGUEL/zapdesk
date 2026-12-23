@@ -198,9 +198,254 @@ Quem é **restrito às suas unidades** (Pedidos, Contratos, Multas, OS — o fil
 Para essa pessoa o corte continua sendo feito **antes** do filtro de unidade (pode ver menos de 500 mesmo havendo mais nas
 unidades dela) — não corrigido aqui; pendência.
 
+> **Atualização (frente 219, P-215b):** corrigido — o filtro de unidade passou para a consulta e a pessoa restrita recebe o
+> total dela. Ver "Frente 219" abaixo.
+
 A varredura de `LIMIT` fixo em `src/` acha cerca de 225 consultas; as oito acima eram as da pendência. As demais listas de
 tela com teto (recibos 500, lançamentos contábeis 500, abastecimentos e pedágios 1.000, conversas 300, fechamentos, compras,
 governança, qualidade, RH, jurídico, patrimônio…) **continuam sem aviso** — pendência; o ajudante já serve para elas.
+
+> **Atualização (frente 219, P-215a):** as listas abaixo passaram a avisar. Ver "Frente 219".
+
+### Frente 219 — fecha P-215a, P-215b, P-215c e P-215d
+
+Testes: `test/219-a-escopo-e-acento.test.js` e `test/219-b-demais-listas-teto.test.js` (os dois falham no código anterior).
+
+**P-215b — corte antes do filtro de unidade (defeito de resultado).** Para a pessoa restrita às suas unidades, Pedidos de
+reserva, Contratos, Multas e Ordens de serviço pediam ao banco os 300/500 primeiros registros **da empresa** e só depois
+tiravam os de outra unidade. Com 600 registros recentes de outra unidade e 40 da unidade da pessoa, ela recebia **0 de 40**,
+com `total: null`. O filtro de unidade foi para a consulta (`reservationScopeSql`, `contractScopeSql` e
+`vehicleRecordScopeSql` em `src/core/escopo.js`, a mesma regra das funções em JavaScript, que continuam rodando depois como
+segunda conferência): o corte e o total passam a ser só do que a pessoa enxerga. O mesmo defeito existia em
+**Abastecimentos** e **Pedágios** (teto 1.000) e foi corrigido do mesmo jeito. O escopo não mudou: registro de outra unidade
+não aparece, não é contado, não é achado pela procura, e o detalhe continua 404 (conferido no teste).
+
+**P-215c — procura sem acento e sem diferença de maiúsculas.** A função `crm_norm` da frente 209 (Clientes) passou para
+`src/core/sem-acento.js` e é usada na procura pelo **nome** em Pedidos, Contratos, Faturas, Recibos e Multas (cliente e
+condutor), pelo **problema e oficina** nas Ordens de serviço, pelo **posto e motorista** nos Abastecimentos e pela **praça
+e cliente** nos Pedágios. "joao" acha "João", "JOÃO" acha "joão", "conceicao" acha "Conceição". Placa, número, código,
+CPF/CNPJ e telefone continuam sendo procurados como antes.
+
+**P-215a — as demais listas de tela com teto.** Passaram a responder `{ list, total, limite, cortada }` (acréscimo: nenhuma
+rota mudou de formato; todas já devolviam objeto) e a tela mostra **Lista cortada — Mostrando X de Y**. Ajudantes novos em
+`src/core/lista-teto.js`: `comTeto` (roda a consulta com o teto e só conta quando bateu nele), `levarTeto`, `tetoDe` e
+`comLista`. Quando a função ainda filtra em JavaScript depois do banco ("só com alerta"), a lista cortada vem com
+`total: null` e a tela diz "existem mais".
+
+| Lista (rota) | Teto | A procura olha todos? | O que mudou |
+|---|---|---|---|
+| Recibos (`/api/faturamento/recibos`) | 500 | Sim (no banco) | Total e aviso; pagador procurado sem acento |
+| Lançamentos contábeis (`/api/contabil/lancamentos`) | 500 | Sim (no banco) | Total e aviso |
+| Abastecimentos (`/api/combustivel/abastecimentos`) | 1.000 | Sim (no banco) | Total e aviso; **filtro de unidade antes do corte**; posto/motorista sem acento. Com "só com alerta" (filtrado depois do banco) a lista cortada não informa o total. Os totais do topo somam só o que aparece (o aviso diz) |
+| Pedágios (`/api/combustivel/pedagios`) | 1.000 | Sim (no banco) | Idem |
+| Fleet › Contratos master (`/api/fleet-master/masters`) | 500 | Sim (no banco) | Total e aviso |
+| Fleet › Faturar contrato master (`/api/fleet-master/contratos`) | 1.000 | Não tem procura livre; os filtros são no banco | Total e aviso. **A exportação parava nos 1.000 da tela sem avisar**: agora leva todos os contratos do filtro |
+| Fleet › Rascunhos de fatura (`/api/fleet-master/faturas`) | 500 | Não tem procura (só situação) | Total e aviso |
+| Fleet › Medições (`/api/fleet-master/medicoes`) | 500 | Não tem procura nem filtro | Total e aviso (além das 500 mais recentes, a tela não tem como mostrar as demais — pendência) |
+| Governança › Plano de ação (`/api/governanca/acoes`) | 1.000 | Não tem procura (situação) | Total e aviso |
+| Governança › Reuniões (`/api/governanca/reunioes`) | 500 | Não tem procura nem filtro na tela | Total e aviso; quem só vê as reuniões de que participa (filtro depois do banco) recebe a lista cortada sem total |
+| Governança › Obrigações (`/api/governanca/obrigacoes`) | 1.000 | Não tem procura (situação) | Total e aviso das obrigações cadastradas |
+| Qualidade › Não conformidades (`/api/qualidade/ncs`) | 1.000 | Não tem procura (filtros no banco) | Total e aviso |
+| Qualidade › Registros (`/api/qualidade/registros`) | 1.000 no servidor, **300 na tela** | Não tem procura (filtros no banco) | Total e aviso. A tela cortava em 300 sem dizer nada: agora avisa "Mostrando 300 de N" |
+| Qualidade › Treinamentos externos (`/api/qualidade/externos`) | 1.000 | Sim (no banco) | Total e aviso (com o filtro de validade, feito depois do banco, cortada sem total) |
+| RH › Colaboradores (`/api/rh/colaboradores`) | 2.000 | Sim (no banco) | Total e aviso |
+| RH › Férias e afastamentos (`/api/rh/ferias`) | 1.000 | Não tem procura (filtros no banco) | Total e aviso |
+| RH › Solicitações (`/api/rh/solicitacoes`) | 500 | Não tem procura (situação) | Total e aviso |
+| Jurídico › Processos (`/api/juridico/processos`) | 2.000 | Sim (no banco) | Total e aviso |
+| Jurídico › Custos (`/api/juridico/custos`) | 2.000 | Não tem procura (situação) | Total e aviso. Os totais do topo somam só o que aparece (o aviso diz) |
+| Jurídico › Contratos com terceiros (`/api/juridico/contratos-terceiros`) | 2.000 | Sim (no banco) | Total e aviso (com "só com alerta", cortada sem total) |
+| Jurídico › Notificações (`/api/juridico/notificacoes`) | 1.000 | Não tem procura (situação) | Total e aviso |
+| Patrimônio › Bens (`/api/patrimonio/bens`) | 1.000 | Sim (no banco) | Total e aviso |
+| Patrimônio › Movimentações (`/api/patrimonio/movimentacoes`) | 500 | Sim (no banco) | Total e aviso |
+| Compras › Estoque (`/api/compras/itens`) | 2.000 | Sim (no banco) | Total e aviso (com "abaixo do mínimo", cortada sem total) |
+| Compras › Movimentações (`/api/compras/movimentos`) | 500 | Não tem procura (filtros no banco) | Total e aviso |
+| Compras › Requisições (`/api/compras/pedidos`) | 500 | Sim (no banco) | Total e aviso |
+
+Nas listas desta tabela a procura **não** foi trocada para "sem acento" (só as da P-215c e recibos, abastecimentos e
+pedágios): continua o `LIKE` do banco, que ignora maiúsculas só de letras sem acento.
+
+**Varredura de `LIMIT` em `src/`.** As 26 listas acima passaram a usar `comTeto` e não aparecem mais na varredura; as da
+frente 215 aparecem na primeira coluna (o teto delas está numa constante). Sobram 324 consultas com `LIMIT` diferente de
+1, em 124 arquivos: 9 de listas que avisam, 117 de listas de tela ainda sem aviso, 120 de painel/detalhe/histórico e 78
+internas. A classificação abaixo foi
+feita pelo nome e pelo uso da função que contém a consulta — **não** houve conferência tela a tela das que ficaram na
+terceira coluna ("ainda sem aviso"): são as que continuam pendentes. "variável" = o teto vem de parâmetro.
+
+| Arquivo (`src/`) | Lista de tela que avisa | Lista de tela ainda sem aviso | Painel, detalhe, histórico ou "últimos N" (por desenho) | Consulta interna (rotina, exportação, IA, combo) |
+|---|---|---|---|---|
+| `ai.js` | — | — | — | transcript variável; evaluateTicket 300 |
+| `alcadas.js` | — | alcadaStatus 500 ×3; alcadaStatus 200 ×3; history 500 | listAutoaprovacoes variável | — |
+| `atendimento-avancado.js` | — | — | relatorio 200 | distribuirPendentes 50 |
+| `avatars.js` | — | — | — | refreshAvatar 5 |
+| `avisos.js` | — | — | recentNotices variável | — |
+| `bi.js` | — | — | shapeSchedule 20 | — |
+| `busca-global.js` | — | — | clientes LIMITE_GRUPO+1; fornecedores LIMITE_GRUPO+1; veiculos LIMITE_GRUPO+1; contratos scope?60:LIMITE_GRUPO+1; faturas LIMITE_GRUPO+1; conversas LIMITE_GRUPO+1 | — |
+| `caixa.js` | listMovements MOVIMENTACOES_MAX | listStatement 500 | — | — |
+| `cobranca.js` | — | listAgreements 500 | history variável | — |
+| `compliance.js` | — | — | — | sources variável ×13 |
+| `compras-170.js` | — | listNf 1000 | — | — |
+| `compras.js` | — | listSupplierRatings 3000 | — | meta 3000; meta 2000; meta 500; supplierRatings 500 |
+| `contabil-lotes.js` | — | listBatches 200 | — | — |
+| `contabilidade.js` | — | — | listPeriods 100; closingOverview 60 | — |
+| `contracts/renovacao.js` | — | expiringContracts 500 | — | — |
+| `contracts/store.js` | listContractsInfo CONTRATOS_MAX | — | listTemplateVersions 50; renewalCandidates 20 | — |
+| `crm/c360.js` | — | — | customer360 20; customer360 10; customer360 100 ×4; customer360 50 | — |
+| `crm/carteira-174.js` | — | portfolio 2000 | transferHistory 200 | — |
+| `crm/customers.js` | listCustomers variável | — | myReminders 200; customerDetail 200 | — |
+| `crm/lgpd.js` | — | — | lgpdLog variável | — |
+| `crm/pessoas-locavia.js` | — | listCondutores 300 ×2 | personDetail 50 | — |
+| `crm/relacionamento.js` | — | listRestrictions 300; listMerges 200 | customerNps 50; customerPanel 50 | — |
+| `crm/segmentos.js` | — | — | — | meta 200 |
+| `docs-email-203.js` | — | — | envios 30 | — |
+| `email.js` | — | listThreads limit+1 | customerEmails 100 | — |
+| `encaminhamento.js` | — | — | painel 100 | executarCaixa 200 |
+| `estoque-avancado.js` | — | — | serialTrace 200 | — |
+| `etica.js` | — | listCases 500 | — | — |
+| `faturamento-completo.js` | listDelinquentsInfo INADIMPLENTES_MAX | listCustomerParams 1000; listFinePayables 500; listFinesWithoutPayable 500; listOsToPrepare 300; listCharges 500; pendingToBill 300; pendingToBill 500 ×4; listDrafts 300 | — | — |
+| `faturamento.js` | listInvoicesInfo variável | — | invoiceDetail 20 | — |
+| `fin-despesas.js` | — | listRequests 500 | listInvoices 36 | — |
+| `fin-reajuste.js` | — | overview 300 | — | — |
+| `fin-rotinas.js` | — | — | recView 6 | — |
+| `financeiro.js` | — | — | myFinance 300; myFinance 100; myFinance 50 | — |
+| `fiscal-retencoes.js` | — | listNotes 500 | — | — |
+| `fiscal.js` | — | listAssessments 300; listPayments 500; listDone 200 | — | — |
+| `fleet-master/store.js` | — | — | blockView 50; masterDetail 300 | — |
+| `flow/store.js` | — | — | listVersions 50 | — |
+| `frota/alienacao.js` | — | listContracts 500 | contractDetail 100 | — |
+| `frota/apolice-pagamentos.js` | — | — | — | paymentSuggestions 2000 |
+| `frota/assistencia.js` | — | listCalls 500; pendingRequests 100; pendingRequests 50 | — | providers 1000 |
+| `frota/cadastro-locavia.js` | — | listMovements 500; listExitAuths 300; listTaxes 1000 | — | meta 500 |
+| `frota/calendario.js` | — | — | — | fleetCalendar 0 |
+| `frota/checkout.js` | — | — | — | candidates 200; swapCandidates 200 |
+| `frota/combustivel.js` | — | — | vehicleFuel variável; vehicleFuel 50; listImports 30 | — |
+| `frota/custo-carro.js` | — | — | vehicleCost 50 | — |
+| `frota/desmob-170.js` | — | — | detail 200 | — |
+| `frota/desmobilizacao.js` | — | — | — | purchasePayable 100 |
+| `frota/garantia.js` | — | listWarranties 1000 | — | — |
+| `frota/gestao.js` | — | — | vehicleKeys 50 | — |
+| `frota/implementos.js` | — | — | vehicleImplements 200 | — |
+| `frota/logistica.js` | — | — | — | moveLogTask 5; suggestions 200 ×2 |
+| `frota/multas.js` | listFinesInfo MULTAS_MAX | — | finesOfPlate 50 | — |
+| `frota/ordens.js` | listOrdersInfo OS_MAX | — | — | meta 2000 |
+| `frota/os-170.js` | — | listExitAuths 500 | — | searchOs 200 |
+| `frota/p170-base.js` | — | listDrafts 1000 | — | — |
+| `frota/pneus.js` | — | listTires 1000 | vehicleTires 60 | — |
+| `frota/sinistros.js` | — | listPolicies 500; listClaims 500 | suggest 10; suggest 20 | — |
+| `frota/store.js` | — | — | vehicleDetail 200; vehicleDetail 100; vehicleDetail 30 ×2; vehicleDetail 50 | — |
+| `frota/vistoria-184.js` | — | listChargeDrafts 300 | extras 20 | — |
+| `frota/vistoria.js` | — | listInspections 100 | — | — |
+| `ged/avisos.js` | — | — | — | runNotices 500 |
+| `ged/indice.js` | — | — | searchAll LIMIT | expiringAll 500 |
+| `ged/store.js` | — | listDocuments 1000 | documentDetail 200 | — |
+| `governanca-avisos.js` | — | — | configView 100 | dueItems 500 ×2 |
+| `governanca.js` | — | reqs 500 ×7; reqs 200 ×2 | listObligations 500 ×2 | — |
+| `horas-uteis.js` | — | listCompanyHolidays 1000 | — | — |
+| `integracoes.js` | — | — | listLogsRaw limit | — |
+| `juridico-gestao.js` | — | noticeCandidates 1000 | alertLog 100 | — |
+| `juridico.js` | — | listHolidays 1000 | lookup 20 ×5 | — |
+| `licenciamento-regras.js` | — | listExceptions 500 | — | — |
+| `licenciamento.js` | — | — | licShape 100 | — |
+| `licitacoes/reserva.js` | — | — | reservationsOf 30 | — |
+| `licitacoes/store.js` | — | listBids 500; listContracts 500 | byCustomer 50 ×2; searchOrgaos 10 | — |
+| `ligacoes.js` | — | — | — | orderPurchases 2000 |
+| `lion/agent.js` | — | — | — | transcript 60 |
+| `lion/assistente.js` | — | — | historico variável ×2 | — |
+| `lion/dashboard.js` | — | — | dashboard 5; operation 6 | — |
+| `lion/gestao.js` | — | — | auditoriaFaq 100; indicadores 10; indicadores 5 | — |
+| `lion/payments.js` | — | — | minhasReservas 30 | — |
+| `lion/reservations.js` | listRequestsInfo PEDIDOS_MAX | — | — | — |
+| `lion/setores.js` | — | — | listarEncaminhamentos variável | — |
+| `locavia-186.js` | — | occQuery 5000; listInfractions 2000; listThirdContracts 500 | — | peopleReport 20000 ×3; fleetForBatch 3000; openPayables 20000; finesDueSoon 300 |
+| `locavia-187-compras.js` | — | listMaps 200 | — | — |
+| `locavia-187-docs.js` | — | measurements 2000 | — | — |
+| `locavia-187-frota.js` | — | closedOrders 300; closedOrders 100; openOrdersSteps 300 | implementMoves 100 | modelEquipment 1000 |
+| `locavia-187-portal.js` | — | supplierRequests 200 | myRequests 100 | — |
+| `locavia-187.js` | — | closingsWithPayment 200 | — | — |
+| `marketing-beneficios.js` | — | benefitLaunches 300 | — | — |
+| `marketing-crescimento.js` | — | listSends 100 ×2; listReferrals 500 ×2; listReferrals 20; listNpsInvites 300 | — | decideReferral 500; npsCandidates 50; captureNpsReply 3 |
+| `marketing.js` | — | listUses 500 ×2; listOrigins 1000; listOrigins 300 | searchSubjects 10 ×4; couponUsesOf 50 | useApproval 500; syncAutomatic 2000 ×3 |
+| `mcp/server.js` | — | — | — | lim variável ×4; listApprovals 50 |
+| `migracao-locavia.js` | — | — | — | avisoCarroNaRua 20; searchOrigin variável; locaviaConference 500 |
+| `migracao.js` | — | listBatches 300 | — | getBatch 5; batchLines variável; undoBlockers 20; listLegacy variável |
+| `painel-exec.js` | — | — | — | agendaDoDia LIM+1 |
+| `patrimonio.js` | — | listInventories 200 | — | reportCsv 5000; meta 200 |
+| `portal/accounts.js` | — | — | recordsFor 20; myRequests 200 | — |
+| `portal/acesso.js` | — | listAccess 200 | — | — |
+| `portal/cliente.js` | — | — | ownContracts 100 | — |
+| `portal/portais.js` | — | — | fleetContracts 200; fleetInvoiceRows 300; fleetFinesRows 300; fleetTolls 500; fleetIncidents 100; driverView 10 | — |
+| `portal/store.js` | — | listRequests 300; listSuppliers 500 | requestDetail 20; supplierDetail 50 | — |
+| `precificacao.js` | — | listSuggestions 200 | history 300 | — |
+| `push.js` | — | — | — | queueUsers 10 |
+| `qualidade.js` | — | — | myOverview 100; noticeAdmin 100; myNotices variável | — |
+| `rent/fechamento.js` | — | listClosings 300; toClose 300 | — | — |
+| `rent/locacoes.js` | — | listBlocks 500; listExtensions 300; listWaitlist 500 | — | — |
+| `rent/troca.js` | — | listChanges 300 | — | — |
+| `reservas-174.js` | — | queryReservations 3000 | — | — |
+| `reservas-175.js` | — | — | reservationDocs 50 | — |
+| `reservas-176.js` | — | — | reservaWhatsappInfo 30 | — |
+| `rh-fechamento.js` | — | listClosings 200 | — | — |
+| `rh-gestao.js` | — | listCycles 100; scheduleView 500; listCollective 100 | myReviews 50; myReviews 200 | — |
+| `rh-pessoal.js` | — | — | myArea 100; listExports 50 | — |
+| `rh.js` | — | — | listImports 50; recentNotices variável | — |
+| `scheduler.js` | — | — | — | tick 20 |
+| `seguranca.js` | auditPage variável | lgpdList 500 | — | — |
+| `server.js` | — | `/api/chats` 300 (caixa de entrada: as 300 conversas de movimento mais recente; a procura é no servidor e olha todas); disparos 100; destinatários de um disparo 2000 | mensagens da conversa 500; não lidas 50; contatos (sugestão) 80; últimos acessos 150 | — |
+| `sistema-176.js` | — | — | — | (rota) HIST_MAX; regraDaSenhaNova variável |
+| `supervisor.js` | — | — | recentTickets 100 | history variável; evaluate 10; dailySummary 5 |
+| `suprimentos.js` | — | listCounts 300; listDivergences 500 | — | — |
+| `tarefas.js` | — | listTasks 500 | — | — |
+| `team.js` | — | messages 300 | — | — |
+| `webchat.js` | — | — | visitorMessages 200 | — |
+| `webhooks-saida.js` | — | listDeliveries 200 | — | processQueue variável |
+
+Fora desta frente, por decisão: **Conversas** (`/api/chats`, 300 — caixa de entrada; mexer nela exigiria mudar a tela
+principal do atendimento) e as listas da terceira coluna. As de crescimento mais rápido entre elas: fila de decisões da
+Governança e das Alçadas (500 por origem), A faturar (300/500 por origem), Fechamentos de locação (300), Mapa de reservas
+(3.000), Carteira de clientes (2.000), Tarefas (500), GED (1.000), Sinistros e Apólices (500), Pneus e Garantias (1.000).
+
+**P-215d — tempos na base grande.** Base do ensaio 212 gerada de novo nesta frente (656 MB: 20.002 pedidos, 20.001
+contratos, 19.841 faturas, 26.882 lançamentos do Financeiro, 18.911 movimentações de caixa, 6.001 OS, 4.221 multas, 12.001
+abastecimentos, 6.000 conversas com 6.000 atendimentos e 300.000 mensagens), metade da frota e dos pedidos em cada uma de
+duas unidades, uma pessoa restrita a uma delas. Menor de 3 medidas por rota, servidor local, **nesta máquina de
+desenvolvimento** (não é o servidor de produção); rotas sem dados na base (pedágios, recibos, lançamentos contábeis, RH,
+jurídico, patrimônio, compras) responderam em 1 ms e não entram na tabela.
+
+| O que | Rota | Linhas devolvidas | Tempo |
+|---|---|---|---|
+| Relatório de atendimento — 30 dias | `/api/reports?days=30` | 809 | 14 ms |
+| Relatório de atendimento — 90 dias | `/api/reports?days=90` | 1244 | 15 ms |
+| Relatório de atendimento — 365 dias | `/api/reports?days=365` | 2000 | 19 ms |
+| Relatório de atendimento — 365 dias, procura | `/api/reports?days=365&q=maria` | 33 | 17 ms |
+| Relatório de atendimento — planilha, 365 dias | `/api/reports.csv?days=365` | arquivo | 253 ms |
+| Faturas | `/api/faturamento/faturas` | 500 | 15 ms |
+| Faturas — procura sem acento | `/api/faturamento/faturas?q=joao` | 500 | 107 ms |
+| Faturas — planilha | `/api/faturamento/exportar.csv` | arquivo | 610 ms |
+| Pedidos de reserva | `/api/lion/reservations` | 500 | 101 ms |
+| Pedidos — procura sem acento | `/api/lion/reservations?q=joao` | 500 | 119 ms |
+| Pedidos — restrito | `/api/lion/reservations` | 500 | 141 ms |
+| Pedidos — restrito, procura | `/api/lion/reservations?q=joao` | 350 | 114 ms |
+| Contratos | `/api/contracts` | 300 | 42 ms |
+| Contratos — procura sem acento | `/api/contracts?q=joao` | 300 | 126 ms |
+| Contratos — restrito | `/api/contracts` | 300 | 101 ms |
+| Contratos — restrito, procura | `/api/contracts?q=joao` | 300 | 208 ms |
+| Multas (todas) | `/api/frota/multas?status=` | 500 | 25 ms |
+| Multas — procura sem acento | `/api/frota/multas?q=joao` | 161 | 25 ms |
+| Multas — restrito | `/api/frota/multas` | 500 | 56 ms |
+| Multas — restrito, procura | `/api/frota/multas?q=joao` | 94 | 24 ms |
+| Ordens de serviço (todas) | `/api/manutencao/os?status=` | 500 | 20 ms |
+| OS — procura sem acento | `/api/manutencao/os?status=&q=oleo` | 500 | 34 ms |
+| OS — restrito | `/api/manutencao/os?status=` | 500 | 64 ms |
+| Inadimplentes | `/api/faturamento/inadimplentes` | 500 | 69 ms |
+| Rateio — 2 anos | `/api/financas/rateio?from=2025-01-01&to=2026-12-28` | 1000 | 13 ms |
+| Caixa — movimentações | `/api/caixa/movimentacoes` | 1000 | 10 ms |
+| Abastecimentos — 2 anos | `/api/combustivel/abastecimentos?de=2025-01-01&ate=2026-12-28` | 1000 | 64 ms |
+| Abastecimentos — restrito | `/api/combustivel/abastecimentos?de=2025-01-01&ate=2026-12-28` | 1000 | 134 ms |
+
+Nenhuma contagem nem o Relatório de atendimento passou de 0,5 s; **nenhum índice foi criado** (não há migração nova nesta
+frente). O único item acima de 0,5 s é a planilha completa de Faturas (19.841 linhas, 0,61 s): é um arquivo com todas as
+faturas do filtro — 0,21 s são a leitura das linhas inteiras e o restante é montar e entregar o texto; índice não muda isso.
+Limites da medição: o Relatório de atendimento foi medido com os 6.000 atendimentos que a base do ensaio tem (2 anos), não
+com um volume maior; as listas novas da P-215a que a base não povoa foram medidas só vazias.
 
 ### Travas "uma operação por vez" (frente 215, P-212d)
 

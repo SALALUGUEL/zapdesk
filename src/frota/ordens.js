@@ -31,6 +31,8 @@ import * as frota from './store.js';           // veículos e manutenções (030
 import { createEntry, docOf } from '../financeiro.js'; // contas a pagar (035)
 import './rentabilidade.js';                   // fin_entries.plate (037)
 import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
+import { vehicleRecordScopeSql } from '../core/escopo.js'; // 219 (P-215b): filtro de unidade na consulta da lista
+import { semAcento } from '../core/sem-acento.js'; // 219 (P-215c): procura sem acento (função crm_norm)
 import { rescheduleOrder } from './calendario.js'; // 148: remarcar OS aprovada pelo calendário
 import { checkAlcada, registrarReprovacao } from '../alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
@@ -221,14 +223,19 @@ export function listOrdersInfo(cid, actor, { status = 'abertas', vehicle_id = ''
   const s = txt(q, 80);
   if (s) {
     const n = Number(String(s).replace(/\D/g, ''));
-    where.push('(w.plate LIKE ? OR w.problem LIKE ? OR w.supplier_name LIKE ? OR w.number = ?)');
-    args.push(`%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${s}%`, `%${s}%`, Number.isFinite(n) && n ? n : -1);
+    // 219 (P-215c): problema e oficina procurados sem acento e sem diferença de maiúsculas; placa e número como antes
+    where.push('(w.plate LIKE ? OR w.problem LIKE ? OR w.supplier_name LIKE ? OR w.number = ? OR instr(crm_norm(w.problem), ?) > 0 OR instr(crm_norm(w.supplier_name), ?) > 0)');
+    args.push(`%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${s}%`, `%${s}%`, Number.isFinite(n) && n ? n : -1, semAcento(s), semAcento(s));
   }
+  // 219 (P-215b): o filtro de unidade (carro da OS) entra na consulta — o corte de 500 e o total já são só das OS que a
+  // pessoa restrita enxerga (antes: cortava 500 da empresa, tirava as de outra unidade depois e não informava o total).
+  const sc = scopeOf(actor, cid);
+  const escopoSql = vehicleRecordScopeSql(sc, 'w');
+  if (escopoSql) where.push(escopoSql.replace(/^ AND /, ''));
   const day = today();
   const rows = db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
     ORDER BY CASE w.status WHEN 'orcamento' THEN 0 WHEN 'em_execucao' THEN 1 WHEN 'aprovada' THEN 2 WHEN 'aberta' THEN 3 ELSE 4 END, w.number DESC LIMIT ${OS_MAX}`).all(...args);
-  const sc = scopeOf(actor, cid);
-  return comTotal({ brutas: rows, visiveis: keepInScope(cid, sc, rows).map((w) => decorate(w, day)), teto: OS_MAX, restrito: !!sc,
+  return comTotal({ brutas: rows, visiveis: keepInScope(cid, sc, rows).map((w) => decorate(w, day)), teto: OS_MAX,
     contar: () => db.prepare(`SELECT COUNT(*) FROM fleet_work_orders w JOIN fleet_vehicles v ON v.id = w.vehicle_id WHERE ${where.join(' AND ')}`).pluck().get(...args) });
 }
 
