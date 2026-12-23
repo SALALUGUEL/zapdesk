@@ -149,6 +149,42 @@ test('1c) setor próprio de outra empresa (P-67): não entra em cargo, POP, tril
   } finally { d2.close(); }
 });
 
+
+test('1d) responsável do cliente e da oportunidade: pessoa de outra empresa não é aceita (e o nome dela não aparece)', async () => {
+  const a = await S.login('adma');
+  const d = S.dbx();
+  let deB; let deA;
+  try {
+    deB = Number(d.prepare("INSERT INTO users (name, username, password_hash, role, company_id, active) VALUES ('Pessoa Reservada da Empresa B', 'reservada210b', 'x', 'agent', 3, 1)").run().lastInsertRowid);
+    deA = d.prepare("SELECT id FROM users WHERE username = 'adma'").pluck().get();
+  } finally { d.close(); }
+  const cli = await S.post('/api/crm/customers', { name: 'Cliente Dono 210', phone: '65999992101', owner_id: deB }, a);
+  assert.equal(cli.status, 400, `cliente novo com responsável de outra empresa (veio ${cli.status}: ${JSON.stringify(cli.body).slice(0, 160)})`);
+  const meu = await S.post('/api/crm/customers', { name: 'Cliente Dono 210', phone: '65999992101', owner_id: deA }, a);
+  assert.equal(meu.status, 200, JSON.stringify(meu.body).slice(0, 200));
+  const cid = meu.body.id ?? meu.body.customer?.id;
+  for (const dono of [deB, 999999999]) {
+    const r = await S.call('PUT', `/api/crm/customers/${cid}`, { owner_id: dono }, a);
+    const r2 = r.status === 404 || r.status === 405 ? await S.call('PATCH', `/api/crm/customers/${cid}`, { owner_id: dono }, a) : r;
+    assert.equal(r2.status, 400, `trocar o responsável para ${dono} (veio ${r2.status})`);
+    const o = await S.post('/api/crm/opportunities', { customer_id: cid, title: 'Oportunidade 210', owner_id: dono }, a);
+    assert.equal(o.status, 400, `oportunidade com responsável ${dono} (veio ${o.status}: ${JSON.stringify(o.body).slice(0, 160)})`);
+  }
+  const op = await S.post('/api/crm/opportunities', { customer_id: cid, title: 'Oportunidade 210' }, a);
+  assert.equal(op.status, 200, JSON.stringify(op.body).slice(0, 200));
+  const oid = op.body.id ?? op.body.opportunity?.id;
+  const troca = await S.call('PUT', `/api/crm/opportunities/${oid}`, { owner_id: deB }, a);
+  const troca2 = troca.status === 404 || troca.status === 405 ? await S.call('PATCH', `/api/crm/opportunities/${oid}`, { owner_id: deB }, a) : troca;
+  assert.equal(troca2.status, 400, `trocar o responsável da oportunidade (veio ${troca2.status})`);
+  const ficha = await S.get(`/api/crm/customers/${cid}`, a);
+  assert.ok(!JSON.stringify(ficha.body).includes('Pessoa Reservada'), 'a ficha não mostra o nome de pessoa de outra empresa');
+  const d2 = S.dbx();
+  try {
+    assert.equal(d2.prepare('SELECT owner_id FROM customers WHERE id = ?').pluck().get(cid), deA);
+    assert.equal(d2.prepare('SELECT COUNT(*) FROM opportunities WHERE owner_id IN (?, 999999999)').pluck().get(deB), 0);
+  } finally { d2.close(); }
+});
+
 test('2) registros de verdade: a empresa C não lê, altera, apaga, exporta, anexa nem referencia registros da empresa D', async () => {
   const c = await S.login('admc'); const dd = await S.login('admd');
   const LC = await locacaoFechada(S, { admin: c, quem: c, plate: 'CCC1C11', doc: '52998224725', nome: 'Cliente Proprio C210' });

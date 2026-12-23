@@ -17,7 +17,7 @@ alterada. Nenhum teste existente foi removido ou afrouxado.
 | Com classificação conferida (`test/210-rotas-classificadas.json`) | 2.088 — 1.523 exigem permissão que o atendente padrão não tem; 279 só negam a quem teve as permissões padrão retiradas; 286 servem a qualquer pessoa logada |
 | Rotas que respondem sem login fora da lista pública | **0** |
 | Rotas que respondem 500 a pedido vazio, torto, gigante ou com aspas | **0** (depois das correções) |
-| Falhas encontradas | 8 — nenhuma crítica; 2 altas, 3 médias, 3 baixas — **todas corrigidas, cada uma com teste que caía antes** |
+| Falhas encontradas | 9 — nenhuma crítica; 2 altas, 4 médias, 3 baixas — **todas corrigidas, cada uma com teste que caía antes** |
 | Pontos que dependem de decisão (não mexidos) | 6 — ver "Pendências propostas" |
 
 A tabela completa das rotas (método, caminho, resposta sem login / ao atendente / ao administrador, middlewares e
@@ -61,6 +61,7 @@ mensagem ruim, sem dado exposto.
 | F7 | **Alta** | `GET /media/:arquivo?name=…` | O tipo do conteúdo seguia o **nome pedido no link**. Um arquivo guardado como `.png`/`.pdf` com HTML dentro (enviado no chat da equipe ou em transmissão) abria **como página** no endereço do painel com `?name=pagina.html` (ou `.svg`). E um `.js` enviado saía como JavaScript, carregável por essa página (`<script src>` é aceito pela política do painel para arquivos do próprio servidor) — script rodando com a sessão de quem abrisse o link. Exige pessoa logada para enviar e alguém clicar. | O tipo vem do **arquivo guardado**, nunca do nome do link; arquivo de script/página/estilo sai como dado puro (`application/octet-stream`), em download isolado. `src/server.js` | `test/210-e` item 4 |
 | F5 | **Alta** | `GET/PUT /api/portal/proprietario/veiculos/:id`, `…/:id/repasse`, `…/:id/documentos`, `PUT /api/portal/proprietario/documentos/:id`, `POST /api/frota/lancamentos/:id/apolice/desligar` | Funcionário **restrito à unidade 1** lia e alterava o proprietário/investidor, a regra de repasse e os documentos de um veículo da **unidade 2**, e desligava a apólice de um lançamento (sem placa) de outra unidade. | As seis funções passam a conferir a unidade do veículo/lançamento (`assertVehicleInScope`, `unitInScope`): fora da unidade = "não encontrado". `src/portal/portais.js`, `src/portal/proprietario-repasse.js`, `src/frota/apolice-pagamentos.js` | `test/210-b` item 3 |
 | F4 | Média | Trilhas, POPs e materiais (Qualidade), cargos, colaborador e férias coletivas (RH), etiquetas, respostas rápidas, filas, setores do usuário | Setor **próprio de outra empresa** (P-67) era aceito no cadastro e o nome dele voltava na resposta; `GET /api/atendimento/filas` listava regra apontando para setor de outra empresa. Vazamento só do **nome do setor**. | Nova conferência única `setorPertence(empresa, setor)` em `src/core/setores-empresa.js`, usada em todos esses cadastros. | `test/210-b` itens 1a, 1b, 1c |
+| F9 | Média | `POST/PUT /api/crm/customers`, `POST/PUT /api/crm/opportunities` | O campo "responsável" aceitava **qualquer número**: uma pessoa de outra empresa do sistema virava responsável do cliente/da oportunidade e a ficha devolvia o **nome dela** (dava para ler, um a um, o nome das pessoas das outras empresas). | O responsável tem de ser pessoa da empresa (ou com acesso liberado a ela); só confere quando o responsável muda. `src/crm/customers.js` | `test/210-b` itens 1a e 1d |
 | F1 | Média | Qualquer rota cujo erro escapasse (achado em `POST /api/broadcasts/:id/:act` e `DELETE /api/broadcasts/:id`, só administrador) | Erro lançado fora de promessa escapava do `wrap()` e caía na página padrão do Express: HTML em inglês **com a pilha e os caminhos de arquivo do servidor**. Não havia tratador final de erro. | `wrap()` pega também erro síncrono; novo tratador final responde JSON em português sem detalhe (o detalhe vai só para o log). `src/server.js` | `test/210-a` item 3c |
 | F6 | Média | 38 rotas de envio de arquivo (documentos de RH, jurídico, empresas, frota, financeiro, tarefas, vistorias, importações…) | Arquivo **acima do limite** respondia erro 500 (antes da F1, a página do Express com a pilha). | O tratador final reconhece a recusa do leitor de arquivos: **413** "Arquivo grande demais para este envio". `src/server.js` | `test/210-e` item 4 |
 | F2 | Baixa | `POST /api/flow/:channel/simulate` | Sem o fluxo no pedido: erro 500 com texto interno em inglês (`Cannot read properties of undefined`). | 400 "Envie o fluxo para simular." `src/flow/routes.js` | `test/210-a` item 3c |
@@ -79,6 +80,8 @@ commit anterior ao da correção (`git log --oneline -- test/210-*.test.js`), en
   `GET /api/portal/proprietario/veiculos/<id de um veículo da unidade 2>`: vinha 200 com o proprietário.
 - **F4**: na empresa 2, `POST /api/qualidade/trilhas` com `department_id` de um setor próprio da empresa 3: gravava e
   devolvia o nome do setor.
+- **F9**: na empresa 2, `PUT /api/crm/customers/<id>` com `owner_id` de um usuário da empresa 3: gravava, e a ficha
+  mostrava o nome dele.
 - **F1**: como administrador, `DELETE /api/broadcasts/abc`: vinha HTML com `at file:///…/src/…`.
 - **F6**: `POST /api/tarefas/<id>/anexos` com arquivo de 30 MB: vinha 500.
 - **F2/F3**: `POST /api/flow/whatsapp/simulate` com `{}`; `POST /api/portal/dbx/finish` com `{}`.
@@ -191,4 +194,4 @@ de proxy e recusa qualquer conexão que não seja local (`test/210-servidor-sem-
 - Correções: `src/server.js`, `src/core/setores-empresa.js`, `src/qualidade.js`, `src/rh.js`, `src/rh-gestao.js`,
   `src/rh-pessoal.js`, `src/atendimento-avancado.js`, `src/atendimento-canais.js`, `src/portal/portais.js`,
   `src/portal/proprietario-repasse.js`, `src/portal/routes.js`, `src/frota/apolice-pagamentos.js`,
-  `src/flow/routes.js`.
+  `src/flow/routes.js`, `src/crm/customers.js`.
