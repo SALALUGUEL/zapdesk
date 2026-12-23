@@ -15,7 +15,12 @@
 //   outra     não apareceu nesta tela, mas existe igual em outra tela do sistema (tela inicial, outro capítulo)
 //   codigo    não apareceu em tela nenhuma durante a conferência, mas o texto existe no código das telas (aparece só em
 //             certa situação: um estado do pedido, uma mensagem, um botão que depende do dado)
+//   site      não está no sistema, mas existe no site público (site-aluguenasal/): Minha conta, Área do fornecedor
+//   manual    é o título de um módulo ou de um capítulo do próprio Manual ("veja o capítulo **…**")
+//   regra     não é nome de tela: é ênfase de uma regra, de uma ação ou de um aviso (frente 217, P-214b). Só vale para
+//             as frases listadas, capítulo por capítulo, em scripts/manual-conferir-enfase.json — lista conferida à mão
 //   falta     não foi achado em lugar nenhum — o Manual está errado ou a tela mudou
+// "…" dentro do negrito vale por qualquer trecho curto (o número do pedido, o nome da pessoa, o valor).
 //
 // Uso (na raiz do repositório):
 //   node scripts/manual-conferir.mjs                 confere todos os capítulos
@@ -64,13 +69,48 @@ export function negritos(cap) {
   return [...vistos].map(([nome, onde]) => ({ nome, onde }));
 }
 
+/** "…" no nome vale por qualquer trecho de até 120 caracteres (um número, um nome, um valor que muda). */
+export function achaComCuringa(texto, nome) {
+  const partes = String(nome).split('…').map(junta).filter(Boolean);
+  if (!String(nome).includes('…') || !partes.length) return false;
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(partes.map(esc).join('.{0,120}?'), 's').test(texto);
+}
+
+/** Frases em negrito que são ênfase (regra, ação, aviso), não nome de tela: { "modulo/capitulo": { "frase": "motivo" } }. */
+export function lerEnfases(arquivo = path.join(RAIZ, 'scripts/manual-conferir-enfase.json')) {
+  const bruto = fs.existsSync(arquivo) ? JSON.parse(fs.readFileSync(arquivo, 'utf8')) : {};
+  const mapa = new Map();
+  for (const [cap, frases] of Object.entries(bruto)) if (!cap.startsWith('_')) mapa.set(cap, new Map(Object.entries(frases).map(([k, v]) => [junta(k), v])));
+  return mapa;
+}
+
+/** Títulos de módulos e de capítulos do Manual (o texto pode mandar ler "o capítulo **Fulano**"). */
+export function titulosDoManual(modulos) {
+  const t = new Set();
+  for (const m of modulos) { t.add(junta(m.titulo)); for (const c of m.capitulos || []) t.add(junta(c.titulo)); }
+  return t;
+}
+
+/** O texto do site público (Minha conta, Área do fornecedor), quando a pasta existe. */
+function textoDoSite() {
+  const dir = path.join(RAIZ, 'site-aluguenasal/html');
+  if (!fs.existsSync(dir)) return '';
+  const partes = [];
+  const andar = (d) => { for (const n of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, n.name); if (n.isDirectory()) andar(p); else if (/\.(js|html)$/.test(n.name)) partes.push(fs.readFileSync(p, 'utf8')); } };
+  andar(dir);
+  return junta(partes.join('\n'));
+}
+
 /** O texto que existe no código das telas (para separar "aparece só em certa situação" de "não existe"). */
 function textoDoCodigo() {
   const partes = [];
   const andar = (dir) => { for (const n of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, n.name); if (n.isDirectory()) { if (!/manual|vendor|node_modules/.test(n.name)) andar(p); } else if (/\.(js|html|mjs)$/.test(n.name) && !/^manual/.test(n.name)) partes.push(fs.readFileSync(p, 'utf8')); } };
   andar(path.join(RAIZ, 'public')); andar(path.join(RAIZ, 'src'));
+  partes.push(fs.readFileSync(path.join(RAIZ, 'public/manual.js'), 'utf8')); // a tela do próprio Manual (botões e atalhos dela)
   const bruto = partes.join('\n');
-  return { exato: junta(bruto), frouxo: frouxo(bruto.replace(/\$\{[^}]*\}/g, ' ')) };
+  // frouxo: sem as expressões ${…}; frouxoCheio: com elas (o nome do botão às vezes está dentro: ${a ? 'Capturar' : 'Reter'})
+  return { exato: junta(bruto), frouxo: frouxo(bruto.replace(/\$\{[^}]*\}/g, ' ')), frouxoCheio: frouxo(bruto) };
 }
 
 // ------------------------------------------------------------------ navegador
@@ -160,6 +200,9 @@ async function conferir() {
     const indice = JSON.parse(fs.readFileSync(path.join(RAIZ, 'public/manual/indice.json'), 'utf8'));
     const modulos = indice.modulos.map((id) => JSON.parse(fs.readFileSync(path.join(RAIZ, `public/manual/${id}.json`), 'utf8')));
     const codigo = textoDoCodigo();
+    const site = textoDoSite();
+    const enfases = lerEnfases();
+    const titulos = titulosDoManual(modulos);
     if (PARTES > 1) { const carga = new Array(PARTES).fill(0); const dono = new Map(); for (const m of [...modulos].sort((a, b) => b.capitulos.length - a.capitulos.length)) { const i = carga.indexOf(Math.min(...carga)); carga[i] += m.capitulos.length; dono.set(m.id, i + 1); } PARTE_DE = (id) => dono.get(id) === PARTE; }
 
     // o que está sempre à mão: tela inicial, barra lateral, menu de módulos, cabeçalho
@@ -324,7 +367,8 @@ async function conferir() {
       for (const { nome, onde } of item._nomes) {
         const f = frouxo(nome);
         let classe; let naTela = '';
-        if (item.temTela && idx.exato.has(nome)) classe = 'ok';                                             // é um rótulo da tela, igual
+        if (enfases.get(`${item.modulo}/${item.capitulo}`)?.has(nome)) classe = 'regra';                         // ênfase conferida à mão, não é nome de tela
+        else if (item.temTela && idx.exato.has(nome)) classe = 'ok';                                             // é um rótulo da tela, igual
         else if (item.temTela && f && idx.porFrouxo.has(f)) { classe = 'quase'; naTela = idx.porFrouxo.get(f); } // rótulo com outra grafia
         else if (item.temTela && item._visto.includes(nome)) classe = 'trecho';                             // aparece dentro de um texto maior
         else if (item.temTela && f && item._vistoF.includes(f)) classe = 'trecho-quase';
@@ -333,6 +377,12 @@ async function conferir() {
         else if (f && geralF.includes(f)) classe = item.temTela ? 'outra-quase' : 'trecho-quase';
         else if (codigo.exato.includes(nome)) classe = 'codigo';
         else if (f && codigo.frouxo.includes(f)) classe = 'codigo-quase';
+        else if (nome.includes('…') && item.temTela && achaComCuringa(item._visto, nome)) classe = 'trecho';
+        else if (nome.includes('…') && achaComCuringa(geral.bruto, nome)) classe = item.temTela ? 'outra' : 'ok';
+        else if (nome.includes('…') && achaComCuringa(codigo.exato, nome)) classe = 'codigo';
+        else if (f && codigo.frouxoCheio.includes(f)) classe = 'codigo-quase';
+        else if (site.includes(nome)) classe = 'site';
+        else if (titulos.has(nome)) classe = 'manual';
         else classe = 'falta';
         item.nomes.push({ nome, onde, classe, ...(naTela ? { naTela } : {}) });
       }
@@ -352,8 +402,8 @@ async function conferir() {
   const NOME = { falta: 'NÃO ACHADO', quase: 'grafia diferente da tela', 'trecho-quase': 'só dentro de um texto, com outra grafia', 'outra-quase': 'só em outra tela, com outra grafia', 'codigo-quase': 'só no código, com outra grafia', outra: 'em outra tela', codigo: 'só em certa situação (existe no código)' };
   let md = `# Conferência do Manual na tela — ${relatorio.quando}\n\n${relatorio.resumo.capitulos} capítulos; ${relatorio.resumo.comProblemaDeCaminho} com problema de caminho; nomes em negrito: ${Object.entries(conta).map(([k, v]) => `${k} ${v}`).join(', ')}.\n`;
   for (const c of relatorio.capitulos) {
-    const ruins = c.nomes.filter((n) => !['ok', 'trecho', 'outra', 'codigo'].includes(n.classe));
-    const leves = c.nomes.filter((n) => ['outra', 'codigo'].includes(n.classe));
+    const ruins = c.nomes.filter((n) => !['ok', 'trecho', 'outra', 'codigo', 'site', 'manual', 'regra'].includes(n.classe));
+    const leves = c.nomes.filter((n) => ['outra', 'codigo', 'site'].includes(n.classe));
     if (!ruins.length && !c.caminho.length && !c.erros.length && !leves.length) continue;
     md += `\n## ${c.titulo} (${c.modulo}/${c.capitulo})\n`;
     for (const p of c.caminho) md += `- CAMINHO: ${p}\n`;

@@ -59,7 +59,7 @@
         {
           "arquivo": "governanca-plano-de-acao.webp",
           "legenda": "Plano de ação (5W2H): registrar o que precisa ser feito, por quem, até quando e quanto custa, e acompanhar até o fim.",
-          "alt": "Janela Governança, aba Plano de ação. Campos: O quê (o que será feito), Por quê, Onde e Quando (prazo)."
+          "alt": "Janela Governança, aba Plano de ação. Campo de filtro (Em aberto). Tabela com as colunas Código, O quê, Quem, Quando, Situação e Tarefa, com duas ações de exemplo na situação Aberta e o botão Abrir em cada uma. Embaixo, o quadro Nova ação (5W2H), com os campos O quê (o que será feito) e Por quê."
         }
       ],
       "aba": "govAcoes",
@@ -102,7 +102,7 @@
         {
           "arquivo": "governanca-reunioes.webp",
           "legenda": "Reuniões e atas: guardar a pauta, os participantes, a ata e as decisões de cada reunião.",
-          "alt": "Janela Governança, aba Reuniões e atas. Campos: Título, Data, Horário e Local."
+          "alt": "Janela Governança, aba Reuniões e atas. Tabela com as colunas Código, Data, Reunião, Situação e Deliberações, com uma reunião de diretoria de exemplo na situação Agendada e o botão Abrir. Embaixo, o quadro Nova reunião, com os campos Título, Tipo, Data, Horário, Local e CNPJ."
         }
       ],
       "aba": "govReun",
@@ -147,7 +147,7 @@
         {
           "arquivo": "governanca-obrigacoes.webp",
           "legenda": "Obrigações societárias: lembrar as obrigações de cada CNPJ (assembleias, renovações, registros).",
-          "alt": "Janela Governança, aba Obrigações societárias. Campos: Obrigação e Data limite."
+          "alt": "Janela Governança, aba Obrigações societárias. Campo de filtro (Pendentes). Tabela com as colunas Situação, Data, Obrigação, CNPJ e Responsável, com uma obrigação de exemplo em dia e os botões Cumprida, Tarefa e Cancelar. Embaixo, o quadro Nova obrigação, com os campos Obrigação, Categoria, Data limite, Repetir e Avisar com quantos dias de antecedência."
         }
       ],
       "aba": "govObr",
@@ -234,7 +234,7 @@
         {
           "arquivo": "governanca-canal-de-etica.webp",
           "legenda": "Canal de ética: relatar, com segurança, uma conduta contrária à ética, à lei ou às regras da empresa.",
-          "alt": "Janela Governança, aba Canal de ética. Campos: Resumo (opcional) e Enviar anonimamente."
+          "alt": "Janela Governança, aba Canal de ética. Quadro: Fazer um relato. Campos: Assunto, Resumo (opcional), O que aconteceu, Pessoas ou áreas envolvidas (opcional) e a caixa Enviar anonimamente, marcada."
         }
       ],
       "aba": "govEtica",
@@ -278,7 +278,7 @@
         {
           "arquivo": "governanca-avisos.webp",
           "legenda": "Avisos da Governança: ligar os lembretes de obrigações societárias e de ações do plano que estão vencendo. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Governança, aba Avisos. Quadro: Últimos avisos. Campos: Avisos ligados, Obrigações societárias, Ações 5W2H e Também pelo Whats. Botão: Salvar."
+          "alt": "Janela Governança, aba Avisos. Campos: Avisos ligados, Obrigações societárias, Ações 5W2H, Também pelo WhatsApp da própria pessoa e Ações: avisar quantos dias antes do prazo. Botão: Salvar. Quadro: Últimos avisos, com o aviso de que nenhum foi enviado ainda."
         }
       ],
       "aba": "govAvisos",
@@ -319,8 +319,8 @@
       "imagens": [
         {
           "arquivo": "governanca-permissoes.webp",
-          "legenda": "Permissões da Governança: mostrar ao administrador quem tem cada permissão da Governança. Nesta tela fica o botão Não.",
-          "alt": "Janela Governança, aba Permissões. Botão: Não. Tabela com as colunas Pessoa, Ver, Gerenciar e Canal de ética."
+          "legenda": "Permissões da Governança: mostrar ao administrador quem tem cada permissão da Governança. Cada linha é uma pessoa; a marca Não quer dizer que ela não tem aquela permissão.",
+          "alt": "Janela Governança, aba Permissões. Texto que explica as três permissões e tabela com as colunas Pessoa, Ver, Gerenciar e Canal de ética; o administrador aparece como sempre e as outras pessoas com a marca Não."
         }
       ],
       "aba": "govPerm",

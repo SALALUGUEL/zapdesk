@@ -10,7 +10,7 @@
   "capitulos": [
     {
       "id": "campanhas", "titulo": "Campanhas",
-        "imagens": [{ "arquivo": "marketing-campanhas.webp", "legenda": "Campanhas: registrar cada campanha de divulgação, quanto foi investido e o link que identifica quem chegou por ela. Nesta tela fica o botão Nova campanha.", "alt": "Janela Marketing, aba Campanhas. Campos: De e Até. Botão: Nova campanha. Tabela com as colunas Campanha, Canal, Período, Investido e Leads." }],
+        "imagens": [{ "arquivo": "marketing-campanhas.webp", "legenda": "Campanhas: registrar cada campanha de divulgação, quanto foi investido e o link que identifica quem chegou por ela. Nesta tela fica o botão Nova campanha.", "alt": "Janela Marketing, aba Campanhas. Campos: De e Até. Botão: Nova campanha. Tabela com as colunas Campanha, Canal, Período, Investido, Leads, Conversões e Custo por lead, com uma campanha de exemplo e os botões Copiar link e Editar." }],
         "rotulo": "📣 Campanhas", "aba": "mktCamp",
       "acesso": { "perms": ["marketing.ver"], "nota": "Cadastrar e alterar exige a permissão de gerenciar o Marketing." },
       "serve": "Registrar cada campanha de divulgação, quanto foi investido e o link que identifica quem chegou por ela.",
@@ -31,7 +31,7 @@
     },
     {
       "id": "cupons", "titulo": "Cupons de desconto",
-        "imagens": [{ "arquivo": "marketing-cupons.webp", "legenda": "Cupons de desconto: cadastrar cupons, conferir se um cupom vale e registrar o uso no pedido do cliente. Nesta tela ficam os botões Novo cupom e Conferir.", "alt": "Janela Marketing, aba Cupons. Quadro: Usos registrados. Botões: Novo cupom e Conferir. Tabela com as colunas Código, Desconto, Validade, Usos e Categorias." }],
+        "imagens": [{ "arquivo": "marketing-cupons.webp", "legenda": "Cupons de desconto: cadastrar cupons, conferir se um cupom vale e registrar o uso no pedido do cliente. Nesta tela ficam os botões Novo cupom e Conferir.", "alt": "Janela Marketing, aba Cupons. Aviso de que o sistema não aplica o desconto no preço. Botão: Novo cupom. Tabela com as colunas Código, Desconto, Validade, Usos, Categorias e Situação, com um cupom de exemplo Válido e o botão Editar. Quadro Conferir cupom, com os campos Código, Pedido, Categoria e Valor base e o botão Conferir. Embaixo, o quadro Usos registrados, vazio na imagem." }],
         "rotulo": "🎟️ Cupons", "aba": "mktCup",
       "acesso": { "perms": ["marketing.ver"], "nota": "Cadastrar cupom e registrar uso: permissão de gerenciar o Marketing. **Aprovar o desconto**: permissão de aprovar desconto de cupom." },
       "serve": "Cadastrar cupons, conferir se um cupom vale e registrar o uso no pedido do cliente.",
@@ -180,7 +180,7 @@
     },
     {
       "id": "calendario", "titulo": "Calendário de publicações",
-        "imagens": [{ "arquivo": "marketing-calendario.webp", "legenda": "Calendário de publicações: planejar as publicações do mês (redes sociais, datas comemorativas, promoções). Nesta tela fica o botão Nova publicação.", "alt": "Janela Marketing, aba Calendário. Campo: Mês. Botão: Nova publicação. Tabela com as colunas Data, Canal, Publicação, Situação e Responsável." }],
+        "imagens": [{ "arquivo": "marketing-calendario.webp", "legenda": "Calendário de publicações: planejar as publicações do mês (redes sociais, datas comemorativas, promoções). Nesta tela fica o botão Nova publicação.", "alt": "Janela Marketing, aba Calendário. Campo: Mês. Botão: Nova publicação. Tabela com as colunas Data, Canal, Publicação, Situação e Responsável, com duas publicações de exemplo (uma Agendado, outra Ideia) e o botão Editar em cada linha." }],
         "rotulo": "🗓️ Calendário", "aba": "mktCal",
       "acesso": { "perms": ["marketing.ver"], "nota": "Incluir publicações exige a permissão de gerenciar o Marketing." },
       "serve": "Planejar as publicações do mês (redes sociais, datas comemorativas, promoções).",

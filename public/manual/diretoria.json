@@ -18,8 +18,8 @@
       "imagens": [
         {
           "arquivo": "diretoria-painel.webp",
-          "legenda": "Ler o painel da diretoria: dar à direção a visão geral do mês, sem precisar abrir cada módulo. Nesta tela ficam os botões Atualizar e Enviar resumo.",
-          "alt": "Janela Painel da diretoria. Quadros: Pendências críticas4 item(ns) e Autoaprovações2 para conferir. Campos: Período e Mês. Botões: Atualizar e Enviar resumo."
+          "legenda": "Ler o painel da diretoria: dar à direção a visão geral do mês, sem precisar abrir cada módulo. No alto ficam os filtros e os botões Atualizar, Excel, CSV e Enviar resumo; logo abaixo, as pendências críticas.",
+          "alt": "Janela Painel da diretoria. Campos: Período, Mês, CNPJ, Unidade (frota) e Regional. Botões: Atualizar, Excel, CSV e Enviar resumo. Quadro Painel da diretoria com o período e a comparação; abaixo, os quadros Pendências críticas, com uma linha por pendência e a quantidade, e Autoaprovações."
         }
       ],
       "botao": "#btnDir",

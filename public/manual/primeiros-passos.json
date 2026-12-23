@@ -416,7 +416,7 @@
             {
               "arquivo": "inicio-unidade.webp",
               "legenda": "Na tela inicial o filtro fica no alto, à direita da saudação. Os números do painel passam a contar só o que você escolheu.",
-              "alt": "Alto da tela inicial com a saudação, o campo de filtro mostrando \"Todas as unidades\" e os botões Personalizar e Atualizar."
+              "alt": "Alto da tela inicial com a saudação, os campos Unidade (Todas as unidades) e Regional (Todas as regionais), os botões Personalizar e Atualizar, o campo de busca e o começo dos indicadores."
             }
           ],
           "passos": [

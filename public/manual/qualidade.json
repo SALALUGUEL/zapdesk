@@ -144,7 +144,7 @@
         {
           "arquivo": "qualidade-registros.webp",
           "legenda": "Registros de treinamento: ver quem concluiu o quê e registrar treinamentos presenciais. Nesta tela fica o botão Registrar treinamento.",
-          "alt": "Janela Qualidade e treinamento, aba Registros. Quadros: Treinamentos externos e presenciais, Conclusões no sistema e Verificar certificado. Campos: Buscar e Material Todos. Botão: Registrar treinamento."
+          "alt": "Janela Qualidade e treinamento, aba Registros. Quadro Treinamentos externos e presenciais, com os campos Validade e Buscar, o botão Registrar treinamento e a tabela de colunas Pessoa, Treinamento, Realizado, Carga e Validade, com um treinamento de exemplo Válido. Quadro Conclusões no sistema, com os campos Pessoa e Material, vazio na imagem. Embaixo começa o quadro Verificar certificado."
         }
       ],
       "aba": "qualReg",
@@ -190,7 +190,7 @@
         {
           "arquivo": "qualidade-pops.webp",
           "legenda": "POPs (procedimentos): ler os procedimentos da empresa e confirmar que leu. Nesta tela fica o botão Novo POP.",
-          "alt": "Janela Qualidade e treinamento, aba POPs. Botão: Novo POP."
+          "alt": "Janela Qualidade e treinamento, aba POPs. Botão: Novo POP. Tabela com as colunas POP, Setor, Versão, Vigência e Aceite, com um procedimento de exemplo, o aviso falta o seu aceite e o botão Abrir."
         }
       ],
       "aba": "qualPop",
@@ -235,7 +235,7 @@
         {
           "arquivo": "qualidade-nao-conformidades.webp",
           "legenda": "Não conformidades: registrar um problema, tratar a causa e conferir se a solução funcionou. Nesta tela fica o botão Registrar não conformidade.",
-          "alt": "Janela Qualidade e treinamento, aba Não conformidades. Campo: Gravidade Todas. Botão: Registrar não conformidade."
+          "alt": "Janela Qualidade e treinamento, aba Não conformidades. Campos: Mostrar, Origem e Gravidade. Botão: Registrar não conformidade. Tabela com as colunas Código, Não conformidade, Origem, Gravidade, Responsável, Prazo e Situação, com uma não conformidade de exemplo Aberta."
         }
       ],
       "aba": "qualNc",

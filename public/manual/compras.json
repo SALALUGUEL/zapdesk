@@ -319,8 +319,8 @@
       "imagens": [
         {
           "arquivo": "compras-inventario.webp",
-          "legenda": "Inventário do estoque: contar o estoque de um local e corrigir as diferenças, com aprovação. Nesta tela fica o botão Abrir inventário.",
-          "alt": "Janela Compras e estoque, aba Inventário. Campos: Local * e Observação. Botão: Abrir inventário."
+          "legenda": "Inventário do estoque: contar o estoque de um local e corrigir as diferenças, com aprovação. Clique em Abrir inventário de um local para começar; cada inventário aberto aparece na lista.",
+          "alt": "Janela Compras e estoque, aba Inventário. Campo: Situação. Quadro recolhido Abrir inventário de um local. Tabela com as colunas Inventário, Local, Contados, Sobras, Faltas, Situação e Aberto, com um inventário de exemplo do Almoxarifado da matriz na situação Em contagem."
         }
       ],
       "aba": "ceInv",
@@ -409,8 +409,8 @@
       "imagens": [
         {
           "arquivo": "compras-estoque-avancado.webp",
-          "legenda": "Estoque avançado: recursos extras do estoque: curva ABC com agenda de contagem, validade, números de série, etiquetas e custo por local. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Compras e estoque, aba Estoque avançado. Quadro: Agenda de contagens (0 item(ns) a contar). Campos: Janela (dias), Limite A (%), Limite B (%) e Contar A a cada (dias). Botão: Salvar."
+          "legenda": "Estoque avançado: recursos extras do estoque: curva ABC com agenda de contagem, validade, números de série, etiquetas e custo por local. Abra o quadro Configurar curva e frequências para definir os limites e de quanto em quanto tempo contar cada classe.",
+          "alt": "Janela Compras e estoque, aba Estoque avançado, parte Curva ABC e agenda, com as partes Validade, Séries, Etiquetas e Custo por local ao lado. Cartões Classe A, Classe B e Classe C, o quadro recolhido Configurar curva e frequências e o quadro Agenda de contagens com o aviso “Nada a contar agora”."
         }
       ],
       "aba": "ceAdv",

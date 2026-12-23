@@ -1,0 +1,367 @@
+# Manual — conferência das imagens, uma a uma (frente 217, P-206e)
+
+Registro da conferência das imagens de `public/manual/img/` contra o capítulo onde cada uma aparece. Cada imagem foi
+aberta em tamanho real (não por roteiro nem por miniatura) e comparada com o texto: mostra a tela descrita? a legenda
+e o texto alternativo dizem o que está na imagem (nomes de abas, quadros, campos e botões como aparecem)? há dado que
+pareça de verdade? está vazia, cortada, com erro ou é a tela errada?
+
+## Resumo
+
+- Imagens na pasta e no Manual: **300** (nenhuma solta). Todas as 300 foram abertas.
+- **certa**: 177 · **legenda corrigida**: 49 · **recapturada**: 52 · **problema que ficou**: 22.
+- As 52 recapturadas foram abertas de novo depois da recaptura.
+- Pasta depois da frente: 8.229.794 bytes (limite 12 MB); maior arquivo: `manual-inicio.webp`, 57.492 bytes (limite
+  120 KB por imagem).
+
+O que cada veredito quer dizer:
+
+- **certa** — a imagem mostra a tela do capítulo e o texto descreve o que está nela. Defeito da própria tela, quando
+  há, está anotado na observação e na lista "Defeitos de tela".
+- **legenda corrigida** — a imagem está certa; o texto alternativo e/ou a legenda foram corrigidos (nome de campo ou
+  botão diferente do da tela, "botão" que era uma marca ou um número de reserva, valor colado ao nome do campo, nome
+  da janela diferente do título que aparece).
+- **recapturada** — a imagem foi refeita (`node scripts/manual-capturas.mjs <arquivo>`): a tela estava vazia e ganhou
+  dados fictícios, ou mostrava dado que parecia de verdade.
+- **problema que ficou** — ver a seção seguinte.
+
+## Problemas que ficaram
+
+1. **17 telas continuam vazias na imagem** (o texto alternativo agora diz isso): `comercial-contratos-a-vencer`,
+   `comercial-loc-prorrogacoes`, `comercial-loc-trocas`, `disparos-novo-disparo`, `financeiro-rateio`,
+   `juridico-notificacoes`, `licenciados-indicadores`, `licenciados-lista`, `licenciados-regras`,
+   `licenciados-territorios`, `migracao-conferencia-locavia`, `migracao-conferencia`, `migracao-historico`,
+   `migracao-lotes`, `patfrota-nf-entrada`, `patfrota-venda` e `solicitacoes-fornecedores`. Motivos: licenciado de
+   exemplo cria outra empresa no banco e muda as outras imagens; migração, NF de entrada e venda de veículo pedem
+   planilha, XML ou um caminho inteiro de aprovação; prorrogação, troca e contrato a vencer pedem uma locação em
+   andamento em data certa; fornecedor do site só nasce pelo formulário público.
+2. **5 imagens mostram texto fixo da própria tela que cita a empresa de verdade** (não é dado de pessoa):
+   `email-contas-da-equipe` e `email-minhas-contas` (endereço de exemplo com o domínio da empresa e o nome do
+   provedor), `inicio-entrar` (marca e logotipos na tela de entrada), `inicio-aparencia` e `marketing-indicacoes`
+   (sigla da empresa em rótulo fixo). O mesmo acontece em texto fixo de `solicitacoes-ajustes-do-portal` e de
+   `licenciados-planos` (recapturadas). Só muda alterando a tela.
+
+## Defeitos de tela vistos nas imagens (anotados, não corrigidos)
+
+| Imagem | O que se vê |
+|---|---|
+| bi-relatorios.webp | o campo Relatório passa por cima do campo De (a seta da escolha fica sobre a data) |
+| compliance-auditoria.webp | o detalhe da auditoria mostra nomes técnicos em inglês ("Department (nº)", "Chaves: Enabled, Origins") |
+| compliance-retencao.webp | na coluna Prazo, os campos de anos e meses ficam espremidos e o rótulo aparece cortado |
+| compliance-sessoes.webp | a caixa "Avisar a pessoa pelo WhatsApp…" fica numa coluna estreita, com a caixa em cima e o texto quebrado embaixo |
+| frota-multa-ficha.webp | barra vermelha solta (borda de um quadro sem conteúdo) antes de "Defesa / recurso (Jurídico)" |
+| comercial-precificacao.webp | coluna Situação estreita demais para o texto |
+| ajustes-minha-senha.webp, inicio-trocar-senha.webp | a frase "A nova senha precisa ter uma letra, um número." junta as exigências só com vírgula e parece incompleta |
+| ajustes-webhooks.webp, comercial-loc-opcoes.webp | o texto da tela manda ler um arquivo `docs/*.md`, que o usuário não tem |
+| fleet-faturar.webp | a caixa "Só pendentes de faturar" fica acima do texto, desalinhada dos outros campos |
+| faturamento-fatura.webp, faturamento-nova-fatura.webp | a fila de abas aparece cortada (a tela é fotografada rolada) |
+| locavia-frota.webp | a coluna Situação mostra "disponivel" e "manutencao", sem acento |
+| patfrota-rascunhos.webp | o CNPJ do favorecido aparece sem pontuação |
+| rh-contabilidade.webp | a linha da tabela fica muito alta e quase toda em branco |
+| patfrota-alienacao-parcelas.webp | a tela é fotografada rolada e o cabeçalho da tabela fica de fora |
+| várias de Ajustes | um item da lista aparece realçado, como se o ponteiro estivesse sobre ele (efeito da captura) |
+| compliance-*.webp | a janela se chama "Compliance e riscos" e o módulo, no Manual, "Compliance e segurança" |
+
+## Imagem por imagem
+
+| Arquivo | Capítulo | Veredito | Observação |
+|---|---|---|---|
+| ajustes-acessos.webp | ajustes/acessos | certa |  |
+| ajustes-avisos.webp | ajustes/avisos | certa |  |
+| ajustes-backup.webp | ajustes/backup | certa |  |
+| ajustes-canal-oficial.webp | ajustes/canal-oficial | certa |  |
+| ajustes-chat-do-site.webp | ajustes/chat-do-site | certa |  |
+| ajustes-empresas.webp | ajustes/empresas | legenda corrigida | botão é "Nova empresa (CNPJ)"; quadros Empresas (CNPJs) e Unidades / filiais. Texto ajustado: alt. |
+| ajustes-fiscalizacao.webp | ajustes/fiscalizacao | certa |  |
+| ajustes-ia-geral.webp | ajustes/ia-geral | legenda corrigida | campos são "Chave da API da Claude" e "Modelo da IA". Texto ajustado: alt. |
+| ajustes-lgpd.webp | ajustes/lgpd | certa |  |
+| ajustes-lion.webp | ajustes/lion | legenda corrigida | "Setor para Financeiro…" não aparece escrito; as linhas são Financeiro, Frota / Assistência, Comercial e Jurídico. Texto ajustado: alt. |
+| ajustes-minha-senha.webp | ajustes/minha-senha | certa | a frase da regra da senha na tela está truncada ("precisa ter uma letra, um número.") |
+| ajustes-relatorios.webp | ajustes/relatorios | certa |  |
+| ajustes-respostas-rapidas.webp | ajustes/respostas-rapidas | certa | lista vazia, a legenda diz |
+| ajustes-setores-robo.webp | ajustes/setores-robo | certa |  |
+| ajustes-sistema.webp | ajustes/sistema | certa | mostra "Há problemas que precisam de atenção" (WhatsApp desconectado no ambiente de exemplo) |
+| ajustes-sla-filas.webp | ajustes/sla-filas | legenda corrigida | coluna é "SLA 1ª resp."; as listas de baixo aparecem recolhidas. Texto ajustado: alt. |
+| ajustes-usuarios-permissoes.webp | ajustes/usuarios | certa |  |
+| ajustes-usuarios.webp | ajustes/usuarios, por-perfil/administrador | certa |  |
+| ajustes-webhooks.webp | ajustes/webhooks | certa | o texto da tela cita "docs/WEBHOOKS.md" (nome de arquivo técnico) |
+| ajustes-whatsapp.webp | ajustes/whatsapp | certa | a linha de situação mostra "a conexão caiu (código 428)", próprio do ambiente de exemplo sem WhatsApp |
+| alcadas-fila.webp | alcadas/fila | certa | fila vazia, a legenda diz |
+| alcadas-historico.webp | alcadas/historico | certa |  |
+| alcadas-niveis.webp | alcadas/niveis | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt lista as pessoas como "campos" e não diz que não há nível cadastrado. Texto ajustado: alt. |
+| alcadas-regras.webp | alcadas/regras | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: sem regra (depende de nível). Texto ajustado: alt. |
+| bi-centros-de-custo.webp | orcamento-bi/centros-de-custo | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que a lista está vazia. Texto ajustado: alt. |
+| bi-indicadores.webp | orcamento-bi/indicadores, por-perfil/diretoria | certa |  |
+| bi-lion.webp | orcamento-bi/lion | certa | sem cotação do Lion, a legenda diz |
+| bi-metas.webp | orcamento-bi/metas | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há meta. Texto ajustado: alt. |
+| bi-orcado-realizado.webp | orcamento-bi/orcado-realizado | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: sem orçamento, a legenda diz. Texto ajustado: alt e legenda. |
+| bi-orcamento.webp | orcamento-bi/orcamento | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há orçamento. Texto ajustado: alt. |
+| bi-relatorios-salvos.webp | orcamento-bi/relatorios-salvos | certa | listas vazias, a legenda diz |
+| bi-relatorios.webp | orcamento-bi/relatorios | certa | DEFEITO DE TELA: o campo Relatório passa por cima do campo De (a seta da escolha fica sobre a data) |
+| clientes-carteira-restricao.webp | clientes/carteira-restricao | certa |  |
+| clientes-carteira.webp | clientes/carteira | certa |  |
+| clientes-ficha.webp | clientes/cadastro | certa | CPF de teste e e-mail .example |
+| clientes-funil.webp | clientes/funil | certa |  |
+| clientes-lembretes.webp | clientes/lembretes | certa |  |
+| clientes-lista.webp | clientes/cadastro | certa |  |
+| clientes-relacionamento.webp | clientes/relacionamento | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há restrição nem cita Mesclagens e Configurar. Texto ajustado: alt. |
+| clientes-segmentos.webp | clientes/segmentos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há segmento. Texto ajustado: alt. |
+| comercial-contratos-a-vencer.webp | comercial/contratos-a-vencer | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há contrato terminando nem cita a coluna Renovação e o filtro Terminando em. |
+| comercial-contratos-dados-empresa.webp | comercial/contratos-dados-empresa | certa |  |
+| comercial-contratos-modelo.webp | comercial/contratos-modelo | certa |  |
+| comercial-contratos.webp | comercial/contratos | certa |  |
+| comercial-cotar-composicao.webp | comercial/cotar | certa |  |
+| comercial-cotar.webp | comercial/cotar, por-perfil/comercial | certa |  |
+| comercial-disponibilidade.webp | comercial/loc-disponibilidade | certa |  |
+| comercial-fechamento-conferir.webp | comercial/loc-fechamento | certa | o dado de exemplo tem devolução em data futura (09/01/2027) |
+| comercial-fechamento-pagamento.webp | comercial/loc-fechamento | certa |  |
+| comercial-fechamento.webp | comercial/loc-fechamento | certa |  |
+| comercial-kanban.webp | comercial/loc-kanban | certa |  |
+| comercial-loc-bloqueios.webp | comercial/loc-bloqueios | certa |  |
+| comercial-loc-espera.webp | comercial/loc-espera | legenda corrigida | campo é "WhatsApp" (não "Whats"); faltavam Categoria, CPF/CNPJ, Obs. e o botão Converter. Texto ajustado: alt e legenda. |
+| comercial-loc-lista-exportacao.webp | comercial/loc-lista-exportacao | legenda corrigida | alt e legenda chamavam de "botões" os números das reservas; os botões são Excel (CSV) e PDF. Texto ajustado: alt e legenda. |
+| comercial-loc-opcoes.webp | comercial/loc-opcoes | certa | o texto da tela cita "docs/LOCACOES.md" (nome de arquivo técnico) |
+| comercial-loc-prorrogacoes.webp | comercial/loc-prorrogacoes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há prorrogação aguardando. |
+| comercial-loc-quem-pode.webp | comercial/loc-quem-pode | legenda corrigida | alt e legenda chamavam de botão a marca "Não". Texto ajustado: alt e legenda. |
+| comercial-loc-regras.webp | comercial/loc-regras | certa |  |
+| comercial-loc-trocas.webp | comercial/loc-trocas | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há troca aguardando. |
+| comercial-mapa-reservas.webp | comercial/loc-mapa-reservas | certa |  |
+| comercial-painel.webp | comercial/painel, por-perfil/gerente | certa |  |
+| comercial-pedido-decisao.webp | comercial/pedidos | certa |  |
+| comercial-pedido.webp | comercial/pedidos | certa |  |
+| comercial-pedidos.webp | comercial/pedidos | certa |  |
+| comercial-precificacao.webp | comercial/precificacao | certa | na tela, a coluna Situação fica estreita e o texto quebra em muitas linhas |
+| comercial-tabela-precos.webp | comercial/tabela-de-precos | certa |  |
+| comercial-tarifa-calendario.webp | comercial/tarifa-calendario | certa |  |
+| compliance-auditoria.webp | compliance/auditoria | certa | DEFEITO DE TELA (texto): detalhe da auditoria com nomes técnicos em inglês ("Department (nº)", "Chaves: Enabled, Origins", "Hours enabled, Menu text") e ação "Etiqueta criar" |
+| compliance-incidentes.webp | compliance/incidentes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos" (alt dizia "Compliance e segurança"); alt não diz que não há incidente. Texto ajustado: alt. |
+| compliance-integridade.webp | compliance/integridade | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
+| compliance-lgpd.webp | compliance/lgpd | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos"; alt não diz que não há pedido. Texto ajustado: alt. |
+| compliance-perfis.webp | compliance/perfis | legenda corrigida | janela chama "Compliance e riscos"; o botão "Copiar como perfil da empresa" não aparece na imagem (perfis recolhidos). Texto ajustado: alt e legenda. |
+| compliance-retencao.webp | compliance/retencao | legenda corrigida | janela chama "Compliance e riscos"; o botão Salvar não aparece na imagem. DEFEITO DE TELA: na coluna Prazo os campos de anos e meses ficam espremidos ("ano", "me"). Texto ajustado: alt e legenda. |
+| compliance-riscos.webp | compliance/riscos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos"; alt não diz que não há risco cadastrado nem cita a matriz. Texto ajustado: alt e legenda. |
+| compliance-seguranca-equipe.webp | compliance/seguranca-equipe | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
+| compliance-sessoes.webp | compliance/sessoes | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
+| compliance-sistema.webp | compliance/sistema | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
+| compras-alertas.webp | compras/alertas | certa |  |
+| compras-cotacoes.webp | compras/requisicoes | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ dos fornecedores de exemplo tem dígito válido: conferir se não pertencem a empresa de verdade. |
+| compras-estoque-avancado.webp | compras/estoque-avancado | legenda corrigida | campos e botão Salvar citados não aparecem (ficam no quadro recolhido). Texto ajustado: alt e legenda. |
+| compras-inventario.webp | compras/inventario | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: campos e botão citados ficam no quadro recolhido; alt não diz que não há inventário. Texto ajustado: alt e legenda. |
+| compras-itens.webp | compras/itens | certa |  |
+| compras-movimentacoes.webp | compras/movimentacoes | certa |  |
+| compras-pedido-receber.webp | compras/requisicoes | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
+| compras-reposicao.webp | compras/reposicao | certa |  |
+| compras-requisicao.webp | compras/requisicoes | certa |  |
+| compras-requisicoes.webp | compras/requisicoes, por-perfil/compras | certa |  |
+| contabilidade-balancete.webp | contabilidade/balancete | certa |  |
+| contabilidade-dre.webp | contabilidade/dre | certa |  |
+| contabilidade-fechamento.webp | contabilidade/fechamento | certa |  |
+| contabilidade-gerar.webp | contabilidade/gerar | certa |  |
+| contabilidade-lancamentos.webp | contabilidade/lancamentos | certa |  |
+| contabilidade-plano.webp | contabilidade/plano | certa |  |
+| conversas-atender.webp | conversas/atender | certa |  |
+| conversas-ficha.webp | conversas/ficha-e-atalhos | certa |  |
+| conversas-ia.webp | conversas/ia-na-conversa | certa |  |
+| conversas-listas.webp | conversas/listas | certa |  |
+| conversas-nova-conversa.webp | conversas/nova-conversa | legenda corrigida | a janela chama "Nova conversa" e tem os campos do número e do nome. Texto ajustado: alt. |
+| despesas-aprovar.webp | despesas/aprovar | certa |  |
+| despesas-cartoes.webp | despesas/cartoes | certa |  |
+| despesas-minhas.webp | despesas/minhas | certa |  |
+| despesas-todas.webp | despesas/todas | certa |  |
+| diretoria-painel.webp | diretoria/painel | legenda corrigida | alt trazia texto colado com números ("Pendências críticas4 item(ns)"). Texto ajustado: alt e legenda. |
+| disparos-novo-disparo.webp | disparos/novo-disparo | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há disparo nem mostra a situação do WhatsApp. |
+| documentos-busca.webp | documentos/busca | certa |  |
+| documentos-modelos.webp | documentos/modelos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há modelo. Texto ajustado: alt. |
+| documentos-quem-acessa.webp | documentos/quem-acessa | legenda corrigida | alt e legenda chamavam de botão a marca "Não". Texto ajustado: alt e legenda. |
+| documentos-repositorio.webp | documentos/repositorio | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há documento; faltavam Criar pastas sugeridas e Novo documento. Texto ajustado: alt e legenda. |
+| documentos-retencao.webp | documentos/retencao | certa | lista vazia, a legenda diz |
+| documentos-vencimentos.webp | documentos/vencimentos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há documento vencendo. Texto ajustado: alt. |
+| email-caixa.webp | email/caixa | certa | sem caixa ligada (depende de conta de e-mail de verdade), a legenda diz |
+| email-contas-da-equipe.webp | email/contas-da-equipe | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. alt não dizia que as listas estão vazias. O texto fixo da tela traz um endereço de exemplo com o domínio de verdade da empresa (contato@…). Texto ajustado: alt. |
+| email-escrever.webp | email/escrever | certa |  |
+| email-minhas-contas.webp | email/minhas-contas | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. o texto fixo da tela traz um endereço de exemplo com o domínio de verdade da empresa (fulano@…) e o nome do provedor. |
+| equipe-conversar.webp | equipe/conversar | certa |  |
+| faturamento-a-faturar.webp | faturamento/a-faturar | certa |  |
+| faturamento-fatura.webp | faturamento/faturas | certa | a fileira de abas aparece cortada pelo cabeçalho (tela rolada) |
+| faturamento-faturas.webp | faturamento/faturas, por-perfil/faturamento | certa |  |
+| faturamento-nova-fatura.webp | faturamento/faturas | certa | a fileira de abas aparece cortada pelo cabeçalho (tela rolada) |
+| faturamento-numeracao.webp | faturamento/numeracao | certa |  |
+| faturamento-parametros.webp | faturamento/parametros | certa | o texto da tela cita uma decisão do dono com data (texto fixo, não é dado de cliente) |
+| faturamento-rascunhos.webp | faturamento/rascunhos | certa |  |
+| faturamento-recibos.webp | faturamento/recibos | certa |  |
+| financeiro-a-pagar.webp | financeiro/lancamentos | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ de fornecedores de exemplo com dígito válido . |
+| financeiro-acordos.webp | financeiro/acordos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há acordo. Texto ajustado: alt. |
+| financeiro-aging.webp | financeiro/aging | certa |  |
+| financeiro-cartoes.webp | financeiro/cartoes | certa |  |
+| financeiro-categorias.webp | financeiro/categorias | legenda corrigida | alt juntava o valor ao nome do campo ("Tipo Despesa") e não citava Dentro de nem a lista. Texto ajustado: alt. |
+| financeiro-cenarios.webp | financeiro/cenarios | certa |  |
+| financeiro-conciliacao.webp | financeiro/conciliacao | legenda corrigida | alt só citava o campo Arquivo. Texto ajustado: alt. |
+| financeiro-contas-caixa.webp | financeiro/contas-caixa | certa |  |
+| financeiro-fluxo.webp | financeiro/fluxo | legenda corrigida | alt juntava valor ao nome do campo e não citava os cartões. Texto ajustado: alt e legenda. |
+| financeiro-importar.webp | financeiro/importar | certa |  |
+| financeiro-lancamentos.webp | financeiro/lancamentos, por-perfil/financeiro | certa |  |
+| financeiro-novo-lancamento.webp | financeiro/lancamentos | certa |  |
+| financeiro-rateio.webp | financeiro/rateio | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há movimentação; juntava valor ao nome do campo. |
+| financeiro-reajustes.webp | financeiro/reajustes | certa | desligado por padrão, a legenda diz |
+| financeiro-recorrentes.webp | financeiro/recorrentes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há recorrente. Texto ajustado: alt. |
+| financeiro-regras-conciliacao.webp | financeiro/regras-conciliacao | certa |  |
+| financeiro-regua.webp | financeiro/regua | recapturada | Recapturada sem o dado que parecia de verdade. Antes: o texto das mensagens da régua traz o nome de verdade da empresa ("Aqui é da SAL Locadora"). Texto ajustado: alt. |
+| fiscal-apuracao.webp | fiscal/apuracao | certa |  |
+| fiscal-guias.webp | fiscal/guias | certa |  |
+| fiscal-obrigacoes.webp | fiscal/obrigacoes | certa |  |
+| fiscal-reforma.webp | fiscal/reforma | certa |  |
+| fiscal-retencoes.webp | fiscal/retencoes | certa | lista vazia, a legenda diz (depende de regra do contador) |
+| fiscal-tabelas.webp | fiscal/tabelas | certa | quadro vazio, a legenda diz (depende do contador) |
+| fleet-configuracao.webp | fleet/configuracao | certa |  |
+| fleet-contratos-master.webp | fleet/contratos-master | certa |  |
+| fleet-faturar.webp | fleet/faturar | certa |  |
+| fleet-master-itens.webp | fleet/contratos-master | certa |  |
+| fleet-master.webp | fleet/contratos-master | certa |  |
+| fleet-medicoes.webp | fleet/medicoes | certa |  |
+| fleet-rascunhos.webp | fleet/rascunhos-faturas | certa |  |
+| fleet-tarifas.webp | fleet/tarifas | certa |  |
+| frota-agenda.webp | frota/agenda | certa |  |
+| frota-assistencia.webp | frota/assistencia | certa |  |
+| frota-avaria-cobranca.webp | frota/vistoria | certa |  |
+| frota-calendario.webp | frota/calendario | certa |  |
+| frota-checklist.webp | frota/checklist | certa |  |
+| frota-combustivel.webp | frota/combustivel | legenda corrigida | os campos citados (Data, Hora, Km no painel, Litros) ficam no quadro recolhido e não aparecem. Texto ajustado: alt e legenda. |
+| frota-devolucao.webp | frota/veiculos | certa |  |
+| frota-disponibilidade.webp | frota/disponibilidade | certa |  |
+| frota-documentos-chaves.webp | frota/documentos-chaves | legenda corrigida | alt não dizia que os quadros estão vazios nem citava os cartões. Texto ajustado: alt. |
+| frota-entregas.webp | frota/entregas | legenda corrigida | os campos citados ficam no quadro recolhido; alt não dizia que não há nada agendado. Texto ajustado: alt e legenda. |
+| frota-ficha.webp | frota/veiculos | certa |  |
+| frota-garantias.webp | frota/garantias | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há garantia; juntava valor ao nome do campo. Texto ajustado: alt e legenda. |
+| frota-importar.webp | frota/importar | certa |  |
+| frota-multa-ficha.webp | frota/multas | certa | DEFEITO DE TELA: depois de "Cartas enviadas por e-mail" aparece uma barra vermelha solta (borda de um quadro sem conteúdo) antes de "Defesa / recurso (Jurídico)" |
+| frota-multas.webp | frota/multas | certa |  |
+| frota-os-ficha.webp | frota/ordens-de-servico | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
+| frota-os.webp | frota/ordens-de-servico | certa |  |
+| frota-pendencias.webp | frota/pendencias | certa | sem pendência, a legenda diz |
+| frota-pneus.webp | frota/pneus | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há pneu nem cita os cartões. Texto ajustado: alt. |
+| frota-preventiva.webp | frota/preventiva | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há plano. Texto ajustado: alt. |
+| frota-recall.webp | frota/recall | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há campanha. Texto ajustado: alt. |
+| frota-renovacao-venda.webp | frota/renovacao-venda | legenda corrigida | campos e botão Iniciar citados ficam no quadro recolhido. Texto ajustado: alt e legenda. |
+| frota-rentabilidade.webp | frota/rentabilidade | certa |  |
+| frota-revisao-lote.webp | frota/revisao-lote | certa | fila vazia, a legenda diz |
+| frota-saida.webp | frota/veiculos | certa |  |
+| frota-sinistros.webp | frota/sinistros | certa |  |
+| frota-veiculos.webp | frota/veiculos, por-perfil/frota | certa |  |
+| frota-vistoria-assinatura.webp | frota/vistoria | certa |  |
+| frota-vistoria-fotos.webp | frota/vistoria | certa |  |
+| frota-vistoria-laudo.webp | frota/vistoria | certa |  |
+| frota-vistoria-nova.webp | frota/vistoria, por-perfil/balcao | certa |  |
+| frota-vistorias-do-carro.webp | frota/vistoria | certa |  |
+| governanca-avisos.webp | governanca/avisos | legenda corrigida | campo é "Também pelo WhatsApp da própria pessoa" (alt dizia "Whats"). Texto ajustado: alt. |
+| governanca-canal-de-etica.webp | governanca/canal-de-etica | legenda corrigida | alt citava só dois campos. Texto ajustado: alt. |
+| governanca-minhas-decisoes.webp | governanca/minhas-decisoes | certa |  |
+| governanca-obrigacoes.webp | governanca/obrigacoes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há obrigação e citava só dois campos. Texto ajustado: alt. |
+| governanca-permissoes.webp | governanca/permissoes | legenda corrigida | alt e legenda chamavam de botão a marca "Não". Texto ajustado: alt e legenda. |
+| governanca-plano-de-acao.webp | governanca/plano-de-acao | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há ação. Texto ajustado: alt. |
+| governanca-reunioes.webp | governanca/reunioes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há reunião. Texto ajustado: alt. |
+| governanca-sla.webp | governanca/sla | certa |  |
+| inicio-aparencia.webp | primeiros-passos/aparencia-avisos | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. as opções de fundo e de cor trazem a sigla da empresa no nome (texto fixo da tela). |
+| inicio-botao-manual.webp | primeiros-passos/usar-o-manual | certa |  |
+| inicio-busca.webp | primeiros-passos/busca | certa |  |
+| inicio-entrar.webp | primeiros-passos/entrar | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. a tela de entrada mostra a marca e os logotipos de verdade da empresa (é a tela de entrada do próprio sistema; nenhum dado de pessoa). |
+| inicio-filtro-regional.webp | primeiros-passos/filtro-regional | certa |  |
+| inicio-modulos.webp | primeiros-passos/tela-inicial | certa |  |
+| inicio-tela-inicial.webp | por-perfil/atendente, primeiros-passos/tela-inicial | certa |  |
+| inicio-trocar-senha.webp | primeiros-passos/trocar-senha | certa | a janela na tela chama Configurações (o Manual chama o módulo de Ajustes, como o botão que a abre) |
+| inicio-unidade.webp | primeiros-passos/filtro-regional | legenda corrigida | alt falava de um campo de filtro só; a tela tem Unidade e Regional. Texto ajustado: alt. |
+| inicio-verificacao-whatsapp.webp | primeiros-passos/verificacao-whatsapp | certa |  |
+| integracoes-lista.webp | integracoes/lista | legenda corrigida | a janela na tela chama Central de integrações. Texto ajustado: alt. |
+| integracoes-logs.webp | integracoes/logs | legenda corrigida | a janela na tela chama Central de integrações; alt citava só um dos três campos. Texto ajustado: alt. |
+| juridico-carteira.webp | juridico/carteira | certa |  |
+| juridico-contratos.webp | juridico/contratos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há contrato. Texto ajustado: alt. |
+| juridico-custos.webp | juridico/custos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há custo. Texto ajustado: alt. |
+| juridico-modelos.webp | juridico/modelos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há modelo. Texto ajustado: alt. |
+| juridico-notificacoes.webp | juridico/notificacoes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz o aviso "Nenhum cliente com contas vencidas nesse prazo"; há também o quadro Notificações com o campo Situação. |
+| juridico-prazos.webp | juridico/prazos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz os avisos "Nenhum prazo em aberto", "Nenhuma audiência agendada", "Nenhum feriado local cadastrado". Texto ajustado: alt. |
+| juridico-processos.webp | juridico/processos | certa |  |
+| licenciados-indicadores.webp | licenciados/indicadores | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; alt não cita os cartões nem o aviso "Nenhum licenciado ativo ou suspenso". |
+| licenciados-lista.webp | licenciados/lista | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; aviso "Nenhum licenciado cadastrado". |
+| licenciados-planos.webp | licenciados/planos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama Licenciados e franquias; aviso "Nenhum plano cadastrado"; texto fixo da tela cita a sigla da empresa. Texto ajustado: alt. |
+| licenciados-regras.webp | licenciados/regras | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; aviso "Nenhum licenciado ativo ou suspenso". |
+| licenciados-territorios.webp | licenciados/territorios | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; aviso "Nenhuma cidade cadastrada". |
+| licitacoes-agenda.webp | licitacoes/agenda | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: vazia, o alt diz. |
+| licitacoes-certidoes.webp | licitacoes/certidoes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma certidão cadastrada". Texto ajustado: alt. |
+| licitacoes-contratos-publicos.webp | licitacoes/contratos-publicos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhum contrato com esse filtro"; alt não cita o campo Situação. Texto ajustado: alt. |
+| licitacoes-licitacoes.webp | licitacoes/licitacoes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma licitação com esse filtro"; alt não cita o campo Situação nem os cartões. Texto ajustado: alt. |
+| licitacoes-pendencias.webp | licitacoes/pendencias | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: vazia, o alt diz. |
+| licitacoes-pncp.webp | licitacoes/pncp | certa |  |
+| lion-assistente.webp | lion/assistente | certa |  |
+| lion-atendimento.webp | lion/atendimento | certa |  |
+| locavia-comparativo-medicoes.webp | cadastros-locavia/comparativo-medicoes | certa |  |
+| locavia-compras.webp | cadastros-locavia/compras | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ de fornecedor de exemplo com dígito válido (ver ressalva). |
+| locavia-contratos-encerramento.webp | cadastros-locavia/contratos-encerramento | certa |  |
+| locavia-enviar-email.webp | cadastros-locavia/impressos | certa |  |
+| locavia-frota.webp | cadastros-locavia/frota | certa | defeito de tela: a coluna Situação mostra "disponivel" e "manutencao" sem acento |
+| locavia-impressos.webp | cadastros-locavia/impressos | certa |  |
+| locavia-multa-anexos-cartas.webp | cadastros-locavia/multa-anexos-cartas | certa |  |
+| locavia-multas.webp | cadastros-locavia/multas | certa | o quadro de pagamentos próximos aparece sem multa a pagar |
+| locavia-ordens-de-servico.webp | cadastros-locavia/ordens-de-servico | certa |  |
+| locavia-pessoas.webp | cadastros-locavia/pessoas | certa |  |
+| locavia-requisicoes.webp | cadastros-locavia/requisicoes | certa |  |
+| locavia-reservas.webp | cadastros-locavia/reservas | certa |  |
+| locavia-tabelas.webp | cadastros-locavia/tabelas | certa |  |
+| locavia-tarifas-balcao.webp | cadastros-locavia/tarifas-balcao | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma tarifa nomeada". Texto ajustado: alt. |
+| locavia-taxas-equipamentos.webp | cadastros-locavia/taxas-equipamentos | legenda corrigida | alt misturava as colunas de duas tabelas e não dizia que a primeira está sem taxa. Texto ajustado: alt. |
+| locavia-vendedores.webp | cadastros-locavia/vendedores | certa |  |
+| manual-capitulo.webp | primeiros-passos/usar-o-manual | certa |  |
+| manual-inicio.webp | primeiros-passos/usar-o-manual | certa |  |
+| manual-pesquisa.webp | primeiros-passos/usar-o-manual | certa |  |
+| marketing-calendario.webp | marketing/calendario | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nada planejado neste mês". Texto ajustado: alt. |
+| marketing-campanhas.webp | marketing/campanhas | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma campanha cadastrada". Texto ajustado: alt. |
+| marketing-consentimento.webp | marketing/consentimento | certa |  |
+| marketing-cupons.webp | marketing/cupons | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: avisos "Nenhum cupom cadastrado" e "Nenhum uso registrado". Texto ajustado: alt. |
+| marketing-envios.webp | marketing/envios | certa | formulário de novo envio; alt cita os primeiros campos |
+| marketing-indicacoes.webp | marketing/indicacoes | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. programa desligado e sem benefício definido; rótulo fixo da tela cita a sigla da empresa. |
+| marketing-nps.webp | marketing/nps | certa |  |
+| marketing-origem.webp | marketing/origem | certa |  |
+| marketing-relatorio.webp | marketing/relatorio | certa | o quadro Por campanha aparece sem campanha |
+| migracao-anexos.webp | migracao/anexos | legenda corrigida | a janela na tela chama Migração de dados; alt não cita o campo Os arquivos são de. Texto ajustado: alt. |
+| migracao-conferencia-locavia.webp | migracao/conferencia-locavia | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nada ainda". |
+| migracao-conferencia.webp | migracao/conferencia | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nada simulado ou importado ainda". |
+| migracao-dados-de-origem.webp | migracao/dados-de-origem | legenda corrigida | a janela na tela chama Migração de dados. Texto ajustado: alt. |
+| migracao-historico.webp | migracao/historico | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nada encontrado". |
+| migracao-lotes.webp | migracao/lotes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nenhum lote ainda". |
+| migracao-numeracao.webp | migracao/numeracao | legenda corrigida | a janela na tela chama Migração de dados; a tabela tem mais colunas do que o alt dizia. Texto ajustado: alt. |
+| patfrota-alienacao-contrato.webp | patrimonio-frota/alienacao | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
+| patfrota-alienacao-parcelas.webp | patrimonio-frota/alienacao | certa | tela rolada: o cabeçalho da tabela não aparece |
+| patfrota-alienacao.webp | patrimonio-frota/alienacao | certa |  |
+| patfrota-cadastros.webp | patrimonio-frota/cadastros | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama Patrimônio da frota, OS e compras; aviso "Nenhum registro"; alt não cita o campo Tabela. Texto ajustado: alt e legenda. |
+| patfrota-nf-entrada.webp | patrimonio-frota/nf-entrada | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Patrimônio da frota, OS e compras; aviso "Nenhuma nota". |
+| patfrota-os.webp | patrimonio-frota/complementos | certa |  |
+| patfrota-rascunhos.webp | patrimonio-frota/rascunhos | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: defeito de tela: o CNPJ do favorecido aparece sem pontuação; CNPJ de exemplo com dígito válido (ver ressalva). |
+| patfrota-venda.webp | patrimonio-frota/venda | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Patrimônio da frota, OS e compras; avisos "Nenhum carro à venda" e "Nenhuma venda". |
+| patrimonio-bens.webp | patrimonio/bens | certa | a tela avisa que ainda não há categorias |
+| patrimonio-depreciacao.webp | patrimonio/depreciacao | legenda corrigida | alt trazia o mês e o ano no nome da coluna (data que muda). Texto ajustado: alt. |
+| patrimonio-inventario.webp | patrimonio/inventario | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhum inventário". Texto ajustado: alt. |
+| patrimonio-movimentacoes.webp | patrimonio/movimentacoes | certa |  |
+| patrimonio-relatorios.webp | patrimonio/relatorios | certa |  |
+| qualidade-indicadores.webp | qualidade/indicadores | certa |  |
+| qualidade-materiais.webp | qualidade/materiais | certa |  |
+| qualidade-minhas-trilhas.webp | qualidade/minhas-trilhas | certa |  |
+| qualidade-nao-conformidades.webp | qualidade/nao-conformidades | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma não conformidade neste filtro"; alt citava só um dos três campos. Texto ajustado: alt. |
+| qualidade-pops.webp | qualidade/pops | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhum POP cadastrado". Texto ajustado: alt. |
+| qualidade-registros.webp | qualidade/registros | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: avisos "Nenhum registro neste filtro" e "Nenhuma conclusão neste filtro". Texto ajustado: alt. |
+| qualidade-trilhas.webp | qualidade/trilhas | certa |  |
+| rh-admissao-desligamento.webp | rh/admissao-desligamento | legenda corrigida | sem checklist em aberto, o alt diz. Texto ajustado: alt. |
+| rh-aso.webp | rh/aso | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
+| rh-avaliacoes.webp | rh/avaliacoes | legenda corrigida | sem ciclo, o alt diz. Texto ajustado: alt. |
+| rh-cargos.webp | rh/cargos | legenda corrigida | sem cargo, o alt diz. Texto ajustado: alt. |
+| rh-colaboradores.webp | rh/colaboradores | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
+| rh-contabilidade.webp | rh/contabilidade | legenda corrigida | defeito de tela: a linha da tabela fica muito alta e quase toda em branco (só Nome e Cargo aparecem; Empresa e Matrícula vazias). Texto ajustado: alt. |
+| rh-documentos.webp | rh/documentos | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
+| rh-escalas.webp | rh/escalas | legenda corrigida | sem colaborador na unidade, o alt diz. Texto ajustado: alt. |
+| rh-fechamento.webp | rh/fechamento | legenda corrigida | nenhum mês fechado, o alt diz. Texto ajustado: alt. |
+| rh-ferias-coletivas.webp | rh/ferias-coletivas | legenda corrigida | sem férias coletivas, o alt diz. Texto ajustado: alt. |
+| rh-ferias.webp | rh/ferias | legenda corrigida | vazia, o alt diz. Texto ajustado: alt. |
+| rh-minha-area.webp | rh/minha-area | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
+| rh-ponto.webp | rh/ponto | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
+| rh-solicitacoes.webp | rh/solicitacoes | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
+| solicitacoes-acessos.webp | solicitacoes/acessos | certa | vazia, o alt diz |
+| solicitacoes-ajustes-do-portal.webp | solicitacoes/ajustes-do-portal | recapturada | Recapturada sem o dado que parecia de verdade. Antes: o campo Endereço da página de acompanhamento mostra o endereço de verdade do site da empresa; texto fixo da tela cita e-mail do domínio e o provedor. Texto ajustado: alt. |
+| solicitacoes-atender-solicitacao.webp | solicitacoes/atender-solicitacao | certa | vazia, o alt e a legenda dizem |
+| solicitacoes-fornecedores.webp | solicitacoes/fornecedores | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. aviso "Nenhum fornecedor"; alt não cita Situação e Área. |
+| tarefas-usar.webp | tarefas/usar | certa |  |

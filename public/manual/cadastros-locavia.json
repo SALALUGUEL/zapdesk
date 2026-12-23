@@ -858,7 +858,7 @@
         {
           "arquivo": "locavia-taxas-equipamentos.webp",
           "legenda": "Taxas e equipamentos: replicar taxa, equipamentos do modelo e implementos: copiar o IPVA, o licenciamento ou outra taxa de um carro para o ano seguinte ou para outras placas, manter a lista de equipamentos e acessórios de cada modelo e ver os implementos que acompanham o veículo trator. Nesta tela fica o botão Abrir.",
-          "alt": "Janela Cadastros LOCAVIA, aba Taxas e equipamentos. Quadros: Replicar taxa do veículo e Equipamentos e acessórios do modelo. Botão: Abrir. Tabela com as colunas Placa, Exercício, Taxas, Total e Modelo."
+          "alt": "Janela Cadastros LOCAVIA, aba Taxas e equipamentos. Quadro Replicar taxa do veículo, com as colunas Placa, Exercício, Taxas e Total e o aviso de que não há taxa lançada. Quadro Equipamentos e acessórios do modelo, com as colunas Modelo, Ano, Equipamentos e Carros na frota e o botão Abrir em cada linha."
         }
       ],
       "aba": "t187",
@@ -1519,7 +1519,7 @@
         {
           "arquivo": "locavia-tarifas-balcao.webp",
           "legenda": "Tarifas de balcão: tarifas nomeadas por canal de venda: criar tarifas com nome próprio (exemplo: Balcão, Corporativa), cada uma com a sua diária por categoria ou por modelo, para o vendedor escolher na hora de cotar. A lista mostra Tarifa, Canal, Km, Vigência e Situação.",
-          "alt": "Janela Cadastros LOCAVIA, aba Tarifas de balcão. Quadro: Nova tarifa. Campos: Nome da tarifa, Canal de venda, Quilometragem e Vale de. Tabela com as colunas Tarifa, Canal, Km, Vigência e Situação."
+          "alt": "Janela Cadastros LOCAVIA, aba Tarifas de balcão. Quadro Tarifas de balcão, com a tabela de colunas Tarifa, Canal, Km, Vigência, Situação e Preços, uma tarifa de exemplo Ativa e o botão Abrir. Quadro Nova tarifa, com os campos Nome da tarifa, Canal de venda, Quilometragem e Vale de."
         }
       ],
       "aba": "p187",

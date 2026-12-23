@@ -1,0 +1,118 @@
+{
+  "_como": "Frases em negrito do Manual que NÃO são nome de botão, aba, campo ou aviso da tela: são ênfase de uma regra, de uma ação ou de uma orientação. O conferidor (scripts/manual-conferir.mjs) marca cada uma como \"regra\" em vez de \"NÃO ACHADO\". Chave: módulo/capítulo. Valor: frase (como está entre os asteriscos) e o motivo. Só entra aqui frase conferida à mão; nome de tela que mudou se corrige no Manual, não aqui. O teste test/217-manual-conferidor.test.js acusa frase que saiu do Manual.",
+  "ajustes/usuarios": {
+    "Só o administrador cria usuários e muda permissões.": "regra"
+  },
+  "cadastros-locavia/compras": {
+    "incluir, inativar e reativar": "ação descrita na nota de acesso"
+  },
+  "cadastros-locavia/contratos-encerramento": {
+    "não aparece no texto do contrato": "orientação do passo"
+  },
+  "cadastros-locavia/impressos": {
+    "resumo para o cliente": "regra"
+  },
+  "cadastros-locavia/multa-anexos-cartas": {
+    "Criar e alterar modelos": "ação descrita na nota de acesso"
+  },
+  "cadastros-locavia/pessoas": {
+    "Cadastrar e alterar fornecedor": "ação descrita na nota de acesso"
+  },
+  "cadastros-locavia/requisicoes": {
+    "montar o mapa, aplicar, aceitar e recusar": "ação descrita na nota de acesso",
+    "Pagamentos de várias ordens": "ação descrita na nota de acesso",
+    "só cria as cotações": "orientação do passo",
+    "sem as cotações dos outros fornecedores": "orientação do passo"
+  },
+  "cadastros-locavia/tabelas": {
+    "nunca é apagado": "regra"
+  },
+  "cadastros-locavia/taxas-equipamentos": {
+    "Incluir e desativar equipamento": "ação descrita na nota de acesso"
+  },
+  "clientes/cadastro": {
+    "Débito automático e dias de atraso de um cliente": "regra",
+    "Tarifa Acordo passa pela alçada de desconto.": "regra"
+  },
+  "clientes/relacionamento": {
+    "Quem propõe a restrição não decide a própria proposta.": "regra"
+  },
+  "comercial/contratos": {
+    "deixar de valer": "regra"
+  },
+  "comercial/cotar": {
+    "Desconto tem alçada": "regra"
+  },
+  "comercial/loc-fechamento": {
+    "Desconto no fechamento tem alçada.": "regra",
+    "mais o crédito avulso": "regra",
+    "Avaria não é cobrada duas vezes.": "regra"
+  },
+  "comercial/pedidos": {
+    "Comprovante enviado pelo cliente não confirma pagamento.": "regra",
+    "Duas pessoas no mesmo pedido:": "regra"
+  },
+  "comercial/tarifa-calendario": {
+    "um acréscimo só, o maior": "regra",
+    "aparece aberto": "regra"
+  },
+  "compras/inventario": {
+    "Aprovar o ajuste": "ação descrita na nota de acesso"
+  },
+  "compras/requisicoes": {
+    "Receber a mercadoria": "ação descrita na nota de acesso",
+    "Quem pediu não aprova a própria requisição.": "regra",
+    "solicitação de fornecedor": "regra"
+  },
+  "conversas/atender": {
+    "robô de setores": "regra"
+  },
+  "financeiro/contas-caixa": {
+    "Extrato grande:": "regra"
+  },
+  "financeiro/lancamentos": {
+    "Nada é pago nem cobrado sozinho.": "regra",
+    "Comprovante enviado pelo cliente não confirma pagamento": "regra",
+    "Lista grande:": "regra"
+  },
+  "fleet/contratos-master": {
+    "Avaria não é cobrada duas vezes.": "regra"
+  },
+  "fleet/faturar": {
+    "Faturar gera só o rascunho.": "regra",
+    "Fatura cancelada reabre o ciclo.": "regra"
+  },
+  "frota/checklist": {
+    "Montar o checklist e mudar a frase da assinatura": "ação descrita na nota de acesso",
+    "O texto deve ser revisto pelo jurídico da empresa.": "regra"
+  },
+  "frota/ordens-de-servico": {
+    "Duas pessoas na mesma OS:": "regra"
+  },
+  "frota/veiculos": {
+    "Troca de carro ou carro substituto:": "orientação do passo"
+  },
+  "frota/vistoria": {
+    "Fazer a vistoria, colher a assinatura, enviar e gerar o rascunho de cobrança": "ação descrita na nota de acesso",
+    "Informar os valores e confirmar a cobrança": "ação descrita na nota de acesso",
+    "nunca sugere valor": "regra",
+    "Carro de contrato Fleet:": "regra"
+  },
+  "juridico/prazos": {
+    "Confira sempre o prazo com o advogado.": "regra"
+  },
+  "licitacoes/pncp": {
+    "Confira com o edital": "orientação do passo"
+  },
+  "lion/atendimento": {
+    "O que o Lion nunca faz:": "regra",
+    "aguardando a aprovação de uma pessoa": "regra"
+  },
+  "marketing/cupons": {
+    "O sistema não aplica o desconto sozinho": "regra"
+  },
+  "primeiros-passos/trocar-senha": {
+    "uma letra e um número": "regra",
+    "últimas 5 senhas": "regra"
+  }
+}

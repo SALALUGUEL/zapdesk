@@ -20,8 +20,8 @@
       "imagens": [
         {
           "arquivo": "compliance-riscos.webp",
-          "legenda": "Riscos: mapear os riscos da empresa e o que é feito para reduzir cada um. Nesta tela fica o botão Novo risco.",
-          "alt": "Janela Compliance e segurança, aba Riscos. Campo: Nível Todos. Botão: Novo risco."
+          "legenda": "Riscos: mapear os riscos da empresa e o que é feito para reduzir cada um. A matriz do alto mostra quantos riscos há em cada combinação de probabilidade e impacto; o botão Novo risco fica logo abaixo.",
+          "alt": "Janela Compliance e riscos, aba Riscos. No alto, a matriz de probabilidade e impacto, com dois riscos de exemplo marcados, e a explicação dos níveis Baixo, Médio, Alto e Crítico. Campos: Mostrar, Categoria e Nível. Botões: Novo risco e Carregar sugestões de riscos comuns de locadora. Embaixo começa a tabela com as colunas Risco, Categoria, P × I, Nível, Responsável, Próxima revisão, Tarefa e Situação."
         }
       ],
       "aba": "cmpRiscos",
@@ -65,8 +65,8 @@
       "imagens": [
         {
           "arquivo": "compliance-retencao.webp",
-          "legenda": "Retenção (guarda de dados): definir por quanto tempo cada tipo de dado é guardado. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Compliance e segurança, aba Retenção. Botão: Salvar. Tabela com as colunas Categoria de dado, Prazo, Base legal, Ao vencer e Confirmado por."
+          "legenda": "Retenção (guarda de dados): definir por quanto tempo cada tipo de dado é guardado. Os prazos começam em branco; preencha a linha e use o botão Salvar no fim dela (role a tabela para o lado).",
+          "alt": "Janela Compliance e riscos, aba Retenção. Faixa de aviso: Prazos a confirmar com o contador e o jurídico. Tabela com as colunas Categoria de dado, Prazo, Base legal, Ao vencer e Confirmado por; as primeiras linhas são Clientes (CRM) e Conversas do WhatsApp, com os prazos em branco."
         }
       ],
       "aba": "cmpRet",
@@ -111,7 +111,7 @@
         {
           "arquivo": "compliance-incidentes.webp",
           "legenda": "Incidentes: registrar incidentes de segurança e de dados pessoais. Nesta tela fica o botão Registrar incidente.",
-          "alt": "Janela Compliance e segurança, aba Incidentes. Botão: Registrar incidente."
+          "alt": "Janela Compliance e riscos, aba Incidentes. Campo: Mostrar. Botão: Registrar incidente. Tabela com as colunas Incidente, Descoberto, Gravidade, Titulares, ANPD e Situação, com um incidente de exemplo na situação Aberto. Embaixo, o aviso de que nada é enviado: a comunicação à ANPD e aos titulares é feita fora do sistema."
         }
       ],
       "aba": "cmpInc",
@@ -157,7 +157,7 @@
         {
           "arquivo": "compliance-seguranca-equipe.webp",
           "legenda": "Segurança da equipe: ver quantas pessoas ligaram a verificação em duas etapas e definir a política. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Compliance e segurança, aba Segurança da equipe. Botão: Salvar. Tabela com as colunas Pessoa, Usuário, Perfil, 2 etapas e Desde."
+          "alt": "Janela Compliance e riscos, aba Segurança da equipe. Botão: Salvar. Tabela com as colunas Pessoa, Usuário, Perfil, 2 etapas e Desde."
         }
       ],
       "aba": "cmpSeg",
@@ -202,7 +202,7 @@
         {
           "arquivo": "compliance-sessoes.webp",
           "legenda": "Sessões e senhas: ver quem está conectado, encerrar sessões e definir a política de senha. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Compliance e segurança, aba Sessões e senhas. Quadros: Política de senha e sessão e Bloqueados agora por tentativas. Campos: Tamanho mínimo da senha e Minutos de bloqueio. Botão: Salvar."
+          "alt": "Janela Compliance e riscos, aba Sessões e senhas. Quadros: Política de senha e sessão e Bloqueados agora por tentativas. Campos: Tamanho mínimo da senha e Minutos de bloqueio. Botão: Salvar."
         }
       ],
       "aba": "cmpSess",
@@ -253,8 +253,8 @@
       "imagens": [
         {
           "arquivo": "compliance-perfis.webp",
-          "legenda": "Perfis e acessos: ver as permissões de cada pessoa e aplicar um perfil pronto (atendente, comercial, financeiro, frota, gerente, diretoria). Nesta tela fica o botão Copiar como perfil da empresa.",
-          "alt": "Janela Compliance e segurança, aba Perfis e acessos. Quadro: Perfis de permissão. Botão: Copiar como perfil da empresa."
+          "legenda": "Perfis e acessos: ver as permissões de cada pessoa e aplicar um perfil pronto (atendente, comercial, financeiro, frota, gerente, diretoria). Clique num perfil para abrir a lista de permissões dele; o botão Copiar como perfil da empresa fica dentro do perfil aberto.",
+          "alt": "Janela Compliance e riscos, aba Perfis e acessos. Quadro: Perfis de permissão, com a lista dos perfis-modelo recolhidos (Atendente, Comercial, Financeiro, Frota, Gerente financeiro, Gerente comercial) e, em cada um, quantas permissões ele dá além do padrão."
         }
       ],
       "aba": "cmpAcessos",
@@ -366,7 +366,7 @@
         {
           "arquivo": "compliance-integridade.webp",
           "legenda": "Integridade (conferência entre módulos): conferir se os módulos estão coerentes entre si (fatura × cobrança, carro × saída, fechamento × conta a receber). Nesta tela ficam os botões Exportar CSV e ↻ Conferir de novo.",
-          "alt": "Janela Compliance e segurança, aba Integridade. Botões: Exportar CSV e ↻ Conferir de novo."
+          "alt": "Janela Compliance e riscos, aba Integridade. Botões: Exportar CSV e ↻ Conferir de novo."
         }
       ],
       "aba": "cmpInteg",
@@ -414,7 +414,7 @@
         {
           "arquivo": "compliance-lgpd.webp",
           "legenda": "Pedidos LGPD: atender o cliente que pede acesso, correção ou exclusão dos próprios dados. Nesta tela fica o botão Registrar pedido.",
-          "alt": "Janela Compliance e segurança, aba Pedidos LGPD. Campo: Buscar. Botão: Registrar pedido."
+          "alt": "Janela Compliance e riscos, aba Pedidos LGPD. Campos: Mostrar, Tipo e Buscar. Botão: Registrar pedido. Tabela com as colunas Protocolo, Titular, Tipo, Recebido, Prazo, Responsável e Situação, com um pedido de acesso aos dados de exemplo na situação Recebido. Embaixo, a explicação do prazo da lei."
         }
       ],
       "aba": "cmpLgpd",
@@ -460,7 +460,7 @@
         {
           "arquivo": "compliance-sistema.webp",
           "legenda": "Sistema (regras de senha e regionais): definir as regras de senha (repetição e validade) e cadastrar as regionais. A tela traz os quadros Regras de senha e A senha nova precisa ter.",
-          "alt": "Janela Compliance e segurança, aba Sistema. Quadros: Regras de senha e A senha nova precisa ter. Campos: Pelo menos uma letra, Pelo menos um número e Senha expira a cada (dias)."
+          "alt": "Janela Compliance e riscos, aba Sistema. Quadros: Regras de senha e A senha nova precisa ter. Campos: Pelo menos uma letra, Pelo menos um número e Senha expira a cada (dias)."
         }
       ],
       "aba": "cmp176",

@@ -70,7 +70,7 @@
         {
           "arquivo": "patrimonio-depreciacao.webp",
           "legenda": "Depreciação: calcular a perda de valor dos bens mês a mês e mandar para a contabilidade. Nesta tela fica o botão Gerar lançamentos do mês.",
-          "alt": "Janela Patrimônio, aba Depreciação. Campo: Mês. Botão: Gerar lançamentos do mês. Tabela com as colunas Código, Bem, Categoria, CNPJ e Depreciação de 11/2026."
+          "alt": "Janela Patrimônio, aba Depreciação. Campos: Mês e a lista de CNPJs. Botões: Gerar lançamentos do mês e CSV. Tabela com as colunas Código, Bem, Categoria, CNPJ, Depreciação do mês, Acumulada, Valor contábil e Contabilidade, com dois bens de exemplo marcados como categoria sem contas. Abaixo, o quadro Categorias, com os botões Nova categoria e Usar categorias sugeridas."
         }
       ],
       "aba": "patDep",
@@ -161,7 +161,7 @@
         {
           "arquivo": "patrimonio-inventario.webp",
           "legenda": "Inventário de bens: conferir, unidade por unidade, se cada bem está onde deveria. Nesta tela fica o botão Abrir inventário.",
-          "alt": "Janela Patrimônio, aba Inventário. Botão: Abrir inventário. Tabela com as colunas Inventário, Unidade, Início, Situação e Conferidos."
+          "alt": "Janela Patrimônio, aba Inventário. Campos: unidade e Título (opcional). Botão: Abrir inventário. Tabela com as colunas Inventário, Unidade, Início, Situação e Conferidos, com um inventário geral de exemplo aberto e ainda com bens pendentes."
         }
       ],
       "aba": "patInv",
