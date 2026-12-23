@@ -73,12 +73,14 @@
     const f = el.querySelector('#migUp');
     if (f) f.onsubmit = async (e) => {
       e.preventDefault();
+      const bt = f.querySelector('button[type="submit"], button:not([type])'); const rotulo = bt?.textContent; // 209: andamento (arquivo grande leva alguns segundos)
+      if (bt) { bt.disabled = true; bt.textContent = 'Carregando…'; }
       try {
         const b = await api('/api/migracao/lotes', { method: 'POST', body: new FormData(f) });
         toast(`Lote #${b.id} carregado: ${b.rows_total} linha(s)`);
         if (b.warning) dsToast(b.warning, 'warn');
         renderBatch(b.id);
-      } catch (err) { fail(err); }
+      } catch (err) { fail(err); if (bt) { bt.disabled = false; bt.textContent = rotulo; } }
     };
   }
 
@@ -136,7 +138,8 @@
     if (imp) imp.onclick = async () => {
       const txt = await dsPrompt({ titulo: TITULO_DLG, texto: `Importar ${s.importaria} linha(s) de ${b.entity_label} para a SAL?\nRecomendado: base de teste primeiro.\n\nDigite IMPORTAR para confirmar:`, rotulo: 'Confirmação', tipo: 'text', placeholder: 'IMPORTAR', obrigatorio: false });
       if (txt == null) return;
-      try { const r = await api(`/api/migracao/lotes/${b.id}/importar`, { method: 'POST', body: { confirmacao: txt } }); toast(`Importado: ${r.summary.importaria} registro(s)`); renderBatch(b.id); } catch (err) { fail(err); }
+      const rotulo = imp.textContent; imp.disabled = true; imp.textContent = 'Importando…'; // 209: sem isto a tela parecia parada e dava para clicar de novo
+      try { const r = await api(`/api/migracao/lotes/${b.id}/importar`, { method: 'POST', body: { confirmacao: txt } }); toast(`Importado: ${r.summary.importaria} registro(s)`); renderBatch(b.id); } catch (err) { fail(err); imp.disabled = false; imp.textContent = rotulo; }
     };
     const undo = el.querySelector('#migUndo');
     if (undo) undo.onclick = async () => {
@@ -145,8 +148,11 @@
         if (!p.can_undo) return note(`Não dá para desfazer este lote:\n\n• ${p.blockers.join('\n• ')}`);
         const motivo = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo para desfazer o lote inteiro (apaga só o que este lote criou):', rotulo: 'Motivo' });
         if (!motivo) return;
-        const r = await api(`/api/migracao/lotes/${b.id}/desfazer`, { method: 'POST', body: { motivo } });
-        toast(`Lote desfeito: ${r.removed} registro(s) removido(s)`); renderBatch(b.id);
+        const rotulo = undo.textContent; undo.disabled = true; undo.textContent = 'Desfazendo…'; // 209
+        try {
+          const r = await api(`/api/migracao/lotes/${b.id}/desfazer`, { method: 'POST', body: { motivo } });
+          toast(`Lote desfeito: ${r.removed} registro(s) removido(s)`); renderBatch(b.id);
+        } catch (err) { undo.disabled = false; undo.textContent = rotulo; throw err; }
       } catch (err) { fail(err); }
     };
   }

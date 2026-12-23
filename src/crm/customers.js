@@ -312,15 +312,34 @@ export function possibleDuplicates(companyId, id, { carteira = null } = {}) { //
   return rows.filter((r) => (norm(r.name) === norm(c.name) && norm(c.name).length > 3) || (c.phone && r.phone === c.phone) || (c.email && r.email === c.email)).slice(0, 10);
 }
 
+// 209 (ensaio da migração, 3.000 clientes): a busca por nome não diferencia maiúsculas nem acento — o LIKE do SQLite só
+// ignora maiúsculas de letras SEM acento, então "conceição" não achava o cadastro gravado como "CONCEIÇÃO" (o sistema
+// antigo exporta nomes em maiúsculas). Número só procura em CPF/CNPJ e telefone quando o termo não tem letras: antes,
+// "3 irmãos" trazia todo mundo que tem um 3 no documento.
+const semAcento = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+db.function('crm_norm', { deterministic: true }, (x) => (x == null ? '' : semAcento(x)));
+function filtroClientes({ q = '', stage = '', type = '', carteira = null }) {
+  const termo = semAcento(String(q).trim());
+  const dq = /[a-z]/.test(termo) ? '' : digits(q);
+  return {
+    where: `c.company_id = @cid AND (@stage = '' OR c.stage = @stage) AND (@type = '' OR c.type = @type)
+      AND (@q = '' OR instr(crm_norm(c.name), @q) > 0 OR instr(crm_norm(c.trade_name), @q) > 0 OR instr(crm_norm(c.email), @q) > 0 OR (@dq != '' AND (c.doc LIKE @dqlike OR c.phone LIKE @dqlike)))
+      ${carteira ? `AND (c.owner_id IS NULL OR c.owner_id = ${Number(carteira)})` : ''}`,
+    args: { stage, type, q: termo, dq, dqlike: `%${dq}%` },
+  };
+}
 export function listCustomers(companyId, { q = '', stage = '', type = '', limit = 200, carteira = null } = {}) { // 197: carteira = só clientes sem responsável ou desta pessoa
-  const like = `%${String(q).trim()}%`; const dq = digits(q);
+  const f = filtroClientes({ q, stage, type, carteira });
   return db.prepare(`SELECT c.id, c.type, c.name, c.trade_name, c.doc, c.phone, c.email, c.stage, c.city, c.state, c.updated_at, c.anonymized_at,
       (SELECT COUNT(*) FROM opportunities o WHERE o.customer_id = c.id AND o.stage NOT IN ('ganho','perdido')) AS open_opps,
       (SELECT COUNT(*) FROM reservation_requests r WHERE r.customer_id = c.id) AS reservations
-    FROM customers c WHERE c.company_id = @cid AND (@stage = '' OR c.stage = @stage) AND (@type = '' OR c.type = @type)
-      AND (@q = '%%' OR c.name LIKE @q OR c.trade_name LIKE @q OR c.email LIKE @q OR (@dq != '' AND (c.doc LIKE @dqlike OR c.phone LIKE @dqlike)))
-      ${carteira ? `AND (c.owner_id IS NULL OR c.owner_id = ${Number(carteira)})` : ''}
-    ORDER BY c.updated_at DESC LIMIT @limit`).all({ cid: companyId, stage, type, q: like, dq, dqlike: `%${dq}%`, limit: Math.min(1000, Number(limit) || 200) });
+    FROM customers c WHERE ${f.where}
+    ORDER BY c.updated_at DESC, c.id DESC LIMIT @limit`).all({ cid: companyId, ...f.args, limit: Math.min(1000, Number(limit) || 200) });
+}
+/** 209: quantos clientes o mesmo filtro acha no total (a lista mostra no máximo 200; a tela diz "200 de N"). */
+export function countCustomers(companyId, { q = '', stage = '', type = '', carteira = null } = {}) {
+  const f = filtroClientes({ q, stage, type, carteira });
+  return db.prepare(`SELECT COUNT(*) FROM customers c WHERE ${f.where}`).pluck().get({ cid: companyId, ...f.args });
 }
 
 // ---------- notas, condutores, oportunidades, lembretes ----------

@@ -281,6 +281,16 @@ Ensaio de ponta a ponta com conjunto fictício, defeitos corrigidos, o que não 
 corte**: [ENSAIO-MIGRACAO-177.md](ENSAIO-MIGRACAO-177.md). Anexo de contrato com barra no número: `9001-1__arquivo.pdf`
 ou `9001/1__arquivo.pdf` ligam ao contrato `9001/1`.
 
+## Ensaio com base grande (frente 209)
+
+Ensaio com 3.000 clientes, 150 veículos e 10.293 linhas fictícias: o que o módulo importa e o que não importa, a conta
+de cada invariante, tempos, defeitos corrigidos, operação em cima da base migrada, o **roteiro do dia da migração** e
+a lista do que confirmar quando o arquivo real chegar: [ENSAIO-MIGRACAO-209.md](ENSAIO-MIGRACAO-209.md).
+Mudanças de comportamento: ao terminar, a importação recua em 1 segundo o horário e o carimbo do que gravou no último
+segundo, para a trava do desfazer enxergar alteração feita logo em seguida (P-179c); o separador do CSV sai das 20 primeiras linhas; contrato aberto de carro que não está "Locado" gera aviso; o
+total em aberto da Conferência LOCAVIA soma todos os clientes (`abertos_clientes`, `abertos_titulos`,
+`abertos_listados`).
+
 ## Dias de débito e débito automático do cliente (frente 203)
 
 Na importação de clientes, os campos "dias de tolerância" e "em débito automático" só são gravados por quem tem `crm.desbloquear`, com o motivo "migração lote N" na auditoria do cliente. Sem a permissão a linha entra e o lote registra o que deixou de aplicar. Detalhes: `docs/FRENTE-203.md`, seção 3.

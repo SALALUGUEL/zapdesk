@@ -30,7 +30,7 @@
           "Confira a lista e confirme. Os contatos das conversas viram cadastros (como Lead)."
         ] },
         { "titulo": "Achar um cliente e abrir a ficha", "imagens": [{ "arquivo": "clientes-ficha.webp", "legenda": "A ficha do cliente: no alto, o nome e os botões (Editar, Cotar, Criar tarefa…); os cartões mostram reservas, contratos, valores em aberto e multas; embaixo, as abas Dados, Comercial, Financeiro, Atendimento e Relacionamento.", "alt": "Ficha de um cliente com os botões de ação, os cartões de reservas, contratos, em aberto e multas e os dados do cadastro." }], "passos": [
-          "Digite na busca o nome, o CPF/CNPJ ou o telefone, ou use os cartões **Lead**, **Cliente** e **Inativo**.",
+          "Digite na busca o nome, o CPF/CNPJ ou o telefone, ou use os cartões **Lead**, **Cliente** e **Inativo**. A busca por nome não diferencia maiúsculas nem acentos. A lista mostra os 200 clientes mais recentes e diz quantos existem no total: para achar os demais, use a busca.",
           "Clique no cliente. A ficha mostra os dados e a linha do tempo: conversas, reservas, contratos, faturas, multas, solicitações e tarefas.",
           "Na ficha, use **✏️ Dados complementares (RG, IE, estado civil…)**, **➕ Endereço** e **➕ Contato** para completar o cadastro."
         ] },

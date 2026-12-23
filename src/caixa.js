@@ -536,10 +536,27 @@ export function parseOfx(input) {
   return out;
 }
 
+/**
+ * 209: o separador (; , ou tab) sai das 20 primeiras linhas com texto, não só da primeira. Relatório exportado costuma
+ * trazer uma linha de cabeçalho antes dos títulos ("Relatório de clientes, emitido em …"): a vírgula dessa linha fazia o
+ * arquivo inteiro, separado por ponto e vírgula, ser lido como uma coluna só. Vale o separador que aparece o MESMO número
+ * de vezes em mais linhas (fora de aspas), pesado por esse número; empate → o da primeira linha, como antes.
+ */
+function separadorCsv(text) {
+  const linhas = []; let ini = 0;
+  while (linhas.length < 20 && ini < text.length) { let fim = text.indexOf('\n', ini); if (fim < 0) fim = text.length; const l = text.slice(ini, fim); if (l.trim()) linhas.push(l); ini = fim + 1; }
+  const conta = (l, sep) => { let n = 0; let q = false; for (const ch of l) { if (ch === '"') q = !q; else if (!q && ch === sep) n++; } return n; };
+  const cand = [';', ',', '\t'].map((sep, ordem) => {
+    const porLinha = linhas.map((l) => conta(l, sep));
+    const freq = new Map(); for (const n of porLinha) if (n) freq.set(n, (freq.get(n) || 0) + 1);
+    let peso = 0; for (const [n, vezes] of freq) peso = Math.max(peso, n * vezes);
+    return { sep, peso, primeira: porLinha[0] || 0, ordem };
+  });
+  cand.sort((a, b) => b.peso - a.peso || b.primeira - a.primeira || a.ordem - b.ordem);
+  return cand[0].peso ? cand[0].sep : ';';
+}
 function parseCsv(text) {
-  const first = text.split(/\r?\n/).find((l) => l.trim()) || '';
-  const counts = { ';': (first.match(/;/g) || []).length, ',': (first.match(/,/g) || []).length, '\t': (first.match(/\t/g) || []).length };
-  const sep = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][1] ? Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0] : ';';
+  const sep = separadorCsv(text);
   const rows = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
