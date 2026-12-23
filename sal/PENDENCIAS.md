@@ -8,21 +8,21 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 135 |
+| Abertas — dependem do dono | 138 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 13 |
-| Resolvidas | 145 |
-| **Total de pendências** | **326** |
+| Abertas — desenvolvimento | 14 |
+| Resolvidas | 146 |
+| **Total de pendências** | **331** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 82 |
+| Decisões do dono | 83 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
-| Tarefas da equipe | 13 |
+| Tarefas da equipe | 15 |
 | Testes com aparelho ou conta real | 9 |
 
 Como ler: **"não confirmado"** quer dizer que não deu para provar no código nem nos testes (por exemplo, o que só existe no servidor, no Dropbox ou numa conta de terceiro); nesses casos a pendência continua aberta. Regra de sempre: nenhuma senha ou chave vai no WhatsApp, no e-mail ou na conversa — é digitada pelo dono na tela do painel.
@@ -211,6 +211,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-214a** | Trocar a frase "Opção inválida" do robô quando o setor escolhido no menu não tem opções? | O robô responde "Opção inválida" e repete o menu, por desenho: ele nunca passa a conversa para a fila sozinho. |
 | **P-212a** | Aviso de ficha "alterada por outra pessoa": avisar uma vez e deixar gravar por cima, ou obrigar a reabrir a ficha? | Avisa uma vez; se a pessoa salvar de novo sem reabrir, grava por cima. Exemplo: Ana muda a CNH e salva; Bia, com a ficha aberta, muda o bairro e salva: vê o aviso; se salvar de novo, a CNH volta ao valor antigo. |
 | **P-212b** | Criar uma trava no banco para o número do contrato nunca repetir? | O número é contado; no ensaio de uso simultâneo não repetiu nem pulou, mas não há essa rede de proteção. |
+| **P-213c** | Diminuir a perda máxima de dados em caso de desastre? | A cópia de segurança é diária (a partir das 3h): o que foi lançado depois da última cópia se perde, até 24 horas. Diminuir exige cópia mais frequente, que não está construída. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -250,6 +251,8 @@ Para cada uma: o dono contrata ou obtém o acesso, entrega ao desenvolvimento a 
 | **P-15** | Revisar o nome de 129 pastas de clientes no Dropbox. | Essas pastas ficam sem vínculo com o cliente. |
 | **P-62** | Comercial: reenviar como arquivo as fotos de modelo marcadas "foto por endereço" na Tabela de preços. | Impacto baixo (segurança); as fotos continuam aparecendo. |
 | **P-209h** | Depois da migração: completar a CNH do cliente na primeira locação (o cadastro migrado não traz a CNH). Tela: Clientes › ficha do cliente. | O contrato é recusado até a CNH ser preenchida. |
+| **P-213b** | Repetir o roteiro `docs/RESTAURACAO.md` num servidor de teste com Docker, usando o arquivo de chaves guardado (cerca de 30 minutos, uma vez por semestre). | O ensaio provou a restauração com as ferramentas rodando direto; os comandos Docker do roteiro foram só conferidos contra os arquivos, não executados. Confirma na prática a P-14 e a P-50. |
+| **P-213d** | Depois de ligar a cifra (P-75), apagar do Dropbox as cópias antigas sem cifra (`zapdesk-dia-DD.db`). | Ao ligar a cifra, a cópia sem cifra do mesmo dia do mês continua na pasta. |
 
 ### 6. Testes com aparelho ou conta real (o dono ou a equipe)
 
@@ -337,7 +340,6 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-170-02** | Conferir o código da operação fiscal (CFOP) da nota de entrada contra a tabela oficial. Fonte localizada (Convênio s/nº de 1970, Anexo II, e a tabela do Portal da NF-e); a lista não foi conferida código a código. | Só o formato (4 dígitos) é conferido. |
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
-| **P-189d** | Rodar a suíte inteira nas 47 datas simuladas que faltam (`node scripts/testes-em-datas.mjs`, cerca de 4 minutos por data). | A lista tem 60 datas até 01/2031; a suíte passou inteira em 13 delas e a campanha já achou três testes que quebrariam sozinhos em 2027 (corrigidos). |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
 | **P-206d** | Pôr imagem nos 2 capítulos do Manual que ainda não têm (as duas páginas do Site) e dar dados às telas que ainda aparecem vazias na foto. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 276 de 278 capítulos têm imagem. Seguem vazias as telas que dependem de configuração do dono, de serviço externo ou do contador, e parte das abas do RH. |
 | **P-206e** | Abrir em tamanho real, uma a uma, as cerca de 234 imagens do Manual que faltam e conferir a legenda. | Até a frente 214, 66 das 300 foram abertas em tamanho real e 45 corrigidas; todas foram conferidas por roteiro e em miniatura. |
@@ -347,6 +349,8 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-212c** | Pôr "mostrando X de Y" nas listas com teto que ainda não avisam (Faturas, Reservas, Multas, Ordens de serviço, Inadimplentes, Contratos, Relatório de atendimento, Rateio) e conferir se a procura delas olha todos os registros. | Clientes, Financeiro, Caixa e a exportação da Auditoria já avisam. |
 | **P-212d** | Trava "em andamento" também no botão "Atualizar" da caução; trava que valha entre processos se um dia houver mais de um servidor; registrar na auditoria o CSV completo do Financeiro da frente 212 (a exportação da frente 214 já registra). | Capturar e liberar caução e cancelar cobrança já aceitam um pedido por vez. |
 | **P-212e** | Consultas que levam de 0,4 a 0,8 s com dois anos de dados (reforma tributária, inadimplentes, indicadores, painel do Lion, custo total, precificação) e a exportação da Auditoria (1,9 s); ensaiar Contabilidade e Portal do cliente com volume. | Nenhuma tela passa de 1 s, fora a exportação da Auditoria. |
+| **P-213a** | Conferir o envio da cópia em partes contra o Dropbox de verdade antes de o banco passar de 140 MB. | Só foi testado contra Dropbox simulado. Depende de a base crescer ou de autorização do dono para um envio de teste. |
+| **P-213e** | A cifra e o teste de restauração carregam o banco inteiro em memória; acima de 1 GB o teste pula a passagem pela cifra. | Baixa: a base de ensaio de 410 MB passou inteira. |
 
 ## Resolvidas
 
@@ -499,6 +503,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-209i** | 23/12/2026, frente 214 (inadimplência dos indicadores soma os títulos migrados, com a conta explicada na tela; diferença para a Diretoria documentada) | `src/bi.js`, `docs/BI.md` |
 | **P-210b** | 23/12/2026, frente 214 (as duas rotas respondem com o código de "sem permissão") | `test/214-f-acesso.test.js` |
 | **P-210g** | 23/12/2026, frente 214 (o teste antigo de segurança de rotas roda pelo servidor sem rede) | `test/seguranca-rotas.test.js` |
+| **P-189d** | 23/12/2026, frente 213 (as 47 datas simuladas que faltavam rodaram a suíte inteira sem falha; 60 de 60) | relatório da frente 213; scripts/testes-em-datas.mjs |
 
 ## Histórico por frente
 
@@ -911,4 +916,10 @@ Resolvidas: P-211a, P-211c, P-211d, P-211e, P-209e, P-209i, P-210b, P-210g. Atua
 Defeitos corrigidos: caução do cartão capturada ou liberada em dobro, cobrança cancelada em dobro, ficha gravada por cima em silêncio, procura do Financeiro e totais do extrato limitados a 1.000 (ver docs/ENSAIO-CARGA-212.md).
 - P-212a, P-212b (dono): aviso de ficha alterada; trava do número do contrato.
 - P-212c, P-212d, P-212e (dev): listas com teto sem aviso; travas que faltam; consultas de 0,4 a 0,8 s.
+
+### Frente 213 — restauração da cópia de segurança e datas (23/12/2026)
+Defeitos corrigidos: cópia sem cifra truncada era "restaurada" e deixava banco quebrado; restaurar arquivos terminava com sucesso sem abrir nenhum; chave 2 saía errada no arquivo de chaves quando vinha da variável do servidor; servidor religado com a chave errada não avisava; banco acima de 150 MB não subiria ao Dropbox; cópia do dia danificada travava os backups seguintes (ver docs/ENSAIO-DESASTRE-213.md).
+- P-189d resolvida.
+- P-213b, P-213d (equipe), P-213c (dono): repetir o roteiro em servidor de teste; apagar cópias sem cifra; perda máxima de 24 horas.
+- P-213a, P-213e (dev): envio em partes contra o Dropbox real; banco inteiro em memória.
 

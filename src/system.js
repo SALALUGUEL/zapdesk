@@ -132,6 +132,9 @@ const MB = 1024 ** 2;
 const fmtBytes = (b) => (b == null ? '?' : b >= GB ? `${(b / GB).toFixed(1).replace('.', ',')} GB` : `${Math.round(b / MB)} MB`);
 
 let waDownSince = null;
+// 213: checagens extras registradas por outros módulos (teste de restauração do backup, chave dos documentos)
+const maisChecagens = [];
+export function registrarChecagem(fn) { maisChecagens.push(fn); }
 /** Lista de checagens: { key, label, status: ok|aviso|erro, detail }. */
 export function healthChecks({ waState, nowS = now() } = {}) {
   const checks = [];
@@ -161,6 +164,7 @@ export function healthChecks({ waState, nowS = now() } = {}) {
     else if (!getSetting('dropbox_refresh_token')) { bst = 'aviso'; bdet += ' · só no servidor (ligue o Dropbox em Ajustes › Backup para ter uma cópia fora)'; }
   }
   checks.push({ key: 'backup', label: 'Backup', status: bst, detail: bdet });
+  for (const fn of maisChecagens) { try { checks.push(...fn(nowS)); } catch { /* checagem extra nunca derruba o painel */ } } // 213
 
   // disco
   const d = diskInfo(nowS);

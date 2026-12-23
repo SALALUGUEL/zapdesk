@@ -2,7 +2,7 @@
 
 Gerado por `node scripts/auditoria-rotas.mjs --md <arquivo>` (servidor real, banco temporário, sem rede). Não edite à mão.
 
-Total: **2128** rotas — públicas (sem login): 39; exigem permissão que o atendente padrão não tem: 1526; só login (atendente padrão alcança): 563.
+Total: **2129** rotas — públicas (sem login): 39; exigem permissão que o atendente padrão não tem: 1527; só login (atendente padrão alcança): 563.
 
 Colunas: resposta sem login · resposta ao atendente padrão · resposta ao administrador · middlewares da rota · permissões conferidas (observadas em tempo de execução ou citadas na função da rota).
 
@@ -2082,6 +2082,7 @@ Colunas: resposta sem login · resposta ao atendente padrão · resposta ao admi
 | POST | `/api/chats/:id/scheduled` | login | 401 | 404 | 404 | auth | — |
 | DELETE | `/api/scheduled/:id` | login | 401 | 404 | 404 | auth | — |
 | GET | `/api/backup` | permissao | 401 | 403 | 200 | auth, admin | — |
+| POST | `/api/backup/teste-restauracao` | permissao | 401 | 403 | — | auth, admin | — |
 | POST | `/api/backup/run` | permissao | 401 | 403 | — | auth, admin | — |
 | POST | `/api/backup/arquivos/run` | permissao | 401 | 403 | — | auth, admin | — |
 | GET | `/api/backup/chaves` | permissao | 401 | 403 | 200 | auth, admin | — |

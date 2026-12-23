@@ -167,8 +167,34 @@ export function prepararEnvioBanco(file, day) {
   return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: AVISO_SEM_CIFRA };
 }
 
+// 213: o envio simples do Dropbox aceita no máximo 150 MB. Um banco maior que isso passava a FALHAR todo dia ("Falha ao
+// enviar para o Dropbox (413…)"), justamente quando a base cresce. Acima de LIMITE_SIMPLES a cópia sobe EM PARTES
+// (sessão de envio do Dropbox: upload_session/start → append_v2 → finish), em pedaços de 48 MB (múltiplo de 4 MB).
+export const LIMITE_SIMPLES = 140 * 1024 * 1024;
+const PARTE = 48 * 1024 * 1024;
+const DBX_SESSAO = 'https://content.dropboxapi.com/2/files/upload_session';
+async function dropboxUploadEmPartes(body, name, token, parte = PARTE) {
+  const chamar = async (rota, arg, pedaco) => {
+    const r = await dbxFetch(`${DBX_SESSAO}/${rota}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': JSON.stringify(arg) }, body: pedaco });
+    if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox em partes (${rota} ${r.status}: ${(await r.text()).slice(0, 200)})`);
+    return r;
+  };
+  const inicio = await chamar('start', { close: false }, body.subarray(0, parte));
+  const { session_id: sessao } = await inicio.json().catch(() => ({}));
+  if (!sessao) throw new Error('Falha ao enviar para o Dropbox em partes (o Dropbox não abriu a sessão de envio)');
+  let pos = Math.min(parte, body.length);
+  while (body.length - pos > parte) {
+    await chamar('append_v2', { cursor: { session_id: sessao, offset: pos }, close: false }, body.subarray(pos, pos + parte));
+    pos += parte;
+  }
+  await chamar('finish', { cursor: { session_id: sessao, offset: pos }, commit: { path: `/${name}`, mode: 'overwrite', mute: true } }, body.subarray(pos));
+}
+/** Só para os testes: envia em partes com pedaços pequenos. */
+export const _enviarEmPartes = async (body, name, parte) => dropboxUploadEmPartes(body, name, await dropboxAccessToken(), parte);
+
 async function dropboxUpload(body, name) {
   const token = await dropboxAccessToken();
+  if (body.length > LIMITE_SIMPLES) return dropboxUploadEmPartes(body, name, token);
   const r = await dbxFetch(DBX_UPLOAD, {
     method: 'POST',
     headers: {
@@ -199,6 +225,10 @@ export async function dropboxEnviarTexto(caminho, texto) {
 
 // ---------- rotina ----------
 let running = false;
+// 213: quem quer ser avisado quando um backup termina (o teste automático de restauração, src/backup-ensaio.js)
+const aoTerminar = [];
+export function aoTerminarBackup(fn) { aoTerminar.push(fn); }
+export const backupEmAndamento = () => running;
 
 export async function runBackup() {
   if (running) throw new Error('Um backup já está em andamento');
@@ -207,9 +237,20 @@ export async function runBackup() {
   const file = path.join(BACKUP_DIR, `zapdesk-${date}.db`);
   const result = { date, local: false, dropbox: null };
   try {
-    await snapshot(file);
+    // 213: a cópia é feita num arquivo PROVISÓRIO e só recebe o nome do dia depois de conferida. Antes era gravada direto
+    // por cima da cópia do dia: (1) se a cópia do dia estivesse danificada, todo backup novo do mesmo dia FALHAVA
+    // ("database disk image is malformed" — o SQLite abre o destino antes de copiar); (2) um backup interrompido no meio
+    // deixava a cópia do dia pela metade; (3) quem lesse a cópia durante o backup pegava um arquivo incompleto.
+    const provisorio = `${file}.fazendo`;
+    const limpar = (base) => { for (const suf of ['', '-wal', '-shm', '-journal']) fs.rmSync(base + suf, { force: true }); };
+    limpar(provisorio);
+    try {
+      await snapshot(provisorio);
+      result.verified = verifyBackup(provisorio); // abre a cópia e confere se está íntegra
+      for (const suf of ['-wal', '-shm', '-journal']) fs.rmSync(file + suf, { force: true }); // sobras de quem abriu a cópia anterior para ler
+      fs.renameSync(provisorio, file);
+    } finally { limpar(provisorio); }
     result.local = true;
-    result.verified = verifyBackup(file); // abre a cópia e confere se está íntegra
     pruneLocal();
     if (dropboxConnected()) {
       // Um arquivo por dia do mês: o Dropbox guarda sempre os últimos ~30 dias
@@ -234,6 +275,7 @@ export async function runBackup() {
   // M23: resultado no log da Central de integrações (só quando o Dropbox entrou na jogada; nunca derruba o backup)
   if (result.dropbox === 'ok') logIntegration(1, 'dropbox_backup', true, `Backup do banco de ${date} enviado ao Dropbox${result.dropbox_cifrado ? ' (cifrado)' : ` — ATENÇÃO: ${result.aviso}`}`);
   else if (result.dropbox === 'erro' || (result.error && dropboxConnected())) logIntegration(1, 'dropbox_backup', false, `Backup do banco de ${date}: ${result.error || 'erro'}`);
+  for (const fn of aoTerminar) { try { fn(result); } catch (err) { console.error('Backup (depois):', err.message); } } // 213
   return result;
 }
 

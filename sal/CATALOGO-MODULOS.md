@@ -1246,7 +1246,7 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Contabilidade, Frota, Migração | Impressos com ponto de milhar | ✅ | test/211-b-impressos-bi-regua.test.js |
 | Manual | Imagem em 276 de 278 capítulos; "Abrir esta tela" espera o módulo carregar; selo "Sem acesso" conferido por teste | ✅ | test/211-c, 211-d, 211-i |
 | Telas | Nome comum ao lado dos identificadores de integração | ✅ | test/211-f-nome-comum.test.js |
-| Testes | Espera por condição, relógio simulado que alcança o banco, roteiro de datas simuladas até 2031 (13 de 60 datas rodadas) | 🟡 | scripts/testes-em-datas.mjs; P-189d |
+| Testes | Espera por condição, relógio simulado que alcança o banco, roteiro de datas simuladas até 2031 (60 de 60 datas rodadas) | ✅ | scripts/testes-em-datas.mjs |
 
 ## Frente 214 — pendências de desenvolvimento restantes (23/12/2026)
 
@@ -1268,4 +1268,14 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Plataforma | Aviso "alterada por outra pessoa" em cliente, carro, reserva e ordem de serviço | ✅ | src/core/trava-otimista.js; test/212-simultaneo.test.js |
 | Financeiro, Caixa, Auditoria | Procura em todos os lançamentos, totais do extrato de todas as movimentações, aviso na exportação da auditoria | ✅ | test/212-listas.test.js |
 | Plataforma | Ensaio de carga (3.000 clientes, 2 anos, 639 MB): 947 consultas, 1 acima de 1 s; 30 pessoas ao mesmo tempo sem erro; índices novos | 🟡 | scripts/ensaio-carga.mjs; docs/ENSAIO-CARGA-212.md; P-212c a P-212e |
+
+## Frente 213 — restauração da cópia de segurança (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Backup | Teste automático de restauração depois de cada backup, botão "Testar restauração agora" e alerta na Saúde do sistema | ✅ | src/backup-ensaio.js; POST /api/backup/teste-restauracao; test/213-b, 213-c |
+| Backup | Alerta "Chave dos documentos" quando o servidor é religado com chave diferente da do banco | ✅ | src/backup-ensaio.js; test/213-b |
+| Backup | Ferramentas de restauração recusam cópia danificada sem gravar nada; retrato do banco para comparar | ✅ | src/tools/restaurar-banco.mjs, restaurar-arquivos.mjs, retrato-banco.mjs; test/213-a |
+| Backup | Envio do banco ao Dropbox em partes acima de 140 MB | 🟡 | src/backup.js; test/213-b (só Dropbox simulado); P-213a |
+| Backup | Ensaio de desastre repetível e roteiro de restauração | ✅ | scripts/ensaio-desastre.mjs; docs/RESTAURACAO.md; docs/ENSAIO-DESASTRE-213.md |
 

@@ -705,7 +705,7 @@
         {
           "arquivo": "ajustes-backup.webp",
           "legenda": "Backup: guardar cópias de segurança dos dados. Nesta tela fica o botão Fazer backup agora.",
-          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Backup. Quadros: Backup automático e Cópia no Dropbox, este com o passo a passo numerado. Botões: Fazer backup agora e Baixar cópia agora."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Backup. Quadros: Backup automático e Cópia no Dropbox, este com o passo a passo numerado. Botões: Fazer backup agora, Baixar cópia agora e Testar restauração agora."
         }
       ],
       "aba": "paneBackup",
@@ -728,16 +728,36 @@
           "passos": [
             "Em **Cópia no Dropbox**, clique em **Conectar** e siga as instruções."
           ]
+        },
+        {
+          "titulo": "Testar se o backup restaura",
+          "passos": [
+            "Abra **⚙️ Ajustes** e clique na aba **💾 Backup**.",
+            "Leia a linha **Teste de restauração**, logo abaixo dos botões: ✅ quer dizer que a última cópia foi restaurada numa pasta de teste e conferida.",
+            "Para testar na hora, clique em **Testar restauração agora** e espere a mensagem (segundos; num banco grande, alguns minutos).",
+            "Se aparecer ❌, clique em **Fazer backup agora** e teste de novo. Se repetir, avise o suporte técnico com a mensagem da tela."
+          ]
         }
       ],
       "regras": [
         "Todo dia, a partir das 3h, o sistema guarda uma cópia sozinho. Ficam as dos últimos 14 dias.",
-        "Guarde também uma cópia fora do servidor."
+        "Guarde também uma cópia fora do servidor.",
+        "Depois de cada backup o sistema testa sozinho a restauração: restaura a cópia numa pasta de teste, confere todas as tabelas e apaga a pasta. Nada do sistema em uso é tocado.",
+        "Numa perda do servidor, volta-se ao último backup: o que foi lançado depois dele (até 24 horas) precisa ser relançado.",
+        "Restaurar de verdade é serviço de um técnico autorizado pelo dono, seguindo o roteiro docs/RESTAURACAO.md. Só administrador vê esta aba."
       ],
       "duvidas": [
         [
           "Aparece “Nenhum backup feito ainda”.",
           "O primeiro roda na madrugada, ou clique em **Fazer backup agora**."
+        ],
+        [
+          "O teste de restauração apareceu com ❌.",
+          "A cópia guardada no servidor não restaurou. Clique em **Fazer backup agora** (faz uma cópia nova) e depois em **Testar restauração agora**. O aviso também aparece na aba **🩺 Sistema** e chega como notificação aos administradores."
+        ],
+        [
+          "O teste de restauração mexe nos dados?",
+          "Não. Ele só lê a cópia e usa uma pasta de teste, apagada no fim."
         ]
       ],
       "chaves": [
@@ -867,6 +887,14 @@
         [
           "Aparece WhatsApp “Desconectado”.",
           "Conecte de novo na aba **📱 WhatsApp**."
+        ],
+        [
+          "Aparece “Teste de restauração do backup” em vermelho.",
+          "A última cópia não restaurou no teste automático. Vá à aba **💾 Backup**, clique em **Fazer backup agora** e depois em **Testar restauração agora**."
+        ],
+        [
+          "Aparece “Chave dos documentos” em vermelho.",
+          "O servidor está com uma chave diferente da que gravou os dados (acontece depois de uma restauração sem a chave). Documentos e fotos não abrem. Chame o suporte técnico: é preciso gravar a chave 1 do arquivo de chaves de recuperação."
         ]
       ],
       "chaves": [

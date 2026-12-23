@@ -163,7 +163,9 @@ export function filesStatus() {
 // ---------- chaves de recuperação ----------
 const keyHex = (env, file, kind) => {
   const v = process.env[env];
-  if (v) return { origem: `variável ${env} do servidor`, valor: kind === 'docs' && !/^[0-9a-f]{64}$/i.test(v) ? Buffer.from(v, 'base64').toString('hex') : v };
+  // 213: a chave 2 vinda da variável é usada pelo sistema como SHA-256 do texto (src/core/segredos.js); o arquivo de chaves
+  // mostrava o texto cru com o rótulo "_HEX" e, gravado em data/.secret-key como manda o roteiro, não abria os segredos.
+  if (v) return { origem: `variável ${env} do servidor`, valor: kind === 'docs' ? (!/^[0-9a-f]{64}$/i.test(v) ? Buffer.from(v, 'base64').toString('hex') : v) : crypto.createHash('sha256').update(v).digest('hex') };
   const f = path.join(DATA_DIR, file);
   return fs.existsSync(f) ? { origem: `arquivo data/${file}`, valor: fs.readFileSync(f, 'utf8').trim() } : null;
 };
@@ -188,7 +190,8 @@ export function recoveryKit() {
     sec ? `   origem: ${sec.origem}` : '   (não encontrada)',
     sec ? `   ZAPDESK_SECRET_KEY_HEX=${sec.valor}` : '',
     '',
-    'Para restaurar: veja docs/BACKUP-RECUPERACAO.md no repositório (src/tools/restaurar-banco.mjs e src/tools/restaurar-arquivos.mjs).',
+    'Para restaurar: siga o roteiro docs/RESTAURACAO.md do repositório, passo a passo (ferramentas src/tools/restaurar-banco.mjs e src/tools/restaurar-arquivos.mjs).',
+    'Na restauração, grave a linha da chave 1 (só os 64 caracteres depois do "=") em data/docs.key e a da chave 2 em data/.secret-key ANTES de ligar o sistema.',
     '',
   ].join('\n');
 }

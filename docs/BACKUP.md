@@ -33,14 +33,53 @@ A cópia do banco e os arquivos chegam ao Dropbox **cifrados** (AES-256-GCM). O 
 
 Em Ajustes › Backup › **Baixar chaves de recuperação** (só administrador; fica registrado no log), baixe o arquivo com as duas chaves e guarde **fora do Dropbox** (gerenciador de senhas ou pen drive no cofre). Sem ele, os arquivos do Dropbox não abrem. Não envie por WhatsApp ou e-mail.
 
-## Restaurar (servidor novo)
-1. Baixe do Dropbox o arquivo do banco do dia (`zapdesk-dia-DD.db.zde`; cópias antigas: `zapdesk-dia-DD.db`) e a pasta `arquivos`.
-2. Com o ZapDesk parado, gere o banco (decifra a cópia nova, copia a antiga como está, confere a integridade e nunca sobrescreve):
-   ```bash
-   DOCS_ENCRYPTION_KEY=<chave 1 do arquivo de chaves> node src/tools/restaurar-banco.mjs <zapdesk-dia-DD.db.zde> data/zapdesk.db
-   ```
-3. Restaure os arquivos (não sobrescreve nada que já exista):
-   ```bash
-   DOCS_ENCRYPTION_KEY=<chave 1 do arquivo de chaves> node src/tools/restaurar-arquivos.mjs <pasta arquivos> data
-   ```
-4. Grave a chave 1 em `data/docs.key` (ou use a variável `DOCS_ENCRYPTION_KEY`) e a chave 2 em `data/.secret-key`, e suba o ZapDesk.
+## Restaurar
+Roteiro completo para o técnico (cenários, comandos em Docker, tempo, conferência final, erros): **`docs/RESTAURACAO.md`**.
+Ferramentas (não importam nada do sistema; rodam com o ZapDesk parado):
+- `src/tools/restaurar-banco.mjs <cópia .db.zde ou .db> <destino>` — decifra a cópia nova (ou copia a antiga), monta o
+  banco num arquivo provisório, roda `PRAGMA integrity_check` e só então dá o nome final. Nunca sobrescreve; recusa quando
+  sobrou `<destino>-wal`/`-shm` de um banco anterior; cópia danificada não deixa nada gravado (213). Mostra tabelas,
+  linhas, usuários e clientes.
+- `src/tools/restaurar-arquivos.mjs <pasta arquivos> <pasta data>` — copia o que já é cifrado e decifra as mídias
+  (`.zde`). Não sobrescreve. Chave em hex ou base64; mostra a identificação da chave; termina com código 1 se algum
+  arquivo não abrir (213).
+- `src/tools/retrato-banco.mjs <banco> [--json] [--comparar <outro banco ou retrato.json>]` — retrato do banco
+  (contagem e soma das colunas de cada tabela + `integrity_check`); compara dois bancos (213).
+
+## Teste automático de restauração (213)
+Código: `src/backup-ensaio.js`. Depois de cada `runBackup()` com cópia local (gancho `aoTerminarBackup`) e pela rota
+`POST /api/backup/teste-restauracao` (administrador; auditoria `backup.restauracao_testada`):
+1. anota o retrato e o SHA-256 da cópia em `data/backups/zapdesk-AAAA-MM-DD.db.retrato.json` (apaga as anotações das
+   cópias que saíram na rotação dos 14 dias);
+2. restaura a cópia em `data/backups/ensaio-restauracao/` com `restaurar-banco.mjs` em **processo filho** — passando
+   pela cifra (`encrypt(..., 'backup:banco')`) quando a cifra do banco está ligada e o banco tem até 1 GB;
+3. tira o retrato do banco restaurado (processo filho), exige `integrity_check = ok`, as tabelas `users`, `settings` e
+   `schema_migrations` com linhas e o retrato **igual** ao anotado;
+4. apaga a pasta e grava o resultado nos ajustes `backup_teste_restauracao` (último) e
+   `backup_teste_restauracao_historico` (30 últimos).
+Resultado `ok: true | false | null` (`null` = não deu para testar: sem cópia, sem espaço — precisa de 3× o tamanho do
+banco livre —, ou backup em andamento). `GET /api/backup` devolve `teste_restauracao { ultimo, historico, situacao,
+rodando }`. A Saúde do sistema (`src/system.js`, `registrarChecagem`) ganha as checagens `restauracao` (erro quando
+falha; aviso quando não testado ou há mais de 72 h) e `chave_documentos` (erro quando a identificação da chave do
+servidor difere da gravada no banco — ajuste `docs_key_id`, anotado na subida; em bancos anteriores vale o `key_id` do
+último documento de cliente). Checagem em erro notifica os administradores, como as demais.
+
+## O que mudou no backup em si (213)
+- A cópia do dia é feita em `zapdesk-AAAA-MM-DD.db.fazendo` e só é renomeada depois de conferida: cópia do dia
+  danificada não faz mais o backup seguinte falhar ("database disk image is malformed"), backup interrompido não deixa
+  a cópia pela metade e ninguém lê um arquivo incompleto.
+- Banco acima de 140 MB sobe ao Dropbox **em partes** (`upload_session/start`, `append_v2`, `finish`, pedaços de 48 MB):
+  o envio simples do Dropbox recusa mais de 150 MB e o backup passaria a falhar todo dia quando o banco crescesse.
+  **Não testado contra o Dropbox de verdade** (só contra o simulado de `test/apoio-dropbox-falso.js`) — pendência P-213a.
+- A chave 2 do arquivo de chaves, quando vem da variável `ZAPDESK_SECRET_KEY`, sai como os 64 caracteres que o sistema
+  usa de fato (SHA-256 do texto) — é o que se grava em `data/.secret-key`.
+
+## Limites conhecidos
+- Perda máxima: 24 horas (backup diário). Não há cópia contínua.
+- A cópia local (`data/backups`) fica sem cifra e no mesmo disco do banco: protege de banco estragado, não de perda do
+  servidor. Sem Dropbox conectado, os **arquivos** não têm cópia nenhuma.
+- A cifra e o envio do banco são feitos em memória (cerca de 2× o tamanho do banco durante o envio).
+- Cópia **sem cifra** com bytes trocados dentro de uma página pode passar na verificação do SQLite (não há soma de
+  verificação por página). A cópia cifrada recusa qualquer alteração. No servidor, a anotação do SHA-256 pega os dois casos.
+- Depois de uma restauração, todos os arquivos são reenviados ao Dropbox (a data de gravação muda), no ritmo de 3.000
+  por rodada.
