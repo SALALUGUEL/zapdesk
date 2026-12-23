@@ -1090,7 +1090,13 @@ export function substituteVehicle(cid, actor, id, b = {}) {
     db.prepare('INSERT INTO fm_substitutions (company_id, contract_id, old_plate, old_vehicle_id, old_km, new_plate, new_vehicle_id, new_km, at, reason, created_by, created_at, old_fleet_use_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(cid, c.id, c.plate, c.vehicle_id, oldKm, plate, newVid, newKm, at, reason, u.id, now(), c.fleet_use_id || null);
     db.prepare('UPDATE fm_contracts SET plate = ?, vehicle_id = ?, start_km = ?, fleet_use_id = NULL, updated_at = ? WHERE id = ?').run(plate, newVid, startKm, now(), c.id);
-    if (c.moved_out_at && newVid && frotaMod) moveOut(cid, actor, c.id, { at, km: newKm });
+    if (c.moved_out_at && newVid && frotaMod) {
+      moveOut(cid, actor, c.id, { at, km: newKm });
+      // 208: a saída do carro novo na Frota leva o hodômetro DELE (km: newKm), mas o km de partida do CONTRATO é o
+      // ajustado acima — sem isto a movimentação regravava start_km = newKm e o km rodado pelo carro que saiu sumia
+      // da medição do mês (km excedente cobrado a menos).
+      if (startKm != null) db.prepare('UPDATE fm_contracts SET start_km = ? WHERE id = ?').run(startKm, c.id);
+    }
     if (c.item_vehicle_id) db.prepare('UPDATE fm_item_vehicles SET plate = ?, vehicle_id = ? WHERE id = ?').run(plate, newVid, c.item_vehicle_id);
   })();
   history(cid, m.id, 'substituicao', `${c.plate} → ${plate}: ${reason}`, u.id, c.id);
@@ -1242,6 +1248,12 @@ export function closeCycle(cid, actor, b = {}, reopen = false) {
         if (!c.calc_at) throw fail('SEM_CALCULO', `Calcule o contratinho ${m.number}/${c.seq} antes de fechar`, 409);
         db.prepare('UPDATE fm_contracts SET cycle_closed_at = ?, cycle_closed_by = ?, updated_at = ? WHERE id = ?').run(now(), u.id, now(), c.id);
         history(cid, m.id, 'ciclo_fechado', `${c.seq}: ${brl(c.calc_total_cents)}`, u.id, c.id);
+        // 208: a medição fechada traz o hodômetro lido do carro; o km do cadastro da Frota acompanha (só para cima,
+        // como na devolução). Antes o carro do Fleet ficava meses com o km da entrega e a revisão por km não avisava.
+        if (c.vehicle_id && c.end_km != null && frotaMod?.bumpKm) {
+          const v = db.prepare('SELECT id, km FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(c.vehicle_id, cid);
+          if (v) frotaMod.bumpKm(v, c.end_km);
+        }
       }
     }
   })();

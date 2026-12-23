@@ -5,18 +5,19 @@
 //   V6 relatórios "mês anterior" e "ano"                                    V7 fechamento contábil de dezembro, janeiro em cima
 //   V8 saldo inicial do Caixa = saldo final anterior
 import { ts, DIA, reais, cnpj } from './ensaio-mes-apoio.mjs';
-import { pessoas, passos, soma, br } from './ensaio-mes-p2-apoio.mjs';
+import fs from 'node:fs';
+import { pessoas, passos, soma, br, textoDoPdf } from './ensaio-mes-p2-apoio.mjs';
 
 const DEZ = { from: '2026-12-01', to: '2026-12-31' };
 const JAN = { from: '2027-01-01', to: '2027-01-31' };
 const porConta = (bal) => Object.fromEntries((bal.rows || []).filter((r) => r.analytic).map((r) => [r.code, r]));
 
-export function virada(E, X, C, log, A) {
+export function virada(E, X, C, log, A, { pdfs: pastaPdfs = null } = {}) {
   const P = pessoas(E); const S = passos(E, X);
   const V = (X.p2.virada = {});
   const cota = async (dia, dias, cat = 'popular') => {
     const q = await P.ana.post('/api/lion/quote', { model_id: X.mod[cat].id, start_at: ts(dia, '09:00'), end_at: ts(dia, '09:00') + dias * DIA, km_package: '300', protection: 'prata', customer_id: X.cli[1].id });
-    return { dia, dias, total: q.totalCents, base: q.composicao?.diaria_base_cents, pcts: (q.composicao?.calendario?.diarias || []).map((d) => d.pct), motivos: (q.composicao?.calendario?.diarias || []).map((d) => d.motivo), acrescimo: q.composicao?.calendario?.cents || 0, confere: q.composicao?.confere };
+    return { dia, dias, total: q.totalCents, base: q.composicao?.diaria_base_cents, pcts: (q.composicao?.calendario?.diarias || []).map((d) => d.pct), motivos: (q.composicao?.calendario?.diarias || []).map((d) => d.motivo), acrescimo: q.composicao?.calendario?.cents || 0, desconto: q.discount?.cents || 0, descontoPct: q.discount?.pct || 0, confere: q.composicao?.confere };
   };
 
   A.historia('virada: primeiro dia útil do ano', async () => {
@@ -48,7 +49,8 @@ export function virada(E, X, C, log, A) {
       tiradentes: await cota('2027-04-20', 2),      // terça 20; quarta 21/04 feriado 25%
       natal2027: await cota('2027-12-18', 3),       // sábado 18 (15%), domingo 19 (15%), segunda 20/12 (50%)
       anoNovo2028: await cota('2027-12-31', 3),
-      diaComum: await cota('2027-01-20', 2),        // quarta e quinta: sem acréscimo     // 31/12, 01/01 e 02/01/2028 a 50% (o feriado de 1º de janeiro não soma)
+      diaComum: await cota('2027-01-20', 2),        // quarta e quinta: sem acréscimo
+      primeira: await cota('2027-01-03', 2),        // 03 e 04/01: as duas a 50%     // 31/12, 01/01 e 02/01/2028 a 50% (o feriado de 1º de janeiro não soma)
     };
     // ---- V4: recorrentes — aluguel do pátio (a pagar) e mensalidade de rastreador (a pagar), começaram em jan/2026
     V.rec = {};
@@ -82,17 +84,18 @@ export function virada(E, X, C, log, A) {
     V.dirJan = await P.adm.get('/api/diretoria/painel?periodo=mes&mes=2027-01');
   });
 
-  // V9 — a primeira locação feita em 2027: numeração nova (pedido e contrato recomeçam no ano) e preço de dia comum
+  // V9 — a primeira locação feita em 2027 (pedido em 02/01, retirada em 03/01, ainda no período de fim de ano):
+  //      numeração nova (pedido e contrato recomeçam no ano) e as duas diárias com 50%
   A.historia('virada: primeira locação do ano', async () => {
     await A.em('2027-01-02');
-    const L = (V.primeira = { cli: 5, cat: 'popular', carro: 'p5', retirada: '2027-01-20', hora: '09:00', dias: 2 });
+    const L = (V.primeira = { cli: 5, cat: 'popular', carro: 'p5', retirada: '2027-01-03', hora: '09:00', dias: 2 });
     await S.pedido(L); await S.aprovar(L); await S.contrato(L);
-    await A.em('2027-01-20');
+    await A.em('2027-01-03');
     await S.saida(L);
-    await A.em('2027-01-22');
-    await S.devolucao(L, '2027-01-22', { rodou: 300 });
-    await S.fechamento(L, '2027-01-22');
-    await S.faturar(L, '2027-01-22', '2027-01-27');
+    await A.em('2027-01-05');
+    await S.devolucao(L, '2027-01-05', { rodou: 300 });
+    await S.fechamento(L, '2027-01-05');
+    await S.faturar(L, '2027-01-05', '2027-01-10');
   });
 
   // V1 — a locação 23 saiu em 28/12 (6 diárias, todas no período de Natal/Ano-novo) e volta em 03/01
@@ -133,6 +136,11 @@ export function virada(E, X, C, log, A) {
         throw new Error(`${rotulo}: ninguém pôde`);
       };
       F.calculo = await com('calcular', '/api/fleet-master/calcular', { contracts: ids, km });
+      // medição do mês (o documento que vai ao cliente antes da fatura) e o texto do PDF
+      const med = await P.adm.tenta('POST', '/api/fleet-master/medicoes', { contracts: ids });
+      const mid = med.body?.id ?? med.body?.measurement?.id ?? ((await P.adm.get(`/api/fleet-master/medicoes?master_id=${M.id}`)).list || []).slice(-1)[0]?.id;
+      if (mid) { const pdf = await P.adm.cru(`/api/fleet-master/medicoes/${mid}/pdf`); F.medicao = { id: mid, status: pdf.status, texto: textoDoPdf(Buffer.from(pdf.bytes || [])), bytes: null }; if (pastaPdfs && pdf.bytes) { fs.mkdirSync(pastaPdfs, { recursive: true }); fs.writeFileSync(`${pastaPdfs}/medicao-fleet-${i + 1}.pdf`, Buffer.from(pdf.bytes)); } }
+      else F.medicao = { erro: `${med.status} ${med.body?.code} ${med.body?.error}` };
       F.refazerDezembro = await P.adm.tenta('POST', '/api/fleet-master/faturar', { contracts: M.contratinhos }); // o ciclo de dezembro já foi faturado
       await com('fechar', '/api/fleet-master/fechar', { contracts: ids });
       const fat = await com('faturar', '/api/fleet-master/faturar', { contracts: ids });
@@ -183,9 +191,9 @@ export async function conferirVirada(E, X, C, log) {
     fn.acrescimo === Math.round(fn.base * 0.5) * 2);
 
   const pr = V.primeira;
-  if (pr?.fatura) C.confere('VI-2c. Passado o período de fim de ano, a locação volta ao preço de tabela',
-    `locação de 20 a 22/01 (quarta a sexta), 2 diárias: cotação ${reais(q.diaComum.total)} (acréscimo de calendário ${reais(q.diaComum.acrescimo)}); contrato ${reais(pr.total)}; fatura nº ${pr.fatura.number} ${reais(pr.fatura.total_cents)}`,
-    q.diaComum.acrescimo === 0 && pr.total === q.diaComum.total && pr.fatura.total_cents === pr.total + pr.fech.net_cents);
+  if (pr?.fatura) C.confere('VI-2c. A locação de 03 a 05/01 paga 50% nas duas diárias; a mesma locação em 20/01 sai pelo preço de tabela',
+    `2 diárias em 03/01: cotação ${reais(q.primeira.total)} (acréscimo ${reais(q.primeira.acrescimo)} = 2 × 50% de ${reais(q.primeira.base)}); contrato ${reais(pr.total)}; fatura nº ${pr.fatura.number} ${reais(pr.fatura.total_cents)}; 2 diárias em 20/01: cotação ${reais(q.diaComum.total)} (acréscimo ${reais(q.diaComum.acrescimo)}); diferença ${reais(q.primeira.total - q.diaComum.total)} = acréscimo ${reais(q.primeira.acrescimo)} menos o desconto progressivo de ${q.primeira.descontoPct}% que também incide sobre ele (${reais(q.primeira.desconto - q.diaComum.desconto)})`,
+    q.diaComum.acrescimo === 0 && pr.total === q.primeira.total && q.primeira.acrescimo === 2 * Math.round(q.primeira.base * 0.5) && q.primeira.total - q.diaComum.total === q.primeira.acrescimo - (q.primeira.desconto - q.diaComum.desconto) && pr.fatura.total_cents === pr.total + pr.fech.net_cents);
 
   // ------------------------------------------------------------------------------------------------------------- V3
   for (const F of V.fleet || []) {
@@ -201,10 +209,10 @@ export async function conferirVirada(E, X, C, log) {
   if (V.fleet?.[0]?.depois) {
     const F = V.fleet[0];
     const fin = F.depois.filter((c) => F.km[c.id] != null);
-    C.confere('VI-3b. Hodômetro do Fleet: o ciclo de janeiro começa onde dezembro terminou',
+    C.confere('VI-3b. Hodômetro do Fleet: o ciclo de janeiro começa onde dezembro terminou e o km do carro na Frota acompanha a medição',
       F.abertos.map((c) => `${c.plate}: dezembro fechou em ${E.um('SELECT end_km FROM fm_contracts WHERE plate = ? AND status = ? ORDER BY id LIMIT 1', c.plate, 'faturado')?.end_km} km, janeiro começou em ${c.start_km} km`).join(' · '),
-      F.abertos.every((c) => c.start_km === E.um("SELECT end_km FROM fm_contracts WHERE plate = ? AND status = 'faturado' ORDER BY id LIMIT 1", c.plate)?.end_km) && fin.length === F.abertos.length,
-      `a medição do Fleet não atualiza o km do cadastro do carro: ${F.kmDosCarros.map((v) => `${v.plate} consta com ${v.km} km na Frota e ${F.km[F.abertos.find((c) => c.plate === v.plate)?.id]} km na medição`).join('; ')} — ver a pendência do km`);
+      F.abertos.every((c) => c.start_km === E.um("SELECT end_km FROM fm_contracts WHERE plate = ? AND status = 'faturado' ORDER BY id LIMIT 1", c.plate)?.end_km) && fin.length === F.abertos.length && F.kmDosCarros.every((v) => v.km === F.km[F.abertos.find((c) => c.plate === v.plate)?.id]),
+      `defeito 208-04 corrigido: a medição fechada não levava o hodômetro para o cadastro do carro na Frota (${F.kmDosCarros.map((v) => `${v.plate}: ${v.km} km na Frota, ${F.km[F.abertos.find((c) => c.plate === v.plate)?.id]} km na medição`).join('; ')})`);
   }
 
   // ------------------------------------------------------------------------------------------------------------- V4

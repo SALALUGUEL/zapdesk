@@ -6,6 +6,8 @@ import { agenda } from './ensaio-mes-apoio.mjs';
 import { subirAsaasFalso } from '../test/apoio-asaas-falso.js';
 import { online } from './ensaio-mes-p2-online.mjs';
 import { conferirOnline } from './ensaio-mes-p2-online-conf.mjs';
+import { conferirPerfis } from './ensaio-mes-p2-perfis.mjs';
+import { rotinas, conferirRotinas } from './ensaio-mes-p2-rotinas.mjs';
 import { virada, conferirVirada } from './ensaio-mes-p2-virada.mjs';
 
 /** Roda a 2ª parte. Devolve a função que encerra o que ela subiu (gateway falso, receptor de e-mail). */
@@ -17,7 +19,8 @@ export async function parte2(E, X, C, log, { pdfs = null, so = null } = {}) {
   try {
     X.p2 = { mes: '2027-01', inicio: '2027-01-01', fim: '2027-01-31' };
     const A = agenda(E, { log });
-    if (quer('virada')) virada(E, X, C, log, A);
+    if (quer('virada')) virada(E, X, C, log, A, { pdfs });
+    if (quer('rotinas')) rotinas(E, X, C, log, A);
     if (quer('online')) online(E, X, C, log, A, G);
     log('\n== Janeiro/2027, dia a dia (2ª parte)');
     X.p2.erros = await A.rodar();
@@ -25,6 +28,8 @@ export async function parte2(E, X, C, log, { pdfs = null, so = null } = {}) {
     await E.irPara('2027-01-31T18:00:00-04:00');
     if (quer('online')) await conferirOnline(E, X, C, log, G);
     if (quer('virada')) await conferirVirada(E, X, C, log);
+    if (quer('rotinas')) await conferirRotinas(E, X, C, log, { pdfs });
+    if (quer('perfis')) await conferirPerfis(E, X, C, log); // por último: cria as pessoas dos perfis que faltam
     const fora = G.asaas.G.chamadas.filter((c) => !c.chave_ok).length;
     if (quer('online')) C.confere('P2-0. Nenhuma chamada saiu para a internet', `${G.asaas.G.chamadas.length} chamadas ao gateway, todas em ${G.asaas.base} (servidor falso local); ${fora} com chave errada`, G.asaas.G.chamadas.length > 0 && fora === 0);
   } catch (e) { await encerrar(); throw e; }
