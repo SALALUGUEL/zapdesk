@@ -196,6 +196,10 @@ Teste: `test/208-ensaio.test.js`. `npm test` inteiro: 2.104 testes, 0 falhas. Se
 Observações de forma (sem pendência): a DRE impressa escreve os valores sem ponto de milhar (55742,86); o relatório do
 BI em PDF só existe como anexo do envio agendado por e-mail (não há botão para baixar).
 
+> Frente 211: as duas foram resolvidas — os relatórios impressos (DRE, balancete e os demais) escrevem os valores com
+> ponto de milhar, e o relatório salvo do BI ganhou o botão **⬇️ PDF** (`GET /api/bi/salvos/:id/exportar.pdf`).
+> Teste: `test/211-b-impressos-bi-regua.test.js`.
+
 ## Perfis prontos (P-207k): matriz "tarefa do dia a dia → quem consegue"
 
 As leituras foram feitas de verdade. As gravações foram tentadas com um pedido que não grava nada (número inexistente
