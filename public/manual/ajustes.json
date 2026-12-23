@@ -453,6 +453,7 @@
           "passos": [
             "Abra **⚙️ Ajustes** e clique na aba **📊 Relatórios**.",
             "Escolha o período e clique em **Atualizar**.",
+            "A lista **Atendimentos do período** mostra até 2.000 atendimentos, os abertos mais recentemente. Quando o período tem mais que isso, o aviso **Lista cortada** diz quantos existem; a procura olha **todos** os atendimentos do período e a planilha leva todos.",
             "Use **🖨️ Imprimir** ou **📊 Planilha (Excel)**."
           ]
         }

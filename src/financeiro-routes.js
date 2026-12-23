@@ -1,6 +1,6 @@
 import express from 'express';
 import multer from 'multer';
-import { companyOf } from './core/tenancy.js';
+import { companyOf, audit } from './core/tenancy.js';
 import { requirePerm, can } from './core/permissions.js';
 import * as s from './financeiro.js';
 import { payEntry } from './caixa.js';
@@ -58,7 +58,12 @@ export function financeiroRouter({ auth, sender = null }) {
   const filtroLanc = (req) => ({ status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') });
   r.get('/lancamentos.csv', auth, ver, (req, res) => {
     try {
-      const csv = s.entriesCsv(cid(req), filtroLanc(req), { scope: scope(req) });
+      const f = filtroLanc(req);
+      const csv = s.entriesCsv(cid(req), f, { scope: scope(req) });
+      // 215 (P-212d): a exportação completa fica registrada na auditoria, com a mesma ação e os mesmos campos da rota irmã da 214
+      audit(cid(req), { type: 'user', id: req.user.id }, 'financeiro.lancamentos_exportados', 'fin_entry', null, {
+        formato: 'csv', linhas: s.entriesPage(cid(req), f, { scope: scope(req), limit: 1 }).total, situacao: f.status || 'todas', tipo: f.audience || 'todos', com_busca: !!f.q.trim(),
+      });
       res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="financeiro-lancamentos.csv"', 'Cache-Control': 'private, no-store' });
       res.send(csv);
     } catch (err) { res.status(err.status || 400).json({ error: err.message }); }

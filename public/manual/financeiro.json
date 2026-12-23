@@ -85,7 +85,7 @@
         "Cobrança vencida há mais de 3 dias deixa o cliente “em débito” e bloqueia novas reservas e contratos para ele.",
         "Lançamento não é apagado: cancela-se, com o motivo.",
         "Quem é restrito a uma unidade vê só os lançamentos das suas unidades.",
-        "**Lista grande:** a tela mostra até 1.000 lançamentos por vez. Quando o filtro tem mais que isso, aparece no pé da lista o aviso **Mostrando 1.000 de …** com o link **baixe a lista completa (CSV)**, que traz todos os lançamentos do filtro. A procura por nome, CPF/CNPJ ou descrição olha **todos** os lançamentos, não só os que estão na tela."
+        "**Lista grande:** a tela mostra até 1.000 lançamentos por vez. Quando o filtro tem mais que isso, aparece no pé da lista o aviso **Mostrando 1.000 de …** com o link **baixe a lista completa (CSV)**, que traz todos os lançamentos do filtro. A procura por nome, CPF/CNPJ ou descrição olha **todos** os lançamentos, não só os que estão na tela. Toda exportação da lista completa fica registrada na Auditoria (quem exportou, quando e quantas linhas)."
       ],
       "duvidas": [
         [
@@ -719,6 +719,7 @@
           "titulo": "Ratear uma movimentação",
           "passos": [
             "Abra **💰 Financeiro**, clique no grupo **📈 Planejamento e controle** e na aba **✂️ Rateio**.",
+            "Escolha o período (**De** e **Até**), a conta e a **Situação** (**Sem rateio** ou **Rateadas**). A lista mostra até 1.000 movimentações, as mais recentes; quando o filtro tem mais que isso, o aviso **Lista cortada** diz quantas existem. Os filtros e a procura olham **todas** as movimentações do período.",
             "Escolha a movimentação.",
             "Divida por percentual ou por valor entre os centros de custo. O sistema confere a soma.",
             "Salve."

@@ -318,7 +318,11 @@ export async function gerarCartao(cid, actor, useId, b = {}) {
 }
 
 /** Consulta a pré-autorização no Asaas (se o webhook não chegou). */
-export async function atualizar(cid, actor, id) {
+// 215 (P-212d): mesma trava da captura e da liberação. "Atualizar" lê a caução, ESPERA o gateway e só depois grava a
+// situação nova a partir do que leu antes; com dois cliques (ou junto com uma captura/liberação) gravava por cima de uma
+// leitura velha. Agora o segundo pedido sobre a MESMA caução recebe 409 "em andamento".
+export function atualizar(cid, actor, id) { return exclusivo(`caucao:${cid}:${Number(id)}`, () => atualizarUmaVez(cid, actor, id)); }
+async function atualizarUmaVez(cid, actor, id) {
   operador(actor);
   const d = depRow(cid, actor, id);
   if (d.method !== 'cartao' || !d.provider_ref) throw fail('SITUACAO', 'Esta caução não tem pré-autorização no Asaas', 409);

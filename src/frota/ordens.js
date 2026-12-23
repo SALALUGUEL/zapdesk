@@ -34,6 +34,7 @@ import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope, vehicleSc
 import { rescheduleOrder } from './calendario.js'; // 148: remarcar OS aprovada pelo calendário
 import { checkAlcada, registrarReprovacao } from '../alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
+import { comTotal } from '../core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
 
 migration('047_manutencao', (d) => {
   d.exec(`
@@ -207,7 +208,10 @@ const decorate = (w, day = today()) => ({
   open: OPEN.includes(w.status),
 });
 
-export function listOrders(cid, actor, { status = 'abertas', vehicle_id = '', q = '' } = {}) {
+// 215 (P-212c): a tela recebe até 500 OS; `listOrdersInfo` diz também quantas o filtro tem ({ list, total, limite, cortada }).
+export const OS_MAX = 500;
+export const listOrders = (cid, actor, f = {}) => listOrdersInfo(cid, actor, f).list;
+export function listOrdersInfo(cid, actor, { status = 'abertas', vehicle_id = '', q = '' } = {}) {
   viewer(actor);
   const where = ['w.company_id = ?']; const args = [cid];
   if (status === 'abertas') { where.push(`w.status IN (${OPEN.map(() => '?').join(',')})`); args.push(...OPEN); }
@@ -222,8 +226,10 @@ export function listOrders(cid, actor, { status = 'abertas', vehicle_id = '', q 
   }
   const day = today();
   const rows = db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
-    ORDER BY CASE w.status WHEN 'orcamento' THEN 0 WHEN 'em_execucao' THEN 1 WHEN 'aprovada' THEN 2 WHEN 'aberta' THEN 3 ELSE 4 END, w.number DESC LIMIT 500`).all(...args);
-  return keepInScope(cid, scopeOf(actor, cid), rows).map((w) => decorate(w, day));
+    ORDER BY CASE w.status WHEN 'orcamento' THEN 0 WHEN 'em_execucao' THEN 1 WHEN 'aprovada' THEN 2 WHEN 'aberta' THEN 3 ELSE 4 END, w.number DESC LIMIT ${OS_MAX}`).all(...args);
+  const sc = scopeOf(actor, cid);
+  return comTotal({ brutas: rows, visiveis: keepInScope(cid, sc, rows).map((w) => decorate(w, day)), teto: OS_MAX, restrito: !!sc,
+    contar: () => db.prepare(`SELECT COUNT(*) FROM fleet_work_orders w JOIN fleet_vehicles v ON v.id = w.vehicle_id WHERE ${where.join(' AND ')}`).pluck().get(...args) });
 }
 
 export function orderDetail(cid, actor, id) {
@@ -591,7 +597,7 @@ export function manutencaoRouter({ auth }) {
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
   r.get('/revisoes', auth, wrap((req) => { viewer(actor(req)); return { list: keepInScope(cid(req), scopeOf(actor(req), cid(req)), revisionAlerts(cid(req))) }; }));
-  r.get('/os', auth, wrap((req) => ({ list: listOrders(cid(req), actor(req), { status: String(req.query.status ?? 'abertas'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }) })));
+  r.get('/os', auth, wrap((req) => listOrdersInfo(cid(req), actor(req), { status: String(req.query.status ?? 'abertas'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }))); // 215: { list, total, limite, cortada }
   r.post('/os', auth, wrap((req) => createOrder(cid(req), actor(req), b(req))));
   r.use('/os/:id', fichaVersionada(auth, { tabela: 'fleet_work_orders', rotulo: 'esta ordem de serviço', entidades: ['fleet_work_order', 'os'], perms: ['manutencao.editar'] })); // 212
   r.get('/os/:id', auth, wrap((req) => orderDetail(cid(req), actor(req), req.params.id)));

@@ -173,6 +173,7 @@
         <label>Situação <select id="fgRatSit"><option value="">Todas</option><option value="sem">Sem rateio</option><option value="rateadas">Rateadas</option></select></label>
         <label>Procurar <input type="search" id="fgRatQ" value="${esc(f.q || '')}" /></label></div>
       <div id="fgRatForm"></div>
+      ${window.avisoTetoHtml?.(d, 'movimentações deste filtro', 'Aparecem as mais recentes. Para ver as demais, diminua o período, escolha uma conta ou a situação, ou procure pela descrição — os filtros e a procura olham todas.') || ''}
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Data</th><th>Conta</th><th>Descrição</th><th>Categoria</th><th class="ds-num">Valor</th><th>Centro de custo / rateio</th><th></th></tr>
         ${d.list.map((m) => `<tr><td>${brDate(m.date)}</td><td>${esc(m.account_name)}</td><td>${esc(m.description)}${m.estornado ? ' <small class="muted">(estornada)</small>' : ''}</td><td>${esc(m.category_label || '—')}</td><td class="ds-num">${sign(m.amount_cents)}</td>
           <td>${m.rateado ? `✂️ ${esc(m.rateio)}${m.rateio_origem !== 'manual' ? ` <small class="muted">(${m.rateio_origem === 'cartao' ? 'fatura do cartão' : 'despesa da equipe'})</small>` : ''}` : esc(m.cost_center || '—')}</td>

@@ -522,12 +522,17 @@ export function listForSplit(cid, actor, f = {}) {
   const t = today();
   const from = /^\d{4}-\d{2}-\d{2}$/.test(f.from || '') ? f.from : cx.addDays(t, -60);
   const to = /^\d{4}-\d{2}-\d{2}$/.test(f.to || '') ? f.to : t;
-  const { list } = cx.listMovements(cid, actor, { from, to, account_id: f.account_id || '', q: f.q || '' });
-  const elig = list.filter((m) => !m.transfer_group && m.kind !== 'estorno');
-  const sp = splitsByMovement(cid, elig.map((m) => m.id));
-  const out = elig.map((m) => { const p = sp.get(m.id) || []; return { ...m, rateado: p.length > 0, rateio: p.length ? splitLabel(p, m.amount_cents) : null, rateio_origem: p[0]?.source || null }; })
-    .filter((m) => (f.situacao === 'rateadas' ? m.rateado : f.situacao === 'sem' ? !m.rateado : true));
-  return { from, to, list: out };
+  // 215 (P-212c): "só as rateáveis" e a situação (rateadas / sem rateio) passaram a ser filtradas NO BANCO. Antes o banco
+  // entregava as 1.000 movimentações mais recentes do período e o filtro era aplicado depois: num período com mais de 1.000,
+  // "Rateadas" mostrava só as que estavam entre as 1.000 mais recentes (as antigas "não existiam") e nada avisava.
+  const extra = [{ sql: "COALESCE(m.transfer_group, '') = '' AND COALESCE(m.kind, '') <> 'estorno'" }];
+  const temRateio = tableExists('fin_movement_splits') ? 'EXISTS (SELECT 1 FROM fin_movement_splits s WHERE s.movement_id = m.id AND s.company_id = m.company_id AND s.removed_at IS NULL)' : '0';
+  if (f.situacao === 'rateadas') extra.push({ sql: temRateio });
+  else if (f.situacao === 'sem') extra.push({ sql: `NOT ${temRateio}` });
+  const { list, total, limite, cortada } = cx.listMovements(cid, actor, { from, to, account_id: f.account_id || '', q: f.q || '' }, { extra });
+  const sp = splitsByMovement(cid, list.map((m) => m.id));
+  const out = list.map((m) => { const p = sp.get(m.id) || []; return { ...m, rateado: p.length > 0, rateio: p.length ? splitLabel(p, m.amount_cents) : null, rateio_origem: p[0]?.source || null }; });
+  return { from, to, list: out, total, limite, cortada };
 }
 
 /** Itens de realizado (caixa) de uma movimentação: as partes do rateio, ou a movimentação inteira. Estorno usa as partes da original com sinal inverso. */

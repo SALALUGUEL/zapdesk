@@ -17,6 +17,7 @@ import { gestaoRouter } from './gestao.js'; // 140: setor de cada assunto, FAQ, 
 import { modeloFotoRouter } from './modelo-foto.js'; // 148: foto do modelo de veículo por arquivo
 import { conferirPedidoNovo, conferirTrocaDeCliente } from '../crm/carteira-197.js'; // 197: restrição por carteira (pedido novo)
 import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
+import { comTotal, soTotal } from '../core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -99,7 +100,13 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
 
   // ----- pedidos de reserva -----
   r.use('/reservations/:id', reservationGuard(auth, 'reserva')); // 138: restrito às suas unidades — pedido de outra unidade = 404
-  r.get('/reservations', auth, perm('reservas.ver'), wrap((req) => ({ list: keepReservationsInScope(cid(req), unitScope(req.user, cid(req)), resv.listRequests(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || '') }), (x) => x.id), statuses: resv.STATUS })));
+  r.get('/reservations', auth, perm('reservas.ver'), wrap((req) => {
+    const sc = unitScope(req.user, cid(req));
+    const info = resv.listRequestsInfo(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || '') });
+    const list = keepReservationsInScope(cid(req), sc, info.list, (x) => x.id);
+    // 215 (P-212c): total do filtro para a tela avisar "Mostrando X de Y" (restrito às suas unidades: só avisa que cortou)
+    return { list, ...soTotal(comTotal({ brutas: info.brutas, visiveis: list, teto: info.limite, contar: info.contar, restrito: !!sc })), statuses: resv.STATUS };
+  }));
   r.post('/reservations', auth, wrap((req) => {
     conferirPedidoNovo(cid(req), actor(req), req.body || {}, 'abrir reserva nova para ele'); // 197: restrito à própria carteira
     const out = resv.createRequest(cid(req), actor(req), req.body || {});

@@ -3,6 +3,8 @@ import { db, getSetting } from './db.js';
 // Relatórios de atendimento a partir da tabela de atendimentos (tickets)
 
 const avg = (v) => (v == null ? null : Math.round(v));
+/** 215: quantos atendimentos a lista da tela recebe (o total do período vai em `lista_total`). */
+export const LISTA_MAX = 2000;
 
 /**
  * Filtros: { from, to } em segundos (unix); user = id do atendente; dept = id do setor (0 = sem setor).
@@ -51,12 +53,22 @@ export function report(opts = 7) {
     FROM tickets t LEFT JOIN departments d ON d.id = t.department_id
     WHERE ${inClosed} AND ${F} GROUP BY t.department_id ORDER BY finalizados DESC`).all(p);
 
-  const lista = db.prepare(`SELECT t.id, t.opened_at, t.closed_at, t.first_response_at, t.rating,
+  // 215 (P-212c): a tela recebe até 2.000 atendimentos e fica sabendo quantos o período tem (lista_total/lista_cortada).
+  // A procura (`q`: cliente, telefone, atendente ou setor) é feita AQUI, sobre todos os atendimentos do período — antes a
+  // tela procurava só dentro dos 2.000 que tinha recebido. `listaLimite: 0` entrega todos (planilha).
+  const listaLimite = o.listaLimite === 0 ? Infinity : LISTA_MAX;
+  const busca = String(o.q ?? '').trim().toLowerCase();
+  const lista = []; let listaTotal = 0;
+  for (const t of db.prepare(`SELECT t.id, t.opened_at, t.closed_at, t.first_response_at, t.rating,
       c.name AS cliente, c.phone, d.name AS setor, u.name AS atendente
     FROM tickets t JOIN chats c ON c.id = t.chat_id
     LEFT JOIN departments d ON d.id = t.department_id LEFT JOIN users u ON u.id = t.assigned_to
     WHERE (${inOpened} OR ${inClosed}) AND ${F}
-    ORDER BY t.opened_at DESC LIMIT 2000`).all(p);
+    ORDER BY t.opened_at DESC`).iterate(p)) {
+    if (busca && !`${t.cliente} ${t.phone} ${t.atendente} ${t.setor}`.toLowerCase().includes(busca)) continue; // mesma regra que a tela usava
+    listaTotal += 1;
+    if (lista.length < listaLimite) lista.push(t);
+  }
 
   const now = Math.floor(Date.now() / 1000);
   const minutes = Number(getSetting('wait_alert_minutes') || 10);
@@ -74,6 +86,7 @@ export function report(opts = 7) {
   return {
     from, to, user, dept,
     lista: lista.map((r) => ({ ...r, primeira_resposta: r.first_response_at ? r.first_response_at - r.opened_at : null, duracao: r.closed_at ? r.closed_at - r.opened_at : null })),
+    lista_total: listaTotal, lista_limite: LISTA_MAX, lista_cortada: listaTotal > lista.length,
     wait_alert_minutes: minutes,
     totals: { ...totals, primeira_resposta: avg(totals.primeira_resposta), duracao: avg(totals.duracao), nota: r1(totals.nota) },
     porAtendente: porAtendente.map((r) => ({ ...r, primeira_resposta: avg(r.primeira_resposta), duracao: avg(r.duracao), nota: r1(r.nota), nota_ia: r1(r.nota_ia) })),

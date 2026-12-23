@@ -176,9 +176,47 @@ relatórios) e variam ±30 % de uma rodada para outra; ficaram como estão (pend
 | Segurança › Auditoria › Exportar | Exportava 10.000 de 361.790 sem dizer | A última linha da planilha avisa que foi limitada e manda filtrar por período |
 | Clientes | Já avisava (frente 209): "Mostrando os 200 mais recentes de 3.000" | sem mudança |
 
-Outras listas com teto, **ainda sem aviso** (em Contratos e Faturas conferi que a procura é feita no banco, então acha o
-registro antigo; nas demais isso não foi conferido) — pendência: Faturas (500), Reservas (500), Multas (500), OS (500), Inadimplentes (500),
-Contratos (300), Relatório de atendimento (2.000), Rateio (1.000).
+### Listas com teto que ainda não avisavam (frente 215, P-212c)
+
+A resposta de cada lista passou a trazer `total`, `limite` e `cortada` ao lado de `list` (acréscimo: quem já lia `list`
+continua igual) e a tela mostra o aviso **Lista cortada — Mostrando X de Y** só quando cortou. Ajudantes: `comTotal` em
+`src/core/lista-teto.js` (servidor) e `avisoTeto` / `avisoTetoHtml` em `public/app.js` (tela). Teste: `test/215-a-listas-teto.test.js`.
+
+| Lista (rota) | Teto | A procura olhava todos? | O que mudou |
+|---|---|---|---|
+| Faturas (`/api/faturamento/faturas`) | 500 | Sim (no banco) | Total e aviso. **A exportação CSV parava em 500 sem avisar**: agora leva todas as faturas do filtro |
+| Pedidos de reserva (`/api/lion/reservations`) | 500 | Sim (no banco) | Total e aviso |
+| Multas (`/api/frota/multas`) | 500 | Sim, mas **nome com acento não era achado** ("joão" não achava "João") | Total e aviso; procura pelo nome também com o texto como digitado; o filtro "prazo em alerta" passou a ser feito no banco |
+| Ordens de serviço (`/api/manutencao/os`) | 500 | Sim (no banco) | Total e aviso |
+| Inadimplentes (`/api/faturamento/inadimplentes`) | 500 | Não tem procura | Total e aviso |
+| Contratos (`/api/contracts`) | 300 | Sim (no banco) | Total e aviso |
+| Relatório de atendimento (`/api/reports`) | 2.000 | **Não**: a tela procurava só nos 2.000 recebidos | `lista_total` / `lista_cortada`; com a lista cortada a procura vai ao servidor (`q`) e olha todos; **a planilha parava em 2.000**: agora leva todos |
+| Rateio (`/api/financas/rateio`) | 1.000 | Procura sim; **os filtros "Rateadas" / "Sem rateio" não**: eram aplicados depois do corte das 1.000 mais recentes | Filtros no banco; total e aviso |
+
+Quem é **restrito às suas unidades** (Pedidos, Contratos, Multas, OS — o filtro de unidade é feito depois do banco) recebe
+`total: null`: a tela diz só que a lista foi cortada, sem o número, porque o total do banco contaria outras unidades.
+Para essa pessoa o corte continua sendo feito **antes** do filtro de unidade (pode ver menos de 500 mesmo havendo mais nas
+unidades dela) — não corrigido aqui; pendência.
+
+A varredura de `LIMIT` fixo em `src/` acha cerca de 225 consultas; as oito acima eram as da pendência. As demais listas de
+tela com teto (recibos 500, lançamentos contábeis 500, abastecimentos e pedágios 1.000, conversas 300, fechamentos, compras,
+governança, qualidade, RH, jurídico, patrimônio…) **continuam sem aviso** — pendência; o ajudante já serve para elas.
+
+### Travas "uma operação por vez" (frente 215, P-212d)
+
+- O botão **Atualizar** da caução (`POST /api/frota/caucao/:id/atualizar`) entrou na mesma trava da captura e da liberação
+  (`src/core/exclusivo.js`, chave `caucao:<empresa>:<id>`): dois cliques → uma consulta ao gateway e 409 "em andamento" no
+  segundo; Atualizar em andamento + capturar → a captura é recusada. Teste: `test/215-b-travas-auditoria.test.js`.
+- `GET /api/financeiro/lancamentos.csv` passou a registrar na auditoria (`financeiro.lancamentos_exportados`, mesmos campos
+  da rota `/lancamentos-exportar`).
+
+**Se um dia houver mais de um servidor** (não construído; hoje é um processo só):
+
+1. A trava de `exclusivo.js` vive na memória de um processo; com dois, cada um teria a sua e o gateway receberia a ordem em dobro.
+2. Seria preciso uma tabela `travas (chave PRIMARY KEY, dono, expira_em)` no banco: `INSERT` ganha a trava; chave repetida = 409 "em andamento".
+3. Cada trava teria validade (ex.: 60 s, renovada enquanto a operação roda), para um servidor que caiu não deixar a caução presa.
+4. A liberação apagaria só a linha do próprio dono, e uma rotina limparia as vencidas; a gravação final conferiria que a trava ainda é sua.
+5. O SQLite num só arquivo aceita um escritor por vez; dois servidores pedem disco compartilhado confiável ou outro banco — decisão de infraestrutura, antes da trava.
 
 ### 30 pessoas navegando por 5 minutos
 
@@ -203,7 +241,7 @@ derrubou o p95 de todas as telas. Telas mais pesadas depois: A faturar (p95 320 
 - **WhatsApp de verdade** e gateway de verdade (sempre os falsos locais); e-mail; Dropbox (a cópia medida é a local).
 - **Portal do cliente / site** sob carga (30 rotas pedem a sessão do cliente) e webhooks em volume.
 - **Dois servidores** apontando para o mesmo banco: a trava de "operação em andamento" vale dentro de um processo (a
-  plataforma roda com um só).
+  plataforma roda com um só) — o que seria preciso está na seção "Travas" acima (frente 215).
 - A corrida de duas pessoas na mesma ficha foi ensaiada em volume para cliente e carro; reserva e OS estão no teste
   `test/212-simultaneo.test.js` (uma vez cada).
 - Navegador de verdade: a carga foi por HTTP; o tempo de desenhar a tela não entra.

@@ -373,10 +373,14 @@ function directionAmount(b) {
   throw fail('DIRECAO_INVALIDA', 'Escolha entrada ou saída');
 }
 
-export function listMovements(cid, actor, f = {}) {
+/** 215: quantas movimentações o extrato (e o Rateio) recebem; o total do filtro vai em `total`. */
+export const MOVIMENTACOES_MAX = 1000;
+/** `interno.extra` (215): condições a mais vindas do CÓDIGO (nunca da consulta do navegador) — ex.: o Rateio pede só as movimentações rateáveis. */
+export function listMovements(cid, actor, f = {}, { extra = [] } = {}) {
   viewer(actor);
   const sc = scopeOf(actor, cid);
   const where = ['m.company_id = ?']; const args = [cid];
+  for (const x of extra) { where.push(x.sql); args.push(...(x.args || [])); }
   if (f.account_id) { where.push('m.account_id = ?'); args.push(accountRow(cid, f.account_id, sc).id); }
   const from = f.from ? dateField(f.from, 'Data inicial') : null; const to = f.to ? dateField(f.to, 'Data final') : null;
   if (from) { where.push('m.date >= ?'); args.push(from); }
@@ -386,12 +390,12 @@ export function listMovements(cid, actor, f = {}) {
   if (f.q) { where.push('(m.description LIKE ? OR m.cost_center LIKE ?)'); args.push(`%${f.q}%`, `%${f.q}%`); }
   const uc = unitClause(sc, 'a.unit_id');
   const list = db.prepare(`SELECT m.*, a.name AS account_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE ${where.join(' AND ')}${uc.sql}
-    ORDER BY m.date DESC, m.id DESC LIMIT 1000`).all(...args, ...uc.args).map(movementView);
+    ORDER BY m.date DESC, m.id DESC LIMIT ${MOVIMENTACOES_MAX}`).all(...args, ...uc.args).map(movementView);
   // 212: os totais do extrato são de TODAS as movimentações do filtro — antes somavam só as 1.000 que a tela mostra
   // (entradas e saídas "fechavam" errado num período grande, sem aviso). `total` deixa a tela dizer "mostrando X de Y".
   const t = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN m.amount_cents > 0 THEN m.amount_cents END), 0) AS e, COALESCE(SUM(CASE WHEN m.amount_cents < 0 THEN -m.amount_cents END), 0) AS s
     FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE ${where.join(' AND ')}${uc.sql}`).get(...args, ...uc.args);
-  return { list, total: t.n, entradas_cents: t.e, saidas_cents: t.s };
+  return { list, total: t.n, limite: MOVIMENTACOES_MAX, cortada: t.n > list.length, entradas_cents: t.e, saidas_cents: t.s };
 }
 
 /** Lançamento manual de caixa: direction entrada|saida, amount positivo. */

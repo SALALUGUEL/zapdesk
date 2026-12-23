@@ -684,12 +684,19 @@ export function contractDetail(companyId, id) {
   const users = (uid) => (uid ? db.prepare('SELECT name FROM users WHERE id = ?').get(uid)?.name : null);
   return { ...pub(k), events, created_by_name: users(k.created_by), signed_by_name: users(k.signed_by), cancelled_by_name: users(k.cancelled_by) };
 }
-export function listContracts(companyId, { reservation_id = null, status = '', q = '' } = {}) {
+// 215 (P-212c): a tela recebe até 300 contratos. `listContractsInfo` devolve também `contar()` (quantos o filtro tem no
+// banco) para a rota montar o "Mostrando X de Y" depois do filtro de unidade.
+export const CONTRATOS_MAX = 300;
+export const listContracts = (companyId, f = {}) => listContractsInfo(companyId, f).list;
+export function listContractsInfo(companyId, { reservation_id = null, status = '', q = '' } = {}) {
   const like = `%${txt(q, 80)}%`;
-  return db.prepare(`SELECT k.*, r.code AS reservation_code, r.customer_name FROM contracts k JOIN reservation_requests r ON r.id = k.reservation_id
-    WHERE k.company_id = ? AND (? IS NULL OR k.reservation_id = ?) AND (? = '' OR k.status = ?) AND (? = '%%' OR k.number LIKE ? OR r.customer_name LIKE ? OR r.code LIKE ?)
-    ORDER BY k.created_at DESC LIMIT 300`).all(companyId, reservation_id, reservation_id, status, status, like, like, like, like)
+  const de = `FROM contracts k JOIN reservation_requests r ON r.id = k.reservation_id
+    WHERE k.company_id = ? AND (? IS NULL OR k.reservation_id = ?) AND (? = '' OR k.status = ?) AND (? = '%%' OR k.number LIKE ? OR r.customer_name LIKE ? OR r.code LIKE ?)`;
+  const args = [companyId, reservation_id, reservation_id, status, status, like, like, like, like];
+  const list = db.prepare(`SELECT k.*, r.code AS reservation_code, r.customer_name ${de}
+    ORDER BY k.created_at DESC LIMIT ${CONTRATOS_MAX}`).all(...args)
     .map((k) => ({ ...pub(k), reservation_code: k.reservation_code, customer_name: k.customer_name }));
+  return { list, brutas: list.length, limite: CONTRATOS_MAX, contar: () => db.prepare(`SELECT COUNT(*) ${de}`).pluck().get(...args) };
 }
 
 /** Cria (ou renova) o link de aceite. O token só existe na resposta; o banco guarda o hash. */

@@ -191,6 +191,7 @@
             "Abra **🦁 Comercial**. A aba **📋 Pedidos** abre primeiro.",
             "Use os cartões do alto (**Pedidos na lista**, **Aguardando decisão**, **Aprovados ou confirmados**) e o filtro **Situação**.",
             "Para procurar, digite em **Cliente, telefone ou código**.",
+            "A lista mostra até 500 pedidos: primeiro os que aguardam análise, depois os de atualização mais recente. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura olha **todos** os pedidos, não só os da tela.",
             "Clique no pedido para abrir os detalhes."
           ]
         },
@@ -342,7 +343,7 @@
             "Abra o pedido aprovado (aba **📋 Pedidos**) e vá até o cartão **📄 Contrato**.",
             "Clique em **📄 Emitir contrato** e confirme. O sistema confere o que falta: CPF/CNPJ, endereço, CNH, representante legal.",
             "Se um documento não está aprovado ou a CNH vence antes do fim da locação, o sistema pede uma justificativa.",
-            "O contrato recebe o número e aparece na aba **📄 Contratos**."
+            "O contrato recebe o número e aparece na aba **📄 Contratos**. Essa aba mostra até 300 contratos, os emitidos mais recentemente; quando há mais, o aviso **Lista cortada** diz o total. A procura por número, cliente ou reserva olha **todos** os contratos."
           ]
         },
         {

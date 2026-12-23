@@ -146,7 +146,7 @@
           "No módulo **🗂️ Cadastros LOCAVIA**, aba **🧾 Taxas e equipamentos**."
         ],
         ["Fui salvar a ficha do carro e apareceu “Alterada por outra pessoa”.", "Outra pessoa (ou você mesmo, em outra aba) gravou uma alteração depois que você abriu a tela. O que ela gravou está guardado e o que você digitou ainda não foi gravado. Feche e abra de novo para ver como ficou e refaça a sua alteração. Se você salvar outra vez sem reabrir, o que está na sua tela substitui o que a outra pessoa gravou — só faça isso se tiver certeza."],
-        ["Cliquei em Capturar (ou Liberar) a caução e apareceu “Esta operação já está em andamento”.", "Outra pessoa — ou um segundo clique seu — já tinha mandado capturar ou liberar essa mesma caução, e o sistema ainda estava falando com o gateway do cartão. A segunda ordem é recusada para o cartão do cliente não receber duas cobranças (ou uma cobrança e uma liberação). Aguarde alguns segundos, atualize a tela e confira a situação da caução antes de tentar de novo."]
+        ["Cliquei em Capturar, Liberar ou Atualizar a caução e apareceu “Esta operação já está em andamento”.", "Outra pessoa — ou um segundo clique seu — já tinha mandado capturar, liberar ou atualizar essa mesma caução, e o sistema ainda estava falando com o gateway do cartão. A segunda ordem é recusada para o cartão do cliente não receber duas cobranças (ou uma cobrança e uma liberação). Aguarde alguns segundos, atualize a tela e confira a situação da caução antes de tentar de novo."]
       ],
       "chaves": [
         "veículo",
@@ -598,6 +598,7 @@
         }
       ],
       "regras": [
+        "**Lista grande:** a aba mostra até 500 multas, as em aberto primeiro (pelo prazo de indicação). Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantas estão na tela e quantas existem. A procura por placa, auto de infração, cliente ou condutor olha **todas** as multas.",
         "A multa é repassada ao cliente pelo valor da multa mais a **taxa administrativa** (padrão de 20%, ajustável em **🧾 Faturamento › ⚙️ Parâmetros**).",
         "A cobrança ao cliente vira conta a receber no Financeiro; nada é cobrado sozinho.",
         "A indicação do condutor ao órgão é feita por uma pessoa, fora do sistema; aqui fica o registro e o prazo.",
@@ -694,6 +695,7 @@
         }
       ],
       "regras": [
+        "**Lista grande:** a aba mostra até 500 ordens de serviço (em orçamento e em execução primeiro, depois as de número mais alto). Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantas estão na tela e quantas existem. A procura por placa, oficina, problema ou número olha **todas** as OS.",
         "Caminho da OS: aberta → orçamento (aguardando aprovação) → aprovada → em execução → concluída.",
         "O orçamento só segue com a aprovação de uma pessoa autorizada.",
         "Enquanto a OS está em execução, o carro fica como **Em manutenção** e não entra na disponibilidade.",

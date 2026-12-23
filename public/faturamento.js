@@ -64,11 +64,12 @@
   async function load() {
     const q = new URLSearchParams({ entity_id: $('#ftEntity').value, status: $('#ftStatus').value, q: $('#ftSearch').value, from: $('#ftFrom').value, to: $('#ftTo').value });
     try {
-      const [{ list }] = await Promise.all([api(`/api/faturamento/faturas?${q}`), cards()]);
+      const [resp] = await Promise.all([api(`/api/faturamento/faturas?${q}`), cards()]); const { list } = resp;
       $('#ftTable').innerHTML = '<tr><th>Nº</th><th>Empresa</th><th>Cliente</th><th>Emissão</th><th>Vencimento</th><th class="ds-num">Total</th><th class="ds-num">Saldo</th><th>Situação</th></tr>'
         + (list.map((x) => `<tr class="clickable${x.status === 'cancelada' ? ' inactive' : ''}" data-ft="${x.id}"><td><b>${x.number}</b></td><td>${esc(x.entity_fantasia || x.entity_razao)}</td>
           <td>${esc(x.customer_name)}<br><small class="muted">${fmtDoc(x.customer_doc)}${x.plate ? ` · ${esc(x.plate)}` : ''}</small></td><td>${brDate(x.issue_date)}</td><td>${brDate(x.due_date)}</td>
           <td class="ds-num">${brl(x.total_cents)}</td><td class="ds-num">${x.status === 'emitida' ? brl(x.balance_cents) : '—'}</td><td>${BADGE[x.overdue ? 'vencida' : x.status]}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nenhuma fatura encontrada.</td></tr>');
+      window.avisoTeto?.('#ftTable', resp, 'faturas', 'Aparecem as de emissão mais recente. Para achar as demais, filtre por empresa, situação ou período, ou procure pelo cliente, CPF/CNPJ, número, placa ou contrato — a procura olha todas. A exportação em CSV leva todas as faturas do filtro.'); // 215 (P-212c)
     } catch (err) { finRowError($('#ftTable'), err, load); }
   }
 

@@ -62,13 +62,14 @@
   async function loadList() {
     const q = new URLSearchParams({ status: $('#osStatus').value, q: $('#osQ').value });
     try {
-      const [{ list }] = await Promise.all([api(`/api/manutencao/os?${q}`), cards()]);
+      const [resp] = await Promise.all([api(`/api/manutencao/os?${q}`), cards()]); const { list } = resp;
       $('#osTable').innerHTML = list.length ? `<tr><th>OS</th><th>Veículo</th><th>Tipo</th><th>Oficina</th><th>Situação</th><th>Orçamento</th><th>Datas</th></tr>${list.map((w) => `
         <tr class="fr-row" data-os-id="${w.id}"><td><b>${esc(w.code)}</b></td><td><b>${esc(w.plate)}</b> <small class="muted">${esc(w.vehicle_label)}</small></td>
         <td>${esc(w.kind_label)}</td><td>${esc(w.supplier_name || '—')}</td><td>${badge(w)}</td>
         <td>${w.status === 'concluida' ? brl(w.final_cost_cents) : brl(w.total_cents)}${w.approved_total_cents != null && w.status !== 'concluida' ? '<br><small class="muted">aprovado</small>' : ''}</td>
         <td><small>aberta ${brDate(w.opened_date)}${w.expected_return ? `<br>retorno ${brDate(w.expected_return)}` : ''}${w.finished_date ? `<br>concluída ${brDate(w.finished_date)}` : ''}</small></td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhuma ordem de serviço com esse filtro.</td></tr>';
+      window.avisoTeto?.('#osTable', resp, 'ordens de serviço', 'As que estão em orçamento ou em execução vêm primeiro, depois as de número mais alto. Para achar as demais, escolha a situação ou procure pela placa, oficina, problema ou número — a procura olha todas.'); // 215 (P-212c)
     } catch (err) { $('#osTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
   }
   async function loadRev() {

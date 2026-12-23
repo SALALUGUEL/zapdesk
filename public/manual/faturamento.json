@@ -59,6 +59,7 @@
           ],
           "passos": [
             "Use os cartões **A receber**, **Vencidas** e **Emitidas no mês**.",
+            "A lista mostra até 500 faturas, as de emissão mais recente. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantas estão na tela e quantas existem: filtre por empresa, situação ou período, ou procure pelo cliente, CPF/CNPJ, número, placa ou contrato — a procura olha **todas** as faturas. A exportação em CSV leva todas as faturas do filtro.",
             "Abra a fatura para imprimir, enviar ao cliente ou registrar o recebimento."
           ]
         }
@@ -299,6 +300,7 @@
           "passos": [
             "Abra **🧾 Faturamento** e clique na aba **⚙️ Parâmetros**.",
             "Altere os valores gerais e clique em **Salvar parâmetros**.",
+            "No quadro **Clientes inadimplentes (bloqueados)** aparecem até 500 clientes, os de atraso mais antigo primeiro. Se houver mais, o aviso **Lista cortada** diz quantos são.",
             "Para uma condição só de um cliente, clique em **➕ Parâmetros de um cliente**."
           ]
         }

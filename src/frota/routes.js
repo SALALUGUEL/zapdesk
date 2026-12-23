@@ -28,6 +28,7 @@ import { unitScope, scopeGuard, denyRestricted, keepInScope, visibleVehicleIds, 
 import { reservationGuard } from '../core/escopo.js'; // 138: saídas do pedido/contrato de outra unidade = 404 para o restrito
 import { nomeDaEmpresa } from '../core/email-empresa-203.js'; // 205 (P-204b)
 import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
+import { comTotal, soTotal } from '../core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
 
 // ---------------------------------------------------------------------------
 // API da frota (/api/frota). Documentação: docs/FROTA.md
@@ -158,8 +159,11 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   // ---- multas (docs/MULTAS.md)
   r.get('/multas', auth, ver, wrap((req) => {
     const c = cid(req); const sc = scope(req);
-    const list = keepInScope(c, sc, m.listFines(c, { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') }), (x) => x.vehicle_id ?? vehicleIdByPlate(c, x.plate));
-    return { list, summary: m.finesSummary(c, sc ? new Set(f.listVehicles(c, { scope: sc }).map((v) => v.plate)) : null), status: m.FINE_STATUS, charge: m.CHARGE, default_days: m.DEFAULT_DAYS };
+    const info = m.listFinesInfo(c, { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') });
+    const list = keepInScope(c, sc, info.list, (x) => x.vehicle_id ?? vehicleIdByPlate(c, x.plate));
+    // 215 (P-212c): total do filtro para a tela avisar "Mostrando X de Y" (restrito às suas unidades: só avisa que cortou)
+    const corte = soTotal(comTotal({ brutas: info.brutas, visiveis: list, teto: info.limite, contar: info.contar, restrito: !!sc }));
+    return { list, ...corte, summary: m.finesSummary(c, sc ? new Set(f.listVehicles(c, { scope: sc }).map((v) => v.plate)) : null), status: m.FINE_STATUS, charge: m.CHARGE, default_days: m.DEFAULT_DAYS };
   }));
   r.get('/multas/quem', auth, ver, wrap((req) => {
     const plate = f.normPlate(req.query.plate); const date = String(req.query.date || '');

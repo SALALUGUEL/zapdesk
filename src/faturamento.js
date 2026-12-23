@@ -19,6 +19,7 @@ import { scopeOf, unitInScope, unitClause, recordUnitFor, unitOfPlate, selectabl
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 import { ehMarcaSal, marcaHtml, MARCA_CSS, marcaOuLogo } from './core/marca.js'; // 163: logo oficial SAL (docs/MARCA-SAL.md)
 import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
+import { comTotal } from './core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
 
 // ---------------------------------------------------------------------------
 // Faturamento (Missão M06).
@@ -628,7 +629,11 @@ export function invoiceDetail(cid, actor, id) {
   };
 }
 
-export function listInvoices(cid, actor, f = {}) {
+// 215 (P-212c): a tela recebe até 500 faturas; `listInvoicesInfo` diz também quantas o filtro tem ({ list, total, limite,
+// cortada }) e `limite: 0` entrega todas (exportação). A procura e os filtros são feitos no banco: olham todas as faturas.
+export const FATURAS_MAX = 500;
+export const listInvoices = (cid, actor, f = {}, opts = {}) => listInvoicesInfo(cid, actor, f, opts).list;
+export function listInvoicesInfo(cid, actor, f = {}, { limite = FATURAS_MAX } = {}) {
   viewer(actor);
   const t = today();
   const where = ['i.company_id = ?'];
@@ -651,8 +656,11 @@ export function listInvoices(cid, actor, f = {}) {
     if (/^\d+$/.test(q)) args.push(Number(q));
     args.push(`%${q.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${q}%`);
   }
-  return db.prepare(`SELECT i.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj FROM invoices i JOIN legal_entities e ON e.id = i.entity_id
-    WHERE ${where.join(' AND ')} ORDER BY i.issue_date DESC, i.id DESC LIMIT 500`).all(...args).map((x) => decorate(x, t));
+  const teto = Number(limite) > 0 ? Math.floor(Number(limite)) : -1; // -1 = sem teto (SQLite)
+  const brutas = db.prepare(`SELECT i.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj FROM invoices i JOIN legal_entities e ON e.id = i.entity_id
+    WHERE ${where.join(' AND ')} ORDER BY i.issue_date DESC, i.id DESC LIMIT ?`).all(...args, teto).map((x) => decorate(x, t));
+  if (teto < 0) return { list: brutas, total: brutas.length, limite: null, cortada: false };
+  return comTotal({ brutas, teto, contar: () => db.prepare(`SELECT COUNT(*) FROM invoices i JOIN legal_entities e ON e.id = i.entity_id WHERE ${where.join(' AND ')}`).pluck().get(...args) });
 }
 
 /** 120: conta a receber já existente que a fatura vai usar (conferida; nada é alterado aqui). */
@@ -1363,7 +1371,7 @@ export function faturamentoRouter({ auth, sender = null }) {
   r.get('/busca', auth, wrap((req) => lookupCustomer(cid(req), actor(req), String(q(req).doc || ''))));
   r.get('/numeracao', auth, wrap((req) => numbering(cid(req), actor(req))));
   r.put('/numeracao/:entityId', auth, wrap((req) => setNumbering(cid(req), actor(req), req.params.entityId, req.body || {})));
-  r.get('/faturas', auth, wrap((req) => ({ list: listInvoices(cid(req), actor(req), q(req)) })));
+  r.get('/faturas', auth, wrap((req) => listInvoicesInfo(cid(req), actor(req), q(req)))); // 215: { list, total, limite, cortada }
   r.post('/faturas', auth, wrap((req) => issueInvoice(cid(req), actor(req), req.body || {})));
   r.get('/faturas/:id', auth, wrap((req) => invoiceDetail(cid(req), actor(req), req.params.id)));
   r.get('/faturas/:id/imprimir', auth, html((req) => invoicePrintPage(cid(req), actor(req), req.params.id)));
