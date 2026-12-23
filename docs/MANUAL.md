@@ -294,9 +294,11 @@ node scripts/manual-fluxos.mjs --lista                # lista os fluxos
   passo é escrito como o Manual escreve. As funções de apoio (`F.modulo`, `F.clicar`, `F.campo`, `F.ve`…) acham o
   botão e o campo **pelo nome que a pessoa lê**: se o Manual manda clicar num nome que não existe, o passo falha e o
   relatório diz qual. Mudou um fluxo de tela? Rode o fluxo, acerte o Manual e o roteiro juntos.
-- Selo **🔒 Sem acesso**: a conferência com a atendente padrão (sem permissão a mais) é feita entrando com
-  `ana.atendente` no servidor de `node scripts/manual-capturas.mjs --servidor` e abrindo cada capítulo; o que o selo
-  diz tem de bater com o que a tela deixa abrir.
+- Selo **🔒 Sem acesso**: a conferência com a atendente padrão (sem permissão a mais) está no repositório desde a
+  frente 211 (`test/211-d-manual-selo.test.js`, P-206g): sobe o servidor, entra como atendente comum e compara, capítulo
+  por capítulo, o selo que a tela calcula (a própria função `temAcesso` de `public/manual.js`) com a conta do servidor
+  (`can()`) e com a resposta de verdade (200 ou 403) da rota principal de cada módulo. Módulo novo: acrescente a rota
+  dele na lista `ROTAS` do teste.
 
 ## Botão "❓ Manual desta tela"
 
