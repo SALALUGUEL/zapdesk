@@ -341,6 +341,13 @@
     {
       "id": "frota",
       "titulo": "Frota: km em lote, restrição em vários carros e histórico de km",
+      "imagens": [
+        {
+          "arquivo": "locavia-frota.webp",
+          "legenda": "Frota: km em lote, restrição em vários carros e histórico de km: atualizar o km de vários carros de uma vez, aplicar ou tirar uma restrição em vários carros e ver o histórico de km de cada um. Nesta tela fica o botão Histórico.",
+          "alt": "Janela Cadastros LOCAVIA, aba Frota. Quadros: Km em lote e restrições. Botão: Histórico. Tabela com as colunas Placa, Carro, Situação, Restrição e Km atual."
+        }
+      ],
       "aba": "fro",
       "rotulo": "🚗 Frota",
       "acesso": {
@@ -418,6 +425,13 @@
     {
       "id": "compras",
       "titulo": "Compras: pagamentos abertos por fornecedor e itens de contrato",
+      "imagens": [
+        {
+          "arquivo": "locavia-compras.webp",
+          "legenda": "Compras: pagamentos abertos por fornecedor e itens de contrato: ver quanto a empresa deve a cada fornecedor e guardar os itens combinados em cada contrato com fornecedor (material ou serviço, quantidade e valor). Nesta tela fica o botão Filtrar.",
+          "alt": "Janela Cadastros LOCAVIA, aba Compras. Quadros: Pagamentos abertos por fornecedor e Itens do contrato com fornecedor. Campos: Fornecedor, Vencimento de e até. Botão: Filtrar. Tabela com as colunas Fornecedor, CPF/CNPJ, Contas, Em aberto e Vencido."
+        }
+      ],
       "aba": "com",
       "rotulo": "🛒 Compras",
       "acesso": {
@@ -712,6 +726,13 @@
     {
       "id": "multa-anexos-cartas",
       "titulo": "Multa: anexos e cartas",
+      "imagens": [
+        {
+          "arquivo": "locavia-multa-anexos-cartas.webp",
+          "legenda": "Multa: anexos e cartas: guardar na própria multa o auto de infração, a notificação, o boleto e o comprovante, e gerar a carta ou o texto de e-mail de aviso da multa a partir de um modelo da empresa. Nesta tela ficam os botões Procurar, Anexos e Carta.",
+          "alt": "Janela Cadastros LOCAVIA, aba Multa: anexos e cartas. Quadros: Documentos da multa e Modelos de carta e de e-mail de multa. Campo: Placa, AIT ou cliente. Botões: Procurar, Anexos e Carta. Tabela com as colunas Placa, AIT, Órgão, Data e Cliente."
+        }
+      ],
       "aba": "m187",
       "rotulo": "📎 Multa: anexos e cartas",
       "acesso": {
@@ -833,6 +854,13 @@
     {
       "id": "taxas-equipamentos",
       "titulo": "Taxas e equipamentos: replicar taxa, equipamentos do modelo e implementos",
+      "imagens": [
+        {
+          "arquivo": "locavia-taxas-equipamentos.webp",
+          "legenda": "Taxas e equipamentos: replicar taxa, equipamentos do modelo e implementos: copiar o IPVA, o licenciamento ou outra taxa de um carro para o ano seguinte ou para outras placas, manter a lista de equipamentos e acessórios de cada modelo e ver os implementos que acompanham o veículo trator. Nesta tela fica o botão Abrir.",
+          "alt": "Janela Cadastros LOCAVIA, aba Taxas e equipamentos. Quadros: Replicar taxa do veículo e Equipamentos e acessórios do modelo. Botão: Abrir. Tabela com as colunas Placa, Exercício, Taxas, Total e Modelo."
+        }
+      ],
       "aba": "t187",
       "rotulo": "🧾 Taxas e equipamentos",
       "acesso": {
@@ -932,6 +960,13 @@
     {
       "id": "requisicoes",
       "titulo": "Requisições: PDF, mapa de cotação, várias ordens de compra e solicitações dos fornecedores",
+      "imagens": [
+        {
+          "arquivo": "locavia-requisicoes.webp",
+          "legenda": "Requisições: PDF, mapa de cotação, várias ordens de compra e solicitações dos fornecedores: imprimir a requisição de compra em PDF, comparar o preço de vários fornecedores em um mapa de cotação, gerar em rascunho os pagamentos de várias ordens de compra de uma vez e decidir o que os fornecedores propuseram pelo site. Nesta tela fica o botão Enviar por e-mail.",
+          "alt": "Janela Cadastros LOCAVIA, aba Requisições. Quadros: Imprimir a requisição de compra e Ordens de compra: pagamentos de várias de uma vez. Botão: Enviar por e-mail. Tabela com as colunas Nº, Descrição, Situação, Fornecedor e Total."
+        }
+      ],
       "aba": "c187",
       "rotulo": "📦 Requisições",
       "acesso": {
@@ -971,7 +1006,7 @@
             "Com os preços salvos, clique em **Aplicar nas requisições** e confirme.",
             "Cada fornecedor que deu preço em **todos** os itens de uma requisição vira uma cotação dessa requisição.",
             "Leia a faixa verde: ela lista as cotações criadas e o que ficou de fora, com o motivo.",
-            "Vá a **📦 Compras e estoque › 🛒 Requisições e pedidos** para escolher a cotação de cada requisição, enviar para aprovação e emitir o pedido."
+            "Vá a **📦 Compras › 🛒 Requisições e pedidos** para escolher a cotação de cada requisição, enviar para aprovação e emitir o pedido."
           ],
           "obs": "Aplicar **só cria as cotações**. Nada é escolhido, aprovado nem comprado aqui. Depois de aplicado, o mapa não muda mais."
         },
@@ -983,7 +1018,7 @@
             "Leia o resultado: quantas ordens tiveram os pagamentos gerados e, se alguma falhou, qual e por quê.",
             "Para desfazer, marque as ordens, clique em **Estornar as marcadas** e escreva o motivo."
           ],
-          "obs": "Os pagamentos nascem em **rascunho**. Só entram no Financeiro quando uma pessoa aprova os rascunhos em **🏦 Patrimônio da frota › 🧾 Rascunhos financeiros**."
+          "obs": "Os pagamentos nascem em **rascunho**. Só entram no Financeiro quando uma pessoa aprova os rascunhos em **🏗️ Patrimônio frota › 🧾 Rascunhos financeiros**."
         },
         {
           "titulo": "Aceitar ou recusar uma solicitação de fornecedor",
@@ -1007,7 +1042,7 @@
         }
       ],
       "regras": [
-        "Escolher a cotação, aprovar a compra e emitir o pedido continuam sendo feitos por pessoas, em **📦 Compras e estoque**. Esta aba não pula nenhuma dessas etapas.",
+        "Escolher a cotação, aprovar a compra e emitir o pedido continuam sendo feitos por pessoas, em **📦 Compras**. Esta aba não pula nenhuma dessas etapas.",
         "O mapa só importa requisições **abertas** (em cotação). Requisição que saiu dessa situação fica de fora ao aplicar.",
         "Fornecedor com preço faltando em algum item de uma requisição não vira cotação daquela requisição.",
         "Uma ordem de compra com erro não derruba as outras do lote. Pagamento que já foi lançado no Financeiro não é estornado aqui: precisa ser cancelado lá.",
@@ -1031,7 +1066,7 @@
         ],
         [
           "Gerei os pagamentos e eles não aparecem no Financeiro.",
-          "Eles estão em rascunho. Uma pessoa autorizada aprova em **🏦 Patrimônio da frota › 🧾 Rascunhos financeiros**."
+          "Eles estão em rascunho. Uma pessoa autorizada aprova em **🏗️ Patrimônio frota › 🧾 Rascunhos financeiros**."
         ],
         [
           "Não aparece a lista de ordens de compra.",
@@ -1177,6 +1212,13 @@
     {
       "id": "vendedores",
       "titulo": "Vendedores: canal de venda, carteira e seminovos",
+      "imagens": [
+        {
+          "arquivo": "locavia-vendedores.webp",
+          "legenda": "Vendedores: canal de venda, carteira e seminovos: ver cada vendedor com o canal de venda em que atua, os clientes da carteira, os contratos desses clientes e os seminovos que ele vendeu, e definir o canal de cada um. Nesta tela ficam os botões Canal e Seminovos.",
+          "alt": "Janela Cadastros LOCAVIA, aba Vendedores. Quadros: Vendedores: canal de venda e carteira. Botões: Canal e Seminovos. Tabela com as colunas Vendedor, Canal de venda, Clientes, Contratos e Valor dos contratos."
+        }
+      ],
       "aba": "v187",
       "rotulo": "🤝 Vendedores",
       "acesso": {
@@ -1217,7 +1259,7 @@
         "O canal do vendedor decide quais **tarifas de balcão** ele pode escolher na cotação: as do canal dele e as que valem para todos os canais.",
         "Só canal **ativo** pode ser escolhido. Canal não é apagado: é desativado na aba **🗂️ Tabelas**.",
         "A carteira mostra os clientes que têm o vendedor como responsável. Os contratos cancelados não entram na conta.",
-        "As vendas de seminovos vêm de **🏦 Patrimônio da frota › 🏷️ Venda de veículos**. Venda cancelada não entra.",
+        "As vendas de seminovos vêm de **🏗️ Patrimônio frota › 🏷️ Venda de veículos**. Venda cancelada não entra.",
         "Só pessoas definem o canal. O Lion não altera."
       ],
       "duvidas": [
@@ -1269,6 +1311,13 @@
     {
       "id": "ordens-de-servico",
       "titulo": "Ordens de serviço: etapas do orçamento, reabrir e desfazer cancelamento",
+      "imagens": [
+        {
+          "arquivo": "locavia-ordens-de-servico.webp",
+          "legenda": "Ordens de serviço: etapas do orçamento, reabrir e desfazer cancelamento: registrar quando o orçamento foi pedido à oficina e quando chegou, reabrir uma ordem de serviço (OS) concluída por engano e desfazer o cancelamento de uma OS. Nesta tela ficam os botões Desligar e Etapas.",
+          "alt": "Janela Cadastros LOCAVIA, aba Ordens de serviço. Quadro: Etapas do orçamento (atendimento ao fornecedor). Botões: Desligar e Etapas. Tabela com as colunas OS, Placa, Serviço, Oficina e Situação."
+        }
+      ],
       "aba": "o187",
       "rotulo": "🔧 Ordens de serviço",
       "acesso": {
@@ -1289,7 +1338,7 @@
             "Quando o orçamento chegar, preencha **Orçamento recebido em**, o **Valor do orçamento (R$)** e a observação.",
             "Clique em **Salvar etapas**."
           ],
-          "obs": "Com a opção da empresa ligada, a OS só gera a requisição de compra depois das **duas** etapas registradas. O botão **Gerar requisição de compra** fica em **🏦 Patrimônio da frota › 🔧 OS · Sinistro · Plano · Compra**: escolha **Ordem de serviço**, informe o número interno da OS e clique em **Abrir**. Faltando uma etapa, a tela diz qual falta."
+          "obs": "Com a opção da empresa ligada, a OS só gera a requisição de compra depois das **duas** etapas registradas. O botão **Gerar requisição de compra** fica em **🏗️ Patrimônio frota › 🔧 OS · Sinistro · Plano · Compra**: escolha **Ordem de serviço**, informe o número interno da OS e clique em **Abrir**. Faltando uma etapa, a tela diz qual falta."
         },
         {
           "titulo": "Reabrir uma OS concluída",
@@ -1379,6 +1428,13 @@
     {
       "id": "comparativo-medicoes",
       "titulo": "Comparativo de faturamento por cliente e relatório de medições",
+      "imagens": [
+        {
+          "arquivo": "locavia-comparativo-medicoes.webp",
+          "legenda": "Comparativo de faturamento por cliente e relatório de medições: comparar o faturamento de cada cliente em dois períodos, lado a lado, e listar as medições geradas no Faturamento com a situação e a fatura de cada uma. Nesta tela fica o botão Comparar.",
+          "alt": "Janela Cadastros LOCAVIA, aba Comparativo e medições. Quadros: Comparativo de faturamento por cliente e Relatório de medições. Campos: Período 1: de, até, Período 2: de e CPF/CNPJ (opcional). Botão: Comparar."
+        }
+      ],
       "aba": "r187",
       "rotulo": "📊 Comparativo e medições",
       "acesso": {
@@ -1459,6 +1515,13 @@
     {
       "id": "tarifas-balcao",
       "titulo": "Tarifas de balcão: tarifas nomeadas por canal de venda",
+      "imagens": [
+        {
+          "arquivo": "locavia-tarifas-balcao.webp",
+          "legenda": "Tarifas de balcão: tarifas nomeadas por canal de venda: criar tarifas com nome próprio (exemplo: Balcão, Corporativa), cada uma com a sua diária por categoria ou por modelo, para o vendedor escolher na hora de cotar. A lista mostra Tarifa, Canal, Km, Vigência e Situação.",
+          "alt": "Janela Cadastros LOCAVIA, aba Tarifas de balcão. Quadro: Nova tarifa. Campos: Nome da tarifa, Canal de venda, Quilometragem e Vale de. Tabela com as colunas Tarifa, Canal, Km, Vigência e Situação."
+        }
+      ],
       "aba": "p187",
       "rotulo": "💲 Tarifas de balcão",
       "acesso": {

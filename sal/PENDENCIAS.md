@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 107 |
+| Abertas — dependem do dono | 109 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 13 |
-| Resolvidas | 124 |
-| **Total de pendências** | **277** |
+| Abertas — desenvolvimento | 17 |
+| Resolvidas | 125 |
+| **Total de pendências** | **284** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 55 |
+| Decisões do dono | 57 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 12 |
@@ -184,6 +184,8 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-207j** | "Inadimplência" aparece com contas diferentes no painel de indicadores e na Diretoria. Qual conta vale? | No ensaio, os mesmos R$ 1.654,49 vencidos deram 4,76% numa tela e 9% na outra. |
 | **P-207k** | Revisar os perfis prontos de acesso: o Balcão fecha locação mas não registra a saída do carro; o Gerente comercial não fecha locação; compras, ordem de serviço, Fleet e franquia de sinistro só passaram com o administrador. | Quem recebe um perfil pronto pode não conseguir fazer o trabalho do dia e depender do administrador. |
 | **P-207l** | A ocupação da frota deve contar o dia da retirada e o da devolução como dias locados? | Conta os dois: no ensaio foram cobradas 95 diárias e a ocupação mostrou 119 carro-dias. |
+| **P-206a** | O perfil pronto "Balcão" deve passar a registrar saída, devolução e vistoria do carro? (Liga-se à P-207k.) | O perfil não tem essa permissão; o Manual orienta marcar "Edita frota" à parte para quem fica no balcão. |
+| **P-206b** | Criar perfis prontos de Compras e de Faturamento? | Não existem; o Manual explica quais permissões marcar para cada função. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -227,7 +229,7 @@ Para cada uma: o dono contrata ou obtém o acesso, entrega ao desenvolvimento a 
 
 | Código | O que testar | Situação hoje |
 |---|---|---|
-| **P-185b** | Fazer, com uma pessoa de cada área, os fluxos do Manual de ponta a ponta com dados (vistoria, caução, prorrogação e troca, lista de espera, contrato de balcão, Fleet, compras, licitações e as abas novas do Cadastros LOCAVIA). | O Manual foi escrito com os nomes reais das telas, mas esses fluxos não foram executados com dados reais. |
+| **P-185b** | Fazer, com uma pessoa de cada área, os fluxos do Manual de ponta a ponta com dados (vistoria, caução, prorrogação e troca, lista de espera, contrato de balcão, Fleet, compras, licitações e as abas novas do Cadastros LOCAVIA). | O Manual foi escrito com os nomes reais das telas, mas esses fluxos não foram executados com dados reais. Em 23/12 a frente 206 conferiu por roteiro automático os 278 capítulos na tela e executou 46 fluxos de ponta a ponta com dados fictícios; falta só a conferência com as pessoas de cada área. |
 | **P-192f** | Testar com o WhatsApp da empresa conectado: envio do PDF da vistoria e da reserva e a entrada do fornecedor por código. A caução no cartão depende do Asaas (P-05). | Só foi testado com envio simulado. |
 | **P-184f** | Testar "Enviar PDF pelo WhatsApp" da vistoria com o WhatsApp real (faz parte da P-192f). | Só foi testado com envio simulado. |
 | **P-200f** | Emitir de verdade o que não pôde ser testado por falta de dado: recibo, medição do Fleet, impressos de sinistro e de venda, licenciamento devido, razão contábil, e a caução no cartão (com Asaas). | Essas saídas foram conferidas só pelo código. |
@@ -311,7 +313,6 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-201b** | Pôr um nome comum ao lado dos identificadores de integração que ainda aparecem na tela (avisos automáticos, variáveis de modelos, pastas do Dropbox). | Aparecem como nomes técnicos, porque são usados assim na integração. |
-| **P-198b** | Tirar as imagens dos capítulos do Manual que ainda não têm e refazer as imagens sempre que uma tela mudar. A frente 204 incluiu sete; a frente 205 refez as duas que apareciam vazias (Funil de clientes e Rascunhos do Fleet, agora com dados) e a de Faturar contrato master. | Os demais capítulos sem imagem continuam só em texto (a maioria em Ajustes, RH, Compliance, Marketing, Fiscal e Jurídico). As outras imagens não foram refeitas depois que os dados de exemplo cresceram. |
 | **P-205b** | Corrigir na origem duas regras de estilo que a frente 205 só contornou no celular: a caixa de marcar com largura total nas janelas de RH e Jurídico (`public/css/pessoas.css`) e a largura de 97% da janela do Financeiro (`public/css/financeiro.css`). | As telas estão certas no celular pela folha `public/css/205.css`; as regras antigas continuam nos arquivos de origem. |
 | **P-179c** | Refinar a trava de "desfazer lote" da migração, que compara o horário com precisão de 1 segundo. | Faturas em aberto já têm trava própria. |
 | **P-189b** | Trocar as esperas fixas curtas de alguns testes automáticos. | Passam hoje; podem falhar num servidor muito mais lento. |
@@ -319,6 +320,11 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
 | **P-207m** | Ampliar o ensaio do mês para conferir os PDFs, o parcelamento de fatura e o pagamento online. | O ensaio confere telas, CSV e Excel; pagamento online não foi exercitado (gateway desligado no ambiente de teste). |
+| **P-206c** | Na primeira abertura do módulo Qualidade, o botão "Abrir esta tela" do Manual pode avisar que a aba não está disponível; corrigir a espera. | Na segunda tentativa abre. |
+| **P-206d** | Pôr imagem nos 11 capítulos do Manual que ainda não têm (Conversas, Lion, Site, verificação em duas etapas, aparência, Minhas trilhas) e ampliar os dados fictícios das telas fotografadas com lista vazia. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 267 de 278 capítulos têm imagem. |
+| **P-206e** | Revisar uma a uma as legendas das 203 imagens novas do Manual, geradas a partir do que a tela mostra. | Revisadas por amostragem. |
+| **P-206f** | Achar o teste automático que cria a pasta `data/` na raiz ao rodar a suíte (banco aberto sem pasta própria). | A pasta é ignorada pelo controle de versão; não afeta a produção. |
+| **P-206g** | Levar para o repositório a conferência do selo "Sem acesso" do Manual com a atendente padrão. | Foi feita por roteiro avulso na frente 206: 278 capítulos, nenhuma divergência. |
 
 ## Resolvidas
 
@@ -450,6 +456,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-204a** | 23/12/2026, frente 205 (links de texto das janelas com 40 px de toque no celular) | `public/css/205.css`, `test/205-b-telas.test.js` |
 | **P-204b** | 23/12/2026, frente 205 (nome fantasia no lugar de "Empresa principal" na Frota, no RH, no painel executivo, no Lion e na troca de empresa) | `src/core/email-empresa-203.js` (`nomeDeTela`), `test/205-a-empresa.test.js` |
 | **P-198c** | 23/12/2026, frente 205 (variável `ZAPDESK_DEMO=1`: banco novo nasce com empresa fictícia; sem ela nada muda) | `src/contracts/store.js` (`EMPRESA_DEMO`), `test/205-a-empresa.test.js`, `docs/QA-TELAS.md` |
+| **P-198b** | 23/12/2026, frente 206 (imagem em 267 de 278 capítulos do Manual, todas refeitas com dados fictícios; os 11 capítulos restantes seguem em P-206d) | `public/manual/img/` (290 imagens), `scripts/manual-capturas-roteiro.mjs`, `test/206-manual.test.js` |
 
 ## Histórico por frente
 
@@ -817,4 +824,14 @@ Seis defeitos corrigidos (207-01 a 207-06; ver docs/ENSAIO-GERAL-207.md). Dúvid
 - P-207k (dono): revisar os perfis prontos.
 - P-207l (dono): ocupação conta o dia de retirada e o de devolução.
 - P-207m (dev, baixa): o ensaio não confere PDF nem parcelamento, e não exercita pagamento online.
+
+### Frente 206 — Manual conferido na tela (23/12/2026)
+Resolvida: P-198b (imagem em 267 de 278 capítulos). P-185b continua aberta só na parte que depende das pessoas de cada área.
+- P-206a (dono): perfil pronto "Balcão" sem a permissão de registrar saída, devolução e vistoria.
+- P-206b (dono): não há perfil pronto de Compras nem de Faturamento.
+- P-206c (dev, baixa): "Abrir esta tela" na primeira abertura do módulo Qualidade.
+- P-206d (dev, baixa): 11 capítulos sem imagem e telas fotografadas com lista vazia.
+- P-206e (dev, baixa): revisar as legendas das 203 imagens novas.
+- P-206f (dev, baixa): teste que cria a pasta `data/` na raiz.
+- P-206g (dev, avaliar): conferência do selo "Sem acesso" no repositório.
 

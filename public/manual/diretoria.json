@@ -15,6 +15,13 @@
     {
       "id": "painel",
       "titulo": "Ler o painel da diretoria",
+      "imagens": [
+        {
+          "arquivo": "diretoria-painel.webp",
+          "legenda": "Ler o painel da diretoria: dar à direção a visão geral do mês, sem precisar abrir cada módulo. Nesta tela ficam os botões Atualizar e Enviar resumo.",
+          "alt": "Janela Painel da diretoria. Quadros: Pendências críticas4 item(ns) e Autoaprovações2 para conferir. Campos: Período e Mês. Botões: Atualizar e Enviar resumo."
+        }
+      ],
       "botao": "#btnDir",
       "acesso": {
         "perms": [

@@ -294,7 +294,7 @@ test('texto para leigo: sem nome de arquivo, rota ou termo de programador, e sem
 // ---------------------------------------------------------------------------------------------------------------
 const DIR_IMG = path.join(DIR, 'img');
 const IMG_MAX_ARQUIVO = 120 * 1024;       // por imagem
-const IMG_MAX_PASTA = 6 * 1024 * 1024;    // a pasta inteira
+const IMG_MAX_PASTA = 12 * 1024 * 1024;   // a pasta inteira (206: quase todo capítulo com tela tem imagem)
 /** Toda imagem citada no Manual: { onde, img } (do capítulo e de cada tarefa). */
 const imagensCitadas = capitulos.flatMap(({ c, onde }) => [
   ...(c.imagens || []).map((img) => ({ onde, img })),

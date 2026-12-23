@@ -15,6 +15,13 @@
     {
       "id": "lista",
       "titulo": "Integrações",
+      "imagens": [
+        {
+          "arquivo": "integracoes-lista.webp",
+          "legenda": "Integrações: ver quais integrações estão ativas e quais ainda não estão disponíveis. Nesta tela fica o botão ↻ Atualizar.",
+          "alt": "Janela Integrações, aba Integrações. Quadro: Mensagens (WhatsApp). Botão: ↻ Atualizar. Tabela com as colunas Integração, Situação, Última atividade, O que falta e Credenciais."
+        }
+      ],
       "aba": "intLista",
       "rotulo": "🔌 Integrações",
       "acesso": {
@@ -56,6 +63,13 @@
     {
       "id": "logs",
       "titulo": "Logs das integrações",
+      "imagens": [
+        {
+          "arquivo": "integracoes-logs.webp",
+          "legenda": "Logs das integrações: ver o registro dos eventos das integrações, para achar falhas. A lista mostra Quando, Integração, Resultado, Mensagem e Origem.",
+          "alt": "Janela Integrações, aba Logs. Campo: Resultado Todos. Tabela com as colunas Quando, Integração, Resultado, Mensagem e Origem."
+        }
+      ],
       "aba": "intLogs",
       "rotulo": "📜 Logs",
       "acesso": {

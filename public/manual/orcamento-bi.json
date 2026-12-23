@@ -18,6 +18,13 @@
     {
       "id": "orcamento",
       "titulo": "Orçamento",
+      "imagens": [
+        {
+          "arquivo": "bi-orcamento.webp",
+          "legenda": "Orçamento: montar o orçamento do ano por centro de custo e categoria e aprovar. Nesta tela fica o botão Nova versão.",
+          "alt": "Janela Orçamento e BI, aba Orçamento. Campo: Ano. Botão: Nova versão."
+        }
+      ],
       "aba": "orcOrc",
       "rotulo": "📋 Orçamento",
       "acesso": {
@@ -60,6 +67,13 @@
     {
       "id": "orcado-realizado",
       "titulo": "Orçado × realizado",
+      "imagens": [
+        {
+          "arquivo": "bi-orcado-realizado.webp",
+          "legenda": "Orçado × realizado: comparar o que foi planejado com o que aconteceu de verdade.",
+          "alt": "Janela Orçamento e BI, aba Orçado × realizado. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "orcCmp",
       "rotulo": "⚖️ Orçado × realizado",
       "acesso": {
@@ -99,6 +113,13 @@
     {
       "id": "centros-de-custo",
       "titulo": "Centros de custo",
+      "imagens": [
+        {
+          "arquivo": "bi-centros-de-custo.webp",
+          "legenda": "Centros de custo: cadastrar as áreas da empresa para separar receitas e despesas. Nesta tela fica o botão Novo centro de custo.",
+          "alt": "Janela Orçamento e BI, aba Centros de custo. Botão: Novo centro de custo. Tabela com as colunas Código, Nome, Unidade e Situação."
+        }
+      ],
       "aba": "orcCc",
       "rotulo": "🏷️ Centros de custo",
       "acesso": {
@@ -244,6 +265,13 @@
     {
       "id": "metas",
       "titulo": "Metas",
+      "imagens": [
+        {
+          "arquivo": "bi-metas.webp",
+          "legenda": "Metas: definir as metas do mês e acompanhar o realizado. Nesta tela ficam os botões Nova meta e Copiar do mês anterior.",
+          "alt": "Janela Orçamento e BI, aba Metas. Campos: Mês e mostrar desativadas. Botões: Nova meta e Copiar do mês anterior."
+        }
+      ],
       "aba": "biMetas",
       "rotulo": "🏁 Metas",
       "acesso": {
@@ -283,6 +311,13 @@
     {
       "id": "relatorios-salvos",
       "titulo": "Relatórios salvos e agendados",
+      "imagens": [
+        {
+          "arquivo": "bi-relatorios-salvos.webp",
+          "legenda": "Relatórios salvos e agendados: guardar um relatório do seu jeito e mandar por WhatsApp ou e-mail em dias marcados. Nesta tela ficam os botões Montar relatório e Não.",
+          "alt": "Janela Orçamento e BI, aba Relatórios salvos. Quadros: Envio agendado e Quem pode (administrador). Botões: Montar relatório e Não. Tabela com as colunas Pessoa, Relatórios: ver, Metas: gerenciar e Relatórios: agendar envio."
+        }
+      ],
       "aba": "biSalvos",
       "rotulo": "🧩 Relatórios salvos",
       "acesso": {
@@ -331,6 +366,13 @@
     {
       "id": "lion",
       "titulo": "Desempenho do Lion",
+      "imagens": [
+        {
+          "arquivo": "bi-lion.webp",
+          "legenda": "Desempenho do Lion: ver o que o Lion (assistente) fez no período: cotações, encaminhamentos e pedidos que ele recusou. Nesta tela fica o botão Ver.",
+          "alt": "Janela Orçamento e BI, aba Lion. Quadros: Cotações e conversão. Campos: De e Até. Botão: Ver. Aviso: “Nenhuma cotação do Lion no período”."
+        }
+      ],
       "aba": "biLion",
       "rotulo": "🦁 Lion",
       "acesso": {

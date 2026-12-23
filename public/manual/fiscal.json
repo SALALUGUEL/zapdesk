@@ -1,7 +1,7 @@
 {
   "id": "fiscal",
   "titulo": "Fiscal",
-  "icone": "🧮",
+  "icone": "🧾",
   "grupo": "financeiro",
   "btn": "#btnFis",
   "dlg": "fisDlg",
@@ -16,6 +16,13 @@
     {
       "id": "apuracao",
       "titulo": "Apuração (estimativa de impostos)",
+      "imagens": [
+        {
+          "arquivo": "fiscal-apuracao.webp",
+          "legenda": "Apuração (estimativa de impostos): estimar quanto de imposto a empresa deve no mês, para comparar com o que o contador calculou. Nesta tela fica o botão Abrir as tabelas.",
+          "alt": "Janela Fiscal, aba Apuração. Botão: Abrir as tabelas."
+        }
+      ],
       "aba": "fisApur",
       "rotulo": "🧮 Apuração",
       "acesso": {
@@ -30,7 +37,7 @@
         {
           "titulo": "Calcular a estimativa do mês",
           "passos": [
-            "Abra **🧮 Fiscal**. A aba **🧮 Apuração** abre primeiro.",
+            "Abra **🧾 Fiscal**. A aba **🧮 Apuração** abre primeiro.",
             "Escolha o CNPJ e a competência (mês).",
             "Clique em **🧮 Calcular (prévia)**.",
             "Clique em **💾 Salvar como rascunho** para guardar."
@@ -58,6 +65,13 @@
     {
       "id": "guias",
       "titulo": "Guias pagas",
+      "imagens": [
+        {
+          "arquivo": "fiscal-guias.webp",
+          "legenda": "Guias pagas: guardar o registro e o comprovante de cada guia de imposto paga. A tela traz o quadro Registrar guia paga.",
+          "alt": "Janela Fiscal, aba Guias pagas. Quadro: Registrar guia paga. Campos: Competência *, Valor pago *, Data do pagamento * e Nº do documento."
+        }
+      ],
       "aba": "fisGuias",
       "rotulo": "💳 Guias pagas",
       "acesso": {
@@ -72,7 +86,7 @@
         {
           "titulo": "Registrar uma guia paga",
           "passos": [
-            "Abra **🧮 Fiscal** e clique na aba **💳 Guias pagas**.",
+            "Abra **🧾 Fiscal** e clique na aba **💳 Guias pagas**.",
             "Informe o tributo, a competência, o valor e a data do pagamento e anexe o comprovante. A competência é o mês (**11/2026**), o trimestre (**1º trimestre de 2026**) ou o ano (**2026**).",
             "Clique em **💾 Registrar**."
           ]
@@ -98,6 +112,13 @@
     {
       "id": "tabelas",
       "titulo": "Tabelas fiscais",
+      "imagens": [
+        {
+          "arquivo": "fiscal-tabelas.webp",
+          "legenda": "Tabelas fiscais: cadastrar o regime de cada CNPJ e as alíquotas usadas na estimativa. A tela traz o quadro Tipos de receita.",
+          "alt": "Janela Fiscal, aba Tabelas. Quadro: Tipos de receita. Campo: Mostrar versões antigas."
+        }
+      ],
       "aba": "fisTab",
       "rotulo": "📚 Tabelas",
       "acesso": {
@@ -112,7 +133,7 @@
         {
           "titulo": "Montar as tabelas",
           "passos": [
-            "Abra **🧮 Fiscal** e clique na aba **📚 Tabelas**.",
+            "Abra **🧾 Fiscal** e clique na aba **📚 Tabelas**.",
             "Clique em **📥 Carregar referência (conferir com o contador)** para começar de um modelo.",
             "Use **➕ Novo tipo de receita**, **➕ Simples Nacional (anexo)**, **➕ Lucro Presumido**, **➕ Lucro Real (referência)** e **➕ ISS por município** conforme o caso.",
             "Confira tudo com o contador."
@@ -139,6 +160,13 @@
     {
       "id": "reforma",
       "titulo": "Reforma IBS/CBS (simulação)",
+      "imagens": [
+        {
+          "arquivo": "fiscal-reforma.webp",
+          "legenda": "Reforma IBS/CBS (simulação): simular como ficariam os impostos com a reforma tributária. Nesta tela fica o botão Simular.",
+          "alt": "Janela Fiscal, aba Reforma IBS/CBS. Campos: Ano, CBS (%) e IBS (%). Botão: Simular."
+        }
+      ],
       "aba": "fisRef",
       "rotulo": "🔮 Reforma IBS/CBS",
       "acesso": {
@@ -152,7 +180,7 @@
         {
           "titulo": "Simular",
           "passos": [
-            "Abra **🧮 Fiscal** e clique na aba **🔮 Reforma IBS/CBS**.",
+            "Abra **🧾 Fiscal** e clique na aba **🔮 Reforma IBS/CBS**.",
             "Informe as premissas.",
             "Clique em **🔮 Simular**."
           ]
@@ -177,6 +205,13 @@
     {
       "id": "obrigacoes",
       "titulo": "Obrigações (calendário fiscal)",
+      "imagens": [
+        {
+          "arquivo": "fiscal-obrigacoes.webp",
+          "legenda": "Obrigações (calendário fiscal): lembrar os prazos das obrigações fiscais de cada CNPJ. A tela traz os quadros Próximos vencimentos (60 dias) e atrasadas.",
+          "alt": "Janela Fiscal, aba Obrigações. Quadros: Próximos vencimentos (60 dias) e atrasadas."
+        }
+      ],
       "aba": "fisObr",
       "rotulo": "📅 Obrigações",
       "acesso": {
@@ -191,7 +226,7 @@
         {
           "titulo": "Cadastrar uma obrigação",
           "passos": [
-            "Abra **🧮 Fiscal** e clique na aba **📅 Obrigações**.",
+            "Abra **🧾 Fiscal** e clique na aba **📅 Obrigações**.",
             "Clique em **➕ Nova obrigação**.",
             "Informe o nome, o CNPJ, a periodicidade e o dia do vencimento. Salve."
           ]
@@ -216,6 +251,13 @@
     {
       "id": "retencoes",
       "titulo": "Retenções",
+      "imagens": [
+        {
+          "arquivo": "fiscal-retencoes.webp",
+          "legenda": "Retenções: controlar os impostos retidos nas notas de serviços que a empresa contratou. A tela traz o quadro Retido a recolher.",
+          "alt": "Janela Fiscal, aba Retenções. Quadro: Retido a recolher."
+        }
+      ],
       "aba": "fisRet",
       "rotulo": "✂️ Retenções",
       "acesso": {
@@ -230,7 +272,7 @@
         {
           "titulo": "Registrar uma nota com retenção",
           "passos": [
-            "Abra **🧮 Fiscal** e clique na aba **✂️ Retenções**.",
+            "Abra **🧾 Fiscal** e clique na aba **✂️ Retenções**.",
             "Clique em **➕ Registrar nota** e informe o prestador, o valor e os impostos retidos.",
             "Use **➕ Nova regra** para as retenções que se repetem.",
             "Clique em **⬇️ CSV para o escritório** para mandar ao contador."

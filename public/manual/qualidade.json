@@ -1,7 +1,7 @@
 {
   "id": "qualidade",
   "titulo": "Qualidade e treinamento",
-  "icone": "🎓",
+  "icone": "🏅",
   "grupo": "pessoas",
   "btn": "#btnQual",
   "dlg": "qualDlg",
@@ -23,7 +23,7 @@
         {
           "titulo": "Fazer um treinamento",
           "passos": [
-            "Abra **🎓 Qualidade**. A aba **🧭 Minhas trilhas** abre primeiro.",
+            "Abra **🏅 Qualidade**. A aba **🧭 Minhas trilhas** abre primeiro.",
             "Abra a trilha e o material.",
             "Leia ou assista, marque “li e entendi” e, se houver, responda o questionário."
           ]
@@ -50,6 +50,13 @@
     {
       "id": "materiais",
       "titulo": "Materiais",
+      "imagens": [
+        {
+          "arquivo": "qualidade-materiais.webp",
+          "legenda": "Materiais: consultar os materiais de treinamento (texto, link, arquivo ou questionário). Nesta tela fica o botão Novo material.",
+          "alt": "Janela Qualidade e treinamento, aba Materiais. Campos: Buscar e Mostrar Ativos. Botão: Novo material."
+        }
+      ],
       "aba": "qualMat",
       "rotulo": "📚 Materiais",
       "acesso": {
@@ -61,7 +68,7 @@
         {
           "titulo": "Consultar ou cadastrar um material",
           "passos": [
-            "Abra **🎓 Qualidade** e clique na aba **📚 Materiais**.",
+            "Abra **🏅 Qualidade** e clique na aba **📚 Materiais**.",
             "Clique num material para abrir.",
             "Quem gerencia a Qualidade clica em **➕ Novo material** para cadastrar."
           ]
@@ -87,6 +94,13 @@
     {
       "id": "trilhas",
       "titulo": "Trilhas",
+      "imagens": [
+        {
+          "arquivo": "qualidade-trilhas.webp",
+          "legenda": "Trilhas: montar a sequência de materiais que cada setor ou cargo precisa fazer. Nesta tela fica o botão Nova trilha.",
+          "alt": "Janela Qualidade e treinamento, aba Trilhas. Botão: Nova trilha."
+        }
+      ],
       "aba": "qualTrl",
       "rotulo": "🛤️ Trilhas",
       "acesso": {
@@ -101,7 +115,7 @@
         {
           "titulo": "Criar uma trilha",
           "passos": [
-            "Abra **🎓 Qualidade** e clique na aba **🛤️ Trilhas**.",
+            "Abra **🏅 Qualidade** e clique na aba **🛤️ Trilhas**.",
             "Clique em **➕ Nova trilha**.",
             "Escolha os materiais, o setor ou o cargo, o prazo e se é obrigatória. Salve."
           ]
@@ -125,6 +139,13 @@
     {
       "id": "registros",
       "titulo": "Registros de treinamento",
+      "imagens": [
+        {
+          "arquivo": "qualidade-registros.webp",
+          "legenda": "Registros de treinamento: ver quem concluiu o quê e registrar treinamentos presenciais. Nesta tela fica o botão Registrar treinamento.",
+          "alt": "Janela Qualidade e treinamento, aba Registros. Quadros: Treinamentos externos e presenciais, Conclusões no sistema e Verificar certificado. Campos: Buscar e Material Todos. Botão: Registrar treinamento."
+        }
+      ],
       "aba": "qualReg",
       "rotulo": "🎓 Registros",
       "acesso": {
@@ -139,7 +160,7 @@
         {
           "titulo": "Registrar um treinamento presencial",
           "passos": [
-            "Abra **🎓 Qualidade** e clique na aba **🎓 Registros**.",
+            "Abra **🏅 Qualidade** e clique na aba **🎓 Registros**.",
             "Clique em **➕ Registrar treinamento**.",
             "Informe o tema, a data, o instrutor e os participantes. Salve.",
             "Para conferir um certificado, use **Verificar**."
@@ -164,6 +185,13 @@
     {
       "id": "pops",
       "titulo": "POPs (procedimentos)",
+      "imagens": [
+        {
+          "arquivo": "qualidade-pops.webp",
+          "legenda": "POPs (procedimentos): ler os procedimentos da empresa e confirmar que leu. Nesta tela fica o botão Novo POP.",
+          "alt": "Janela Qualidade e treinamento, aba POPs. Botão: Novo POP."
+        }
+      ],
       "aba": "qualPop",
       "rotulo": "📘 POPs",
       "acesso": {
@@ -175,7 +203,7 @@
         {
           "titulo": "Ler e aceitar um POP",
           "passos": [
-            "Abra **🎓 Qualidade** e clique na aba **📘 POPs**.",
+            "Abra **🏅 Qualidade** e clique na aba **📘 POPs**.",
             "Abra o procedimento do seu setor e leia.",
             "Confirme a leitura.",
             "Quem gerencia a Qualidade clica em **➕ Novo POP** para escrever um."
@@ -202,6 +230,13 @@
     {
       "id": "nao-conformidades",
       "titulo": "Não conformidades",
+      "imagens": [
+        {
+          "arquivo": "qualidade-nao-conformidades.webp",
+          "legenda": "Não conformidades: registrar um problema, tratar a causa e conferir se a solução funcionou. Nesta tela fica o botão Registrar não conformidade.",
+          "alt": "Janela Qualidade e treinamento, aba Não conformidades. Campo: Gravidade Todas. Botão: Registrar não conformidade."
+        }
+      ],
       "aba": "qualNc",
       "rotulo": "⚠️ Não conformidades",
       "acesso": {
@@ -216,7 +251,7 @@
         {
           "titulo": "Registrar e tratar",
           "passos": [
-            "Abra **🎓 Qualidade** e clique na aba **⚠️ Não conformidades**.",
+            "Abra **🏅 Qualidade** e clique na aba **⚠️ Não conformidades**.",
             "Clique em **➕ Registrar não conformidade** e descreva o que aconteceu.",
             "Defina a causa, a ação e o responsável.",
             "No fim, faça a verificação de eficácia, com a evidência."
@@ -243,6 +278,13 @@
     {
       "id": "indicadores",
       "titulo": "Indicadores e avisos da Qualidade",
+      "imagens": [
+        {
+          "arquivo": "qualidade-indicadores.webp",
+          "legenda": "Indicadores e avisos da Qualidade: ver quem está com treinamento atrasado e configurar os avisos automáticos. A tela traz os quadros % de trilhas obrigatórias concluídas por setor, Treinamentos vencidos ou vencendo em 30 dias e Não conformidades atrasadas.",
+          "alt": "Janela Qualidade e treinamento, aba Indicadores. Quadros: % de trilhas obrigatórias concluídas por setor, Treinamentos vencidos ou vencendo em 30 dias e Não conformidades atrasadas."
+        }
+      ],
       "aba": "qualInd",
       "rotulo": "📈 Indicadores",
       "acesso": {
@@ -257,7 +299,7 @@
         {
           "titulo": "Acompanhar e avisar",
           "passos": [
-            "Abra **🎓 Qualidade** e clique na aba **📈 Indicadores**.",
+            "Abra **🏅 Qualidade** e clique na aba **📈 Indicadores**.",
             "Veja as trilhas obrigatórias e quem está em atraso.",
             "Ajuste os avisos e clique em **💾 Salvar avisos**.",
             "Clique em **▶️ Verificar agora** para avisar já."

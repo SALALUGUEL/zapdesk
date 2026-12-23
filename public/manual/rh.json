@@ -19,6 +19,13 @@
     {
       "id": "colaboradores",
       "titulo": "Colaboradores",
+      "imagens": [
+        {
+          "arquivo": "rh-colaboradores.webp",
+          "legenda": "Colaboradores: manter a ficha de cada pessoa que trabalha na empresa. Nesta tela ficam os botões 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas.",
+          "alt": "Janela RH, aba Colaboradores. Campos: Procurar e Situação Ativos. Botões: 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas. Aviso: “Nenhum colaborador encontrado”."
+        }
+      ],
       "aba": "rhCol",
       "rotulo": "👥 Colaboradores",
       "acesso": {
@@ -71,6 +78,13 @@
     {
       "id": "documentos",
       "titulo": "Documentos a vencer",
+      "imagens": [
+        {
+          "arquivo": "rh-documentos.webp",
+          "legenda": "Documentos a vencer: ver os documentos de colaboradores que venceram ou vão vencer (CNH, exame médico e outros).",
+          "alt": "Janela RH, aba Documentos a vencer. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "rhDocs",
       "rotulo": "📄 Documentos a vencer",
       "acesso": {
@@ -108,6 +122,13 @@
     {
       "id": "ferias",
       "titulo": "Férias e afastamentos",
+      "imagens": [
+        {
+          "arquivo": "rh-ferias.webp",
+          "legenda": "Férias e afastamentos: programar as férias e registrar os afastamentos (atestado, licença).",
+          "alt": "Janela RH, aba Férias e afastamentos. Campos: De e Até."
+        }
+      ],
       "aba": "rhFer",
       "rotulo": "🏖️ Férias e afastamentos",
       "acesso": {
@@ -150,6 +171,13 @@
     {
       "id": "ponto",
       "titulo": "Ponto",
+      "imagens": [
+        {
+          "arquivo": "rh-ponto.webp",
+          "legenda": "Ponto: importar as marcações do relógio de ponto e acompanhar o banco de horas. Nesta tela ficam os botões Importar, Banco de horas e Regras de jornada e banco de horas.",
+          "alt": "Janela RH, aba Ponto. Quadro: Importar arquivo do ponto. Campos: Arquivo e Mês. Botões: Importar, Banco de horas e Regras de jornada e banco de horas."
+        }
+      ],
       "aba": "rhPonto",
       "rotulo": "⏱️ Ponto",
       "acesso": {
@@ -190,6 +218,13 @@
     {
       "id": "solicitacoes",
       "titulo": "Solicitações dos colaboradores",
+      "imagens": [
+        {
+          "arquivo": "rh-solicitacoes.webp",
+          "legenda": "Solicitações dos colaboradores: responder os pedidos feitos pelos colaboradores na Minha área: atestado, ajuste de ponto, férias.",
+          "alt": "Janela RH, aba Solicitações. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "rhSol",
       "rotulo": "📨 Solicitações",
       "acesso": {
@@ -227,6 +262,13 @@
     {
       "id": "admissao-desligamento",
       "titulo": "Admissão e desligamento",
+      "imagens": [
+        {
+          "arquivo": "rh-admissao-desligamento.webp",
+          "legenda": "Admissão e desligamento: seguir uma lista de tarefas na entrada e na saída de cada colaborador, para não esquecer nada. Nesta tela fica o botão Salvar modelo.",
+          "alt": "Janela RH, aba Admissão e desligamento. Quadro: Checklists em aberto. Botão: Salvar modelo."
+        }
+      ],
       "aba": "rhCl",
       "rotulo": "📋 Admissão e desligamento",
       "acesso": {
@@ -270,6 +312,13 @@
     {
       "id": "cargos",
       "titulo": "Cargos e salários",
+      "imagens": [
+        {
+          "arquivo": "rh-cargos.webp",
+          "legenda": "Cargos e salários: cadastrar os cargos da empresa e a faixa salarial de cada um. Nesta tela fica o botão Salvar.",
+          "alt": "Janela RH, aba Cargos e salários. Quadro: Novo cargo. Campos: Cargo *, CBO, Salário mínimo (R$) e Salário máximo (R$). Botão: Salvar."
+        }
+      ],
       "aba": "rhCargos",
       "rotulo": "🏷️ Cargos e salários",
       "acesso": {
@@ -310,6 +359,13 @@
     {
       "id": "contabilidade",
       "titulo": "Arquivo para a contabilidade",
+      "imagens": [
+        {
+          "arquivo": "rh-contabilidade.webp",
+          "legenda": "Arquivo para a contabilidade: mandar ao escritório de contabilidade os eventos do mês (horas, faltas, férias). A lista mostra Empresa, Matrícula, Nome, Cargo e Faltas não justificadas (dias).",
+          "alt": "Janela RH, aba Contabilidade. Campo: Mês. Tabela com as colunas Empresa, Matrícula, Nome, Cargo e Faltas não justificadas (dias)."
+        }
+      ],
       "aba": "rhContab",
       "rotulo": "📤 Contabilidade",
       "acesso": {
@@ -347,6 +403,13 @@
     {
       "id": "avaliacoes",
       "titulo": "Avaliações",
+      "imagens": [
+        {
+          "arquivo": "rh-avaliacoes.webp",
+          "legenda": "Avaliações: fazer a avaliação de desempenho da equipe por ciclos. Nesta tela fica o botão Abrir ciclo.",
+          "alt": "Janela RH, aba Avaliações. Quadros: Ciclos, Novo ciclo e Formulários. Campos: Nome *, Período de, até e Prazo. Botão: Abrir ciclo."
+        }
+      ],
       "aba": "rhAval",
       "rotulo": "⭐ Avaliações",
       "acesso": {
@@ -387,6 +450,13 @@
     {
       "id": "escalas",
       "titulo": "Escalas",
+      "imagens": [
+        {
+          "arquivo": "rh-escalas.webp",
+          "legenda": "Escalas: montar a escala de trabalho e de folgas da equipe. Nesta tela fica o botão Aplicar revezamento.",
+          "alt": "Janela RH, aba Escalas. Quadro: Revezamento. Campos: A partir de, Visão Semana, De e Até. Botão: Aplicar revezamento. Tabela com as colunas Colaborador, ter22/12, qua23/12, qui24/12 e sex25/12."
+        }
+      ],
       "aba": "rhEsc",
       "rotulo": "🗓️ Escalas",
       "acesso": {
@@ -430,6 +500,13 @@
     {
       "id": "ferias-coletivas",
       "titulo": "Férias coletivas",
+      "imagens": [
+        {
+          "arquivo": "rh-ferias-coletivas.webp",
+          "legenda": "Férias coletivas: programar férias para um grupo de colaboradores de uma vez. Nesta tela ficam os botões Simular e Salvar rascunho.",
+          "alt": "Janela RH, aba Férias coletivas. Quadro: Programar férias coletivas. Campos: Início, Dias (10 a 30) e as unidades que entram. Botões: Simular e Salvar rascunho."
+        }
+      ],
       "aba": "rhColet",
       "rotulo": "🏝️ Férias coletivas",
       "acesso": {
@@ -466,6 +543,13 @@
     {
       "id": "aso",
       "titulo": "ASO (exames médicos)",
+      "imagens": [
+        {
+          "arquivo": "rh-aso.webp",
+          "legenda": "ASO (exames médicos): controlar os exames médicos ocupacionais e os avisos de vencimento. Nesta tela fica o botão Salvar.",
+          "alt": "Janela RH, aba ASO. Botão: Salvar."
+        }
+      ],
       "aba": "rhAso",
       "rotulo": "🩺 ASO",
       "acesso": {
@@ -503,6 +587,13 @@
     {
       "id": "fechamento",
       "titulo": "Fechamento do mês do RH",
+      "imagens": [
+        {
+          "arquivo": "rh-fechamento.webp",
+          "legenda": "Fechamento do mês do RH: travar o mês depois de conferido, para ninguém alterar o ponto e as férias por engano. Nesta tela fica o botão Fechar o mês.",
+          "alt": "Janela RH, aba Fechamento. Campos: Mês e Observação. Botão: Fechar o mês."
+        }
+      ],
       "aba": "rhFech",
       "rotulo": "🔒 Fechamento",
       "acesso": {
@@ -538,6 +629,13 @@
     {
       "id": "minha-area",
       "titulo": "Minha área (do colaborador)",
+      "imagens": [
+        {
+          "arquivo": "rh-minha-area.webp",
+          "legenda": "Minha área (do colaborador): ver os seus próprios dados: férias, ponto, banco de horas, documentos. Nesta tela ficam os botões 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas.",
+          "alt": "Janela RH, aba Minha área. Campos: Procurar e Situação Ativos. Botões: 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas. Aviso: “Nenhum colaborador encontrado”."
+        }
+      ],
       "aba": "rhEu",
       "rotulo": "🙋 Minha área",
       "acesso": {

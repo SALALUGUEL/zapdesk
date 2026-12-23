@@ -1,7 +1,7 @@
 {
   "id": "alcadas",
   "titulo": "Alçadas de aprovação",
-  "icone": "🏷️",
+  "icone": "✍️",
   "grupo": "gestao",
   "btn": "#btnAlc",
   "dlg": "alcDlg",
@@ -16,6 +16,13 @@
     {
       "id": "fila",
       "titulo": "Aguardando minha aprovação",
+      "imagens": [
+        {
+          "arquivo": "alcadas-fila.webp",
+          "legenda": "Aguardando minha aprovação: ver o que está esperando a sua aprovação pelas regras de alçada.",
+          "alt": "Janela Alçadas de aprovação, aba Aguardando minha aprovação. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "alcFila",
       "rotulo": "⏳ Aguardando minha aprovação",
       "acesso": {
@@ -29,7 +36,7 @@
         {
           "titulo": "Ver e aprovar",
           "passos": [
-            "Abra **🏷️ Alçadas**. A aba **⏳ Aguardando minha aprovação** abre primeiro.",
+            "Abra **✍️ Alçadas**. A aba **⏳ Aguardando minha aprovação** abre primeiro.",
             "Leia os itens.",
             "Abra o item no módulo dele e aprove lá, com o botão **Aprovar** de sempre."
           ]
@@ -54,6 +61,13 @@
     {
       "id": "historico",
       "titulo": "Histórico das alçadas",
+      "imagens": [
+        {
+          "arquivo": "alcadas-historico.webp",
+          "legenda": "Histórico das alçadas: ver as decisões já tomadas pelas regras de alçada. A lista mostra Quando, Item, Decisão, Nível e Quem.",
+          "alt": "Janela Alçadas de aprovação, aba Histórico. Tabela com as colunas Quando, Item, Decisão, Nível e Quem."
+        }
+      ],
       "aba": "alcHist",
       "rotulo": "📜 Histórico",
       "acesso": {
@@ -67,7 +81,7 @@
         {
           "titulo": "Consultar",
           "passos": [
-            "Abra **🏷️ Alçadas** e clique na aba **📜 Histórico**.",
+            "Abra **✍️ Alçadas** e clique na aba **📜 Histórico**.",
             "Leia quem aprovou ou recusou, quando e por quê."
           ]
         }
@@ -88,6 +102,13 @@
     {
       "id": "regras",
       "titulo": "Regras de alçada",
+      "imagens": [
+        {
+          "arquivo": "alcadas-regras.webp",
+          "legenda": "Regras de alçada: definir, por tipo de operação e faixa de valor, quais etapas de aprovação são exigidas.",
+          "alt": "Janela Alçadas de aprovação, aba Regras. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "alcRegras",
       "rotulo": "📐 Regras",
       "acesso": {
@@ -100,7 +121,7 @@
         {
           "titulo": "Cadastrar uma regra",
           "passos": [
-            "Abra **🏷️ Alçadas** e clique na aba **📐 Regras**.",
+            "Abra **✍️ Alçadas** e clique na aba **📐 Regras**.",
             "Escolha o tipo de operação (por exemplo, compra, ordem de serviço, despesa da equipe).",
             "Informe a faixa de valor e os níveis que precisam aprovar, na ordem. Salve."
           ]
@@ -126,6 +147,13 @@
     {
       "id": "niveis",
       "titulo": "Níveis",
+      "imagens": [
+        {
+          "arquivo": "alcadas-niveis.webp",
+          "legenda": "Níveis: criar os níveis de aprovação (por exemplo: gerente, diretor) e dizer quem faz parte de cada um. Nesta tela fica o botão Cadastrar nível.",
+          "alt": "Janela Alçadas de aprovação, aba Níveis. Campos: Nome, Administrador (admin), Ana Atendente e Bruno Vendedor. Botão: Cadastrar nível."
+        }
+      ],
       "aba": "alcNiveis",
       "rotulo": "🏷️ Níveis",
       "acesso": {
@@ -138,7 +166,7 @@
         {
           "titulo": "Cadastrar um nível",
           "passos": [
-            "Abra **🏷️ Alçadas** e clique na aba **🏷️ Níveis**.",
+            "Abra **✍️ Alçadas** e clique na aba **🏷️ Níveis**.",
             "Informe o nome e escolha as pessoas e/ou a permissão que dá direito ao nível.",
             "Clique em **Cadastrar nível**."
           ]

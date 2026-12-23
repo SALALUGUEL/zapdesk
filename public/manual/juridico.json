@@ -16,6 +16,13 @@
     {
       "id": "processos",
       "titulo": "Processos",
+      "imagens": [
+        {
+          "arquivo": "juridico-processos.webp",
+          "legenda": "Processos: cadastrar cada processo judicial ou administrativo e acompanhar o andamento. Nesta tela ficam os botões 0Processos ativos, 0Suspensos e 0Prazos vencidos.",
+          "alt": "Janela Jurídico, aba Processos. Campo: Procurar. Botões: 0Processos ativos, 0Suspensos e 0Prazos vencidos. Aviso: “Nenhum processo”."
+        }
+      ],
       "aba": "jurProc",
       "rotulo": "📁 Processos",
       "acesso": {
@@ -63,6 +70,13 @@
     {
       "id": "prazos",
       "titulo": "Prazos e audiências",
+      "imagens": [
+        {
+          "arquivo": "juridico-prazos.webp",
+          "legenda": "Prazos e audiências: ver em ordem de data os prazos e as audiências de todos os processos. A tela traz os quadros Prazos em aberto, Audiências agendadas e Feriados e suspensões locais (para o cálculo de prazos).",
+          "alt": "Janela Jurídico, aba Prazos e audiências. Quadros: Prazos em aberto, Audiências agendadas e Feriados e suspensões locais (para o cálculo de prazos). Campos: Data, Até (opcional) e Descrição."
+        }
+      ],
       "aba": "jurAgenda",
       "rotulo": "⏳ Prazos e audiências",
       "acesso": {
@@ -101,6 +115,13 @@
     {
       "id": "custos",
       "titulo": "Custos dos processos",
+      "imagens": [
+        {
+          "arquivo": "juridico-custos.webp",
+          "legenda": "Custos dos processos: ver quanto cada processo custou (custas, honorários, acordos).",
+          "alt": "Janela Jurídico, aba Custos. Campo: Situação Registrados."
+        }
+      ],
       "aba": "jurCustos",
       "rotulo": "💲 Custos",
       "acesso": {
@@ -138,6 +159,13 @@
     {
       "id": "modelos",
       "titulo": "Modelos de documentos",
+      "imagens": [
+        {
+          "arquivo": "juridico-modelos.webp",
+          "legenda": "Modelos de documentos: guardar os textos-modelo (notificações, declarações) usados pelo Jurídico. Nesta tela fica o botão Novo modelo.",
+          "alt": "Janela Jurídico, aba Modelos. Botão: Novo modelo."
+        }
+      ],
       "aba": "jurModelos",
       "rotulo": "📝 Modelos",
       "acesso": {
@@ -176,6 +204,13 @@
     {
       "id": "contratos",
       "titulo": "Contratos da empresa",
+      "imagens": [
+        {
+          "arquivo": "juridico-contratos.webp",
+          "legenda": "Contratos da empresa: controlar os contratos que a empresa assinou (fornecedores, aluguel, serviços) e os prazos deles. Nesta tela fica o botão Novo contrato.",
+          "alt": "Janela Jurídico, aba Contratos. Campos: Procurar, Situação Vigente e só com alerta. Botão: Novo contrato."
+        }
+      ],
       "aba": "jurContratos",
       "rotulo": "📑 Contratos",
       "acesso": {
@@ -216,6 +251,13 @@
     {
       "id": "notificacoes",
       "titulo": "Notificações de cobrança",
+      "imagens": [
+        {
+          "arquivo": "juridico-notificacoes.webp",
+          "legenda": "Notificações de cobrança: gerar a notificação extrajudicial para o cliente que está devendo. A tela traz o quadro Clientes com contas vencidas.",
+          "alt": "Janela Jurídico, aba Notificações. Quadro: Clientes com contas vencidas. Campo: Vencidas há pelo menos dias."
+        }
+      ],
       "aba": "jurNotif",
       "rotulo": "📨 Notificações",
       "acesso": {
@@ -256,6 +298,13 @@
     {
       "id": "carteira",
       "titulo": "Carteira e provisão",
+      "imagens": [
+        {
+          "arquivo": "juridico-carteira.webp",
+          "legenda": "Carteira e provisão: classificar o risco de cada processo e ver quanto a empresa deve reservar. Nesta tela fica o botão Relatório para a diretoria.",
+          "alt": "Janela Jurídico, aba Carteira e provisão. Quadro: Alertas diários por e-mail / WhatsApp. Campos: De e Até. Botão: Relatório para a diretoria."
+        }
+      ],
       "aba": "jurCarteira",
       "rotulo": "📊 Carteira e provisão",
       "acesso": {

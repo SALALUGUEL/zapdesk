@@ -88,7 +88,9 @@ O capítulo e cada tarefa aceitam o campo opcional `imagens` (lista; se existir,
   janela simples (fecha com Esc, no ✕ ou clicando fora; clicar na imagem alterna entre caber na tela e o tamanho
   real). A imagem nunca passa da largura da tela e sai na impressão. Nada de biblioteca nova e nada de mudar a CSP:
   as imagens vêm do próprio sistema (`/manual/img/…`, atrás do login como o resto de `/manual`).
-- Limites (o teste cobra): **120 KB por imagem** e **6 MB na pasta**; largura de até 1366 px.
+- Limites (o teste cobra): **120 KB por imagem** e **12 MB na pasta** (eram 6 MB até a frente 206, que pôs imagem em
+  quase todo capítulo com tela); largura de até 1366 px. Imagem que passa de 118 KB é cortada no rodapé pelo próprio
+  script de captura até caber.
 
 ### Regras das capturas
 
@@ -125,6 +127,23 @@ Imagem nova:
 3. Rode o script só para ela (`node scripts/manual-capturas.mjs modulo-assunto`) e **olhe a imagem**.
 4. Cite a imagem no capítulo ou na tarefa (`imagens`), com legenda e alt.
 5. `node --test test/185-manual.test.js`.
+
+### A tela de cada capítulo (frente 206)
+
+Além das imagens feitas à mão (um item do roteiro para cada uma), o roteiro tem a lista `TELAS_DOS_CAPITULOS`
+(`scripts/manual-capturas-roteiro.mjs`): módulo do Manual → capítulos. Para cada capítulo da lista o script abre o
+capítulo no Manual e clica em **Abrir esta tela** (função de apoio `A.capitulo(modulo, capitulo)`), ou seja, o
+módulo, a aba e a sub-aba vêm do próprio capítulo, e a foto só sai se o caminho do Manual funcionar. O recorte é o
+alto da janela (540 px: abas, filtros, botões e as primeiras linhas). O arquivo sai como
+`<prefixo do módulo>-<capítulo>.webp`.
+
+- Capítulo novo com tela: acrescente o id dele na lista do módulo, rode `node scripts/manual-capturas.mjs <arquivo>`,
+  olhe a imagem e cite-a no capítulo (`imagens`, com legenda e alt).
+- `MANUAL_IMG_INFO=/caminho/info.json node scripts/manual-capturas.mjs …` grava, para cada foto, o que aparece no
+  recorte (aba ativa, botões, colunas, quadros, campos, aviso de lista vazia). Serve de apoio para escrever o texto
+  alternativo: descreva o que a imagem mostra, não o que a tela faz.
+- Tela que aparece vazia na foto: cadastre o dado fictício em `scripts/manual-capturas-dados.mjs` (bloco "frente 206").
+- `test/206-manual.test.js` cobra **pelo menos 200 capítulos com imagem** e legenda/alt que não se repetem.
 
 Mudou uma tela? Rode o script para as imagens daquele módulo e confira o resultado antes de enviar. Tirou uma
 imagem do capítulo? Apague o arquivo e o item do roteiro — imagem solta na pasta derruba o teste.
@@ -185,7 +204,7 @@ segue a mesma regra: guarde o elemento em que vai desenhar antes do `await` e co
 - texto sem jargão e sem dado real; rotas só com login; qualquer perfil lê tudo; pesquisa sem acento/maiúscula;
   grupo "Manual" na busca da tela inicial.
 - (frente 198) imagens: toda imagem citada existe em `public/manual/img/`, tem nome no padrão, `legenda` e `alt`
-  (diferentes entre si, sem jargão e sem dado real); cada arquivo tem até 120 KB, a pasta até 6 MB, e as dimensões são
+  (diferentes entre si, sem jargão e sem dado real); cada arquivo tem até 120 KB, a pasta até 12 MB, e as dimensões são
   legíveis; **arquivo que nenhum capítulo cita derruba o teste**; os capítulos mais usados (lista `minimo` no teste) e
   todas as funções do "Por função / perfil" têm imagem; o servidor manda largura e altura; o leitor desenha com `alt`,
   `loading="lazy"`, legenda e ampliação. Quando `scripts/` existe (não vai para a imagem de produção), confere também
@@ -193,6 +212,10 @@ segue a mesma regra: guarde o elemento em que vai desenhar antes do `await` e co
 - (frente 202) a pesquisa (servidor: `trechosDoCapitulo` em `src/manual.js`; tela: `carregarTudo` em `public/manual.js`)
   busca também na `legenda` e no `alt` das imagens; imagem de tarefa leva à tarefa, imagem do capítulo leva ao topo
   (`test/202-apresentacao.test.js`).
+- (frente 206, `test/206-manual.test.js`) o nome do módulo no passo "Abra **…**" e o ícone do módulo são os do botão
+  na tela; as abas de Ajustes têm o rótulo da tela; 34 perguntas em linguagem comum acham o capítulo certo entre os 3
+  primeiros; "Abrir esta tela" alcança as abas dos grupos do Financeiro; cada função do "Por função / perfil" tem
+  "O seu primeiro dia" e só indica capítulos que o perfil pronto dela abre; pelo menos 200 capítulos têm imagem.
 
 Se uma aba nova for montada por um mecanismo que o teste ainda não enxerga, inclua-a no registro `ABAS_JS`
 (é a mesma lista que a busca da tela inicial usa) — assim ela entra na busca **e** na cobertura do Manual.
@@ -207,10 +230,59 @@ As listas `BOTOES_FORA` e `ABAS_FORA`, no começo do teste, guardam as exceçõe
 ## Como a pesquisa funciona
 
 - Dentro do Manual: na primeira pesquisa o navegador baixa os módulos e monta um índice em memória com título,
-  "para que serve", títulos das tarefas, passos, regras, dúvidas e palavras-chave. A comparação tira acentos e
-  maiúsculas; todas as palavras digitadas precisam aparecer no capítulo; o resultado mostra o trecho com a palavra
-  realçada e leva ao ponto exato (âncora da tarefa, da regra ou da dúvida).
+  "para que serve", títulos das tarefas, passos, regras, dúvidas e palavras-chave. O resultado mostra o trecho com a
+  palavra realçada e leva ao ponto exato (âncora da tarefa, da regra ou da dúvida).
 - Na busca da tela inicial: `buscarManual()` (servidor, mesmo critério) devolve até 5 capítulos no grupo **Manual**.
+- Critério (frente 206, igual no servidor e no navegador — `radical`, `palavrasDaBusca` e `notaDoCapitulo` em
+  `src/manual.js`, espelhadas em `public/manual.js`; o teste confere que as listas são as mesmas):
+  - a comparação tira acentos e maiúsculas e **ignora as palavras de ligação** ("como", "o", "para", "meu"…); se a
+    pessoa só digitou palavra de ligação, ela vale;
+  - cada palavra vale pelo **radical** ("devolveu", "devolver" e "devolução" começam igual; plural e singular
+    também) e casa no **começo** de uma palavra do texto;
+  - com **uma ou duas** palavras, todas têm de aparecer no capítulo (ou no nome do módulo); com **três ou mais**, uma
+    pode faltar (o capítulo perde pontos);
+  - a nota é a média do melhor lugar em que cada palavra apareceu (título e palavras-chave valem mais que passos e
+    dúvidas); capítulo em que um mesmo trecho tem todas as palavras sobe.
+- **Pergunta em linguagem comum**: `test/206-manual.test.js` tem a lista `PERGUNTAS` ("multa chegou", "cliente bateu o
+  carro", "segunda via do boleto"…) e exige o capítulo certo entre os 3 primeiros. Quando uma pergunta real não achar
+  o capítulo, acrescente a expressão nas `chaves` do capítulo (sinônimo do que a tela faz; nunca uma função que não
+  existe) e a pergunta na lista do teste.
+
+## Conferir o Manual na tela (frente 206, P-185b)
+
+Duas ferramentas de quem desenvolve; ficam fora do `npm test` e da imagem de produção (precisam de Playwright e de um
+Chrome, como as capturas). As duas sobem um servidor próprio, com banco temporário e os dados fictícios das capturas
+(`ZAPDESK_DEMO=1`), e apagam tudo no fim. Use `TMPDIR` para escolher onde fica o banco temporário.
+
+```
+node scripts/manual-conferir.mjs                      # todos os capítulos (cerca de 1h30 num processo só)
+node scripts/manual-conferir.mjs frota comercial      # só esses módulos do Manual
+node scripts/manual-conferir.mjs --parte=1/3          # divide os capítulos em 3 partes (rode as 3 em paralelo)
+node scripts/manual-conferir.mjs --raso               # não clica em nada além do caminho (rápido; acha menos)
+node scripts/manual-conferir.mjs --saida=/pasta       # onde gravar conferencia.md e conferencia.json
+
+node scripts/manual-fluxos.mjs                        # executa os fluxos de ponta a ponta (cerca de 10 min)
+node scripts/manual-fluxos.mjs cotar saida            # só os fluxos cujo id começa assim
+node scripts/manual-fluxos.mjs --lista                # lista os fluxos
+```
+
+- **`manual-conferir.mjs`** abre cada capítulo pelo Manual, clica em **Abrir esta tela**, confere que a janela, a aba
+  e a sub-aba declaradas abriram e que o rótulo da aba é o do capítulo; depois explora a tela (abre os quadros
+  recolhidos, clica nos botões que não gravam nada, abre a primeira linha das tabelas) e procura **cada nome em
+  negrito** do capítulo. O relatório "capítulo → nomes não encontrados" classifica cada nome: `ok` (está na tela do
+  capítulo), `quase` (está, mas escrito diferente — o relatório mostra como a tela escreve), `trecho` (aparece dentro
+  de um texto maior), `outra` (é de outra tela do sistema), `codigo` (só aparece no código das telas: botão que
+  depende de dado ou de situação) e `falta` (não foi achado em lugar nenhum). `quase` e `falta` são para olhar à mão:
+  ou o Manual está errado, ou é destaque de texto (regra em negrito), ou a tela mudou.
+- **`manual-fluxos.mjs`** executa, clicando de verdade, os fluxos de `scripts/manual-fluxos-roteiro.mjs` (cotar →
+  aprovar → contrato → saída → vistoria → devolução → fechamento → faturar → receber; cliente; multa; OS; compras;
+  Fleet; cobrança; relatórios; usuários e permissões…). Cada fluxo aponta o capítulo que ele segue (`manual`) e cada
+  passo é escrito como o Manual escreve. As funções de apoio (`F.modulo`, `F.clicar`, `F.campo`, `F.ve`…) acham o
+  botão e o campo **pelo nome que a pessoa lê**: se o Manual manda clicar num nome que não existe, o passo falha e o
+  relatório diz qual. Mudou um fluxo de tela? Rode o fluxo, acerte o Manual e o roteiro juntos.
+- Selo **🔒 Sem acesso**: a conferência com a atendente padrão (sem permissão a mais) é feita entrando com
+  `ana.atendente` no servidor de `node scripts/manual-capturas.mjs --servidor` e abrindo cada capítulo; o que o selo
+  diz tem de bater com o que a tela deixa abrir.
 
 ## Botão "❓ Manual desta tela"
 

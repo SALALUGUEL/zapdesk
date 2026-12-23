@@ -9,7 +9,9 @@
   "resumo": "Acompanhar licitações, contratos com órgãos públicos, certidões da empresa, prazos e a busca de oportunidades no PNCP.",
   "capitulos": [
     {
-      "id": "pendencias", "titulo": "Pendências", "rotulo": "⚠️ Pendências", "aba": "lcPend",
+      "id": "pendencias", "titulo": "Pendências",
+        "imagens": [{ "arquivo": "licitacoes-pendencias.webp", "legenda": "Pendências: ver de uma vez tudo o que está perto de vencer nas licitações e nos contratos públicos.", "alt": "Janela Licitações e contratos públicos, aba Pendências. A foto mostra o alto da tela, com as abas do módulo." }],
+        "rotulo": "⚠️ Pendências", "aba": "lcPend",
       "acesso": { "perms": ["licitacoes.ver"] },
       "serve": "Ver de uma vez tudo o que está perto de vencer nas licitações e nos contratos públicos.",
       "tarefas": [
@@ -26,7 +28,9 @@
       "chaves": ["pendências", "prazo", "vencendo", "licitação"]
     },
     {
-      "id": "licitacoes", "titulo": "Licitações", "rotulo": "📑 Licitações", "aba": "lcBids",
+      "id": "licitacoes", "titulo": "Licitações",
+        "imagens": [{ "arquivo": "licitacoes-licitacoes.webp", "legenda": "Licitações: cadastrar cada licitação de que a empresa participa e acompanhar os prazos e o resultado. Nesta tela fica o botão Nova licitação.", "alt": "Janela Licitações e contratos públicos, aba Licitações. Campo: Procurar. Botão: Nova licitação." }],
+        "rotulo": "📑 Licitações", "aba": "lcBids",
       "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
       "serve": "Cadastrar cada licitação de que a empresa participa e acompanhar os prazos e o resultado.",
       "tarefas": [
@@ -46,7 +50,9 @@
       "chaves": ["licitação", "edital", "pregão", "proposta", "sessão", "impugnação", "recurso"]
     },
     {
-      "id": "contratos-publicos", "titulo": "Contratos públicos", "rotulo": "📄 Contratos", "aba": "lcCons",
+      "id": "contratos-publicos", "titulo": "Contratos públicos",
+        "imagens": [{ "arquivo": "licitacoes-contratos-publicos.webp", "legenda": "Contratos públicos: guardar os contratos com órgãos públicos: vigência, valores, reajuste, garantia, fiscal do contrato e as notas fiscais. Nesta tela fica o botão Novo contrato.", "alt": "Janela Licitações e contratos públicos, aba Contratos. Campo: Procurar. Botão: Novo contrato." }],
+        "rotulo": "📄 Contratos", "aba": "lcCons",
       "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
       "serve": "Guardar os contratos com órgãos públicos: vigência, valores, reajuste, garantia, fiscal do contrato e as notas fiscais.",
       "tarefas": [
@@ -66,7 +72,9 @@
       "chaves": ["contrato público", "empenho", "vigência", "reajuste", "garantia", "fiscal do contrato", "órgão"]
     },
     {
-      "id": "certidoes", "titulo": "Certidões", "rotulo": "🗂️ Certidões", "aba": "lcCerts",
+      "id": "certidoes", "titulo": "Certidões",
+        "imagens": [{ "arquivo": "licitacoes-certidoes.webp", "legenda": "Certidões: guardar as certidões de habilitação da empresa com a validade, para nunca participar de licitação com certidão vencida. Nesta tela fica o botão Nova certidão.", "alt": "Janela Licitações e contratos públicos, aba Certidões. Botão: Nova certidão." }],
+        "rotulo": "🗂️ Certidões", "aba": "lcCerts",
       "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
       "serve": "Guardar as certidões de habilitação da empresa com a validade, para nunca participar de licitação com certidão vencida.",
       "tarefas": [
@@ -82,7 +90,9 @@
       "chaves": ["certidão", "cnd", "fgts", "cndt", "habilitação", "validade"]
     },
     {
-      "id": "agenda", "titulo": "Agenda de licitações", "rotulo": "📅 Agenda", "aba": "lcAgenda",
+      "id": "agenda", "titulo": "Agenda de licitações",
+        "imagens": [{ "arquivo": "licitacoes-agenda.webp", "legenda": "Agenda de licitações: ver em ordem de data todas as sessões e todos os prazos das licitações, dos contratos, das notas e das certidões.", "alt": "Janela Licitações e contratos públicos, aba Agenda. A foto mostra o alto da tela, com as abas do módulo." }],
+        "rotulo": "📅 Agenda", "aba": "lcAgenda",
       "acesso": { "perms": ["licitacoes.ver"] },
       "serve": "Ver em ordem de data todas as sessões e todos os prazos das licitações, dos contratos, das notas e das certidões.",
       "tarefas": [
@@ -97,7 +107,9 @@
       "chaves": ["agenda", "ics", "google agenda", "outlook", "prazos"]
     },
     {
-      "id": "pncp", "titulo": "Buscar oportunidades no PNCP", "rotulo": "🔎 PNCP", "aba": "lcPncp",
+      "id": "pncp", "titulo": "Buscar oportunidades no PNCP",
+        "imagens": [{ "arquivo": "licitacoes-pncp.webp", "legenda": "Buscar oportunidades no PNCP: procurar no Portal Nacional de Contratações Públicas as contratações com proposta em aberto e trazer para o sistema. Nesta tela fica o botão Buscar no PNCP.", "alt": "Janela Licitações e contratos públicos, aba PNCP. Campos: UF e Palavras no objeto. Botão: Buscar no PNCP." }],
+        "rotulo": "🔎 PNCP", "aba": "lcPncp",
       "acesso": { "perms": ["licitacoes.ver"], "nota": "Importar uma oportunidade como licitação exige a permissão de editar licitações." },
       "serve": "Procurar no Portal Nacional de Contratações Públicas as contratações com proposta em aberto e trazer para o sistema.",
       "tarefas": [

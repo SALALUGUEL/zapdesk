@@ -1,7 +1,7 @@
 {
   "id": "fleet",
   "titulo": "Fleet (contratos de frota para empresas)",
-  "icone": "📑",
+  "icone": "🚚",
   "grupo": "operacao",
   "btn": "#btnFleet",
   "dlg": "fmDlg",
@@ -40,7 +40,7 @@
         {
           "titulo": "Cadastrar um contrato master",
           "passos": [
-            "Abra **📑 Fleet**. A aba **📑 Contratos master** abre primeiro.",
+            "Abra **🚚 Fleet / CaaS**. A aba **📑 Contratos master** abre primeiro.",
             "Clique em **+ Novo contrato master**.",
             "Informe o cliente, a vigência e as condições. Salve.",
             "Na lista, clique em **Abrir** na linha do master e vá à aba **🚗 Itens e placas**.",
@@ -112,7 +112,7 @@
         {
           "titulo": "Calcular e faturar o ciclo",
           "passos": [
-            "Abra **📑 Fleet** e clique na aba **🧮 Faturar contrato master**.",
+            "Abra **🚚 Fleet / CaaS** e clique na aba **🧮 Faturar contrato master**.",
             "Filtre pelo número do contrato master, cliente, placa, término, empresa ou situação (ou marque **Só pendentes de faturar**) e clique em **Pesquisar**.",
             "Marque os contratos e clique em **Calcular**.",
             "Confira e clique em **Fechar** (trava o cálculo).",
@@ -164,7 +164,7 @@
         {
           "titulo": "Aprovar um rascunho",
           "passos": [
-            "Abra **📑 Fleet** e clique na aba **🧾 Rascunhos e faturas**.",
+            "Abra **🚚 Fleet / CaaS** e clique na aba **🧾 Rascunhos e faturas**.",
             "Abra o rascunho e confira os valores.",
             "Clique em **Aprovar e emitir** ou em **Descartar**.",
             "Depois, use **✉️ Enviar ao cliente**."
@@ -197,6 +197,13 @@
     {
       "id": "medicoes",
       "titulo": "Medições",
+      "imagens": [
+        {
+          "arquivo": "fleet-medicoes.webp",
+          "legenda": "Medições: mandar ao cliente, antes da fatura, o documento com os valores do ciclo para ele conferir.",
+          "alt": "Janela Fleet, aba Medições. Aviso: “Nenhuma medição”."
+        }
+      ],
       "aba": "fmMedicoes",
       "rotulo": "📏 Medições",
       "acesso": {
@@ -211,7 +218,7 @@
           "titulo": "Gerar e aprovar uma medição",
           "passos": [
             "Na aba **🧮 Faturar contrato master**, marque os contratos já calculados e clique em **Gerar medição**.",
-            "Abra **📑 Fleet › 📏 Medições** e envie ao cliente.",
+            "Abra **🚚 Fleet / CaaS › 📏 Medições** e envie ao cliente.",
             "Com o retorno do cliente, clique em **Aprovar** ou **Reprovar**."
           ]
         }
@@ -233,6 +240,13 @@
     {
       "id": "tarifas",
       "titulo": "Tarifas CaaS",
+      "imagens": [
+        {
+          "arquivo": "fleet-tarifas.webp",
+          "legenda": "Tarifas CaaS: cadastrar a tabela de preços do Fleet por modelo e prazo. Nesta tela ficam os botões Pesquisar e + Nova tarifa.",
+          "alt": "Janela Fleet, aba Tarifas CaaS. Campos: Busca, Prazo (meses), Ativa Todas e Importar planilha. Botões: Pesquisar e + Nova tarifa. Aviso: “Nenhuma tarifa Caa”."
+        }
+      ],
       "aba": "fmTarifas",
       "rotulo": "🏷️ Tarifas CaaS",
       "acesso": {
@@ -246,7 +260,7 @@
         {
           "titulo": "Cadastrar uma tarifa",
           "passos": [
-            "Abra **📑 Fleet** e clique na aba **🏷️ Tarifas CaaS**.",
+            "Abra **🚚 Fleet / CaaS** e clique na aba **🏷️ Tarifas CaaS**.",
             "Clique em **+ Nova tarifa**.",
             "Informe o modelo, o prazo em meses e os valores. Salve.",
             "Clique em **⬇️ Exportar planilha** para baixar a tabela."
@@ -272,6 +286,13 @@
     {
       "id": "configuracao",
       "titulo": "Configuração do Fleet",
+      "imagens": [
+        {
+          "arquivo": "fleet-configuracao.webp",
+          "legenda": "Configuração do Fleet: definir as regras gerais do Fleet: taxa administrativa, limite de desconto, cobrança de atraso e cálculo proporcional.",
+          "alt": "Janela Fleet, aba Configuração. Campo: Taxa administrativa padrão."
+        }
+      ],
       "aba": "fmConfig",
       "rotulo": "⚙️ Configuração",
       "acesso": {
@@ -285,7 +306,7 @@
         {
           "titulo": "Ajustar a configuração",
           "passos": [
-            "Abra **📑 Fleet** e clique na aba **⚙️ Configuração**.",
+            "Abra **🚚 Fleet / CaaS** e clique na aba **⚙️ Configuração**.",
             "Altere os campos.",
             "Clique em **Salvar**."
           ]

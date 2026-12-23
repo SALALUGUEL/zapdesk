@@ -72,7 +72,7 @@
         "**Tarifa Acordo passa pela alçada de desconto.** No acordo com diária fixa, o desconto é a diferença entre a diária de tabela e a diária combinada. Acima da sua alçada, só quem tem alçada maior grava. Sem diária de tabela para comparar, só o administrador grava.",
         "A **análise de crédito** (resultado, limite e validade) e a mudança de situação do cadastro são feitas por quem tem a permissão de analisar crédito, nos botões **Registrar análise** e **Mudar situação**.",
         "Cadastro não é apagado. Cliente que não compra mais fica **Inativo**.",
-        "Com a **restrição por carteira** ligada, quem está marcado como restrito só encontra os clientes em que é o responsável e os que ainda não têm responsável. Veja o capítulo **Restrição por carteira**."
+        "Com a **restrição por carteira** ligada, quem está marcado como restrito só encontra os clientes em que é o responsável e os que ainda não têm responsável. Veja o capítulo **🔒 Restrição por carteira**."
       ],
       "duvidas": [
         ["Aparece que o CPF/CNPJ já existe.", "O cliente já está cadastrado. Procure por ele na busca e use o cadastro que já existe."],
@@ -152,7 +152,7 @@
       "regras": [
         "A regra nasce **desligada**. Só o administrador liga, desliga e escolhe o alcance, e isso fica na auditoria.",
         "Alcance **Não vê nem altera** (padrão): a pessoa marcada só enxerga clientes em que ela é o **Responsável** e os que ainda não têm responsável. Os outros somem da lista de clientes, da busca da tela inicial, dos seletores de cliente, dos segmentos, das exportações e dos relatórios de pessoas, e a ficha não abre.",
-        "Alcance **Vê, mas não altera**: a pessoa marcada continua vendo todos os clientes, mas só altera os da própria carteira: ficha do cliente (dados, condutores, endereços, contatos, categorias, unir cadastros), **Tarifa Acordo** e **taxa administrativa**.",
+        "Alcance **Vê, mas não altera**: a pessoa marcada continua vendo todos os clientes, mas só altera os da própria carteira: ficha do cliente (dados, condutores, endereços, contatos, categorias, unir cadastros), **➕ Tarifa Acordo** e **taxa administrativa**.",
         "Reservas, contratos, locações, faturas, cobranças e vistorias que **já existem** continuam aparecendo para quem tem a permissão do módulo, com o nome do cliente. O balcão entrega, recebe e cobra normalmente.",
         "No alcance **Não vê nem altera**, pedido **novo** para cliente de outra carteira (reserva, lista de espera, contrato de balcão) é recusado, e o aviso diz de quem é a carteira.",
         "**Trocar o cliente de uma reserva que já existe** para um cliente de outra carteira também é recusado com o mesmo aviso. Salvar de novo a reserva sem trocar o cliente continua normal.",
@@ -207,13 +207,14 @@
     {
       "id": "lembretes",
       "titulo": "Lembretes",
+      "imagens": [{ "arquivo": "clientes-lembretes.webp", "legenda": "Lembretes: não esquecer de voltar a falar com um cliente: o lembrete aparece aqui no dia marcado. Nesta tela fica o botão Feito.", "alt": "Janela Clientes, aba Lembretes. Botão: Feito." }],
       "rotulo": "⏰ Lembretes",
       "aba": "crmRem",
       "acesso": { "perms": ["crm.ver"] },
       "serve": "Não esquecer de voltar a falar com um cliente: o lembrete aparece aqui no dia marcado.",
       "tarefas": [
         { "titulo": "Criar e acompanhar lembretes", "passos": [
-          "Abra a ficha do cliente e, na parte **Atendimento**, crie o lembrete com a data e o texto.",
+          "Abra a ficha do cliente e, na aba **💬 Atendimento**, crie o lembrete com a data e o texto.",
           "No dia, o lembrete aparece em **📇 Clientes › ⏰ Lembretes** (o número ao lado da aba mostra quantos estão pendentes).",
           "Faça o contato e marque o lembrete como concluído."
         ] }
@@ -229,6 +230,7 @@
     {
       "id": "segmentos",
       "titulo": "Segmentos",
+      "imagens": [{ "arquivo": "clientes-segmentos.webp", "legenda": "Segmentos: montar grupos de clientes por filtros (por exemplo: empresas de uma cidade que não alugam há 90 dias) para trabalhar ou para usar num disparo. Nesta tela fica o botão Novo segmento.", "alt": "Janela Clientes, aba Segmentos. Botão: Novo segmento. Tabela com as colunas Segmento, Filtros, Clientes e Último disparo." }],
       "rotulo": "🎯 Segmentos",
       "aba": "crmSeg",
       "acesso": { "perms": ["crm.ver"] },
@@ -253,6 +255,7 @@
     {
       "id": "relacionamento",
       "titulo": "Relacionamento: restrições, NPS e duplicados",
+      "imagens": [{ "arquivo": "clientes-relacionamento.webp", "legenda": "Relacionamento: restrições, NPS e duplicados: cuidar da qualidade da carteira: restrições internas de clientes, notas de satisfação (NPS), cadastros duplicados e programa de fidelidade. Nesta tela ficam os botões Restrições, NPS e Possíveis duplicados.", "alt": "Janela Clientes, aba Relacionamento. Botões: Restrições, NPS e Possíveis duplicados. Tabela com as colunas Cliente, Categoria, Motivo, Situação e Quem." }],
       "rotulo": "🤝 Relacionamento",
       "aba": "crmRel",
       "acesso": { "perms": ["crm.ver"], "nota": "**Aprovar, recusar e encerrar** restrições exige a permissão de aprovar restrições do CRM." },

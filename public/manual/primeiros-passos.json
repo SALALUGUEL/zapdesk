@@ -173,6 +173,13 @@
     {
       "id": "trocar-senha",
       "titulo": "Trocar a minha senha",
+      "imagens": [
+        {
+          "arquivo": "inicio-trocar-senha.webp",
+          "legenda": "Trocar a minha senha: trocar a senha que o administrador criou por uma senha só sua, ou trocar a senha de tempos em tempos. Nesta tela fica o botão Trocar senha.",
+          "alt": "Janela Ajustes, aba Trocar a minha senha. Quadro: Minha senha. Botão: Trocar senha."
+        }
+      ],
       "botao": "#btnAdmin",
       "aba": "panePass",
       "acesso": {

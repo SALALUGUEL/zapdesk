@@ -1190,3 +1190,15 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Fleet | A fatura mensal herda a unidade do contrato master | ✅ | src/fleet-master/store.js |
 | Integridade | Cobrança de fechamento substituída por fatura não é acusada como problema | ✅ | src/core/integridade.js |
 
+## Frente 206 — Manual conferido na tela e imagem em quase todo capítulo (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Manual | Conferência na tela: cada capítulo aberto por "Abrir esta tela" e cada nome em negrito procurado na tela (278 capítulos, 2.595 nomes); 107 nomes e 14 rótulos de aba corrigidos; nomes de 10 módulos iguais aos do botão | ✅ | scripts/manual-conferir.mjs; test/206-manual.test.js |
+| Manual | 46 fluxos executados de ponta a ponta clicando de verdade (cotar → reservar → entregar → devolver → fechar → faturar → receber; cliente; multa; OS; compras; Fleet; cobrança; relatórios; usuários) | ✅ | scripts/manual-fluxos.mjs |
+| Manual | Imagem em 267 de 278 capítulos: 290 imagens, com dados fictícios | ✅ | public/manual/img/; scripts/manual-capturas-roteiro.mjs |
+| Manual | Imagem nos 11 capítulos restantes e legendas revisadas uma a uma | 🟡 | P-206d, P-206e |
+| Manual | Por função / perfil: "O seu primeiro dia" em 10 funções (novas: Compras e Faturamento), coerente com os perfis prontos | ✅ | public/manual/por-perfil.json; test/206-manual.test.js |
+| Manual | Pesquisa em linguagem comum: ignora palavras de ligação e aceita variações da palavra; 34 perguntas acham o capítulo certo entre os 3 primeiros | ✅ | src/manual.js; public/manual.js |
+| Manual | "Abrir esta tela" alcança as abas dos grupos Cobrança e Planejamento do Financeiro | ✅ | public/manual.js |
+

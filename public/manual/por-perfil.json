@@ -7,7 +7,7 @@
     "todos": true,
     "info": true
   },
-  "resumo": "O que cada função usa no sistema: atendente, comercial, balcão, frota, financeiro, gerente, diretoria e administrador.",
+  "resumo": "O que cada função usa no sistema e por onde começar no primeiro dia: atendente, comercial (vendedor), balcão, frota e oficina, financeiro, faturamento, compras, gerente, diretoria e administrador.",
   "capitulos": [
     {
       "id": "atendente",
@@ -57,13 +57,25 @@
       "serve": "Quem atende os clientes pelo WhatsApp e pelo chat do site.",
       "tarefas": [
         {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Na tela inicial, veja as listas **Fila**, **Minhas** e **Todas**. Abra uma conversa da **Fila** e responda: ela passa a ser sua.",
+            "Faça uma cotação de treino em **🦁 Comercial › 💰 Cotar** e veja o preço mudar com as datas e a proteção. Não precisa gerar o pedido.",
+            "Procure um cliente em **📇 Clientes** e abra a ficha dele.",
+            "Abra **📥 Solicitações** e veja os pedidos que chegaram pelo site.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ],
+          "obs": "O atendente padrão vê a frota, os contratos e os documentos do cliente, mas não aprova reserva, não emite contrato e não mexe no financeiro. Os capítulos dessas funções aparecem com o selo **🔒 Sem acesso**."
+        },
+        {
           "titulo": "O seu dia a dia",
           "passos": [
             "Atenda as conversas da sua fila, na tela inicial.",
             "Faça a cotação e gere o pedido de reserva em **🦁 Comercial › 💰 Cotar**.",
             "Cadastre e atualize o cliente em **📇 Clientes**.",
             "Responda os pedidos do site em **📥 Solicitações**.",
-            "Anote o que ficou para depois em **✅ Tarefas**."
+            "Anote o que ficou para depois em **📋 Tarefas**."
           ]
         }
       ],
@@ -80,12 +92,14 @@
       "chaves": [
         "atendente",
         "atendimento",
-        "função"
+        "função",
+        "primeiro dia",
+        "por onde começar"
       ]
     },
     {
       "id": "comercial",
-      "titulo": "Comercial e gerente comercial",
+      "titulo": "Comercial (vendedor) e gerente comercial",
       "imagens": [
         {
           "arquivo": "comercial-cotar.webp",
@@ -131,6 +145,17 @@
       "serve": "Quem vende, aprova reservas e cuida dos contratos.",
       "tarefas": [
         {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **🦁 Comercial › 📋 Pedidos** e veja os pedidos que aguardam aprovação. Abra um e leia o cartão do cliente, a proposta e os documentos.",
+            "Faça uma cotação em **🦁 Comercial › 💰 Cotar** e gere um pedido de reserva.",
+            "Em **📇 Clientes**, abra o **📊 Funil** e os **⏰ Lembretes**.",
+            "Veja o custo por categoria e as sugestões de preço em **🦁 Comercial › 💡 Precificação**. A **⚙️ Tabela de preços** é só do administrador.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ]
+        },
+        {
           "titulo": "O seu dia a dia",
           "passos": [
             "Acompanhe os pedidos em **🦁 Comercial › 📋 Pedidos** e aprove os que estão em ordem.",
@@ -155,7 +180,11 @@
       "chaves": [
         "comercial",
         "vendedor",
-        "gerente comercial"
+        "gerente comercial",
+        "primeiro dia",
+        "por onde começar",
+        "vendas",
+        "vender"
       ]
     },
     {
@@ -206,6 +235,17 @@
       "serve": "Quem entrega o carro ao cliente e recebe de volta.",
       "tarefas": [
         {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **🦁 Comercial › 📋 Pedidos**, ache a reserva do cliente que vai retirar e confira o contrato no cartão **📄 Contrato**.",
+            "Veja o mapa em **🦁 Comercial › 🗓️ Locações › 🗺️ Disponibilidade**.",
+            "Abra **🚗 Frota › 🚗 Veículos** e clique em um carro para ver a ficha, as saídas e as vistorias.",
+            "Confirme com o administrador se você já tem a permissão **Edita frota**: sem ela, você vê os carros, mas não registra saída, devolução nem vistoria.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ]
+        },
+        {
           "titulo": "O seu dia a dia",
           "passos": [
             "Confira o pedido e emita o contrato.",
@@ -218,9 +258,14 @@
       ],
       "regras": [
         "Sem contrato emitido, o carro não sai.",
-        "O fechamento só cria a conta a receber: a cobrança é do Financeiro."
+        "O fechamento só cria a conta a receber: a cobrança é do Financeiro.",
+        "O perfil pronto **Balcão** traz: criar reservas, emitir contrato, bloquear vagas e fazer o fechamento. Ele **vê** a frota, mas registrar a saída, a devolução e a vistoria exige também a permissão **Edita frota**, que o administrador marca em **⚙️ Ajustes › 👤 Usuários**."
       ],
       "duvidas": [
+        [
+          "Não aparece o botão de registrar a saída ou a devolução.",
+          "Falta a permissão **Edita frota**. Peça ao administrador para marcar em **⚙️ Ajustes › 👤 Usuários**."
+        ],
         [
           "Vi um cadeado 🔒 num capítulo.",
           "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
@@ -230,12 +275,16 @@
         "balcão",
         "retirada",
         "devolução",
-        "check-in"
+        "check-in",
+        "primeiro dia",
+        "por onde começar",
+        "entrega do carro",
+        "edita frota"
       ]
     },
     {
       "id": "frota",
-      "titulo": "Frota",
+      "titulo": "Frota e oficina",
       "imagens": [
         {
           "arquivo": "frota-veiculos.webp",
@@ -282,8 +331,19 @@
         "todos": true,
         "info": true
       },
-      "serve": "Quem cuida dos carros: manutenção, documentos, multas, sinistros e entregas.",
+      "serve": "Quem cuida dos carros e da oficina: manutenção, documentos, multas, sinistros e entregas.",
       "tarefas": [
+        {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **🚗 Frota › ⚠️ Pendências**: é a lista do que está vencendo ou parado.",
+            "Abra **🚗 Frota › 🚗 Veículos**, clique em um carro e veja a ficha: documentos, saídas, vistorias e manutenções.",
+            "Veja as ordens de serviço abertas em **🚗 Frota › 🔧 Ordens de serviço**.",
+            "Veja o estoque de peças em **📦 Compras › 📦 Itens**.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ]
+        },
         {
           "titulo": "O seu dia a dia",
           "passos": [
@@ -292,7 +352,7 @@
             "Lance as multas e acompanhe os prazos.",
             "Organize as entregas e retiradas do dia.",
             "Atenda os chamados da **🆘 Assistência 24h**.",
-            "Peça peças em **📦 Compras e estoque**."
+            "Peça peças em **📦 Compras**."
           ]
         }
       ],
@@ -309,7 +369,97 @@
       "chaves": [
         "frota",
         "manutenção",
-        "oficina"
+        "oficina",
+        "primeiro dia",
+        "por onde começar",
+        "mecânico",
+        "ordem de serviço"
+      ]
+    },
+    {
+      "id": "compras",
+      "titulo": "Compras e almoxarifado",
+      "imagens": [
+        {
+          "arquivo": "compras-requisicoes.webp",
+          "legenda": "Onde quem compra passa o dia: as requisições, cada uma com a situação (cotando, aguardando aprovação, aprovada, pedido emitido).",
+          "alt": "Módulo Compras na aba Requisições e pedidos, com a tabela de requisições e o botão Nova requisição."
+        }
+      ],
+      "links": [
+        [
+          "compras",
+          "requisicoes"
+        ],
+        [
+          "compras",
+          "itens"
+        ],
+        [
+          "compras",
+          "movimentacoes"
+        ],
+        [
+          "compras",
+          "alertas"
+        ],
+        [
+          "compras",
+          "inventario"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem compra peças e materiais e cuida do estoque.",
+      "tarefas": [
+        {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **📦 Compras**. A aba **📦 Itens** abre primeiro, com o saldo e o custo de cada item.",
+            "Abra **⚠️ Alertas** para ver o que está abaixo do estoque mínimo.",
+            "Abra **🛒 Requisições e pedidos** e clique em uma requisição para ver os itens, as cotações e o histórico.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ],
+          "obs": "Não existe um perfil pronto só de compras. O administrador marca o que a pessoa faz em **🛡️ Compliance › 👥 Perfis e acessos**: ver o estoque, movimentar o estoque, abrir requisições, cotar e emitir pedidos (gerenciar compras) e aprovar compras. O perfil pronto **Frota** já vê e movimenta o estoque e abre requisições."
+        },
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Veja os **⚠️ Alertas** de estoque mínimo e abra as requisições do que falta.",
+            "Lance as cotações dos fornecedores em cada requisição e envie para aprovação.",
+            "Com a compra aprovada, emita o pedido de compra.",
+            "Quando a mercadoria chegar, registre o recebimento: o estoque sobe.",
+            "Registre as saídas de peças para as ordens de serviço em **🔁 Movimentações**."
+          ]
+        }
+      ],
+      "regras": [
+        "Quem pediu não aprova a própria requisição. A exceção é o administrador, e a aprovação dele fica marcada para conferência.",
+        "O recomendado são 3 cotações por requisição.",
+        "Ajuste de inventário pede motivo e a permissão de ajustar o estoque."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "compras",
+        "comprador",
+        "almoxarifado",
+        "estoque",
+        "função",
+        "primeiro dia",
+        "por onde começar"
       ]
     },
     {
@@ -364,6 +514,17 @@
       "serve": "Quem cuida das contas a receber e a pagar, do caixa e do faturamento.",
       "tarefas": [
         {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **💰 Financeiro**. A lista **📒 Lançamentos** abre primeiro, com o que está em aberto. Troque a **Situação** para **Vencidos**.",
+            "No grupo **🤝 Cobrança**, abra **⏳ Aging** para ver quem deve e há quanto tempo.",
+            "No grupo **📒 Lançamentos e caixa**, abra **🏦 Contas e caixa** e confira o saldo de cada conta.",
+            "Abra **🧾 Faturamento › 📥 A faturar** e veja o que espera fatura.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ]
+        },
+        {
           "titulo": "O seu dia a dia",
           "passos": [
             "Confira as contas do dia em **💰 Financeiro › 📒 Lançamentos**.",
@@ -390,7 +551,93 @@
         "financeiro",
         "contas a pagar",
         "contas a receber",
-        "gerente financeiro"
+        "gerente financeiro",
+        "primeiro dia",
+        "por onde começar"
+      ]
+    },
+    {
+      "id": "faturamento",
+      "titulo": "Faturamento",
+      "imagens": [
+        {
+          "arquivo": "faturamento-faturas.webp",
+          "legenda": "Onde quem fatura passa o dia: a lista de faturas, com a situação de cada uma e os botões da linha.",
+          "alt": "Módulo Faturamento na aba Faturas, com a tabela de faturas emitidas e os filtros no alto."
+        }
+      ],
+      "links": [
+        [
+          "faturamento",
+          "a-faturar"
+        ],
+        [
+          "faturamento",
+          "faturas"
+        ],
+        [
+          "faturamento",
+          "recibos"
+        ],
+        [
+          "faturamento",
+          "rascunhos"
+        ],
+        [
+          "financeiro",
+          "lancamentos"
+        ]
+      ],
+      "links_titulo": "Capítulos mais importantes para você",
+      "onde": {
+        "pc": "esta página é um guia. Os módulos citados ficam nos cartões da tela inicial.",
+        "cel": "esta página é um guia. Os módulos citados ficam em **☰ Módulos**."
+      },
+      "acesso": {
+        "todos": true,
+        "info": true
+      },
+      "serve": "Quem emite as faturas e os recibos das locações.",
+      "tarefas": [
+        {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **🧾 Faturamento › 📥 A faturar**: é a lista do que já foi fechado e espera fatura.",
+            "Abra **🧾 Faturamento › 🧾 Faturas** e clique em uma fatura para ver os itens, o vencimento e o PDF.",
+            "Veja em **💰 Financeiro › 📒 Lançamentos** a conta a receber que cada fatura criou.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ],
+          "obs": "Não existe um perfil pronto só de faturamento. O perfil pronto **Financeiro** já inclui ver e emitir faturas. Se a pessoa só fatura, o administrador marca as permissões de ver as faturas, de emitir faturas e de ver o financeiro em **🛡️ Compliance › 👥 Perfis e acessos**."
+        },
+        {
+          "titulo": "O seu dia a dia",
+          "passos": [
+            "Comece por **🧾 Faturamento › 📥 A faturar** e fature o que está pronto.",
+            "Confira os rascunhos antes de aprovar.",
+            "Envie a fatura ao cliente e acompanhe o vencimento.",
+            "Emita o recibo quando o cliente pagar."
+          ]
+        }
+      ],
+      "regras": [
+        "A fatura só existe depois que uma pessoa emite: nada é faturado sozinho.",
+        "Cancelar fatura pede motivo e fica na auditoria.",
+        "Alterar a numeração é do administrador."
+      ],
+      "duvidas": [
+        [
+          "Vi um cadeado 🔒 num capítulo.",
+          "Você ainda não tem acesso àquela função. Pode ler para aprender; para usar, peça ao seu superior ou ao administrador."
+        ]
+      ],
+      "chaves": [
+        "faturamento",
+        "faturista",
+        "faturar",
+        "função",
+        "primeiro dia",
+        "por onde começar"
       ]
     },
     {
@@ -445,9 +692,20 @@
       "serve": "Quem acompanha todas as áreas e aprova o que passa pela sua alçada.",
       "tarefas": [
         {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **🧭 Governança › ⏳ Minhas decisões**: é a fila do que espera a sua aprovação.",
+            "Veja os números em **🦁 Comercial › 📊 Painel**.",
+            "Abra **🚗 Frota › ⚠️ Pendências** e **💰 Financeiro › ⏳ Aging** para conhecer o que está atrasado.",
+            "Abra **🏛️ Diretoria** para o resumo da empresa.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ]
+        },
+        {
           "titulo": "O seu dia a dia",
           "passos": [
-            "Comece por **🏛️ Governança › ⏳ Minhas decisões**: tudo o que espera a sua aprovação.",
+            "Comece por **🧭 Governança › ⏳ Minhas decisões**: tudo o que espera a sua aprovação.",
             "Aprove reservas, ordens de serviço, compras e férias nos módulos de cada um.",
             "Acompanhe os números em **🦁 Comercial › 📊 Painel** e em **📊 Orçamento e BI**.",
             "Veja as pendências da frota e do financeiro."
@@ -467,7 +725,9 @@
       "chaves": [
         "gerente",
         "gestor",
-        "aprovar"
+        "aprovar",
+        "primeiro dia",
+        "por onde começar"
       ]
     },
     {
@@ -502,8 +762,8 @@
           "reunioes"
         ],
         [
-          "compliance",
-          "integridade"
+          "orcamento-bi",
+          "indicadores"
         ]
       ],
       "links_titulo": "Capítulos mais importantes para você",
@@ -518,12 +778,22 @@
       "serve": "Quem precisa da visão geral da empresa.",
       "tarefas": [
         {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Abra **🏛️ Diretoria**, escolha o período e clique em **🔄 Atualizar**.",
+            "Veja o resultado em **📒 Contabilidade › 📈 DRE**.",
+            "Veja as reuniões e o plano de ação em **🧭 Governança**.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ]
+        },
+        {
           "titulo": "O seu dia a dia",
           "passos": [
             "Abra **🏛️ Diretoria** para o resumo da empresa.",
             "Veja o resultado em **📒 Contabilidade › 📈 DRE** e o caixa em **💰 Financeiro › 📈 Fluxo de caixa**.",
             "Acompanhe as metas em **📊 Orçamento e BI**.",
-            "Veja as reuniões, as atas e o plano de ação em **🏛️ Governança**."
+            "Veja as reuniões, as atas e o plano de ação em **🧭 Governança**."
           ]
         }
       ],
@@ -541,7 +811,9 @@
         "diretoria",
         "diretor",
         "sócio",
-        "visão geral"
+        "visão geral",
+        "primeiro dia",
+        "por onde começar"
       ]
     },
     {
@@ -600,9 +872,21 @@
       "serve": "Quem configura o sistema e tem acesso a tudo.",
       "tarefas": [
         {
+          "titulo": "O seu primeiro dia",
+          "passos": [
+            "Entre com o usuário e a senha que o administrador passou (capítulo “Entrar no sistema”) e troque a senha em **⚙️ Ajustes › 🔒 Minha senha**.",
+            "Confira os dados da empresa e das unidades em **⚙️ Ajustes › 🏢 Empresas e unidades**.",
+            "Conecte o WhatsApp em **⚙️ Ajustes › 📱 WhatsApp**.",
+            "Crie os usuários em **⚙️ Ajustes › 👤 Usuários** e aplique o perfil de cada um em **🛡️ Compliance › 👥 Perfis e acessos**.",
+            "Confira a tabela de preços em **🦁 Comercial › ⚙️ Tabela de preços** e os carros em **🚗 Frota › 🚗 Veículos**.",
+            "Veja se o backup está em dia em **⚙️ Ajustes › 💾 Backup**.",
+            "Qualquer dúvida, abra o **❓ Manual** no alto da janela em que você está: ele abre no capítulo daquela tela."
+          ]
+        },
+        {
           "titulo": "O seu dia a dia",
           "passos": [
-            "Crie os usuários e dê as permissões em **⚙️ Ajustes › Usuários**.",
+            "Crie os usuários e dê as permissões em **⚙️ Ajustes › 👤 Usuários**.",
             "Mantenha o WhatsApp conectado.",
             "Confira a saúde do sistema e o backup.",
             "Cadastre as empresas, as unidades e as regras de alçada.",
@@ -617,13 +901,15 @@
       "duvidas": [
         [
           "Como dou acesso a uma pessoa?",
-          "Em **⚙️ Ajustes › Usuários**, marque a permissão, ou aplique um perfil em **🛡️ Compliance › 👥 Perfis e acessos**."
+          "Em **⚙️ Ajustes › 👤 Usuários**, marque a permissão, ou aplique um perfil em **🛡️ Compliance › 👥 Perfis e acessos**."
         ]
       ],
       "chaves": [
         "administrador",
         "admin",
-        "configurar"
+        "configurar",
+        "primeiro dia",
+        "por onde começar"
       ]
     }
   ]

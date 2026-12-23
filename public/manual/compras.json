@@ -38,7 +38,7 @@
         {
           "titulo": "Cadastrar um item",
           "passos": [
-            "Abra **📦 Compras e estoque**. A aba **📦 Itens** abre primeiro.",
+            "Abra **📦 Compras**. A aba **📦 Itens** abre primeiro.",
             "Clique em **➕ Novo item**.",
             "Informe o nome, a unidade de medida, o estoque mínimo e o local. Salve."
           ]
@@ -74,6 +74,13 @@
     {
       "id": "movimentacoes",
       "titulo": "Movimentações do estoque",
+      "imagens": [
+        {
+          "arquivo": "compras-movimentacoes.webp",
+          "legenda": "Movimentações do estoque: ver e registrar tudo o que entrou e saiu do estoque. A lista mostra Data, Item, Tipo, Local e Qtd.",
+          "alt": "Janela Compras e estoque, aba Movimentações. Campos: Local Todos, De e Até. Tabela com as colunas Data, Item, Tipo, Local e Qtd."
+        }
+      ],
       "aba": "ceMov",
       "rotulo": "🔁 Movimentações",
       "acesso": {
@@ -89,7 +96,7 @@
           "passos": [
             "Abra o item na aba **📦 Itens**.",
             "Registre a entrada (compra) ou a saída (uso), com a quantidade, o local e o motivo.",
-            "Confira o registro em **📦 Compras e estoque › 🔁 Movimentações**."
+            "Confira o registro em **📦 Compras › 🔁 Movimentações**."
           ]
         }
       ],
@@ -143,7 +150,7 @@
             }
           ],
           "passos": [
-            "Abra **📦 Compras e estoque** e clique na aba **🛒 Requisições e pedidos**.",
+            "Abra **📦 Compras** e clique na aba **🛒 Requisições e pedidos**.",
             "Clique em **➕ Nova requisição**.",
             "Em **O que precisa e por quê**, escreva o pedido e o motivo. Para cada item, escolha o item do estoque (ou descreva, se for fora do estoque), a quantidade e o valor estimado. Use **➕ Item** para mais linhas e clique em **Abrir requisição**."
           ]
@@ -191,7 +198,7 @@
         {
           "titulo": "Cadastrar o e-mail do setor de compras (administrador ou quem aprova compras)",
           "passos": [
-            "Abra **📦 Compras e estoque** e clique na aba **🛒 Requisições e pedidos**.",
+            "Abra **📦 Compras** e clique na aba **🛒 Requisições e pedidos**.",
             "No fim da tela, clique em **⚙️ Opções de compras**.",
             "Em **E-mail do setor de compras**, escreva o endereço de e-mail do setor e clique em **💾 Salvar e-mail**.",
             "Para apagar o endereço, deixe o campo em branco e clique em **💾 Salvar e-mail**."
@@ -249,7 +256,12 @@
         "ordem de compra",
         "mapa de cotação",
         "requisição em PDF",
-        "solicitação do fornecedor"
+        "solicitação do fornecedor",
+        "comprar peça",
+        "comprar",
+        "pedir compra",
+        "preciso comprar",
+        "peça"
       ],
       "links": [
         [
@@ -280,7 +292,7 @@
         {
           "titulo": "Conferir os alertas",
           "passos": [
-            "Abra **📦 Compras e estoque** e clique na aba **⚠️ Alertas**.",
+            "Abra **📦 Compras** e clique na aba **⚠️ Alertas**.",
             "Veja os itens abaixo do mínimo.",
             "Faça a requisição de compra dos que precisam."
           ]
@@ -304,6 +316,13 @@
     {
       "id": "inventario",
       "titulo": "Inventário do estoque",
+      "imagens": [
+        {
+          "arquivo": "compras-inventario.webp",
+          "legenda": "Inventário do estoque: contar o estoque de um local e corrigir as diferenças, com aprovação. Nesta tela fica o botão Abrir inventário.",
+          "alt": "Janela Compras e estoque, aba Inventário. Campos: Local * e Observação. Botão: Abrir inventário."
+        }
+      ],
       "aba": "ceInv",
       "rotulo": "📋 Inventário",
       "acesso": {
@@ -317,7 +336,7 @@
         {
           "titulo": "Fazer um inventário",
           "passos": [
-            "Abra **📦 Compras e estoque** e clique na aba **📋 Inventário**.",
+            "Abra **📦 Compras** e clique na aba **📋 Inventário**.",
             "Clique em **Abrir inventário** e escolha o local.",
             "Conte os itens e lance a contagem.",
             "Envie para aprovação."
@@ -343,6 +362,13 @@
     {
       "id": "reposicao",
       "titulo": "Reposição",
+      "imagens": [
+        {
+          "arquivo": "compras-reposicao.webp",
+          "legenda": "Reposição: ver o que o sistema sugere comprar, pelo consumo dos últimos meses. Nesta tela fica o botão Gerar requisição com os marcados.",
+          "alt": "Janela Compras e estoque, aba Reposição. Campo: Receber em. Botão: Gerar requisição com os marcados. Tabela com as colunas Item, Saldo, Em compra, Mínimo e Consumo/mês."
+        }
+      ],
       "aba": "ceRep",
       "rotulo": "🔄 Reposição",
       "acesso": {
@@ -355,7 +381,7 @@
         {
           "titulo": "Consultar a sugestão de reposição",
           "passos": [
-            "Abra **📦 Compras e estoque** e clique na aba **🔄 Reposição**.",
+            "Abra **📦 Compras** e clique na aba **🔄 Reposição**.",
             "Ajuste o período e o prazo de reposição.",
             "Veja os itens que chegaram ao ponto de pedido e faça a requisição."
           ]
@@ -380,6 +406,13 @@
     {
       "id": "estoque-avancado",
       "titulo": "Estoque avançado",
+      "imagens": [
+        {
+          "arquivo": "compras-estoque-avancado.webp",
+          "legenda": "Estoque avançado: recursos extras do estoque: curva ABC com agenda de contagem, validade, números de série, etiquetas e custo por local. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Compras e estoque, aba Estoque avançado. Quadro: Agenda de contagens (0 item(ns) a contar). Campos: Janela (dias), Limite A (%), Limite B (%) e Contar A a cada (dias). Botão: Salvar."
+        }
+      ],
       "aba": "ceAdv",
       "rotulo": "🏷️ Estoque avançado",
       "acesso": {
@@ -393,7 +426,7 @@
         {
           "titulo": "Usar os recursos avançados",
           "passos": [
-            "Abra **📦 Compras e estoque** e clique na aba **🏷️ Estoque avançado**.",
+            "Abra **📦 Compras** e clique na aba **🏷️ Estoque avançado**.",
             "Escolha: **🔁 Curva ABC e agenda**, **⏳ Validade**, **🔢 Séries**, **🏷️ Etiquetas** ou **💲 Custo por local**.",
             "Na curva ABC, defina a frequência de contagem de cada classe e clique em **Salvar**."
           ]

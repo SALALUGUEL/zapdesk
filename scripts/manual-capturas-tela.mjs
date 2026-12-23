@@ -67,6 +67,28 @@ export function apoio(page, base) {
     rolarTopo: async () => { await page.evaluate(() => { const ab = [...document.querySelectorAll('dialog[open]')]; const raiz = ab[ab.length - 1] || document.body; for (const el of [raiz, ...raiz.querySelectorAll('*')]) if (el.scrollTop > 0) el.scrollTop = 0; }); await page.waitForTimeout(250); },
     /** Abre o Manual num módulo/capítulo. */
     manual: async (mod = '', cap = '') => { await A.fechar(); await page.evaluate(([m, c]) => window.manualAbrir(m, c), [mod, cap]); await page.waitForSelector('#manualDlg[open]'); await page.waitForTimeout(900); },
+    /**
+     * 206: abre a tela de um capítulo do jeito que o leitor faz — abre o capítulo no Manual e clica em
+     * "Abrir esta tela" (módulo, aba e sub-aba vêm do próprio capítulo). Falha se o Manual não levar à tela.
+     */
+    capitulo: async (mod, cap) => {
+      // na primeira vez que um módulo abre, as abas podem chegar depois da espera do Manual: uma segunda tentativa resolve
+      for (let vez = 1; ; vez++) {
+        await A.manual(mod, cap);
+        const tem = await page.evaluate(() => { const b = document.querySelector('#manualDlg [data-mn-abrir]'); if (b) b.click(); return !!b; });
+        if (!tem) throw new Error(`o capítulo ${mod}/${cap} não tem o botão "Abrir esta tela"`);
+        await page.waitForFunction(() => document.querySelector('dialog[open]:not(#manualDlg)') && !document.querySelector('#manualDlg[open]'), null, { timeout: 12000 });
+        await page.waitForTimeout(1500);
+        const aviso = await page.evaluate(() => [...document.querySelectorAll('.ds-toast, .toast')].map((t) => t.textContent).find((t) => /não aparece para você|não está disponível/.test(t)) || '');
+        if (!aviso) break;
+        if (vez >= 2) throw new Error(`"Abrir esta tela" de ${mod}/${cap}: ${aviso}`);
+        await page.evaluate(() => document.querySelectorAll('.ds-toast, .toast').forEach((t) => t.remove()));
+      }
+      await A.rolarTopo();
+      // a aba aberta aparece na barra de abas (as barras compridas rolam para o lado) e nenhum botão fica com o contorno de foco
+      await page.evaluate(() => { document.activeElement?.blur?.(); const ab = [...document.querySelectorAll('dialog[open]')]; (ab[ab.length - 1] || document).querySelectorAll('button.active').forEach((b) => b.scrollIntoView({ block: 'nearest', inline: 'center' })); });
+      await page.waitForTimeout(200);
+    },
     ir: (url) => page.goto(base + url),
   };
   return A;
@@ -131,7 +153,15 @@ export async function capturar({ browser, base, cookies, dados, api, roteiro, gr
         if (item.alturaMax) clip.height = Math.min(clip.height, item.alturaMax);
       }
       const png = await page.screenshot({ type: 'png', ...(clip ? { clip } : {}), animations: 'disabled' });
-      await gravar(item.arquivo, png);
+      // 206: o que aparece no recorte (janela, aba ativa, botões, colunas) — ajuda a escrever o texto alternativo
+      const info = await page.evaluate((c) => {
+        const j = (x) => String(x ?? '').replace(/\s+/g, ' ').trim();
+        const ab = [...document.querySelectorAll('dialog[open]')]; const raiz = ab[ab.length - 1] || document.body;
+        const dentro = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (!c || (r.top >= c.y - 2 && r.bottom <= c.y + c.height + 2)); };
+        const txt = (sel, max = 60) => [...new Set([...raiz.querySelectorAll(sel)].filter(dentro).map((x) => j(x.textContent)).filter((t) => t && t.length <= max))];
+        return { janela: j(raiz.querySelector('.dlg-head h2, .dlg-head h3, header h2, header h3, h2, h3, .dlg-title')?.textContent), abas: txt('button.active, [role="tab"][aria-selected="true"]', 40), botoes: (() => { const barras = new Set([...raiz.querySelectorAll('button.active')].map((x) => x.parentElement)); return [...new Set([...raiz.querySelectorAll('button')].filter((x) => dentro(x) && !barras.has(x.parentElement) && x.getAttribute('role') !== 'tab').map((x) => j(x.textContent)).filter((t) => t && t.length <= 40 && !/^(✕|×|❓ Manual|🦁 Lion)$/.test(t)))]; })(), colunas: txt('th', 30), titulos: txt('h3, h4, legend, .ds-section-title', 60), rotulos: txt('label > span:first-child, label', 40).slice(0, 12), vazio: txt('.ds-empty, .empty, .ds-empty-title', 200)[0] || '', linhas: [...raiz.querySelectorAll('tbody tr')].filter(dentro).length };
+      }, clip).catch(() => null);
+      await gravar(item.arquivo, png, info);
       ok.push(item.arquivo);
       process.stdout.write('.');
     } catch (err) {

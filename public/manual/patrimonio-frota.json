@@ -1,7 +1,7 @@
 {
   "id": "patrimonio-frota",
   "titulo": "Patrimônio da frota",
-  "icone": "🏦",
+  "icone": "🏗️",
   "grupo": "operacao",
   "btn": "#btnPat170",
   "dlg": "p170Dlg",
@@ -40,7 +40,7 @@
         {
           "titulo": "Aprovar ou descartar rascunhos",
           "passos": [
-            "Abra **🏦 Patrimônio da frota**. A aba **🧾 Rascunhos financeiros** abre primeiro.",
+            "Abra **🏗️ Patrimônio frota**. A aba **🧾 Rascunhos financeiros** abre primeiro.",
             "Marque os rascunhos conferidos.",
             "Clique em **Aprovar selecionados** ou em **Descartar selecionados**."
           ]
@@ -96,7 +96,7 @@
             }
           ],
           "passos": [
-            "Abra **🏦 Patrimônio da frota** e clique na aba **🏦 Alienação**.",
+            "Abra **🏗️ Patrimônio frota** e clique na aba **🏦 Alienação**.",
             "Clique em **+ Novo contrato**.",
             "Informe o banco, o **Tipo de alienação**, o valor, as parcelas e os vencimentos. Salve.",
             "No contrato, em **Objetos (veículos)**, digite a placa e clique em **Adicionar**. O **Valor** em branco usa o valor de compra do cadastro do carro; se o carro não tem valor de compra, informe o valor aqui.",
@@ -162,6 +162,13 @@
     {
       "id": "venda",
       "titulo": "Venda de veículos",
+      "imagens": [
+        {
+          "arquivo": "patfrota-venda.webp",
+          "legenda": "Venda de veículos: aprovar a venda dos carros que estão “à venda” e gerar as contas a receber. A lista mostra Placa, Veículo, Km, Desconto técnico e Valor de venda.",
+          "alt": "Janela Patrimônio da frota, aba Venda de veículos. Quadros: Carros à venda e Vendas. Tabela com as colunas Placa, Veículo, Km, Desconto técnico e Valor de venda."
+        }
+      ],
       "aba": "venda",
       "rotulo": "🏷️ Venda de veículos",
       "acesso": {
@@ -174,7 +181,7 @@
         {
           "titulo": "Aprovar uma venda",
           "passos": [
-            "Abra **🏦 Patrimônio da frota** e clique na aba **🏷️ Venda de veículos**.",
+            "Abra **🏗️ Patrimônio frota** e clique na aba **🏷️ Venda de veículos**.",
             "Escolha o carro que está à venda.",
             "Aprove a venda. O carro fica **Vendido** e as contas a receber nascem em rascunho."
           ]
@@ -197,6 +204,13 @@
     {
       "id": "nf-entrada",
       "titulo": "NF de entrada",
+      "imagens": [
+        {
+          "arquivo": "patfrota-nf-entrada.webp",
+          "legenda": "NF de entrada: registrar a nota fiscal de compra (de carro, peça ou serviço) para gerar a conta a pagar. Nesta tela ficam os botões Importar e + Lançar manualmente.",
+          "alt": "Janela Patrimônio da frota, aba NF de entrada. Campo: Importar XML da NF-e. Botões: Importar e + Lançar manualmente. Tabela com as colunas Nº/Série, Fornecedor, Entrada, Valor e Impostos."
+        }
+      ],
       "aba": "nf",
       "rotulo": "📑 NF de entrada",
       "acesso": {
@@ -209,7 +223,7 @@
         {
           "titulo": "Lançar uma nota fiscal de entrada",
           "passos": [
-            "Abra **🏦 Patrimônio da frota** e clique na aba **📑 NF de entrada**.",
+            "Abra **🏗️ Patrimônio frota** e clique na aba **📑 NF de entrada**.",
             "Clique em **Importar** para enviar o arquivo da nota ou em **+ Lançar manualmente**.",
             "Confira os dados e salve. A conta a pagar nasce em rascunho."
           ]
@@ -254,7 +268,7 @@
         {
           "titulo": "Completar um registro",
           "passos": [
-            "Abra **🏦 Patrimônio da frota** e clique na aba **🔧 OS · Sinistro · Plano · Compra**.",
+            "Abra **🏗️ Patrimônio frota** e clique na aba **🔧 OS · Sinistro · Plano · Compra**.",
             "Escolha o tipo. Para **Ordem de serviço**, digite o **número da OS** (exemplo: OS-00012) ou a **placa** do carro. Para os outros tipos, informe o número do registro.",
             "Clique em **Abrir**. Se a placa tiver mais de uma OS, a tela lista as ordens (as mais novas primeiro): clique em **Abrir** na que você quer.",
             "Preencha os campos e salve."
@@ -294,6 +308,13 @@
     {
       "id": "cadastros",
       "titulo": "Cadastros",
+      "imagens": [
+        {
+          "arquivo": "patfrota-cadastros.webp",
+          "legenda": "Cadastros: manter as listas de apoio usadas nestas telas. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Patrimônio da frota, aba Cadastros. Quadro: Incluir em Grupos de despesa. Campos: Descrição, Código e Ativo. Botão: Salvar. Tabela com as colunas Descrição, Código e Ativo."
+        }
+      ],
       "aba": "cad",
       "rotulo": "🗂️ Cadastros",
       "acesso": {
@@ -307,7 +328,7 @@
         {
           "titulo": "Ajustar um cadastro",
           "passos": [
-            "Abra **🏦 Patrimônio da frota** e clique na aba **🗂️ Cadastros**.",
+            "Abra **🏗️ Patrimônio frota** e clique na aba **🗂️ Cadastros**.",
             "Altere a lista que precisa.",
             "Clique em **Salvar**."
           ]

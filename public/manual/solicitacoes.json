@@ -11,6 +11,7 @@
     {
       "id": "atender-solicitacao",
       "titulo": "Solicitações",
+      "imagens": [{ "arquivo": "solicitacoes-atender-solicitacao.webp", "legenda": "Solicitações: acompanhar e resolver cada pedido que chegou pelo site. Nesta tela ficam os botões 0 Em aberto, 0 Novas e 0 Comigo.", "alt": "Janela Solicitações do site, aba Solicitações. Campos: Procurar e Só atrasadas. Botões: 0 Em aberto, 0 Novas e 0 Comigo. Tabela com as colunas Protocolo, Solicitação, Quem enviou, Situação e Prazo." }],
       "rotulo": "📋 Solicitações",
       "aba": "portalList",
       "acesso": { "perms": ["solicitacoes.ver"], "nota": "Para responder, mudar situação, prazo e responsável é preciso a permissão de **atender** solicitações (todo atendente tem por padrão)." },
@@ -43,11 +44,12 @@
         ["A lista está vazia.", "Não há solicitação no filtro escolhido. Troque **Situação** para **Todas** para ver também as resolvidas."],
         ["O cliente não recebeu a resposta no WhatsApp.", "Confira se o aviso por WhatsApp está ligado (aba **⚙️ Ajustes** deste módulo, com o administrador) e se o WhatsApp da empresa está conectado."]
       ],
-      "chaves": ["solicitação", "protocolo", "site", "área do cliente", "avaria", "multa", "2ª via", "prazo", "responsável", "atrasadas"]
+      "chaves": ["solicitação", "protocolo", "site", "área do cliente", "avaria", "multa", "2ª via", "prazo", "responsável", "atrasadas", "segunda via do boleto"]
     },
     {
       "id": "fornecedores",
       "titulo": "Fornecedores",
+      "imagens": [{ "arquivo": "solicitacoes-fornecedores.webp", "legenda": "Fornecedores: ver os fornecedores que se cadastraram pelo site (oficinas, autopeças, funilarias e outros) e decidir se podem atender a empresa. A lista mostra Empresa, Áreas, Cidades, Contato e Situação.", "alt": "Janela Solicitações do site, aba Fornecedores. Campo: Procurar. Tabela com as colunas Empresa, Áreas, Cidades, Contato e Situação." }],
       "rotulo": "🤝 Fornecedores",
       "aba": "portalSup",
       "acesso": { "perms": ["solicitacoes.ver"], "nota": "Aprovar, reprovar ou bloquear exige a permissão de **aprovar fornecedores**." },
@@ -77,6 +79,7 @@
     {
       "id": "acessos",
       "titulo": "Acessos à Minha conta do site",
+      "imagens": [{ "arquivo": "solicitacoes-acessos.webp", "legenda": "Acessos à Minha conta do site: liberar ou recusar o pedido de quem quer entrar na Minha conta do site, mas não tem WhatsApp ou e-mail confirmado no cadastro (ou trocou de contato).", "alt": "Janela Solicitações do site, aba Acessos. A foto mostra o alto da tela, com as abas do módulo." }],
       "rotulo": "🔑 Acessos",
       "aba": "portalAcc",
       "acesso": { "admin": true },
@@ -101,6 +104,7 @@
     {
       "id": "ajustes-do-portal",
       "titulo": "Ajustes das solicitações e da Minha conta",
+      "imagens": [{ "arquivo": "solicitacoes-ajustes-do-portal.webp", "legenda": "Ajustes das solicitações e da Minha conta: ligar e desligar o recebimento de solicitações pelo site, o aviso ao cliente por WhatsApp, a entrada na Minha conta, o e-mail dos códigos de acesso e as pastas da empresa no Dropbox. A tela traz os quadros Minha conta no site (login de clientes e fornecedores) e E-mail para os códigos de acesso (opcional).", "alt": "Janela Solicitações do site, aba Ajustes. Quadros: Minha conta no site (login de clientes e fornecedores) e E-mail para os códigos de acesso (opcional)." }],
       "rotulo": "⚙️ Ajustes",
       "aba": "portalCfg",
       "acesso": { "admin": true },

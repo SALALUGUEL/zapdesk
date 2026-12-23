@@ -296,5 +296,21 @@ export async function semear(api, { dataDir } = {}) {
   // imagem. Nada é enviado pelas capturas.
   D.chamado = (await api.post('/api/assistencia/chamados', { plate: c3.plate, kind: 'pane', can_drive: '0', location: 'Avenida das Flores, em frente ao número 500 — Centro', description: 'Carro não dá partida', customer_name: k3.name, customer_id: k3.id })).id;
   await api.put('/api/portal/settings', { mail: { host: 'smtp.locadora-exemplo.example', port: 465, secure: true, user: '', from: 'atendimento@locadora-exemplo.example', from_name: 'Locadora Exemplo' } });
+
+  // ---------------------------------------------------------------- frente 206: telas que apareciam vazias nas imagens
+  // (lista de espera, bloqueio de vaga, tarefas, lembretes do CRM, abastecimentos e um bem do patrimônio)
+  const emDias = (n, hora = '09:00') => `${dia(agora() + n * DIA)}T${hora}`;
+  const cat206 = String(D.modelos?.[1]?.category_id ?? D.modelos?.[0]?.category_id ?? 2);
+  await api.post('/api/rent/espera', { category_id: cat206, start_at: emDias(9), end_at: emDias(12), customer_name: 'Cliente Exemplo Cinco', customer_phone: '65999990105', customer_doc: '', notes: 'Prefere retirar pela manhã' });
+  await api.post('/api/rent/espera', { category_id: cat206, start_at: emDias(15), end_at: emDias(18), customer_name: 'Cliente Exemplo Seis', customer_phone: '65999990106', customer_doc: '', notes: '' });
+  await api.post('/api/rent/bloqueios', { category_id: cat206, start_at: emDias(20), end_at: emDias(22), qty: 1, reason: 'Carro separado para evento de cliente' });
+  const tarefas206 = [['Ligar para o cliente da reserva de sexta', 'alta', 1, 'ana.atendente'], ['Conferir os documentos do contrato novo', 'normal', 2, 'bruno.vendedor'], ['Levar o carro da revisão para lavar', 'normal', 0, 'carla.frota'], ['Cobrar a fatura vencida do mês', 'urgente', -1, 'diego.financeiro']];
+  for (const [title, priority, dias, quem] of tarefas206) await api.post('/api/tarefas', { title, description: '', assignee_id: String(D.usuarios?.[quem] || ''), department_id: '', due_date: dia(agora() + dias * DIA), priority, recurrence: '', link_type: '', link_ref: '' });
+  await api.post('/api/crm/reminders', { customer_id: k3.id, text: 'Retornar a ligação sobre a locação das férias', due_at: agora() + 1 * DIA });
+  await api.post('/api/crm/reminders', { customer_id: k5.id, text: 'Enviar a proposta da camionete', due_at: agora() + 2 * DIA });
+  await api.post('/api/combustivel/abastecimentos', { plate: c1.plate, date: hoje, time: '08:40', km: '18510', liters: '38,5', amount: '231,00', fuel: 'gasolina', station: 'Posto Exemplo Centro', payment: 'cartao' });
+  await api.post('/api/combustivel/abastecimentos', { plate: c3.plate, date: dia(agora() - 2 * DIA), time: '17:15', km: '41020', liters: '42,0', amount: '252,00', fuel: 'gasolina', station: 'Posto Exemplo Rodovia', payment: 'cartao' });
+  await api.post('/api/patrimonio/bens', { description: 'Elevador automotivo da oficina', acquired_at: dia(agora() - 400 * DIA), acquisition_value: '18.500,00', useful_life_months: 120, location: 'Oficina da matriz' });
+  await api.post('/api/patrimonio/bens', { description: 'Computador do balcão de atendimento', acquired_at: dia(agora() - 200 * DIA), acquisition_value: '4.200,00', useful_life_months: 60, location: 'Recepção' });
   return D;
 }
