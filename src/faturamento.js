@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { semAcento } from './core/sem-acento.js'; // 219 (P-215c): procura sem acento (função crm_norm)
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -650,8 +651,9 @@ export function listInvoicesInfo(cid, actor, f = {}, { limite = FATURAS_MAX } = 
   const q = txt(f.q, 80);
   if (q) {
     const d = onlyDigits(q);
-    where.push(`(i.customer_name LIKE ? ${d.length >= 3 ? 'OR i.customer_doc LIKE ?' : ''} ${/^\d+$/.test(q) ? 'OR i.number = ?' : ''} OR i.plate LIKE ? OR i.contract_number LIKE ?)`);
-    args.push(`%${q}%`);
+    // 219 (P-215c): o nome do cliente é procurado sem acento e sem diferença de maiúsculas; CPF/CNPJ, número, placa e contrato como antes
+    where.push(`(i.customer_name LIKE ? OR instr(crm_norm(i.customer_name), ?) > 0 ${d.length >= 3 ? 'OR i.customer_doc LIKE ?' : ''} ${/^\d+$/.test(q) ? 'OR i.number = ?' : ''} OR i.plate LIKE ? OR i.contract_number LIKE ?)`);
+    args.push(`%${q}%`, semAcento(q));
     if (d.length >= 3) args.push(`%${d}%`);
     if (/^\d+$/.test(q)) args.push(Number(q));
     args.push(`%${q.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${q}%`);
