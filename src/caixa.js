@@ -10,6 +10,7 @@ import { readXlsx } from './core/xlsx.js';
 import { entityById, listEntities } from './empresas.js';
 import { getEntry, updateEntry, METHODS, today as finToday, entryInScope, openCents, OPEN_SQL } from './financeiro.js';
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
+import { separadorCsv } from './core/csv-separador.js'; // 209/214: critério comum do separador
 
 // ---------------------------------------------------------------------------
 // Financeiro: contas, caixa e fluxo projetado (Missão M08).
@@ -542,19 +543,6 @@ export function parseOfx(input) {
  * arquivo inteiro, separado por ponto e vírgula, ser lido como uma coluna só. Vale o separador que aparece o MESMO número
  * de vezes em mais linhas (fora de aspas), pesado por esse número; empate → o da primeira linha, como antes.
  */
-function separadorCsv(text) {
-  const linhas = []; let ini = 0;
-  while (linhas.length < 20 && ini < text.length) { let fim = text.indexOf('\n', ini); if (fim < 0) fim = text.length; const l = text.slice(ini, fim); if (l.trim()) linhas.push(l); ini = fim + 1; }
-  const conta = (l, sep) => { let n = 0; let q = false; for (const ch of l) { if (ch === '"') q = !q; else if (!q && ch === sep) n++; } return n; };
-  const cand = [';', ',', '\t'].map((sep, ordem) => {
-    const porLinha = linhas.map((l) => conta(l, sep));
-    const freq = new Map(); for (const n of porLinha) if (n) freq.set(n, (freq.get(n) || 0) + 1);
-    let peso = 0; for (const [n, vezes] of freq) peso = Math.max(peso, n * vezes);
-    return { sep, peso, primeira: porLinha[0] || 0, ordem };
-  });
-  cand.sort((a, b) => b.peso - a.peso || b.primeira - a.primeira || a.ordem - b.ordem);
-  return cand[0].peso ? cand[0].sep : ';';
-}
 function parseCsv(text) {
   const sep = separadorCsv(text);
   const rows = []; let row = []; let cell = ''; let q = false;

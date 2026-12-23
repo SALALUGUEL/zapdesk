@@ -38,6 +38,7 @@ import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { ehMarcaSal, marcaDoc, marcaDocOuLogo, marcaPdf } from '../core/marca.js';
 import { botaoImprimir } from '../core/csp.js';
 import * as C from './calc.js';
+import { separadorCsv } from '../core/csv-separador.js'; // 214 (P-209e): separador pelo arquivo, não só pela primeira linha
 import { carteiraDe, clientePorDoc, recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c): restrição por carteira no vínculo de cliente pelo CPF/CNPJ
 import { createDraft as createDraft168, draftEmitHooks, draftDiscardHooks } from '../faturamento-completo.js'; // 171: rascunho pelo Faturamento
 import { invoiceCancelHooks } from '../faturamento.js'; // 182: fatura do master cancelada reabre o ciclo
@@ -1967,11 +1968,12 @@ export function exportTariffsCsv(cid, actor, f = {}) {
 }
 function parseCsv(text) {
   const s = String(text || '').replace(/^\ufeff/, '');
+  const sep = separadorCsv(s, [';', ',']); // 214 (P-209e): um separador só por arquivo (antes ; e , separavam ao mesmo tempo e o valor "1,50" virava duas colunas)
   const out = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; continue; }
-    if (ch === '"') q = true; else if (ch === ';' || ch === ',') { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); out.push(row); row = []; cell = ''; } else cell += ch;
+    if (ch === '"') q = true; else if (ch === sep) { row.push(cell); cell = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell); out.push(row); row = []; cell = ''; } else cell += ch;
   }
   if (cell || row.length) { row.push(cell); out.push(row); }
   return out.filter((r) => r.some((c) => c.trim()));

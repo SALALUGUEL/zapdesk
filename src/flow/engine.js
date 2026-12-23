@@ -27,8 +27,10 @@ const MAX_QUESTION_ATTEMPTS = 2;
 const MAX_OFFER_ATTEMPTS = 3;
 const OFERTA = '__oferta'; // passo em que o robô pergunta se o cliente quer seguir com um atendente
 const TEXTO_OFERTA = 'Quer falar com um atendente? Responda *SIM* para seguir com o atendimento ou *NÃO* para voltar ao menu.';
+// 214 (P-211c): o telefone vem do cadastro da empresa pelo contexto (ctx.ligue, src/core/dados-empresa-214.js).
+// O motor continua sem banco: sem contexto, vale a frase de partida abaixo.
 const LIGUE = 'Se não encontrar o que precisa no menu, ligue para *+55 (65) 3626-1030*.';
-const TEXTO_SEM_OPCAO = `Opção inválida. ${LIGUE}`;
+const ligue = (ctx) => (typeof ctx?.ligue === 'string' && ctx.ligue.trim() ? ctx.ligue : LIGUE);
 const SIM_RE = /^(sim|s|quero|isso|claro|yes|ok)\b/;
 const NAO_RE = /^(nao|n|no)\b/;
 
@@ -47,7 +49,7 @@ function ofertar(out, deptId) {
 
 /** Sem opção no menu: o robô avisa e mostra o menu de novo. Nunca passa a conversa para a fila sozinho. */
 function semOpcao(flow, out, ctx) {
-  out.replies.push(TEXTO_SEM_OPCAO);
+  out.replies.push(`Opção inválida. ${ligue(ctx)}`);
   if (out.voltou) return null; // já voltou ao menu nesta resposta: encerra, sem laço
   out.voltou = true;
   return advance(flow, flow.start, ctx, out);
@@ -136,7 +138,7 @@ export function stepFlow(flow, state, input, ctx = {}) {
       out.state = semOpcao(flow, out, ctx);
       return out;
     }
-    out.replies.push(`${n.invalid_text || 'Opção inválida.'}\n${LIGUE}\n\n${menuText(n)}`);
+    out.replies.push(`${n.invalid_text || 'Opção inválida.'}\n${ligue(ctx)}\n\n${menuText(n)}`);
     out.state = { node: state.node, attempts };
     return out;
   }

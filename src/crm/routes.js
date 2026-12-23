@@ -15,6 +15,7 @@ import { customer360 } from './c360.js';
 import * as seg from './segmentos.js';
 import * as rel from './relacionamento.js';
 import { setConsent } from '../marketing-crescimento.js'; // 143: consentimento do formulário com histórico e evidência
+import { exportarClientes } from './exportar-214.js'; // 214 (P-209e): exportação completa da lista de clientes
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: docs.MAX_BYTES, files: 1 } });
 
@@ -47,7 +48,17 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   const docVisivel = (req) => { const d = db.prepare('SELECT customer_id FROM customer_documents WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req)); if (d) exigirVer(cid(req), actor(req), d.customer_id); };
 
   r.get('/meta', auth, ver, wrap(() => ({ stages: crm.STAGES, opp_stages: crm.OPP_STAGES })));
-  r.get('/customers', auth, ver, wrap((req) => { const f = { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || ''), carteira: carteiraDe(cid(req), actor(req)) }; return { list: crm.listCustomers(cid(req), f), total: crm.countCustomers(cid(req), f) }; }));
+  // 214 (P-209e): `offset` traz a página seguinte ("Carregar mais 200"); o total continua o do filtro inteiro
+  r.get('/customers', auth, ver, wrap((req) => { const f = { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || ''), carteira: carteiraDe(cid(req), actor(req)) }; const offset = Math.max(0, Math.floor(Number(req.query.offset)) || 0); return { list: crm.listCustomers(cid(req), { ...f, offset }), total: crm.countCustomers(cid(req), f), offset, por_pagina: 200 }; }));
+  // 214 (P-209e): exportação COMPLETA dos clientes do filtro (CSV ou Excel), não só os 200 da tela. Mesma regra da exportação
+  // de segmento: "CRM: ver" + "Relatórios: ver"; só pessoa; respeita a carteira; registra na auditoria (sem dado pessoal).
+  r.get('/clientes-exportar', auth, ver, (req, res) => {
+    try {
+      const f = { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || ''), carteira: carteiraDe(cid(req), actor(req)) };
+      const x = exportarClientes(cid(req), actor(req), f, String(req.query.formato || 'csv'));
+      res.set({ 'Content-Type': x.mime, 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${x.filename}"` }).send(x.content);
+    } catch (err) { res.status(err.name === 'PermissionError' ? 403 : (err.status || 400)).json({ error: err.message, code: err.code || null }); }
+  });
   // 143: o consentimento de marketing marcado/desmarcado no formulário passa pela MESMA função da aba Consentimento do
   // Marketing (setConsent: histórico em mkt_consents com a evidência, nota LGPD e auditoria). Conceder exige evidência.
   const sim = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'sim';

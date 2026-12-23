@@ -179,7 +179,7 @@ export function reviewDocument(companyId, actor, id, { status, note, expires_at 
 
 /** Apaga o arquivo (administrador), mantendo o registro de que existiu. */
 export function deleteDocumentFile(companyId, actor, id, reason) {
-  if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new ValidationError('SEM_PERMISSAO', 'Apenas administradores');
+  if (actor?.type !== 'user' || actor.user?.role !== 'admin') throw Object.assign(new ValidationError('SEM_PERMISSAO', 'Apenas administradores'), { status: 403 }); // 214 (P-210b): recusa por permissão responde 403
   if (String(reason || '').trim().length < 3) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Informe o motivo');
   const row = db.prepare('SELECT * FROM customer_documents WHERE id = ? AND company_id = ?').get(Number(id), companyId);
   if (!row) throw new NotFoundError('NAO_ENCONTRADO', 'Documento não encontrado');

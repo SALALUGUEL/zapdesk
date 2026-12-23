@@ -18,7 +18,7 @@
       "imagens": [
         {
           "arquivo": "faturamento-faturas.webp",
-          "legenda": "As faturas: os cartões somam o que há a receber, o vencido e o emitido no mês; cada linha mostra o número, a empresa, o cliente, o total, o saldo e a situação. O botão Nova fatura fica no alto, à direita.",
+          "legenda": "As faturas: os cartões somam o que há a receber, o vencido, o emitido no mês e o recebido no mês; cada linha mostra o número, a empresa, o cliente, o total, o saldo e a situação. O botão Nova fatura fica no alto, à direita.",
           "alt": "Aba Faturas com os cartões de totais, os filtros, o botão Nova fatura e a tabela de faturas emitidas."
         }
       ],
@@ -91,7 +91,7 @@
         {
           "arquivo": "faturamento-recibos.webp",
           "legenda": "Recibos: emitir o recibo que comprova um pagamento recebido. Nesta tela fica o botão Recibo avulso.",
-          "alt": "Janela Faturamento, aba Recibos. Campo: Procurar. Botão: Recibo avulso. Tabela com as colunas Nº, Empresa, Pagador, Referente a e Data, com dois recibos de exemplo e o botão Cancelar em cada linha."
+          "alt": "Janela Faturamento, aba Recibos. Campos: Empresa (CNPJ), Situação e Procurar. Botão: Recibo avulso. Tabela com as colunas Nº, Empresa, Pagador, Referente a, Data, Valor e Situação, com dois recibos de exemplo e os botões de imprimir e Cancelar em cada linha."
         }
       ],
       "aba": "ftRec",
@@ -213,7 +213,7 @@
         {
           "arquivo": "faturamento-a-faturar.webp",
           "legenda": "O que já foi encerrado e ainda não virou fatura aparece nesta lista, com o valor que falta faturar.",
-          "alt": "Aba A faturar do Faturamento com a origem Contratos encerrados, o botão Faturar selecionados e um pedido de exemplo com o valor a faturar."
+          "alt": "Aba A faturar do Faturamento com a origem Contratos RAC encerrados, o botão Faturar selecionados e um pedido de exemplo com o contrato, a placa, o período, o valor já abatido e o valor a faturar."
         }
       ]
     },
@@ -223,8 +223,8 @@
       "imagens": [
         {
           "arquivo": "faturamento-rascunhos.webp",
-          "legenda": "Rascunhos e medições: conferir a fatura antes de ela existir de verdade: o rascunho só vira fatura depois de aprovado. Nesta tela fica o botão Rascunho manual.",
-          "alt": "Janela Faturamento, aba Rascunhos e medições. Quadro: Contas a pagar de multas (rascunho). Botão: Rascunho manual. Aviso: “Nenhum rascunho nesta situação”."
+          "legenda": "Rascunhos e medições: conferir a fatura antes de ela existir de verdade: o rascunho só vira fatura depois de aprovado. No alto ficam o filtro Situação e o botão Rascunho manual; clique na linha de um rascunho para abrir. Embaixo fica o quadro das contas a pagar de multas em rascunho.",
+          "alt": "Janela Faturamento, aba Rascunhos e medições. Campo: Situação (Rascunhos). Botão: Rascunho manual. Tabela com as colunas Origem, Documento, Cliente, Medição, Total e Fatura; no exemplo, um rascunho manual de fatura. Quadro: Contas a pagar de multas (rascunho), com o aviso de que não há nenhuma."
         }
       ],
       "aba": "ftDraft",
@@ -245,6 +245,15 @@
             "Confira os itens e os valores.",
             "Quem tem a permissão de emitir faturas aprova. Só então a fatura é emitida e numerada."
           ]
+        },
+        {
+          "titulo": "Gerar a conta a pagar ao órgão de uma multa já cobrada do cliente",
+          "passos": [
+            "Abra **Rascunhos e medições**. Quando existe multa já cobrada do cliente e ainda sem conta a pagar ao órgão, aparece o quadro **Multas já cobradas do cliente sem conta a pagar ao órgão**.",
+            "Na linha da multa, clique em **Gerar rascunho**. O rascunho aparece no quadro **Contas a pagar de multas (rascunho)**.",
+            "Uma pessoa do financeiro confere, informa o CNPJ do órgão e confirma: só então a conta entra no Financeiro."
+          ],
+          "obs": "O mesmo botão existe na ficha da multa, na Frota (quadro **💳 Conta a pagar ao órgão**). O Lion não gera nem confirma essa conta."
         }
       ],
       "regras": [
@@ -271,7 +280,7 @@
         {
           "arquivo": "faturamento-parametros.webp",
           "legenda": "Parâmetros de faturamento: definir as regras de cobrança: taxa administrativa, vencimentos e condições especiais por cliente. A tela traz o quadro Parâmetros da empresa.",
-          "alt": "Janela Faturamento, aba Parâmetros. Quadro: Parâmetros da empresa. Campos: Multa e Repasses."
+          "alt": "Janela Faturamento, aba Parâmetros. Quadro: Parâmetros da empresa, com o resumo do que o dono decidiu. Campos: Vencimento no fim de semana/feriado, Considerar os feriados da empresa, modo e taxa da multa, modo e taxa dos repasses e Desconto máximo sem alçada superior."
         }
       ],
       "aba": "ftParam",

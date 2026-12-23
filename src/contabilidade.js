@@ -39,6 +39,7 @@ import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { writeXlsx } from './core/xlsx.js';
+import { separadorCsv } from './core/csv-separador.js'; // 214 (P-209e): separador pelo arquivo, não só pela primeira linha
 import { parseCents } from './caixa.js';       // fin_accounts, fin_movements, fin_categories (046)
 import { ENTRY_UNIT_SQL } from './financeiro.js'; // fin_entries (115: unidade do recebível)
 import './faturamento.js';                      // invoices (043)
@@ -545,11 +546,10 @@ const csvCell = (v) => {
   return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const toCsv = (rows) => `﻿${rows.map((r) => r.map(csvCell).join(SEP)).join('\r\n')}\r\n`;
-/** Lê CSV com ; ou , (detecta pela primeira linha), aspas e quebra de linha dentro de aspas. */
+/** Lê CSV com ; ou , (detecta pelas primeiras linhas — src/core/csv-separador.js), aspas e quebra de linha dentro de aspas. */
 export function parseCsv(text) {
   const s = String(text || '').replace(/^﻿/, '');
-  const first = s.split(/\r?\n/, 1)[0] || '';
-  const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  const sep = separadorCsv(s, [';', ',']); // 214 (P-209e)
   const rows = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];

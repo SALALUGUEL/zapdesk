@@ -1248,3 +1248,15 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Telas | Nome comum ao lado dos identificadores de integração | ✅ | test/211-f-nome-comum.test.js |
 | Testes | Espera por condição, relógio simulado que alcança o banco, roteiro de datas simuladas até 2031 (13 de 60 datas rodadas) | 🟡 | scripts/testes-em-datas.mjs; P-189d |
 
+## Frente 214 — pendências de desenvolvimento restantes (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Empresa | Telefone, nome e site do robô, do chat do site e do portal vêm do cadastro da empresa | ✅ | src/core/dados-empresa-214.js; test/214-a-empresa-robo.test.js |
+| Faturamento, Frota | Rascunho da conta a pagar ao órgão para multa já cobrada do cliente | ✅ | test/214-b-multa-conta-pagar.test.js |
+| Clientes, Financeiro | "Carregar mais", exportação completa e aviso de lista cortada; separador de CSV pela primeira linha | ✅ | test/214-c, test/214-d |
+| Indicadores | Inadimplência com títulos migrados, com a conta explicada na tela | ✅ | src/bi.js; docs/BI.md |
+| Auditoria | Toda ação, entidade e campo gravado tem nome em português | ✅ | test/214-e-auditoria-rotulos.test.js |
+| Segurança | Código de "sem permissão" nas recusas; funções que gravam conferem o autor por dentro | ✅ | test/214-f-acesso.test.js |
+| Manual | 8 telas com dados de exemplo; 66 imagens conferidas em tamanho real | 🟡 | P-206d, P-206e |
+

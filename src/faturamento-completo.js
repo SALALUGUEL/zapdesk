@@ -989,6 +989,25 @@ export function listFinePayables(cid, actor, q = {}) {
   return db.prepare(`SELECT p.*, f.ait, f.plate, f.infraction_date FROM fine_payable_drafts p JOIN fleet_fines f ON f.id = p.fine_id WHERE p.company_id = ? AND p.status = ? ORDER BY p.id DESC LIMIT 500`).all(cid, st)
     .filter((p) => plateVisible(cid, sc, p.plate));
 }
+/**
+ * 214 (P-211a): multas JÁ COBRADAS do cliente (ou recebidas) que ainda não têm a conta a pagar ao órgão lançada — a mesma
+ * conta do alerta de integridade "multa cobrada do cliente sem a conta a pagar" (src/core/integridade.js). A multa cobrada
+ * sai de "A faturar › Multas"; esta lista é o caminho de tela para gerar o rascunho depois. Só LEITURA: quem gera o
+ * rascunho é a pessoa (createFinePayable) e quem lança no Financeiro é outra confirmação (confirmFinePayable).
+ * `rascunho_id` preenchido = já há rascunho esperando a confirmação. `q.multa` filtra uma multa (ficha da Frota).
+ */
+export function listFinesWithoutPayable(cid, actor, q = {}) {
+  viewer(actor);
+  const sc = scopeOf(actor, cid);
+  const uma = Number(q.multa) > 0 ? Number(q.multa) : null;
+  const list = db.prepare(`SELECT f.id, f.ait, f.plate, f.organ, f.infraction_date, f.amount_cents, f.charged_cents, f.charge, f.payment_due, f.customer_name,
+      (SELECT p.id FROM fine_payable_drafts p WHERE p.fine_id = f.id AND p.company_id = f.company_id AND p.status = 'rascunho') AS rascunho_id
+    FROM fleet_fines f WHERE f.company_id = ? AND f.charge IN ('cobrada','recebida') AND (? IS NULL OR f.id = ?)
+      AND NOT EXISTS (SELECT 1 FROM fine_billing b WHERE b.fine_id = f.id AND b.paid_by_customer = 1)
+      AND NOT EXISTS (SELECT 1 FROM fine_payable_drafts p WHERE p.fine_id = f.id AND p.company_id = f.company_id AND p.status = 'confirmada')
+    ORDER BY f.infraction_date DESC, f.id DESC LIMIT 500`).all(cid, uma, uma).filter((f) => plateVisible(cid, sc, f.plate));
+  return { list, can_draft: can(actor, 'faturamento.emitir'), can_fin: can(actor, 'financeiro.editar') };
+}
 /** Confirmar = lançar a conta a pagar no Financeiro (pessoa com financeiro.editar; CNPJ do órgão obrigatório). */
 export function confirmFinePayable(cid, actor, id, b = {}) {
   const u = humanUser(actor);
@@ -1723,6 +1742,7 @@ export function faturamentoCompletoRouter({ auth }) {
   }));
   r.put('/multas/:id/faturamento', auth, wrap((req) => saveFineBilling(cid(req), actor(req), req.params.id, B(req))));
   r.post('/multas/:id/conta-pagar', auth, wrap((req) => createFinePayable(cid(req), actor(req), req.params.id, B(req))));
+  r.get('/multas-sem-conta-pagar', auth, wrap((req) => listFinesWithoutPayable(cid(req), actor(req), req.query || {}))); // 214 (P-211a)
   r.get('/contas-pagar-multas', auth, wrap((req) => ({ list: listFinePayables(cid(req), actor(req), req.query || {}) })));
   r.post('/contas-pagar-multas/:id/confirmar', auth, wrap((req) => confirmFinePayable(cid(req), actor(req), req.params.id, B(req))));
   r.post('/contas-pagar-multas/:id/descartar', auth, wrap((req) => discardFinePayable(cid(req), actor(req), req.params.id, B(req).reason)));

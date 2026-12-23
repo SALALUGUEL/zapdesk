@@ -106,6 +106,12 @@ const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.pa
 const fail = (code, msg, status = 400) => Object.assign(new Error(msg), { code, status });
 const by = (actor) => actor?.user?.id || null;
 const who = (actor) => ({ type: actor?.type === 'user' ? 'user' : (actor?.type || 'system'), id: by(actor) });
+// 214 (P-210d): encargos e régua de cobrança são decisão de pessoa com "negociar acordos". A rota já confere; a função
+// confere de novo por dentro, para valer também quando o código (Lion, rotina, gateway) a chama sem passar pela rota.
+function soQuemNegocia(actor, oQue) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError(`Só uma pessoa ${oQue}. O Lion e as rotinas automáticas não.`);
+  requirePerm(actor, 'financeiro.negociar', `Sem permissão: ${oQue} (precisa de "negociar acordos")`);
+}
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const br = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 const txt = (v, max = 200) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s ? s.slice(0, max) : null; };
@@ -138,6 +144,7 @@ export function lateRules(cid) {
 }
 
 export function saveLateRules(cid, actor, b = {}) {
+  soQuemNegocia(actor, 'muda os encargos por atraso');
   const multa = pctToBp(b.multa_pct, 'Multa');
   const juros = pctToBp(b.juros_mes_pct, 'Juros ao mês');
   if (juros != null && juros > 1000) throw fail('PERCENTUAL_INVALIDO', 'Juros ao mês acima de 10%: confira o valor do contrato');
@@ -505,6 +512,7 @@ export function dunningConfig(cid) {
 }
 
 export function saveDunningConfig(cid, actor, b = {}) {
+  soQuemNegocia(actor, 'muda a régua de cobrança');
   const cur = dunningConfig(cid);
   const hs = b.hour_start !== undefined ? Number(b.hour_start) : cur.hour_start;
   const he = b.hour_end !== undefined ? Number(b.hour_end) : cur.hour_end;
@@ -558,6 +566,7 @@ export function updateStep(cid, actor, id, b = {}) {
 
 /** Cria as etapas sugeridas (D-3, D0, D+3, D+10) que ainda não existem; ficam ATIVAS mas a régua continua desligada. */
 export function createSuggested(cid, actor) {
+  soQuemNegocia(actor, 'cria as etapas sugeridas da régua de cobrança');
   for (const s of SUGERIDA) {
     if (db.prepare('SELECT 1 FROM fin_dunning_steps WHERE company_id = ? AND offset_days = ? AND channel = ?').get(cid, s.offset_days, s.channel)) continue;
     createStep(cid, actor, s);

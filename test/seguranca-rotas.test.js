@@ -82,7 +82,9 @@ function semear(d, t, fixos, marca) {
 
 before(async () => {
   process.env.ZAPDESK_ROTAS_ARQUIVO = ROTAS;
-  S = await subir('rotas138');
+  // 214 (P-210g): sobe pelo servidor SEM REDE da frente 210 — a varredura chama todas as rotas, inclusive a busca no
+  // portal de compras do governo (PNCP); com isto nenhuma conexão sai da máquina do teste, haja rede ou não.
+  S = await subir('rotas138', { script: 'test/210-servidor-sem-rede.js' });
   base = S.base;
   rotas = JSON.parse(fs.readFileSync(ROTAS, 'utf8'));
   S.empresa(2, 'Outra empresa');

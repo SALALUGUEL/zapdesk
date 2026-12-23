@@ -159,7 +159,7 @@ const VERIFICACOES = [
   // o CNPJ do órgão, e o rascunho costuma ficar parado por falta dele). Só AVISA: não lança nem gera nada. Fica de fora a
   // multa que o próprio cliente pagou ao órgão (não há conta a pagar) e a que ainda não foi cobrada do cliente.
   { key: 'multa_repassada_sem_conta_pagar', label: 'Multa cobrada do cliente sem a conta a pagar ao órgão lançada (a receita entrou no carro, o custo ainda não)',
-    onde: 'Faturamento › Rascunhos e medições › "Contas a pagar de multas (rascunho)": clique em "Confirmar no Financeiro" e informe o CNPJ do órgão (DETRAN, PRF, prefeitura). Se a multa não estiver no quadro, fale com o financeiro: o rascunho é gerado na ficha da multa, em Faturamento › A faturar › Multas',
+    onde: 'Faturamento › Rascunhos e medições › "Contas a pagar de multas (rascunho)": clique em "Confirmar no Financeiro" e informe o CNPJ do órgão (DETRAN, PRF, prefeitura). Se a multa não estiver no quadro, ela aparece logo abaixo, em "Multas já cobradas do cliente sem conta a pagar ao órgão": clique em "Gerar rascunho" (também há o botão na ficha da multa, em Frota › Multas)',
     tabelas: ['fleet_fines', 'fine_billing', 'fine_payable_drafts'], sql: `SELECT f.id FROM fleet_fines f WHERE f.company_id = ? AND f.charge IN ('cobrada','recebida')
       AND NOT EXISTS (SELECT 1 FROM fine_billing b WHERE b.fine_id = f.id AND b.paid_by_customer = 1)
       AND NOT EXISTS (SELECT 1 FROM fine_payable_drafts p WHERE p.fine_id = f.id AND p.company_id = f.company_id AND p.status = 'confirmada')` },

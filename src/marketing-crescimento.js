@@ -50,6 +50,7 @@ import { checkAlcada, registrarReprovacao, registrarTipo } from './alcadas.js';
 import { setSignupHook } from './portal/acesso.js';
 import { clausulaP55 } from './core/escopo-p55.js'; // 172 (P-55)
 import { carteiraDe, sqlCarteira, veCliente, visivelPara, recusarOutraCarteira } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
+import { nomeMarca } from './core/dados-empresa-214.js'; // 214 (P-211c)
 
 migration('098_marketing_crescimento', (d) => {
   d.exec(`
@@ -498,7 +499,7 @@ export function referrerCode(cid, actor, customerId) {
     audit(cid, who(u), 'marketing.indicacao_codigo', 'customer', c.id, { codigo: code });
   }
   const p = program(cid);
-  return { code, customer_id: c.id, programa_ativo: !!p.active, texto_sugerido: `Indique a SAL Aluguel de Carros! Quem chamar no WhatsApp com o código ${code} é atendido como sua indicação.` };
+  return { code, customer_id: c.id, programa_ativo: !!p.active, texto_sugerido: `Indique a ${nomeMarca(cid)}! Quem chamar no WhatsApp com o código ${code} é atendido como sua indicação.` };
 }
 function referralClash(cid, { customerId = null, phone = null }) {
   if (customerId && db.prepare("SELECT 1 FROM mkt_referrals WHERE company_id = ? AND referred_customer_id = ? AND status != 'cancelado'").get(cid, customerId)) return true;

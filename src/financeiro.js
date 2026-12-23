@@ -20,6 +20,7 @@ import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { scopeOf, unitInScope, unitClause, unitOfPlate, recordUnitFor } from './core/escopo.js';
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
+import { enderecoDoSite } from './core/dados-empresa-214.js'; // 214 (P-211c)
 
 migration('035_financeiro', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fin_entries (
@@ -184,6 +185,33 @@ export function listEntries(companyId, { status = 'aberto', audience = '', q = '
     .all(companyId, status, status, today(), status, audience, audience, d, d, ...uc.args);
   const nq = norm(q), dq = onlyDigits(q);
   return (q ? list.filter((e) => norm(`${e.name} ${e.description} ${e.ref}`).includes(nq) || (dq.length >= 3 && e.doc.includes(dq))) : list).map(row);
+}
+
+// 214 (P-209e): a tela mostra no máximo 1.000 lançamentos. Estas duas funções dizem QUANTOS o filtro acha no total (para a
+// tela avisar que cortou) e entregam TODOS para a exportação. A busca por texto olha o filtro inteiro, não só os 1.000
+// primeiros (antes, um título além do milésimo não era achado pela busca). Mesma ordem e mesmos filtros de listEntries.
+export const LISTA_MAX = 1000;
+function* lancamentosDoFiltro(companyId, { status = 'aberto', audience = '', q = '', doc = '' } = {}, scope = null) {
+  const d = onlyDigits(doc);
+  const uc = unitClause(scope, ENTRY_UNIT_SQL());
+  const nq = norm(q), dq = onlyDigits(q);
+  for (const e of db.prepare(`SELECT * FROM fin_entries WHERE company_id = ?
+      AND (? = '' OR (? = 'vencido' AND status = 'aberto' AND due_date < ?) OR status = ?)
+      AND (? = '' OR audience = ?) AND (? = '' OR doc = ?)${uc.sql}
+    ORDER BY CASE status WHEN 'aberto' THEN 0 ELSE 1 END, COALESCE(due_date, '9999') ASC, id DESC`)
+    .iterate(companyId, status, status, today(), status, audience, audience, d, d, ...uc.args)) {
+    if (!q || norm(`${e.name} ${e.description} ${e.ref}`).includes(nq) || (dq.length >= 3 && e.doc.includes(dq))) yield e;
+  }
+}
+/** Lista da tela com o total do filtro: { list (até 1.000), total, cortada, limite }. */
+export function listEntriesInfo(companyId, filtros = {}, { scope = null } = {}) {
+  const list = []; let total = 0;
+  for (const e of lancamentosDoFiltro(companyId, filtros, scope)) { total += 1; if (list.length < LISTA_MAX) list.push(row(e)); }
+  return { list, total, cortada: total > list.length, limite: LISTA_MAX };
+}
+/** Todos os lançamentos do filtro (exportação completa). */
+export function allEntries(companyId, filtros = {}, { scope = null } = {}) {
+  return [...lancamentosDoFiltro(companyId, filtros, scope)].map(row);
 }
 
 export function getEntry(companyId, id) {
@@ -453,9 +481,9 @@ export const META = () => ({ audiences: AUDIENCES, status: STATUS, methods: METH
 /** Endereço da Minha conta, derivado do link de acompanhamento configurado no portal. */
 function siteUrl() {
   try {
-    const v = getSetting('portal_track_url') || 'https://www.aluguenasal.com.br/acompanhar';
+    const v = getSetting('portal_track_url') || enderecoDoSite(1, '/acompanhar');
     return v.replace(/\/acompanhar(\.html)?\/?$/, '/minha-conta');
-  } catch { return 'https://www.aluguenasal.com.br/minha-conta'; }
+  } catch { return enderecoDoSite(1, '/minha-conta'); }
 }
 
 /** Manda a cobrança (texto + boleto/nota, se houver) no WhatsApp do cliente ou fornecedor. */

@@ -12,7 +12,7 @@
       "id": "cadastro",
       "titulo": "Clientes: cadastrar, achar e ver a ficha",
       "imagens": [
-        { "arquivo": "clientes-lista.webp", "legenda": "A lista de clientes: procure por nome, documento ou telefone; os cartões contam os clientes por situação. No alto ficam Novo cliente, Importar das conversas e Carteira de vendedores.", "alt": "Aba Clientes com o campo Procurar, o botão Novo cliente, os cartões de totais e a tabela de clientes." }
+        { "arquivo": "clientes-lista.webp", "legenda": "A lista de clientes: procure por nome, documento ou telefone; os cartões contam os clientes por situação. No alto ficam Novo cliente, Importar das conversas e Carteira de vendedores; no fim da lista aparecem o total de clientes do filtro e os botões de exportar.", "alt": "Aba Clientes com o campo Procurar, o botão Novo cliente, os cartões de totais e a tabela de clientes." }
       ],
       "rotulo": "👤 Clientes",
       "aba": "crmList",
@@ -29,8 +29,17 @@
           "Clique em **⤵️ Importar das conversas**.",
           "Confira a lista e confirme. Os contatos das conversas viram cadastros (como Lead)."
         ] },
+        {
+          "titulo": "Exportar a lista de clientes (Excel ou CSV)",
+          "passos": [
+            "Filtre a lista como quiser (busca, **Lead**, **Cliente**, **Inativo**).",
+            "No fim da lista, depois de “Exportar os clientes deste filtro”, clique em **📊 Excel** ou **📄 CSV**.",
+            "O arquivo traz **todos** os clientes do filtro, não só os que estão na tela."
+          ],
+          "obs": "Exportar exige, além de ver os clientes, a permissão de Relatórios. Quem é restrito à própria carteira exporta só os clientes que pode ver. A exportação fica registrada na Auditoria."
+        },
         { "titulo": "Achar um cliente e abrir a ficha", "imagens": [{ "arquivo": "clientes-ficha.webp", "legenda": "A ficha do cliente: no alto, o nome e os botões (Editar, Cotar, Criar tarefa…); os cartões mostram reservas, contratos, valores em aberto e multas; embaixo, as abas Dados, Comercial, Financeiro, Atendimento e Relacionamento.", "alt": "Ficha de um cliente com os botões de ação, os cartões de reservas, contratos, em aberto e multas e os dados do cadastro." }], "passos": [
-          "Digite na busca o nome, o CPF/CNPJ ou o telefone, ou use os cartões **Lead**, **Cliente** e **Inativo**. A busca por nome não diferencia maiúsculas nem acentos. A lista mostra os 200 clientes mais recentes e diz quantos existem no total: para achar os demais, use a busca.",
+          "Digite na busca o nome, o CPF/CNPJ ou o telefone, ou use os cartões **Lead**, **Cliente** e **Inativo**. A busca por nome não diferencia maiúsculas nem acentos. A lista mostra os 200 clientes mais recentes e diz quantos existem no total: use a busca para achar um cliente ou clique em **⬇️ Carregar mais** no fim da lista para ver os 200 seguintes.",
           "Clique no cliente. A ficha mostra os dados e a linha do tempo: conversas, reservas, contratos, faturas, multas, solicitações e tarefas.",
           "Na ficha, use **✏️ Dados complementares (RG, IE, estado civil…)**, **➕ Endereço** e **➕ Contato** para completar o cadastro."
         ] },

@@ -6,6 +6,7 @@
 // Ordem de busca do nome: dicionário exato → nome do módulo + palavras do código com acento → nunca o código cru.
 
 import { ACOES_202 } from './auditoria-acoes-202.js';
+import { MODULOS_214, ACOES_214, PALAVRAS_214, ENTIDADES_214, CAMPOS_214, VALORES_214, VOCABULARIO_PT } from './auditoria-rotulos-214.js';
 
 const TZ = 'America/Cuiaba';
 
@@ -102,6 +103,12 @@ for (const [codigo, texto] of Object.entries(ACOES_202)) {
   const mod = codigo.slice(0, codigo.indexOf('.'));
   if (!ACOES[codigo]) ACOES[codigo] = `${MODULOS[mod] || mod} · ${texto}`;
 }
+// Frente 214 (P-211d): o que ainda saía em inglês ou no infinitivo (src/core/auditoria-rotulos-214.js). O que já tinha nome continua valendo.
+for (const [m, nome] of Object.entries(MODULOS_214)) if (!MODULOS[m]) MODULOS[m] = nome;
+for (const [codigo, texto] of Object.entries(ACOES_214)) {
+  const mod = codigo.slice(0, codigo.indexOf('.'));
+  if (!ACOES[codigo]) ACOES[codigo] = `${MODULOS[mod] || mod} · ${texto}`;
+}
 
 // palavras dos códigos que precisam de acento ou são sigla (o resto sai como está escrito)
 const PALAVRAS = {
@@ -133,6 +140,7 @@ const PALAVRAS = {
   ate: 'até', mes_ref: 'mês', competencia: 'competência', vigencia: 'vigência', pendencia: 'pendência', analise: 'análise', aguardando: 'aguardando',
   responsavel: 'responsável', agencia: 'agência', bancaria: 'bancária', cartao: 'cartão', caucao: 'caução', juridico: 'jurídico', publico: 'público',
 };
+for (const [p, t] of Object.entries(PALAVRAS_214)) if (!(p in PALAVRAS)) PALAVRAS[p] = t; // 214
 const maiuscula = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /** "vistoria_assinada" → "vistoria assinada" (com acento nas palavras conhecidas). Nunca devolve sublinhado. */
 export function palavras(codigo) {
@@ -171,6 +179,7 @@ const ENTIDADES = {
   ass_call: 'Chamado da Assistência 24h',
   doc_os: 'Ordem de serviço (e-mail)', doc_fechamento: 'Fechamento da locação (e-mail)', doc_contrato: 'Contrato (e-mail)', doc_multa: 'Carta de multa (e-mail)', doc_requisicao: 'Requisição ou pedido de compra (e-mail)',
 };
+for (const [e, nome] of Object.entries(ENTIDADES_214)) if (!ENTIDADES[e]) ENTIDADES[e] = nome; // 214
 const PALAVRAS_EN = { vehicle: 'veículo', vehicles: 'veículos', customer: 'cliente', contract: 'contrato', contracts: 'contratos', payment: 'pagamento',
   payments: 'pagamentos', item: 'item', items: 'itens', service: 'serviço', services: 'serviços', entry: 'lançamento', account: 'conta', order: 'pedido',
   request: 'pedido', log: 'registro', rule: 'regra', rules: 'regras', type: 'tipo', types: 'tipos', user: 'pessoa', unit: 'unidade', stock: 'estoque',
@@ -227,6 +236,7 @@ const CAMPOS = {
   actor_type: 'Quem fez', razao: 'Razão social', fantasia: 'Nome fantasia', cep: 'CEP', cidade: 'Cidade', city: 'Cidade', endereco: 'Endereço', address: 'Endereço', uf: 'UF', state: 'UF', ate: 'Até', competencia: 'Competência', period: 'Período', periodo: 'Período', mes: 'Mês', year: 'Ano', ano: 'Ano', count: 'Quantidade',
   created: 'Criados', updated: 'Atualizados', skipped: 'Ignorados', errors: 'Erros', error: 'Erro', erro: 'Erro', file: 'Arquivo', arquivo: 'Arquivo', size: 'Tamanho',
 };
+for (const [c, nome] of Object.entries(CAMPOS_214)) if (!CAMPOS[c]) CAMPOS[c] = nome; // 214
 const CAMPOS_EN = { ...PALAVRAS_EN, amount: 'valor', value: 'valor', date: 'data', due: 'vencimento', days: 'dias', day: 'dia', id: 'nº', count: 'quantidade', total: 'total',
   name: 'nome', number: 'número', cost: 'custo', price: 'preço', net: 'líquido', gross: 'bruto', paid: 'pago', late: 'atraso', fee: 'taxa', discount: 'desconto', start: 'início',
   end: 'fim', at: 'em', by: 'por', status: 'situação', reason: 'motivo', plate: 'placa', phone: 'telefone', active: 'ativo', limit: 'limite', min: 'mínimo', max: 'máximo',
@@ -249,6 +259,7 @@ const VALORES = {
   conta_corrente: 'Conta corrente', whatsapp: 'WhatsApp', email: 'E-mail', csv: 'CSV', xlsx: 'Excel', pdf: 'PDF', fixa: 'Fixa', movel: 'Móvel',
   locacao: 'Locação', alienacao: 'Financiamento', fleet: 'Gestão de frotas (Fleet)', saida: 'Saída', devolucao: 'Devolução', desistencia: 'Desistência', ocorrencia_negativa: 'Ocorrência negativa', aguardando_qr: 'Aguardando leitura do QR Code',
 };
+for (const [v, nome] of Object.entries(VALORES_214)) if (!VALORES[v]) VALORES[v] = nome; // 214
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const BOOL = new Set(['active', 'ativo', 'enabled', 'ligado', 'ligada', 'weekend_friday', 'plate_optional', 'cobranca', 'rascunho', 'repetir', 'obrigatorio', 'obrigatoria']);
 const dinheiro = (c) => (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -319,3 +330,25 @@ export function detalheItens(detail) {
 }
 /** O mesmo detalhe numa linha só (exportação): "Campo: valor; Campo: valor". */
 export const detalheTexto = (detail) => detalheItens(detail).map((i) => `${i.rotulo}: ${i.valor}`).join('; ');
+
+// ------------------------------------------------------------------ 214 (P-211d): conferência dos nomes
+// Devolvem as palavras do código que a tela mostraria sem tradução conhecida ([] = tudo em português).
+// Servem ao teste test/214-e-auditoria-rotulos.test.js, que falha quando o código passa a gravar algo sem nome.
+const conhecida = (p) => /^\d+$/.test(p) || p in PALAVRAS || VOCABULARIO_PT.has(p);
+export function acaoSemNome(action) {
+  const a = String(action ?? '').trim();
+  if (!a || ACOES[a]) return [];
+  const i = a.indexOf('.');
+  const mod = i > 0 ? a.slice(0, i) : '';
+  const faltam = (i > 0 ? a.slice(i + 1) : a).toLowerCase().split(/[_.\s]+/).filter(Boolean).filter((p) => !conhecida(p));
+  if (mod && !MODULOS[mod]) faltam.unshift(`módulo ${mod}`);
+  return faltam;
+}
+export const entidadeSemNome = (entity) => (!entity || ENTIDADES[String(entity)] ? [] : [String(entity)]);
+export function campoSemNome(chave) {
+  const k = String(chave ?? '');
+  if (!k || CAMPOS[k]) return [];
+  const partes = k.replace(/_(cents|milli|pct)$/, '').toLowerCase().split(/[_\s]+/).filter(Boolean);
+  if (partes.length > 1 && partes.at(-1) === 'id') partes.pop();
+  return partes.filter((p) => !conhecida(p) && !(p in CAMPOS_EN));
+}

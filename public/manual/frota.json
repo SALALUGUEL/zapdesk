@@ -612,6 +612,10 @@
         [
           "Onde guardo o auto de infração, a notificação e o boleto da multa?",
           "No módulo **🗂️ Cadastros LOCAVIA**, aba **📎 Multa: anexos e cartas**. Lá também se gera a carta ou o texto de e-mail de aviso ao cliente (o sistema prepara o texto; o envio é feito por você)."
+        ],
+        [
+          "A multa já foi cobrada do cliente, mas a conta a pagar ao órgão não existe. Como criar?",
+          "Abra a ficha da multa: o quadro **💳 Conta a pagar ao órgão** tem o botão **📄 Gerar rascunho da conta a pagar ao órgão**. Ele cria só o rascunho; a conta entra no Financeiro quando uma pessoa do financeiro confirma, no Faturamento, em **Rascunhos e medições**."
         ]
       ],
       "chaves": [

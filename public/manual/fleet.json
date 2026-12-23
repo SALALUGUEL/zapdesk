@@ -97,7 +97,7 @@
         {
           "arquivo": "fleet-faturar.webp",
           "legenda": "Faturar contrato master: marque os contratos do período e use os botões Calcular, Fechar e Faturar (gera rascunho). A fatura só existe depois que alguém aprova o rascunho.",
-          "alt": "Aba Faturar contrato master com os filtros, um contrato marcado e os botões Calcular, Fechar, Reabrir e Faturar."
+          "alt": "Aba Faturar contrato master com os filtros, um contrato marcado e os botões Calcular, Fechar, Reabrir, Faturar (gera rascunho), Faturar antecipado e Gerar medição."
         }
       ],
       "aba": "fmFaturar",
@@ -202,8 +202,8 @@
       "imagens": [
         {
           "arquivo": "fleet-medicoes.webp",
-          "legenda": "Medições: mandar ao cliente, antes da fatura, o documento com os valores do ciclo para ele conferir.",
-          "alt": "Janela Fleet, aba Medições. Aviso: “Nenhuma medição”."
+          "legenda": "Medições: mandar ao cliente, antes da fatura, o documento com os valores do ciclo para ele conferir. A lista mostra o cliente, o período, o total e a situação de cada medição; o botão Abrir, na linha, mostra os valores e leva à aprovação e ao envio.",
+          "alt": "Janela Fleet, aba Medições. Tabela com as colunas Nº, Master, Cliente, Período, Total, Situação e Enviada, e o botão Abrir; no exemplo, uma medição gerada, aguardando aprovação."
         }
       ],
       "aba": "fmMedicoes",
@@ -292,7 +292,7 @@
         {
           "arquivo": "fleet-configuracao.webp",
           "legenda": "Configuração do Fleet: definir as regras gerais do Fleet: taxa administrativa, limite de desconto, cobrança de atraso e cálculo proporcional.",
-          "alt": "Janela Fleet, aba Configuração. Campo: Taxa administrativa padrão."
+          "alt": "Janela Fleet, aba Configuração, com o resumo do que o dono decidiu. Campos: Taxa administrativa padrão (tipo e valor), Desconto máximo sem alçada superior, Regra de atraso na devolução e Franquia de km no mês quebrado."
         }
       ],
       "aba": "fmConfig",

@@ -40,6 +40,7 @@ import { bus } from './chats.js';
 import { checkAlcada, registrarReprovacao, registrarTipo, alcadaStatus } from './alcadas.js'; // 098: desconto de cupom só com aprovação humana conforme as alçadas
 import { clausulaP55 } from './core/escopo-p55.js'; // 172 (P-55)
 import { carteiraDe, sqlCarteira, veCliente } from './crm/carteira-197.js'; // 197: restrição por carteira (leitura)
+import { enderecoDoSite } from './core/dados-empresa-214.js'; // 214 (P-211c)
 
 migration('065_marketing_campanhas', (d) => {
   d.exec(`
@@ -119,7 +120,9 @@ export const SUBJECTS = { cliente: 'Cliente (CRM)', conversa: 'Conversa', reserv
 export const COUPON_KINDS = { pct: 'Percentual (%)', valor: 'Valor (R$)' };
 export const USE_STATUS = { sugerido: 'Sugerido (aguarda a equipe)', aplicado: 'Aplicado pela equipe', cancelado: 'Cancelado' };
 export const METHODS = { automatico: 'Automática', manual: 'Marcada pela equipe' };
-export const DEFAULT_LANDING = 'https://www.aluguenasal.com.br/';
+export const DEFAULT_LANDING = 'https://www.aluguenasal.com.br/'; // valor de partida
+/** 214 (P-211c): página de destino de partida = site da empresa (Dados da empresa › site); sem site, o valor de partida. */
+export const defaultLanding = (cid = 1) => { try { return enderecoDoSite(cid, '/'); } catch { return DEFAULT_LANDING; } };
 const SITE_COMPANY = 1; // o site, o chat do site e o WhatsApp atendem a empresa 1 (como o robô, o Lion e o portal)
 const NONE = 'sem_origem';
 
@@ -213,7 +216,8 @@ function couponCodeFree(cid, code, couponId = 0, campaignId = null) {
 /** Link com UTM pronto para copiar (o site já lê ?cupom= e preenche o campo do formulário de reserva). */
 export function utmLink(c, couponCode = null) {
   let u;
-  try { u = new URL(c.landing_url || DEFAULT_LANDING); } catch { u = new URL(DEFAULT_LANDING); }
+  const partida = defaultLanding(c.company_id || 1);
+  try { u = new URL(c.landing_url || partida); } catch { u = new URL(partida); }
   const src = c.utm_source || { google: 'google', instagram: 'instagram', facebook: 'facebook', whatsapp: 'whatsapp', site: 'site', parceiro: 'parceiro', indicacao: 'indicacao', licitacao: 'licitacao' }[c.channel] || 'outro';
   u.searchParams.set('utm_source', src);
   u.searchParams.set('utm_medium', c.utm_medium || ({ google: 'cpc', instagram: 'social', facebook: 'social', whatsapp: 'mensagem' }[c.channel] || 'campanha'));
@@ -911,7 +915,7 @@ export function summary(cid, actor) {
 export function meta(cid, actor) {
   viewer(actor);
   return {
-    channels: CHANNELS, subjects: SUBJECTS, coupon_kinds: COUPON_KINDS, use_status: USE_STATUS, methods: METHODS, today: today(), default_landing: DEFAULT_LANDING,
+    channels: CHANNELS, subjects: SUBJECTS, coupon_kinds: COUPON_KINDS, use_status: USE_STATUS, methods: METHODS, today: today(), default_landing: defaultLanding(cid),
     can_manage: isManager(actor), can_mark: canMark(actor), can_approve: actor?.type === 'user' && can(actor, 'marketing.desconto.aprovar'),
     campaigns: db.prepare('SELECT id, name, code, channel, active FROM mkt_campaigns WHERE company_id = ? ORDER BY active DESC, id DESC').all(cid),
     coupons: db.prepare('SELECT id, code, active FROM mkt_coupons WHERE company_id = ? ORDER BY active DESC, id DESC').all(cid),

@@ -45,6 +45,7 @@ import { ENTRY_UNIT_SQL } from './financeiro.js';                      // 195 (P
 import './frota/combustivel.js';                                   // fleet_fuelings, fleet_tolls (054)
 import './empresas.js';                                            // legal_entities, units (042)
 import { scopeOf, visibleVehicleIds } from './core/escopo.js';
+import { separadorCsv } from './core/csv-separador.js'; // 214 (P-209e): separador pelo arquivo, não só pela primeira linha
 import { regionalDaConsulta, comRegional193, AVISO_SEM_UNIDADE } from './regional-193.js'; // 193 (P-183a): regional nos relatórios com unidade                          // filtro de unidade dos relatórios (108)
 import { checkAlcada } from './alcadas.js';                          // 067: alçadas de aprovação (sem regra = como antes)
 import { splitsByMovement, expandMovement, splitLabel } from './fin-gestao.js'; // 103: rateio entre centros de custo
@@ -475,8 +476,7 @@ const csvCell = (v) => { const s = String(v ?? ''); return /[;"\r\n]/.test(s) ||
 export const toCsv = (rows) => `﻿${rows.map((r) => r.map(csvCell).join(SEP)).join('\r\n')}\r\n`;
 function parseCsv(text) {
   const s = String(text || '').replace(/^﻿/, '');
-  const first = s.split(/\r?\n/)[0] || '';
-  const sep = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  const sep = separadorCsv(s, [';', ',']); // 214 (P-209e)
   const rows = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];

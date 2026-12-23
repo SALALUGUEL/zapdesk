@@ -14,10 +14,13 @@ import { digits, isCpf, isCnpj, normPhone, isEmail } from '../core/validate.js';
 import { readXlsx } from '../core/xlsx.js';
 import { fail } from './store.js';
 import { markUntrusted } from './accounts.js';
+import { dominioDeEmail } from '../core/dados-empresa-214.js'; // 214 (P-211c)
 
 const now = () => Math.floor(Date.now() / 1000);
 const REPEAT_LIMIT = 5; // contato que aparece em mais cadastros do que isto é de enchimento ou da própria empresa
-const OWN_DOMAINS = /@(aluguenasal|salseminovos|salaluguel)\.com(\.br)?$/i;
+const OWN_DOMAINS_FIXOS = /@(aluguenasal|salseminovos|salaluguel)\.com(\.br)?$/i;
+// 214 (P-211c): além dos domínios de sempre, o domínio do site da própria empresa (Dados da empresa › site)
+const OWN_DOMAINS = { test: (email) => OWN_DOMAINS_FIXOS.test(email) || String(email || '').toLowerCase().endsWith(`@${dominioDeEmail(1)}`) };
 const FAKE_EMAIL = /atuali|atuai|atulizar|naotem|nao\.tem|sememail|sem\.email|nenhum|teste@|^x+@|^a@a/i;
 
 const norm = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();

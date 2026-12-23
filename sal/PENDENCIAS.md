@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 132 |
+| Abertas — dependem do dono | 133 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 17 |
-| Resolvidas | 137 |
-| **Total de pendências** | **319** |
+| Abertas — desenvolvimento | 10 |
+| Resolvidas | 145 |
+| **Total de pendências** | **321** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 79 |
+| Decisões do dono | 80 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 13 |
@@ -208,6 +208,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-210c** | O atendente deve ver só o nome e o setor dos colegas? | Qualquer pessoa logada vê o usuário de entrada e as permissões dos colegas. |
 | **P-210e** | Recusar arquivo SVG no anexo do pedido de compra e no anexo da multa? | São aceitos e saem só como documento isolado, para baixar. |
 | **P-211b** | Régua de cobrança: criar o botão "enviar agora"? | A régua envia no horário dela; a tela tem a prévia "Ver o que seria enviado agora", que não envia nada. |
+| **P-214a** | Trocar a frase "Opção inválida" do robô quando o setor escolhido no menu não tem opções? | O robô responde "Opção inválida" e repete o menu, por desenho: ele nunca passa a conversa para a fila sozinho. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -336,18 +337,11 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-189d** | Rodar a suíte inteira nas 47 datas simuladas que faltam (`node scripts/testes-em-datas.mjs`, cerca de 4 minutos por data). | A lista tem 60 datas até 01/2031; a suíte passou inteira em 13 delas e a campanha já achou três testes que quebrariam sozinhos em 2027 (corrigidos). |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
-| **P-206d** | Pôr imagem nos 2 capítulos do Manual que ainda não têm (as duas páginas do Site, que ficam fora do painel e têm marca real) e dar dados às 8 telas que ainda aparecem vazias na foto. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 276 de 278 capítulos têm imagem (frente 211). |
-| **P-206e** | Abrir em tamanho real, uma a uma, as 300 imagens do Manual e conferir a legenda. | Na frente 211 as 310 citações foram conferidas por roteiro, as 300 imagens vistas em miniatura e 43 corrigidas; cerca de 20 foram abertas em tamanho real. |
-| **P-209e** | Lista de clientes com paginação e exportação completa; avisar quando o Financeiro corta a lista em 1.000 títulos. Os outros leitores de CSV (RH, combustível, contabilidade, orçamento, Fleet) escolhem o separador pela primeira linha, como o da migração fazia. | A lista de clientes mostra 200 e informa o total; a busca acha qualquer cliente. |
-| **P-209i** | A inadimplência do painel de indicadores deve considerar os títulos migrados. | Só olha as faturas emitidas na plataforma (no ensaio, R$ 622 mil migrados não apareciam). |
-| **P-210b** | Duas rotas (anonimizar cliente e apagar arquivo de documento do cliente) recusam quem não é administrador com o código de resposta errado; trocar para o código de "sem permissão". | A recusa acontece; só o código da resposta é diferente. |
-| **P-210d** | Reforçar por dentro as 189 funções do servidor que dependem só da rota para conferir o autor (cinco gravam: encargos e régua de cobrança, importação de contatos das conversas). | As rotas conferem; a lista é fechada por teste (`test/210-lion-funcoes.json`). |
+| **P-206d** | Pôr imagem nos 2 capítulos do Manual que ainda não têm (as duas páginas do Site) e dar dados às telas que ainda aparecem vazias na foto. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 276 de 278 capítulos têm imagem. Seguem vazias as telas que dependem de configuração do dono, de serviço externo ou do contador, e parte das abas do RH. |
+| **P-206e** | Abrir em tamanho real, uma a uma, as cerca de 234 imagens do Manual que faltam e conferir a legenda. | Até a frente 214, 66 das 300 foram abertas em tamanho real e 45 corrigidas; todas foram conferidas por roteiro e em miniatura. |
+| **P-210d** | Reforçar por dentro as funções só de leitura do servidor que dependem da rota para conferir o autor. | As funções que gravam já conferem o autor por dentro (frente 214); a que cria o cliente a partir da conversa aceita a rotina do sistema por desenho. A lista é fechada por teste (`test/210-lion-funcoes.json`). |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
-| **P-210g** | O teste antigo das rotas de segurança chama o portal de compras do governo (PNCP) de verdade quando há rede; passar a rodar pelo servidor sem rede. | Só uma busca pública, sem dado nosso. |
-| **P-211a** | Multa já marcada como "cobrada" sai de "A faturar › Multas" e não há caminho de tela para gerar depois o rascunho da conta a pagar ao órgão. | O alerta novo de integridade aponta o caso; a correção é manual. |
-| **P-211c** | Tornar configuráveis por empresa o telefone e a marca que estão fixos no código: frase do robô, texto padrão do menu, site autorizado do chat, endereço da página de acompanhamento e exemplos de e-mail. | Aparecem iguais para todas as empresas e em duas imagens do Manual. |
-| **P-211d** | Auditoria ainda mostra termos em inglês em alguns registros ("Tag nº 6", "Department", "Enabled"). | A maior parte já aparece em português. |
-| **P-211e** | Investigar: no chat do site, responder "1" ao menu do robô devolveu "Opção inválida" e o menu de novo (visto ao montar dados de exemplo; não investigado). | Não confirmado se é defeito. |
+| **P-214b** | Rever 58 frases em negrito do Manual que não são nome de botão (texto de regra) e que o conferidor acusa como "não achado na tela". | Só afeta o relatório do conferidor; o texto do Manual está certo. |
 
 ## Resolvidas
 
@@ -492,6 +486,14 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-189b** | 23/12/2026, frente 211 (esperas fixas dos testes trocadas por espera de condição) | `test/apoio-espera.js`, `test/211-g-*.test.js` |
 | **P-189c** | 23/12/2026, frente 211 (testes de troca de senha validados em datas futuras, com o relógio simulado alcançando o banco) | `test/apoio-relogio.js`, `test/211-g-*.test.js` |
 | **P-170-07** | 23/12/2026, frente 211 (regra do dígito verificador da chave da nota confirmada no Manual de Orientação do Contribuinte 7.0 (Portal da NF-e); o código já seguia a regra) | `test/211-h-chave-nfe.test.js` |
+| **P-211a** | 23/12/2026, frente 214 (caminho de tela para o rascunho da conta a pagar da multa já cobrada: Faturamento › Rascunhos e ficha da multa) | `src/faturamento-completo.js`, `public/frente-214.js`, `test/214-b-multa-conta-pagar.test.js` |
+| **P-211c** | 23/12/2026, frente 214 (telefone, nome e site lidos do cadastro da empresa; o texto antigo é só o valor de partida) | `src/core/dados-empresa-214.js`, `docs/EMPRESA-DADOS-214.md`, `test/214-a-empresa-robo.test.js` |
+| **P-211d** | 23/12/2026, frente 214 (Auditoria em português, com teste que falha se surgir ação, entidade ou campo sem nome) | `src/core/auditoria-rotulos-214.js`, `test/214-e-auditoria-rotulos.test.js` |
+| **P-211e** | 23/12/2026, frente 214 (investigado: não é defeito; setor sem opções devolve "Opção inválida" e o menu, por desenho; a troca da frase virou a P-214a) | `test/214-a-empresa-robo.test.js`; Manual, Ajustes › Setores e robô |
+| **P-209e** | 23/12/2026, frente 214 (clientes com "Carregar mais" e exportação completa; Financeiro avisa a lista cortada e exporta tudo; leitores de CSV escolhem o separador pela primeira linha) | `src/core/csv-separador.js`, `test/214-c-*.test.js`, `test/214-d-*.test.js` |
+| **P-209i** | 23/12/2026, frente 214 (inadimplência dos indicadores soma os títulos migrados, com a conta explicada na tela; diferença para a Diretoria documentada) | `src/bi.js`, `docs/BI.md` |
+| **P-210b** | 23/12/2026, frente 214 (as duas rotas respondem com o código de "sem permissão") | `test/214-f-acesso.test.js` |
+| **P-210g** | 23/12/2026, frente 214 (o teste antigo de segurança de rotas roda pelo servidor sem rede) | `test/seguranca-rotas.test.js` |
 
 ## Histórico por frente
 
@@ -894,4 +896,9 @@ Resolvidas: P-208j, P-208n, P-206c, P-206f, P-206g, P-205b, P-201b, P-189b, P-18
 - P-211b (dono): régua de cobrança com "enviar agora".
 - P-211a, P-211c, P-211d, P-211e (dev): multa cobrada sem caminho para a conta a pagar; telefone e marca fixos no código; termos em inglês na Auditoria; menu do robô no chat do site.
 - Avaliadas, sem alteração: P-197f (recomendação: registro interno visível só a administrador, com o "sim" do dono) e P-196f (recomendação: não fazer agora).
+
+### Frente 214 — pendências de desenvolvimento restantes (23/12/2026)
+Resolvidas: P-211a, P-211c, P-211d, P-211e, P-209e, P-209i, P-210b, P-210g. Atualizadas e ainda abertas: P-210d, P-206d, P-206e.
+- P-214a (dono): frase do robô quando o setor escolhido não tem opções.
+- P-214b (dev, baixa): frases em negrito do Manual que não são nome de botão.
 

@@ -18,7 +18,7 @@
         {
           "arquivo": "ajustes-whatsapp.webp",
           "legenda": "Conectar o WhatsApp: ligar o número de WhatsApp da empresa ao sistema, para receber e responder as conversas. Aponte a câmera do celular para o QR Code ou use o botão Gerar código.",
-          "alt": "Janela Ajustes, aba WhatsApp. Linha de situação pedindo para ler o QR Code, o QR Code no meio e, embaixo, o campo do número do WhatsApp com DDD e o botão Gerar código."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção WhatsApp. Linha de situação pedindo para ler o QR Code, o QR Code no meio e, embaixo, o campo do número do WhatsApp com DDD e o botão Gerar código."
         }
       ],
       "aba": "paneWa",
@@ -68,7 +68,7 @@
         {
           "arquivo": "ajustes-canal-oficial.webp",
           "legenda": "Canal oficial do WhatsApp: ligar o WhatsApp pelo canal oficial (API) e gerenciar as chaves de acesso do assistente externo. Nesta tela fica o botão Verificar credenciais.",
-          "alt": "Janela Ajustes, aba Canal oficial. Botão: Verificar credenciais."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Canal oficial. Botão: Verificar credenciais."
         }
       ],
       "aba": "paneCanal",
@@ -110,7 +110,7 @@
         {
           "arquivo": "ajustes-chat-do-site.webp",
           "legenda": "Chat do site: colocar um botão de chat no site da empresa.",
-          "alt": "Janela Ajustes, aba Chat do site. Campos: Ligar o chat do site, Título da janela, Mensagem de boas-vindas e Cor."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Chat do site, com o menu das seções à esquerda. Campos: Ligar o chat do site, Título da janela, Mensagem de boas-vindas, Cor e Sites onde o botão pode aparecer."
         }
       ],
       "aba": "paneWebchat",
@@ -131,7 +131,8 @@
         }
       ],
       "regras": [
-        "Os atendentes respondem o chat do site do mesmo jeito que o WhatsApp."
+        "Os atendentes respondem o chat do site do mesmo jeito que o WhatsApp.",
+        "Enquanto ninguém preencher o campo **Sites onde o botão pode aparecer**, vale o site do cadastro da empresa (**Dados da empresa e valores**, em Contratos), com e sem “www”."
       ],
       "duvidas": [
         [
@@ -152,7 +153,7 @@
         {
           "arquivo": "ajustes-lion.webp",
           "legenda": "Lion (atendimento automático): definir o que o Lion responde aos clientes e para qual setor ele manda cada assunto. A lista mostra Assunto, Setor que recebe e Vai para agora.",
-          "alt": "Janela Ajustes, aba Lion. Quadro: Setor de cada assunto. Campos: Setor para Financeiro, Setor para Comercial e Setor para Jurídico. Tabela com as colunas Assunto, Setor que recebe e Vai para agora."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Lion. Quadro: Setor de cada assunto. Campos: Setor para Financeiro, Setor para Comercial e Setor para Jurídico. Tabela com as colunas Assunto, Setor que recebe e Vai para agora."
         }
       ],
       "aba": "paneLion",
@@ -205,7 +206,7 @@
         {
           "arquivo": "ajustes-respostas-rapidas.webp",
           "legenda": "Respostas rápidas: cadastrar textos prontos que o atendente usa com um atalho. Nesta tela fica o botão Adicionar.",
-          "alt": "Janela Ajustes, aba Respostas rápidas. Botão: Adicionar."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Respostas rápidas, com o aviso de que nenhuma resposta foi cadastrada. Quadro: Nova resposta rápida. Campos: Nome curto e Texto da resposta. Botão: Adicionar."
         }
       ],
       "aba": "paneQuick",
@@ -246,7 +247,7 @@
         {
           "arquivo": "ajustes-setores-robo.webp",
           "legenda": "Setores e robô: montar o menu que o cliente recebe ao chamar (os setores), o horário de atendimento e as mensagens automáticas. A tela traz o quadro Menu de setores.",
-          "alt": "Janela Ajustes, aba Setores e robô. Quadro: Menu de setores. Campo: ativo."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Setores e robô. Quadro: Menu de setores. Campos: Mostrar o menu de setores quando o cliente inicia uma conversa e Texto antes da lista de setores; em cada setor, o nome, a caixa ativo, o tipo de atendimento e em que tela do menu ele aparece."
         }
       ],
       "aba": "paneBot",
@@ -277,12 +278,17 @@
       "regras": [
         "O número do setor é o que o cliente digita.",
         "Um setor pode ficar dentro de outro.",
-        "Fora do horário, o cliente recebe a mensagem de ausência."
+        "Fora do horário, o cliente recebe a mensagem de ausência.",
+        "O telefone que o robô informa (“ligue para …”) e o nome da empresa nas mensagens de partida vêm do cadastro: o telefone de **Dados da empresa e valores** (em Contratos) e o nome fantasia do CNPJ padrão (em Empresas e unidades). Mudou o cadastro, muda a frase. Texto que você mesmo escreveu no menu ou no encerramento não é alterado."
       ],
       "duvidas": [
         [
           "O cliente não recebe o menu.",
           "Confira se o robô está ligado e se o WhatsApp está conectado."
+        ],
+        [
+          "O cliente escolheu uma opção do menu e o robô respondeu “Opção inválida” com o telefone e o menu de novo. Por quê?",
+          "A opção foi entendida, mas o setor escolhido não tem mais nada para o robô oferecer: sem o Lion ligado e sem fluxo com perguntas para aquele setor, o robô informa o telefone e mostra o menu de novo. Ele não passa a conversa para a fila sozinho: um atendente assume pela tela de Conversas. Para mudar o que acontece depois da escolha, ligue o Lion ou monte o fluxo do setor. O texto “Opção inválida” nesse caso é o mesmo de quando a pessoa digita algo fora do menu."
         ]
       ],
       "chaves": [
@@ -299,8 +305,8 @@
       "imagens": [
         {
           "arquivo": "ajustes-sla-filas.webp",
-          "legenda": "SLA, filas e motivos: definir o prazo de resposta de cada setor, a distribuição automática das conversas e os motivos de encerramento. Nesta tela fica o botão Atualizar.",
-          "alt": "Janela Ajustes, aba SLA, filas e motivos. Quadros: Relatório de atendimento e Prazos (SLA) e distribuição por fila. Campos: De e Até. Botão: Atualizar. Tabela com as colunas Canal, Abertos, Finalizados, 1ª resposta e Duração."
+          "legenda": "SLA, filas e motivos: definir o prazo de resposta de cada setor, a distribuição automática das conversas e os motivos de encerramento. No alto, o relatório de atendimento do período, com os botões Atualizar e Exportar CSV (Excel).",
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção SLA, filas e motivos. Quadros: Relatório de atendimento e Prazos (SLA) e distribuição por fila. Campos: De e Até. Botões: Atualizar e Exportar CSV (Excel). Tabela Por canal com as colunas Canal, Abertos, Finalizados, 1ª resposta, Duração, Nota, SLA 1ª resposta e SLA resolução; abaixo, as listas por atendente, por setor, por motivo de encerramento e de prazos estourados."
         }
       ],
       "aba": "paneAtend",
@@ -344,7 +350,7 @@
         {
           "arquivo": "ajustes-avisos.webp",
           "legenda": "Avisos automáticos: ligar os avisos que o sistema manda sozinho ao cliente pelo WhatsApp (lembrete de devolução, de vencimento e outros). A tela traz o quadro Avisos automáticos por WhatsApp.",
-          "alt": "Janela Ajustes, aba Avisos automáticos. Quadro: Avisos automáticos por WhatsApp. Campos: Ligar os avisos automáticos e Devolução chegando."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Avisos automáticos. Quadro: Avisos automáticos por WhatsApp. Campos: Ligar os avisos automáticos, Enviar das, até as e, no primeiro aviso da lista, Devolução chegando."
         }
       ],
       "aba": "paneAvisos",
@@ -389,7 +395,7 @@
         {
           "arquivo": "ajustes-fiscalizacao.webp",
           "legenda": "Fiscalização do atendimento: receber a nota que a IA dá a cada atendimento e ser avisado dos atendimentos ruins. Nesta tela fica o botão Enviar mensagem de teste.",
-          "alt": "Janela Ajustes, aba Fiscalização. Campo: Meu Whats. Botão: Enviar mensagem de teste."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Fiscalização. Campos: Enviar alertas para o meu WhatsApp, Meu WhatsApp (com DDD), A IA avalia cada atendimento finalizado e os limites de nota e de espera que geram alerta. Botão: Enviar mensagem de teste."
         }
       ],
       "aba": "paneSup",
@@ -432,7 +438,7 @@
         {
           "arquivo": "ajustes-relatorios.webp",
           "legenda": "Relatórios de atendimento: ver quantos atendimentos houve, o tempo de resposta e as notas, por atendente e por setor. Nesta tela ficam os botões Atualizar, Imprimir e Planilha (Excel).",
-          "alt": "Janela Ajustes, aba Relatórios. Quadro: Por atendente. Botões: Atualizar, Imprimir e Planilha (Excel)."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Relatórios. Campos: Período, Atendente e Setor. Botões: Atualizar, Imprimir e Planilha (Excel). Cartões com a fila agora, os atendimentos abertos e finalizados, o tempo da primeira resposta e a nota média. Quadro: Por atendente."
         }
       ],
       "aba": "paneReports",
@@ -564,7 +570,7 @@
         {
           "arquivo": "ajustes-acessos.webp",
           "legenda": "Acessos (entradas no sistema): ver quem entrou no sistema e quando, e as tentativas com senha errada. A lista mostra Quando, Usuário, Resultado, Aparelho e IP.",
-          "alt": "Janela Ajustes, aba Acessos. Tabela com as colunas Quando, Usuário, Resultado, Aparelho e IP."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Acessos. Tabela com as colunas Quando, Usuário, Resultado, Aparelho e IP."
         }
       ],
       "aba": "paneLogins",
@@ -658,7 +664,7 @@
         {
           "arquivo": "ajustes-ia-geral.webp",
           "legenda": "IA e geral: ligar a inteligência artificial e ajustar as opções gerais do sistema.",
-          "alt": "Janela Ajustes, aba IA e geral. Campos: Chave da API, Modelo de IA e Informações da empresa para a IA."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção IA e geral. Campos: Chave da API, Modelo de IA e Informações da empresa para a IA."
         }
       ],
       "aba": "paneSettings",
@@ -699,7 +705,7 @@
         {
           "arquivo": "ajustes-backup.webp",
           "legenda": "Backup: guardar cópias de segurança dos dados. Nesta tela fica o botão Fazer backup agora.",
-          "alt": "Janela Ajustes, aba Backup. Quadros: Backup automático e Cópia no Dropbox. Botão: Fazer backup agora."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Backup. Quadros: Backup automático e Cópia no Dropbox, este com o passo a passo numerado. Botões: Fazer backup agora e Baixar cópia agora."
         }
       ],
       "aba": "paneBackup",
@@ -747,7 +753,7 @@
         {
           "arquivo": "ajustes-lgpd.webp",
           "legenda": "LGPD (guarda dos dados dos clientes): definir por quanto tempo os dados de clientes sem movimento são guardados e gerar o relatório de um titular. Nesta tela ficam os botões Simular (não apaga nada) e Salvar.",
-          "alt": "Janela Ajustes, aba LGPD. Quadro: Prazo de guarda dos dados dos clientes. Campo: Prazo (meses sem atividade). Botões: Simular (não apaga nada) e Salvar."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção LGPD. Quadro: Prazo de guarda dos dados dos clientes. Campos: Anonimizar automaticamente clientes sem atividade, Prazo (meses sem atividade) e Apagar arquivos de documentos recusados ou substituídos depois de (dias). Botões: Simular (não apaga nada) e Salvar."
         }
       ],
       "aba": "paneLgpd",
@@ -791,7 +797,7 @@
         {
           "arquivo": "ajustes-webhooks.webp",
           "legenda": "Webhooks de saída: avisar outro sistema, automaticamente, quando algo acontece aqui. A tela traz os quadros Destinos e Novo destino.",
-          "alt": "Janela Ajustes, aba Webhooks de saída. Quadros: Destinos e Novo destino."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Webhooks de saída. Quadros: Destinos e Novo destino."
         }
       ],
       "aba": "paneWebhooks",
@@ -835,7 +841,7 @@
         {
           "arquivo": "ajustes-sistema.webp",
           "legenda": "Sistema (saúde): ver se está tudo funcionando: servidor, WhatsApp, backup, espaço em disco e erros. Nesta tela fica o botão Conferir de novo.",
-          "alt": "Janela Ajustes, aba Sistema. Botão: Conferir de novo."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Sistema. Botão: Conferir de novo. Lista de itens com uma bolinha verde, amarela ou vermelha: Banco de dados, WhatsApp, Backup, Espaço em disco e Atualização automática."
         }
       ],
       "aba": "paneSystem",
@@ -877,7 +883,7 @@
         {
           "arquivo": "ajustes-minha-senha.webp",
           "legenda": "Minha senha: trocar a sua própria senha. Nesta tela fica o botão Trocar senha.",
-          "alt": "Janela Ajustes, aba Minha senha. Botão: Trocar senha."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Minha senha. Campos: Senha atual e Nova senha. Botão: Trocar senha. Embaixo, a regra da nova senha."
         }
       ],
       "aba": "panePass",

@@ -69,7 +69,7 @@
         {
           "arquivo": "fiscal-guias.webp",
           "legenda": "Guias pagas: guardar o registro e o comprovante de cada guia de imposto paga. A tela traz o quadro Registrar guia paga.",
-          "alt": "Janela Fiscal, aba Guias pagas. Quadro: Registrar guia paga. Campos: Competência *, Valor pago *, Data do pagamento * e Nº do documento."
+          "alt": "Janela Fiscal, aba Guias pagas, com o aviso de que os números são estimativa para conferência com o contador. Quadro: Registrar guia paga. Campos: Empresa (CNPJ), Tributo, Competência, Valor pago, Data do pagamento, Nº do documento e Observação."
         }
       ],
       "aba": "fisGuias",
@@ -116,7 +116,7 @@
         {
           "arquivo": "fiscal-tabelas.webp",
           "legenda": "Tabelas fiscais: cadastrar o regime de cada CNPJ e as alíquotas usadas na estimativa. A tela traz o quadro Tipos de receita.",
-          "alt": "Janela Fiscal, aba Tabelas. Quadro: Tipos de receita. Campo: Mostrar versões antigas."
+          "alt": "Janela Fiscal, aba Tabelas, com o aviso de estimativa e o texto sobre as tabelas versionadas. Botão: Carregar referência (conferir com o contador). Campo: Mostrar versões antigas. Quadro: Tipos de receita, vazio no exemplo."
         }
       ],
       "aba": "fisTab",
@@ -164,7 +164,7 @@
         {
           "arquivo": "fiscal-reforma.webp",
           "legenda": "Reforma IBS/CBS (simulação): simular como ficariam os impostos com a reforma tributária. Nesta tela fica o botão Simular.",
-          "alt": "Janela Fiscal, aba Reforma IBS/CBS. Campos: Ano, CBS (%) e IBS (%). Botão: Simular."
+          "alt": "Janela Fiscal, aba Reforma IBS/CBS, com o aviso de estimativa e o texto que explica a simulação. Campos: Empresa (CNPJ), Ano, CBS (%) e IBS (%). Botão: Simular."
         }
       ],
       "aba": "fisRef",
@@ -208,8 +208,8 @@
       "imagens": [
         {
           "arquivo": "fiscal-obrigacoes.webp",
-          "legenda": "Obrigações (calendário fiscal): lembrar os prazos das obrigações fiscais de cada CNPJ. A tela traz o quadro Próximos vencimentos (60 dias) e atrasadas; no exemplo ele está vazio, com o aviso de que não há nada no período.",
-          "alt": "Janela Fiscal, aba Obrigações. Quadro: Próximos vencimentos (60 dias) e atrasadas. Aviso: “Nada no período”."
+          "legenda": "Obrigações (calendário fiscal): lembrar os prazos das obrigações fiscais de cada CNPJ. O quadro Próximos vencimentos (60 dias) e atrasadas mostra cada obrigação com o vencimento, a competência e a situação; o botão Cumprida, na linha, registra que ela foi feita.",
+          "alt": "Janela Fiscal, aba Obrigações, com o aviso de que os números são estimativa para conferência com o contador. Quadro: Próximos vencimentos (60 dias) e atrasadas. Tabela com as colunas Vencimento, Obrigação, CNPJ, Competência, Responsável e Situação, e o botão Cumprida em cada linha; no exemplo, a guia mensal do Simples Nacional aparece atrasada em duas competências e a vencer em outra."
         }
       ],
       "aba": "fisObr",
@@ -255,7 +255,7 @@
         {
           "arquivo": "fiscal-retencoes.webp",
           "legenda": "Retenções: controlar os impostos retidos nas notas de serviços que a empresa contratou. A tela traz o quadro Retido a recolher.",
-          "alt": "Janela Fiscal, aba Retenções. Quadro: Retido a recolher."
+          "alt": "Janela Fiscal, aba Retenções, com o texto que explica as retenções na fonte em notas de serviços tomados. Quadro: Retido a recolher. Campo: Empresa (CNPJ). No exemplo a lista está vazia."
         }
       ],
       "aba": "fisRet",

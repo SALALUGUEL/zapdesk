@@ -7,6 +7,7 @@ import { payEntry } from './caixa.js';
 import * as rot from './fin-rotinas.js'; // 114: baixa parcial e recorrentes
 import * as rj from './fin-reajuste.js'; // 125: reajuste de recorrentes por índice (opção desligada por padrão)
 import { scopeOf, denyRestricted, selectableUnits } from './core/escopo.js'; // 072: restrito às suas unidades
+import { exportarLancamentos } from './financeiro-exportar-214.js'; // 214 (P-209e): exportação completa da lista
 
 // ---------------------------------------------------------------------------
 // API do financeiro (/api/financeiro). Documentação: docs/FINANCEIRO.md
@@ -44,9 +45,15 @@ export function financeiroRouter({ auth, sender = null }) {
   r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(), can_edit: can(actor(req), 'financeiro.editar'), units: selectableUnits(cid(req), actor(req)), restricted: !!scope(req) })));
   r.get('/resumo', auth, ver, wrap((req) => s.summary(cid(req), { scope: scope(req) })));
   r.get('/busca', auth, ver, wrap((req) => s.lookup(cid(req), String(req.query.audience || 'cliente'), String(req.query.doc || ''))));
-  r.get('/lancamentos', auth, ver, wrap((req) => ({
-    list: s.listEntries(cid(req), { status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') }, { scope: scope(req) }),
-  })));
+  // 214 (P-209e): além da lista (até 1.000), o total do filtro e o aviso de corte; a exportação leva todos
+  const filtroLista = (req) => ({ status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') });
+  r.get('/lancamentos', auth, ver, wrap((req) => s.listEntriesInfo(cid(req), filtroLista(req), { scope: scope(req) })));
+  r.get('/lancamentos-exportar', auth, ver, (req, res) => {
+    try {
+      const x = exportarLancamentos(cid(req), actor(req), filtroLista(req), String(req.query.formato || 'csv'), { scope: scope(req) });
+      res.set({ 'Content-Type': x.mime, 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${x.filename}"` }).send(x.content);
+    } catch (err) { res.status(err.name === 'PermissionError' ? 403 : (err.status || 400)).json({ error: err.message, code: err.code || null }); }
+  });
   r.post('/lancamentos', auth, editar, upload.single('file'), wrap((req) => {
     const b = { ...(req.body || {}) };
     if (scope(req) && b.unit_id === undefined) b.unit_id = ''; // restrito: a unidade é conferida (com uma só, ela é usada)
