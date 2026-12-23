@@ -103,6 +103,7 @@ Faça só **depois** de guardar as chaves de recuperação (pendência P-14).
 1. **⚙️ › Backup**.
 2. Leia a linha **"Último backup"**: data e hora de hoje (ou de ontem, se ainda não passou das 3h), **cópia no
    servidor ✅** e **Dropbox ✅**.
+   - Logo abaixo, a linha **"Teste de restauração"** deve estar com ✅ (seção 3.1).
    - Se aparecer **❌** ou uma mensagem em vermelho, o backup falhou: veja a seção 2.3.
    - "Nenhum backup feito ainda" = o primeiro ainda não aconteceu; clique em **Fazer backup agora**.
 3. Em **Arquivos no Dropbox**, leia **"Último envio"** (com ✅) e a tabela por pasta: a coluna **Falta enviar** deve
@@ -132,52 +133,37 @@ seguro: ela tem dados pessoais de clientes.
 
 ## 3. Como restaurar (passo a passo)
 
-Use só em caso de perda real (servidor perdido, troca de servidor, banco corrompido). **Antes de qualquer passo no
-servidor, o dono precisa autorizar.** A restauração de dados é o último recurso; muitas vezes basta voltar a versão do
-sistema (seção 4).
+O roteiro completo, numerado, com os comandos, o tempo estimado, o que conferir no fim e o que fazer se der erro está em
+**`docs/RESTAURACAO.md`** (frente 213 — foi ensaiado de ponta a ponta numa pasta de dados vazia; resultado em
+`docs/ENSAIO-DESASTRE-213.md`). Use só em caso de perda real e **com autorização do dono**.
 
-### 3.1 O que você precisa ter em mãos
-1. Acesso ao **Dropbox** do backup (pasta **Aplicativos › (app do backup)**).
-2. O arquivo de **chaves de recuperação** (seção 1.4).
-3. Um servidor com o sistema instalado (o mesmo ou um novo), preparado por quem o dono autorizar.
+Resumo do que o dono e o administrador precisam saber:
 
-### 3.2 Passos
-1. **Escolha o dia**: no Dropbox, baixe o arquivo do banco do dia desejado, `zapdesk-dia-DD.db.zde` (DD = dia do mês),
-   e a pasta **arquivos** inteira. (Se só houver a cópia antiga `zapdesk-dia-DD.db`, sem cifra, use-a do mesmo jeito.)
-2. **Com o sistema parado** (no servidor, por quem foi autorizado), **gere o banco** com a ferramenta do sistema:
-   1. copie o arquivo baixado para o servidor (por exemplo, para a pasta do sistema);
-   2. confira que **não existe** `data/zapdesk.db` (se existir, renomeie-o antes, por exemplo para
-      `data/zapdesk-antes-da-restauracao.db`: a ferramenta **nunca sobrescreve**);
-   3. rode, trocando `<chave 1>` pela linha `DOCS_ENCRYPTION_KEY=` do arquivo de chaves de recuperação:
-      ```bash
-      DOCS_ENCRYPTION_KEY=<chave 1> node src/tools/restaurar-banco.mjs zapdesk-dia-DD.db.zde data/zapdesk.db
-      ```
-   4. deve aparecer **"Banco restaurado em data/zapdesk.db (cópia cifrada, decifrada com a chave; … verificação ok)"**.
-      Para a cópia antiga sem cifra aparece "(cópia antiga, sem cifra …)" e a chave não é necessária;
-   5. se aparecer **"não foi possível decifrar"**, a chave não é a deste backup (confira se copiou a chave 1 inteira, 64
-      caracteres) ou o arquivo baixou incompleto (baixe de novo). Nada foi gravado.
-3. **Restaure os arquivos** com a ferramenta do próprio sistema, que **nunca sobrescreve** um arquivo que já existe:
-   ```bash
-   DOCS_ENCRYPTION_KEY=<chave 1 do arquivo de chaves> node src/tools/restaurar-arquivos.mjs <pasta arquivos baixada> data
-   ```
-   Ao terminar, ela mostra quantos arquivos foram copiados, decifrados, já existiam e com erro.
-4. **Grave as chaves** no servidor: a chave 1 em `data/docs.key` (ou na variável `DOCS_ENCRYPTION_KEY`) e a chave 2 em
-   `data/.secret-key`.
-5. **Ligue o sistema** de novo.
-6. **Confira** (pela tela):
-   1. entre com o seu usuário;
-   2. abra um cliente com documento e clique para ver o arquivo (deve abrir);
-   3. abra uma vistoria com fotos;
-   4. **⚙️ › WhatsApp**: reconecte pelo QR Code (a sessão não vem no backup);
-   5. **🔌 Integrações**: confira o Dropbox, a chave do Claude e o SMTP. Se alguma credencial aparecer como "não
-      configurada", digite de novo na tela dela;
-   6. **⚙️ › Backup**: clique em **Fazer backup agora** e veja o ✅.
-7. Registre o que foi feito (data, dia restaurado, quem autorizou) em `sal/auditorias/`.
+- **Quanto se perde:** até **24 horas** (o backup é diário, a partir das 3h). Tudo o que foi lançado depois da cópia
+  escolhida precisa ser relançado.
+- **Quanto demora:** banco estragado com o servidor inteiro, **10 a 20 minutos**; servidor perdido, **1 a 2 horas**.
+- **O que é preciso:** o Dropbox do backup **e** o arquivo de chaves de recuperação (seção 1.4). Sem as chaves, a cópia
+  cifrada do banco e os arquivos não abrem.
+- **O que não volta:** a conexão do WhatsApp (refaz pelo QR Code).
+- **O que continua igual:** senhas, verificação em duas etapas (mesmo aplicativo), numeração de faturas e contratos,
+  credenciais guardadas (gateway, e-mail), a conexão do Dropbox. Quem estava logado na hora do backup continua logado.
+- **Nunca grava por cima:** as ferramentas de restauração recusam quando já existe um banco na pasta e recusam cópia
+  danificada, incompleta ou aberta com a chave errada — sem deixar nada gravado.
 
-### 3.3 O que se perde numa restauração
-- Tudo o que foi lançado **depois** da hora do backup escolhido (o backup é diário). Avise a equipe para conferir e
-  relançar o que foi feito naquele dia.
-- A conexão do WhatsApp (refaz pelo QR Code).
+### 3.1 O sistema testa a restauração sozinho (frente 213)
+Depois de **cada backup**, o sistema restaura a cópia do dia numa pasta de teste, roda a verificação completa do banco,
+compara a contagem e a soma de **todas as tabelas** com o que foi anotado na hora do backup e apaga a pasta. Nada do
+sistema em uso é tocado, nada sai do servidor e não há custo.
+
+- **Onde ver:** **⚙️ Ajustes › 💾 Backup**, linha **Teste de restauração** (✅ / ⚠️ / ❌), e **⚙️ Ajustes › 🩺 Sistema**,
+  linha **Teste de restauração do backup**.
+- **Testar na hora:** **⚙️ Ajustes › 💾 Backup › Testar restauração agora** (só administrador; fica na auditoria).
+- **Se falhar (❌):** os administradores recebem notificação. Clique em **Fazer backup agora** e teste de novo; se
+  repetir, avise o desenvolvimento com a mensagem da tela.
+- **Se ficar velho (⚠️, mais de 3 dias sem teste):** o backup não está rodando — veja a seção 2.3.
+- **Chave dos documentos:** a mesma tela **🩺 Sistema** mostra **Chave dos documentos**. Vermelha = o servidor está com
+  uma chave diferente da que gravou os dados (restauração feita sem gravar a chave 1): documentos não abrem até a chave
+  certa ser gravada (`docs/RESTAURACAO.md`, "Se der erro").
 
 ---
 
@@ -220,6 +206,8 @@ continua no ar** e ninguém fica sem sistema. O desenvolvimento corrige e public
 | Conferir "Último backup" e "Arquivos no Dropbox" com ✅ | Administrador | Toda semana |
 | Baixar e guardar as chaves de recuperação fora do Dropbox (P-14, P-50) | Dono | Uma vez (e se perder o arquivo) |
 | Reconectar o Dropbox se cair | Administrador | Quando a tela mostrar ❌ |
+| Conferir a linha "Teste de restauração" com ✅ em Ajustes › Backup | Administrador | Toda semana |
+| Restaurar (roteiro `docs/RESTAURACAO.md`) | Técnico autorizado pelo dono | Só em perda real |
 | Autorizar qualquer ação no servidor (restaurar, trocar chaves, reiniciar) | Dono | Quando necessário |
 | Voltar versão (reverter commit no `main`) | Desenvolvimento | Quando uma versão nova causar problema |
 | Snapshot da VPS na Hostinger (cópia do servidor inteiro) | Dono, se quiser (serviço contratado) | Decisão do dono |
