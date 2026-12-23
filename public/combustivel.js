@@ -230,7 +230,7 @@
   async function loadImports() {
     try {
       const { list } = await api('/api/combustivel/importacoes');
-      $('#clImpHist').innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Tipo</th><th>Arquivo</th><th>Lidas</th><th>Lançadas</th><th>Repetidas</th><th>Erros</th><th>Por</th></tr>${list.map((i) => `<tr><td>${new Date(i.created_at * 1000).toLocaleString('pt-BR')}</td><td>${i.kind === 'combustivel' ? '⛽' : '🛣️'}</td><td>${esc(i.file_name || '')}</td><td>${i.rows_read}</td><td>${i.created}</td><td>${i.duplicates}</td><td>${i.errors}</td><td>${esc(i.created_by_name || '')}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma importação ainda.</p>';
+      $('#clImpHist').innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Tipo</th><th>Arquivo</th><th>Lidas</th><th>Lançadas</th><th>Repetidas</th><th>Erros</th><th>Por</th></tr>${list.map((i) => `<tr><td>${dsDateTime(i.created_at * 1000)}</td><td>${i.kind === 'combustivel' ? '⛽' : '🛣️'}</td><td>${esc(i.file_name || '')}</td><td>${i.rows_read}</td><td>${i.created}</td><td>${i.duplicates}</td><td>${i.errors}</td><td>${esc(i.created_by_name || '')}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma importação ainda.</p>';
     } catch { $('#clImpHist').innerHTML = ''; }
   }
 

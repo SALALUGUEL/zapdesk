@@ -35,7 +35,9 @@ import { requirePerm, can, PermissionError } from './core/permissions.js';
 import { digits, isCpf, isCnpj, isEmail, isoDate, fmtDoc } from './core/validate.js';
 import { scopeOf, reservationVisible, vehicleInScope, visibleVehicleIds, unitClause, notFound } from './core/escopo.js';
 import { calendarFor, localDate } from './core/horas-uteis.js';
-import { createCustomer } from './crm/customers.js';
+import { createCustomer, STAGES } from './crm/customers.js';
+import { SITUATIONS } from './crm/pessoas-locavia.js'; // 205: situação do cliente com nome de tela no relatório de pessoas
+import { SUPPLIER_STATUSES } from './portal/store.js'; // 205: idem, fornecedor
 import { carteiraDe, sqlCarteira, exigirVer, recusarOutraCarteira } from './crm/carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { RESTRICTIONS } from './frota/cadastro-locavia.js';
 import { buildPdf } from './ged/pdf.js';
@@ -364,7 +366,7 @@ export function peopleReport(cid, actor, f = {}) {
     rows = db.prepare(`SELECT id, name, type, doc, phone, email, city, state, situation, stage, created_at FROM customers WHERE company_id = ? AND anonymized_at IS NULL
       AND (lower(name) LIKE ? OR COALESCE(doc, '') LIKE ?) AND lower(COALESCE(city, '')) LIKE ? AND (? = '' OR type = ?) AND (? = '' OR COALESCE(situation, '') = ?)${sqlCarteira(carteiraDe(cid, actor))} ORDER BY name LIMIT 20000`)
       .all(cid, q, q, city, f.type || '', f.type || '', f.situation || '', f.situation || '')
-      .map((c) => ({ ...c, tipo: c.type === 'pj' ? 'PJ' : 'PF', documento: c.doc ? fmtDoc(c.doc) : '', situacao: c.situation || c.stage || '', cadastro: br(localDate(c.created_at)) }));
+      .map((c) => ({ ...c, tipo: c.type === 'pj' ? 'PJ' : 'PF', documento: c.doc ? fmtDoc(c.doc) : '', situacao: SITUATIONS[c.situation] || STAGES[c.stage] || c.situation || c.stage || '', cadastro: br(localDate(c.created_at)) }));
   } else if (kind === 'condutores') {
     rows = db.prepare(`SELECT d.id, d.name, d.cpf, d.cnh_number, d.cnh_category, d.cnh_expires, d.phone, d.active, d.is_main, c.name AS cliente FROM customer_drivers d JOIN customers c ON c.id = d.customer_id
       WHERE d.company_id = ? AND c.anonymized_at IS NULL AND (lower(d.name) LIKE ? OR COALESCE(d.cpf, '') LIKE ?) AND (? = '' OR (? = 'vencida' AND d.cnh_expires < ?) OR (? = 'valida' AND d.cnh_expires >= ?))${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY d.name LIMIT 20000`)
@@ -375,7 +377,7 @@ export function peopleReport(cid, actor, f = {}) {
       FROM suppliers s LEFT JOIN lv186_supplier_ext e ON e.supplier_id = s.id WHERE s.company_id = ? AND (lower(s.name) LIKE ? OR s.cnpj LIKE ?) AND lower(COALESCE(s.cities, '')) LIKE ? AND (? = '' OR s.status = ?) ORDER BY s.name LIMIT 20000`)
       .all(cid, q, q, city, f.situation || '', f.situation || '')
       .filter((s) => !f.type || s.person_type === f.type)
-      .map((s) => ({ ...s, tipo: s.person_type === 'pf' ? 'PF' : 'PJ', documento: fmtDoc(s.cnpj), situacao: s.status }));
+      .map((s) => ({ ...s, tipo: s.person_type === 'pf' ? 'PF' : 'PJ', documento: fmtDoc(s.cnpj), situacao: SUPPLIER_STATUSES[s.status] || s.status })); // 205: nome da situação, não o código
   }
   return { kind, kind_label: PEOPLE_KINDS[kind], kinds: PEOPLE_KINDS, cols: PEOPLE_COLS[kind], total: rows.length, list: rows };
 }

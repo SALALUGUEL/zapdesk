@@ -109,7 +109,7 @@ export const ROTEIRO = [
   { arquivo: 'fleet-rascunhos', ir: tela('#btnFleet', 'fmRascunhos') },
   { arquivo: 'fleet-master', ir: async (A, D) => { await tela('#btnFleet', 'fmMasters')(A); await A.clicar(`[data-open="${D.master}"]`, { espera: 1300 }); await A.rolarTopo(); } },
   { arquivo: 'fleet-master-itens', ir: async (A, D) => { await tela('#btnFleet', 'fmMasters')(A); await A.clicar(`[data-open="${D.master}"]`, { espera: 1300 }); await A.clicar('[data-sub=itens]', { espera: 1000 }); await A.rolarTopo(); } },
-  { arquivo: 'fleet-faturar', ir: async (A) => { await tela('#btnFleet', 'fmFaturar')(A); await A.clicar('#fmDlg tbody input[type=checkbox]', { n: 0, espera: 300 }); await A.clicar('#fmDlg tbody input[type=checkbox]', { n: 1, espera: 300 }); await A.rolarTopo(); } },
+  { arquivo: 'fleet-faturar', ir: async (A) => { await tela('#btnFleet', 'fmFaturar')(A); await A.clicar('#fmDlg tbody input[type=checkbox]', { n: 0, espera: 300 }); await A.rolarTopo(); } }, // um contrato a faturar: o outro já virou rascunho (frente 205)
 
   // ------------------------------------------------------------------ Compras
   { arquivo: 'compras-itens', ir: tela('#btnCompras', 'ceItens') },

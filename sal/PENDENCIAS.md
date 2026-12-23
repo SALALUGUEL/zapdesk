@@ -4,15 +4,15 @@ Este arquivo responde a uma pergunta: **o que falta, e de quem depende?** Cada p
 
 ## Quadro-resumo
 
-Situação em **22/12/2026** (frente 204), conferida no código, nos testes e no histórico.
+Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no histórico.
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 95 |
+| Abertas — dependem do dono | 96 |
 | Abertas — dependem de terceiros | 32 |
-| Abertas — desenvolvimento | 15 |
-| Resolvidas | 120 |
-| **Total de pendências** | **262** |
+| Abertas — desenvolvimento | 12 |
+| Resolvidas | 124 |
+| **Total de pendências** | **264** |
 
 Dentro de "dependem do dono":
 
@@ -23,7 +23,7 @@ Dentro de "dependem do dono":
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 12 |
-| Testes com aparelho ou conta real | 8 |
+| Testes com aparelho ou conta real | 9 |
 
 Como ler: **"não confirmado"** quer dizer que não deu para provar no código nem nos testes (por exemplo, o que só existe no servidor, no Dropbox ou numa conta de terceiro); nesses casos a pendência continua aberta. Regra de sempre: nenhuma senha ou chave vai no WhatsApp, no e-mail ou na conversa — é digitada pelo dono na tela do painel.
 
@@ -224,6 +224,7 @@ Para cada uma: o dono contrata ou obtém o acesso, entrega ao desenvolvimento a 
 | **P-191b** | Conferir num celular de verdade o seletor de abas e os cartões do Cadastros LOCAVIA. | Conferido só no simulador de celular. |
 | **P-201e** | Conferir, num aparelho em português, o campo de data e hora (ele segue o idioma do aparelho). | Conferido só no simulador. |
 | **P-203e** | Com o e-mail de envio configurado, enviar de verdade cada um dos cinco documentos (ordem de serviço, fechamento, contrato, carta de multa, requisição de compra) e conferir o que chega. | Só foi testado com envio simulado; nenhum e-mail real saiu. |
+| **P-205a** | Repetir num celular de verdade a conferência das fichas e janelas de detalhe (carro, cliente, pedido, fatura, contrato do Fleet), com o teclado na tela e nos dois temas. | Medido só com navegador automatizado, a 390 px e 360 px: 2.086 telas sem defeito (`docs/QA-TELAS.md`). |
 
 ## Abertas — dependem de terceiros
 
@@ -298,11 +299,8 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-201b** | Pôr um nome comum ao lado dos identificadores de integração que ainda aparecem na tela (avisos automáticos, variáveis de modelos, pastas do Dropbox). | Aparecem como nomes técnicos, porque são usados assim na integração. |
-| **P-198b** | Tirar as imagens dos capítulos do Manual que ainda não têm e refazer as imagens sempre que uma tela mudar. A frente 204 incluiu sete (Funil de clientes, Rascunhos do Fleet, A faturar, Auditoria, Assistência 24h, Impressos e a janela Enviar por e-mail). | Os demais capítulos sem imagem continuam só em texto (a maioria em Ajustes, RH, Compliance, Marketing, Fiscal e Jurídico). |
-| **P-198c** | Avaliar: banco novo nasce com o CNPJ, telefone e e-mail reais da SAL; ambientes de demonstração precisam trocar esses dados. | O gerador de imagens do Manual já troca. |
-| **P-204a** | Aumentar a área de toque dos links de texto dentro das janelas no celular (por exemplo "← Voltar" no lançamento novo do Financeiro), hoje com 32 px por uma regra antiga da folha de estilo geral. | Funciona, mas o alvo é menor que os 40 px do padrão. |
-| **P-204b** | Usar o nome fantasia da empresa (e não o nome interno "Empresa principal") também nos outros documentos que ainda usam o nome interno: Frota, RH e painel executivo. | Os documentos enviados por e-mail e a carta de multa já usam o nome certo (frente 204). |
-| **P-204d** | Incluir no roteiro de QA a medição das fichas e janelas de detalhe a 390 px e 360 px (passos em `docs/FRENTE-204.md`) e repetir em um aparelho real. | Medido na frente 204 com navegador automatizado: sem transbordo nas telas listadas. |
+| **P-198b** | Tirar as imagens dos capítulos do Manual que ainda não têm e refazer as imagens sempre que uma tela mudar. A frente 204 incluiu sete; a frente 205 refez as duas que apareciam vazias (Funil de clientes e Rascunhos do Fleet, agora com dados) e a de Faturar contrato master. | Os demais capítulos sem imagem continuam só em texto (a maioria em Ajustes, RH, Compliance, Marketing, Fiscal e Jurídico). As outras imagens não foram refeitas depois que os dados de exemplo cresceram. |
+| **P-205b** | Corrigir na origem duas regras de estilo que a frente 205 só contornou no celular: a caixa de marcar com largura total nas janelas de RH e Jurídico (`public/css/pessoas.css`) e a largura de 97% da janela do Financeiro (`public/css/financeiro.css`). | As telas estão certas no celular pela folha `public/css/205.css`; as regras antigas continuam nos arquivos de origem. |
 | **P-179c** | Refinar a trava de "desfazer lote" da migração, que compara o horário com precisão de 1 segundo. | Faturas em aberto já têm trava própria. |
 | **P-189b** | Trocar as esperas fixas curtas de alguns testes automáticos. | Passam hoje; podem falhar num servidor muito mais lento. |
 | **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
@@ -435,6 +433,10 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-203c** | 22/12/2026, frente 204 (ficha do carro e demais fichas sem transbordo a 390 px e 360 px) | `public/css/204.css`, `test/204-b-celular.test.js`, medição em `docs/FRENTE-204.md` |
 | **P-179d** | 22/12/2026, frente 204 (relatório da contabilidade na largura do celular) | `src/contabilidade.js` (`reportFile`), `test/204-b-celular.test.js` |
 | **P-193e** | 22/12/2026, frente 204 (PDF e e-mail da reserva abertos e lidos; sinal do desconto corrigido no PDF) | `src/ged/pdf.js`, `test/204-a-envio-documentos.test.js`, conferência em `docs/FRENTE-204.md` |
+| **P-204d** | 23/12/2026, frente 205 (QA de telas no repositório: módulos, abas e fichas a 1366, 390 e 360 px, claro e escuro) | `scripts/qa-telas/rodar.mjs`, `docs/QA-TELAS.md`, `test/205-b-telas.test.js` |
+| **P-204a** | 23/12/2026, frente 205 (links de texto das janelas com 40 px de toque no celular) | `public/css/205.css`, `test/205-b-telas.test.js` |
+| **P-204b** | 23/12/2026, frente 205 (nome fantasia no lugar de "Empresa principal" na Frota, no RH, no painel executivo, no Lion e na troca de empresa) | `src/core/email-empresa-203.js` (`nomeDeTela`), `test/205-a-empresa.test.js` |
+| **P-198c** | 23/12/2026, frente 205 (variável `ZAPDESK_DEMO=1`: banco novo nasce com empresa fictícia; sem ela nada muda) | `src/contracts/store.js` (`EMPRESA_DEMO`), `test/205-a-empresa.test.js`, `docs/QA-TELAS.md` |
 
 ## Histórico por frente
 
@@ -780,3 +782,9 @@ Continuam abertas, com situação atualizada: P-184e (componente das miniaturas 
 - P-204b (dev, baixa): nome interno da empresa ("Empresa principal") ainda usado em documentos da Frota, do RH e do painel executivo.
 - P-204c (dono): mostrar ou esconder o "Total estimado" no pedido de cotação enviado ao fornecedor.
 - P-204d (QA): incluir a medição a 390 px e 360 px no roteiro de QA e repetir em aparelho real.
+
+### Frente 205 — QA de telas no repositório e o que ele achou (23/12/2026)
+Resolvidas: P-204d (roteiro de QA em `scripts/qa-telas/`), P-204a (links de texto com 40 px), P-204b (nome fantasia nos documentos e telas), P-198c (banco de demonstração com `ZAPDESK_DEMO=1`).
+Continua aberta, com situação atualizada: P-198b (três imagens refeitas com dados; faltam os demais capítulos).
+- P-205a (dono, teste): repetir num celular de verdade a conferência das fichas (a parte do P-204d que o navegador automatizado não cobre).
+- P-205b (dev, baixa): corrigir na origem as duas regras de estilo contornadas em `public/css/205.css` (caixa de marcar em RH e Jurídico; largura da janela do Financeiro).

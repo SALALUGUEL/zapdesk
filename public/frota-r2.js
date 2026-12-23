@@ -12,7 +12,7 @@
   const fotoUrl = (v) => `/api/frota/veiculos/${v.id}/foto?v=${v.photo_at}`;
   const carNome = (v) => [v.brand, v.model, v.version].filter(Boolean).join(' ');
   const empresa = () => { if (fr.meta?.company_name) return fr.meta.company_name; const s = document.querySelector('select[aria-label="Empresa ativa"]'); return s?.selectedOptions?.[0]?.textContent?.replace(/\s*\(.*\)$/, '').trim() || 'Empresa atual'; };
-  const agora = () => new Date().toLocaleString('pt-BR');
+  const agora = () => dsDateTime(Date.now());
   const fotoOk = (file) => {
     if (!file) return 'Escolha a foto';
     if (!FOTO_TIPOS.includes(file.type)) return 'Envie uma foto JPG, PNG ou WEBP';

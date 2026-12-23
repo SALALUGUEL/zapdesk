@@ -185,7 +185,7 @@
       "acesso": { "perms": ["crm.ver"], "nota": "Mover os cartões exige a permissão de editar o CRM." },
       "serve": "Acompanhar cada oportunidade de venda pelas etapas, do primeiro contato até fechar.",
       "imagens": [
-        { "arquivo": "clientes-funil.webp", "legenda": "O funil tem uma coluna por etapa, do primeiro contato até fechar. Aqui ele aparece ainda sem oportunidades; cada oportunidade vira um cartão na coluna da etapa.", "alt": "Aba Funil do módulo Clientes com as colunas Novo contato, Qualificação, Proposta enviada, Negociação e Ganho, todas vazias." }
+        { "arquivo": "clientes-funil.webp", "legenda": "O funil tem uma coluna por etapa, do primeiro contato até fechar. Cada oportunidade é um cartão na coluna da etapa em que está, com o cliente e o valor.", "alt": "Aba Funil do módulo Clientes com as colunas Novo contato, Qualificação, Proposta enviada, Negociação e Ganho; as quatro primeiras têm um cartão de oportunidade cada." }
       ],
       "tarefas": [
         { "titulo": "Mover uma oportunidade de etapa", "passos": [

@@ -1167,3 +1167,15 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Reservas | PDF e e-mail da reserva com composição do preço conferida | ✅ | src/ged/pdf.js; docs/FRENTE-204.md |
 | Vistoria | Redução das fotos do laudo | 🟡 | componente não declarado (P-184e) |
 
+## Frente 205 — QA de telas no repositório, fichas no celular e banco de demonstração (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Qualidade das telas (QA) | Roteiro automático que abre todos os módulos, abas e fichas no computador e no celular (390 e 360 px), claro e escuro, e mede transbordo, toque, texto cortado, datas, telefones e códigos internos | ✅ | scripts/qa-telas/rodar.mjs; docs/QA-TELAS.md |
+| Qualidade das telas (QA) | Conferência das fichas em celular de verdade (teclado na tela, contraste) | ⬜ | P-205a |
+| Plataforma | Banco de demonstração com empresa fictícia (ZAPDESK_DEMO=1), sem alterar a produção | ✅ | test/205-a-empresa.test.js |
+| Plataforma | Nome fantasia da empresa (e não o nome interno) em Frota, RH, painel executivo, Lion e troca de empresa | ✅ | src/core/email-empresa-203.js |
+| Telas no celular | Links de texto, campos de RH e Jurídico, janelas do Financeiro e variáveis do disparo com 40 px de toque e sem transbordo | ✅ | public/css/205.css; test/205-b-telas.test.js |
+| Telas | Data e hora sem segundos nas telas e nos relatórios impressos | ✅ | test/205-b-telas.test.js |
+| Cadastros LOCAVIA | Relatório de pessoas com a situação em texto comum | ✅ | src/locavia-186.js |
+

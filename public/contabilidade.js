@@ -353,9 +353,9 @@
       el('ctbFOut').innerHTML = `<p><b>Último mês fechado:</b> ${r.last_closed ? brP(r.last_closed) : 'nenhum'}</p>
         ${r.pending?.length ? `<p>⚠️ Rascunhos esperando revisão: ${r.pending.map((p) => `${brP(p.period)} (${p.n})`).join(', ')}</p>` : ''}
         ${r.periods.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Mês</th><th>Situação</th><th>Fechado por</th><th>Reaberto</th><th></th></tr>${r.periods.map((p) => `<tr><td>${brP(p.period)}</td><td>${tag(p.status, p.status === 'fechado' ? '🔒 Fechado' : 'Reaberto')}</td>
-          <td><small>${esc(p.closed_by_name || '')} ${p.closed_at ? new Date(p.closed_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }) : ''}</small></td><td><small>${p.reopened_at ? `${esc(p.reopened_by_name || '')}: ${esc(p.reopen_reason || '')}` : ''}</small></td>
+          <td><small>${esc(p.closed_by_name || '')} ${p.closed_at ? dsDateTime(p.closed_at * 1000) : ''}</small></td><td><small>${p.reopened_at ? `${esc(p.reopened_by_name || '')}: ${esc(p.reopen_reason || '')}` : ''}</small></td>
           <td>${p.status === 'fechado' && cx.meta.is_admin ? `<button type="button" class="btn small" data-ctb-reabrir="${p.period}">🔓 Reabrir</button>` : p.status !== 'fechado' && cx.meta.can_close ? `<button type="button" class="btn small" data-ctb-fechar="${p.period}">🔒 Fechar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum mês fechado ainda para este CNPJ.</p>'}
-        ${r.log.length ? `<details><summary>Histórico (${r.log.length})</summary><ul>${r.log.map((l) => `<li>${new Date(l.at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' })} — ${brP(l.period)} ${l.action} por ${esc(l.user_name || '')}${l.reason ? `: ${esc(l.reason)}` : ''}</li>`).join('')}</ul></details>` : ''}`;
+        ${r.log.length ? `<details><summary>Histórico (${r.log.length})</summary><ul>${r.log.map((l) => `<li>${dsDateTime(l.at * 1000)} — ${brP(l.period)} ${l.action} por ${esc(l.user_name || '')}${l.reason ? `: ${esc(l.reason)}` : ''}</li>`).join('')}</ul></details>` : ''}`;
     } catch (err) { el('ctbFOut').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
 
@@ -510,7 +510,7 @@
       const [m, c] = await Promise.all([api('/api/contabil/lotes/meta'), api(`/api/contabil/lotes/conferir?${qs({ entity_id: ent, period })}`)]);
       cx.lotes = { meta: m, check: c };
       const S = m.can_send;
-      const fmt = (u) => (u ? new Date(u * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }) : '');
+      const fmt = (u) => (u ? dsDateTime(u * 1000) : '');
       box.innerHTML = `
         <form id="ctbOfficeForm" class="ds-toolbar" novalidate>
           <label>Escritório de contabilidade <input name="office" maxlength="120" value="${esc(m.office || '')}" placeholder="ex.: Agilize" ${S ? '' : 'disabled'} /></label>

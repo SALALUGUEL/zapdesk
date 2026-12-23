@@ -172,7 +172,7 @@
       ${cb.meta.is_admin ? '<h4 style="margin:14px 0 6px">👤 Quem pode negociar</h4><div id="cbNeg" class="row wrap" style="gap:6px"></div>' : ''}
       <h4 style="margin:14px 0 6px">📜 Histórico de envios</h4>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Quando</th><th>Cobrança</th><th>Etapa</th><th>Canal</th><th>Situação</th></tr>
-        ${hist.list.map((h) => `<tr><td>${new Date(h.created_at * 1000).toLocaleString('pt-BR')}</td><td>${esc(h.name || '')} — ${esc(h.description || '')}</td><td>D${h.offset_days >= 0 ? '+' : ''}${h.offset_days}</td><td>${esc(h.channel_label)}</td><td>${esc(h.status)}${h.error ? ` <small class="muted">${esc(h.error)}</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada enviado ainda.</td></tr>'}</table></div>`;
+        ${hist.list.map((h) => `<tr><td>${dsDateTime(h.created_at * 1000)}</td><td>${esc(h.name || '')} — ${esc(h.description || '')}</td><td>D${h.offset_days >= 0 ? '+' : ''}${h.offset_days}</td><td>${esc(h.channel_label)}</td><td>${esc(h.status)}${h.error ? ` <small class="muted">${esc(h.error)}</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada enviado ainda.</td></tr>'}</table></div>`;
     const save = async (body) => { try { await api('/api/cobranca/regua', { method: 'PUT', body }); renderRegua(); } catch (err) { fail(err); } };
     $('#cbRgToggle')?.addEventListener('click', () => save({ enabled: !cfg.enabled }));
     $('#cbRgHours')?.addEventListener('click', () => save({ hour_start: Number($('#cbRgHs').value), hour_end: Number($('#cbRgHe').value) }));

@@ -182,7 +182,7 @@
         <p><button class="btn primary">Concluir</button></p></form></details>` : ''}
       ${open && d.can_edit ? '<p><button type="button" class="link" data-fg="disp-cancel">Cancelar desmobilização</button></p>' : ''}
       <div data-lig-venda></div>
-      <details class="fr-box"><summary>Histórico</summary><ul class="fr-links">${d.history.map((h) => `<li>${new Date(h.at * 1000).toLocaleString('pt-BR')} · ${esc(h.text)} <small class="muted">${esc(h.user_name || '')}</small></li>`).join('')}</ul></details></div>`;
+      <details class="fr-box"><summary>Histórico</summary><ul class="fr-links">${d.history.map((h) => `<li>${dsDateTime(h.at * 1000)} · ${esc(h.text)} <small class="muted">${esc(h.user_name || '')}</small></li>`).join('')}</ul></details></div>`;
     window.ligVendaBox?.(d, $('[data-lig-venda]', box)); // 107: conta a receber da venda no Financeiro (public/ligacoes.js)
     box.scrollIntoView({ block: 'start' });
   }
@@ -363,7 +363,7 @@
         <tr class="${k.status === 'inativa' ? 'inactive' : ''}"><td>${esc(k.label)}${k.hook ? ` <small class="muted">gancho ${esc(k.hook)}</small>` : ''}</td><td>${k.late ? `<span class="fr-al fr-al-late">${esc(k.status_label)} (atrasada)</span>` : esc(k.status_label)}</td>
         <td>${k.status === 'retirada' ? `${esc(k.holder_name || '—')}${k.expected_back ? ` · volta ${brDate(k.expected_back)}` : ''}` : esc(k.location || '—')}</td>
         <td>${ed && k.status !== 'inativa' ? (k.status === 'no_quadro' ? `<button type="button" class="link" data-fg-key="retirada" data-id="${k.id}">retirar</button> · <button type="button" class="link" data-fg-key="extravio" data-id="${k.id}">extraviada</button> · <button type="button" class="link" data-fg-key="inativada" data-id="${k.id}">inativar</button>` : `<button type="button" class="link" data-fg-key="devolucao" data-id="${k.id}">devolver</button>`) : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma chave cadastrada.</p>')
-        + (moves.length ? `<details class="fr-box"><summary>Movimentações</summary><ul class="fr-links">${moves.map((m) => `<li>${new Date(m.at * 1000).toLocaleString('pt-BR')} · ${esc(m.label)}: ${esc(m.action_label)}${m.holder_name ? ` (${esc(m.holder_name)})` : ''}${m.note ? ` — ${esc(m.note)}` : ''} <small class="muted">${esc(m.user_name || '')}</small></li>`).join('')}</ul></details>` : '');
+        + (moves.length ? `<details class="fr-box"><summary>Movimentações</summary><ul class="fr-links">${moves.map((m) => `<li>${dsDateTime(m.at * 1000)} · ${esc(m.label)}: ${esc(m.action_label)}${m.holder_name ? ` (${esc(m.holder_name)})` : ''}${m.note ? ` — ${esc(m.note)}` : ''} <small class="muted">${esc(m.user_name || '')}</small></li>`).join('')}</ul></details>` : '');
     } catch (err) { box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
   }
   async function loadVehTco(el, v) {

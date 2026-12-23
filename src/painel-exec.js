@@ -7,6 +7,7 @@ import { can, PermissionError, requirePerm } from './core/permissions.js';
 import { unitScope, isRestricted, userUnitIds, selectableUnits } from './core/escopo.js';
 import { regionalDaConsulta, escopoNaRegional } from './regional-193.js'; // 193 (P-183a): filtro por regional no painel principal
 import { atendimentoDaEmpresa } from './core/empresa-ativa.js';
+import { nomeDeTela } from './core/email-empresa-203.js'; // 205 (P-204b): nunca o nome técnico "Empresa principal" na tela
 import { guardaLicenciado } from './licenciamento-regras.js';
 import { fleetSummary } from './frota/store.js';
 import { summary as finSummary, ENTRY_UNIT_SQL } from './financeiro.js';
@@ -152,7 +153,7 @@ function saudacao(cid, u, t = now()) {
     texto: hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite',
     nome: String(u.name || '').split(' ')[0] || u.name || '',
     nome_completo: u.name || '',
-    empresa: { id: empresa.id, nome: empresa.name },
+    empresa: { id: empresa.id, nome: nomeDeTela(empresa.id, empresa.name) }, // 205 (P-204b)
     entidade: cnpj,
     unidades,
     restrito, // true: os números de frota, financeiro, faturamento e RH são só das unidades acima

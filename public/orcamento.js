@@ -89,7 +89,7 @@
       <h3 style="margin:4px 0">${esc(b.title)} ${tag(b.status, b.status_label)}</h3>
       <div class="rep-filters"><div><small class="muted">Empresa</small><br>${esc(b.entity_name)}</div><div><small class="muted">Origem</small><br>${esc(b.origin_label)}${b.origin_pct ? ` (${pct(b.origin_pct)})` : ''}</div>
         <div><small class="muted">Receitas</small><br><b>${brl(b.receitas_cents)}</b></div><div><small class="muted">Despesas</small><br><b>${brl(b.despesas_cents)}</b></div><div><small class="muted">Resultado</small><br><b>${brl(b.resultado_cents)}</b></div>
-        ${b.approved_at ? `<div><small class="muted">Aprovado</small><br>${esc(b.approved_by_name || '')} em ${new Date(b.approved_at * 1000).toLocaleString('pt-BR')}</div>` : ''}</div>
+        ${b.approved_at ? `<div><small class="muted">Aprovado</small><br>${esc(b.approved_by_name || '')} em ${dsDateTime(b.approved_at * 1000)}</div>` : ''}</div>
       ${b.discard_reason ? `<p class="muted">Descartado: ${esc(b.discard_reason)}</p>` : ''}
       <div class="table-wrap"><table class="table com-table orc-grid" id="orcGrid"><tr><th>Categoria / centro de custo</th>${m.months.map((x) => `<th>${x}</th>`).join('')}<th>Total</th></tr>
         ${b.rows.filter((r) => r.total_cents || editable).map((r) => rowHtml(r, editable)).join('') || `<tr><td colspan="14" class="muted">Sem linhas.${editable ? ' Adicione abaixo.' : ''}</td></tr>`}</table></div>

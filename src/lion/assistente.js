@@ -24,6 +24,7 @@ import { db } from '../db.js';
 import { audit, companyOf, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { userPermissions, HUMAN_ONLY } from '../core/permissions.js';
 import { unitScope, unitClause } from '../core/escopo.js';
+import { nomeDeTela } from '../core/email-empresa-203.js'; // 205 (P-204b)
 import { listarEncaminhamentos } from './setores.js';
 import { fleetSummary, listVehicles } from '../frota/store.js';
 import { expiringSummary } from '../contracts/renovacao.js';
@@ -259,7 +260,7 @@ function registrar(cid, user, { kind, modulo, aba, pergunta, resposta, status, d
 
 /** System prompt: só com o que a pessoa pode ver e nunca com dados de módulos só de pessoas. */
 export function montarSistema(cid, user, ctx, aba, avisos) {
-  const empresa = db.prepare('SELECT name FROM companies WHERE id = ?').pluck().get(cid) || `Empresa ${cid}`;
+  const empresa = nomeDeTela(cid) || `Empresa ${cid}`; // 205 (P-204b)
   const visiveis = Object.entries(MODULOS).filter(([, m]) => podeVer(user, m)).map(([, m]) => m.nome);
   const proibidos = Object.entries(MODULOS).filter(([, m]) => !podeVer(user, m)).map(([, m]) => m.nome);
   const dadosTxt = !ctx.permitido
@@ -349,7 +350,7 @@ export function contexto(cid, user, { modulo, aba } = {}, deps = {}) {
   const ctx = contextoModulo(cid, user, String(modulo || 'geral'));
   const empresa = db.prepare('SELECT id, name FROM companies WHERE id = ?').get(cid) || { id: cid, name: `Empresa ${cid}` };
   return {
-    empresa: { id: empresa.id, nome: empresa.name },
+    empresa: { id: empresa.id, nome: nomeDeTela(empresa.id, empresa.name) }, // 205 (P-204b)
     usuario: { id: user.id, nome: user.name, papel: user.role === 'admin' ? 'Administrador' : 'Equipe' },
     modulo: { chave: ctx.chave, nome: ctx.nome, permitido: ctx.permitido, so_humano: ctx.so_humano, aba: limpa(aba, 80) || null },
     sugestoes: ctx.permitido ? ctx.sugestoes : MODULOS.geral.sugestoes,
