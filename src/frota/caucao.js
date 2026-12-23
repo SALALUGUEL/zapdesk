@@ -38,6 +38,7 @@ import { KEY, estado as gatewayEstado, ambienteOf, setCaucaoHandler } from '../p
 import { GatewayError } from '../pagamentos/adaptador.js';
 import * as pre from '../pagamentos/preautorizacao.js';
 import './checkout.js'; // 070 (fleet_uses.reservation_id/contract_id) antes da 085
+import { exclusivo } from '../core/exclusivo.js'; // 212
 
 migration('085_caucao_cartao', (d) => {
   d.exec(`
@@ -407,7 +408,8 @@ function motivoDe(b, obrigatorio = true) {
 }
 
 /** Captura o total ou uma parte (com motivo). Cartão: Asaas; manual: só registra a retenção. */
-export async function capturar(cid, actor, id, b = {}) {
+export function capturar(cid, actor, id, b = {}) { return exclusivo(`caucao:${cid}:${Number(id)}`, () => capturarUmaVez(cid, actor, id, b)); } // 212: captura e liberação da MESMA caução, uma por vez
+async function capturarUmaVez(cid, actor, id, b = {}) {
   const user = decisor(actor);
   marcarExpiradas(cid);
   const d = depRow(cid, actor, id);
@@ -458,7 +460,8 @@ export async function capturar(cid, actor, id, b = {}) {
 }
 
 /** Libera a caução: cartão → remove a pré-autorização (ou cancela o link); manual → registra a devolução ao cliente. */
-export async function liberar(cid, actor, id, b = {}) {
+export function liberar(cid, actor, id, b = {}) { return exclusivo(`caucao:${cid}:${Number(id)}`, () => liberarUmaVez(cid, actor, id, b)); } // 212
+async function liberarUmaVez(cid, actor, id, b = {}) {
   const user = decisor(actor);
   marcarExpiradas(cid);
   const d = depRow(cid, actor, id);

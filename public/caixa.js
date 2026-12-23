@@ -196,7 +196,7 @@
     try {
       const r = await api(`/api/caixa/movimentacoes?${q}`);
       cx.movs = r.list;
-      $('#cxMovTotals').textContent = `${r.list.length} movimentação(ões) · entradas ${brl(r.entradas_cents)} · saídas ${brl(r.saidas_cents)}`;
+      $('#cxMovTotals').textContent = `${(r.total ?? r.list.length).toLocaleString('pt-BR')} movimentação(ões) · entradas ${brl(r.entradas_cents)} · saídas ${brl(r.saidas_cents)}${r.total > r.list.length ? ` · ⚠️ a lista abaixo mostra só as ${r.list.length.toLocaleString('pt-BR')} mais recentes (os totais são de todas): escolha uma conta ou um período menor para ver as demais` : ''}`; // 212
       $('#cxMovTable').innerHTML = r.list.length ? `<tr><th>Data</th><th>Conta</th><th>Descrição</th><th>Categoria</th><th class="ds-num">Valor</th><th></th></tr>${r.list.map((m) => `
         <tr data-mov="${m.id}" class="${m.estornado ? 'inactive' : ''}"><td>${brDate(m.date)}</td><td>${esc(m.account_name)}</td>
         <td>${esc(m.description)}<br><small class="muted">${esc(m.kind_label)}${m.cost_center ? ` · 🎯 ${esc(m.cost_center)}` : ''}${m.reconciled ? ' · ✔️ conciliada' : ''}${m.estornado ? ` · ↩️ estornada${m.reversal_reason ? `: ${esc(m.reversal_reason)}` : ''}` : ''}</small></td>

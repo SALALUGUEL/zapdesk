@@ -44,9 +44,16 @@ export function financeiroRouter({ auth, sender = null }) {
   r.get('/meta', auth, ver, wrap((req) => ({ ...s.META(), can_edit: can(actor(req), 'financeiro.editar'), units: selectableUnits(cid(req), actor(req)), restricted: !!scope(req) })));
   r.get('/resumo', auth, ver, wrap((req) => s.summary(cid(req), { scope: scope(req) })));
   r.get('/busca', auth, ver, wrap((req) => s.lookup(cid(req), String(req.query.audience || 'cliente'), String(req.query.doc || ''))));
-  r.get('/lancamentos', auth, ver, wrap((req) => ({
-    list: s.listEntries(cid(req), { status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') }, { scope: scope(req) }),
-  })));
+  const filtroLanc = (req) => ({ status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') });
+  // 212: a lista mostra até 1.000 e diz o total do filtro (a tela avisa "mostrando X de Y"); o CSV traz todos
+  r.get('/lancamentos', auth, ver, wrap((req) => { const p = s.entriesPage(cid(req), filtroLanc(req), { scope: scope(req) }); return { list: p.list, total: p.total, limite: s.LISTA_MAX }; }));
+  r.get('/lancamentos.csv', auth, ver, (req, res) => {
+    try {
+      const csv = s.entriesCsv(cid(req), filtroLanc(req), { scope: scope(req) });
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="financeiro-lancamentos.csv"', 'Cache-Control': 'private, no-store' });
+      res.send(csv);
+    } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+  });
   r.post('/lancamentos', auth, editar, upload.single('file'), wrap((req) => {
     const b = { ...(req.body || {}) };
     if (scope(req) && b.unit_id === undefined) b.unit_id = ''; // restrito: a unidade é conferida (com uma só, ela é usada)

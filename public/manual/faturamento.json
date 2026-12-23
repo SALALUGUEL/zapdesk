@@ -74,7 +74,8 @@
         [
           "O número pulou.",
           "Número de fatura cancelada não é reaproveitado."
-        ]
+        ],
+        ["Fui cancelar a cobrança (Pix ou boleto) da fatura e apareceu “Esta operação já está em andamento”.", "Outra pessoa — ou um segundo clique seu — já tinha pedido o cancelamento dessa mesma cobrança e o sistema ainda estava falando com o gateway. Aguarde alguns segundos e atualize a tela: a cobrança deve aparecer como cancelada."]
       ],
       "chaves": [
         "fatura",

@@ -33,6 +33,7 @@ import { readCredential, saveCredential } from '../integracoes.js';
 import { invoiceDetail, registrarPagamentoGateway, setPaymentBlock, today } from '../faturamento.js';
 import { GATEWAYS, TIPOS, AMBIENTES, GatewayError, gatewayNamed } from './adaptador.js';
 import { registrarEntradaGateway, registrarEstornoGateway, refFatura } from '../fin-gateway-conta.js'; // 121: conta do gateway no Caixa
+import { exclusivo } from '../core/exclusivo.js'; // 212
 
 migration('077_pagamentos_gateway', (d) => {
   d.exec(`
@@ -203,7 +204,8 @@ export async function gerarCobranca(cid, actor, invoiceId, b = {}) {
 }
 
 /** Cancela no gateway uma cobrança AINDA EM ABERTO (pessoa com faturamento.emitir, com motivo). Não mexe na fatura. */
-export async function cancelarCobranca(cid, actor, chargeId, b = {}) {
+export function cancelarCobranca(cid, actor, chargeId, b = {}) { return exclusivo(`cobranca:${cid}:${Number(chargeId)}`, () => cancelarCobrancaUmaVez(cid, actor, chargeId, b)); } // 212: o gateway recebe UM cancelamento
+async function cancelarCobrancaUmaVez(cid, actor, chargeId, b = {}) {
   const u = issuer(actor);
   const c = chargeRow(cid, actor, chargeId);
   const motivo = String(b.motivo ?? b.reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
