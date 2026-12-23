@@ -10,6 +10,7 @@ import * as rn from './renovacao.js';
 import * as ad from './aditivos.js';
 import { unitScope, keepContractsInScope, reservationGuard } from '../core/escopo.js'; // 138: contratos por unidade (restrito)
 import { marcaHtml, MARCA_CSS, AREA_MM, SAL_VERMELHO } from '../core/marca.js'; // 163: logo oficial SAL nas páginas públicas
+import { comTotal, soTotal } from '../core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
 
@@ -84,9 +85,13 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
   }));
   // Multiempresa: empresas do grupo que podem emitir o contrato (sem escolha = dados de Ajustes do contrato, como sempre)
   r.get('/emissores', auth, ver, wrap((req) => k.contractEntities(cid(req))));
-  r.get('/', auth, ver, wrap((req) => ({
-    list: keepContractsInScope(cid(req), unitScope(req.user, cid(req)), k.listContracts(cid(req), { reservation_id: req.query.reservation_id ? Number(req.query.reservation_id) : null, status: String(req.query.status || ''), q: String(req.query.q || '') })),
-  })));
+  r.get('/', auth, ver, wrap((req) => {
+    const sc = unitScope(req.user, cid(req));
+    const info = k.listContractsInfo(cid(req), { reservation_id: req.query.reservation_id ? Number(req.query.reservation_id) : null, status: String(req.query.status || ''), q: String(req.query.q || '') });
+    const list = keepContractsInScope(cid(req), sc, info.list);
+    // 215 (P-212c): total do filtro para a tela avisar "Mostrando X de Y" (restrito às suas unidades: só avisa que cortou)
+    return { list, ...soTotal(comTotal({ brutas: info.brutas, visiveis: list, teto: info.limite, contar: info.contar, restrito: !!sc })) };
+  }));
   // renews_contract_id omitido: usa o contrato indicado no pedido de renovação; null/0: contrato novo
   r.post('/', auth, wrap((req) => k.issueContract(cid(req), actor(req), req.body?.reservation_id, {
     override_reason: req.body?.override_reason,

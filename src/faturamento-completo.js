@@ -12,6 +12,7 @@ import { createCompanyHoliday, archiveCompanyHoliday } from './horas-uteis.js'; 
 import { scopeOf, unitInScope, unitOfPlate } from './core/escopo.js';
 import { customerDoc, plateOf as plateOfReservation } from './rent/locacoes.js';
 import { situacaoInadimplencia, motivoTexto, toleranciaDias, setToleranciaDias } from './core/inadimplencia.js'; // 171: conceito único de inadimplente
+import { comTotal } from './core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
 import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from './desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
 // ---------------------------------------------------------------------------
@@ -400,11 +401,18 @@ export function revokeRelease(cid, actor, id) {
   audit(cid, who(u), 'faturamento.inadimplente_desbloqueio_revogado', 'customer_doc', r.doc, { desbloqueio: r.id });
   return customerBlock(cid, r.doc);
 }
-export function listDelinquents(cid, actor) {
+// 215 (P-212c): a tela recebe até 500 inadimplentes (os de atraso mais antigo primeiro); `listDelinquentsInfo` diz também
+// quantos existem ({ list, total, limite, cortada }).
+export const INADIMPLENTES_MAX = 500;
+export const listDelinquents = (cid, actor) => listDelinquentsInfo(cid, actor).list;
+export function listDelinquentsInfo(cid, actor) {
   viewer(actor);
   const days = companyParams(cid).delinquency_days ?? 3;
-  const docs = db.prepare("SELECT doc, MAX(name) AS name FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ? GROUP BY doc ORDER BY MIN(due_date) LIMIT 500").all(cid, addDaysIso(today(), -days));
-  return docs.map((r) => ({ doc: r.doc, name: r.name, ...customerBlock(cid, r.doc) }));
+  const de = "FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ?";
+  const args = [cid, addDaysIso(today(), -days)];
+  const docs = db.prepare(`SELECT doc, MAX(name) AS name ${de} GROUP BY doc ORDER BY MIN(due_date) LIMIT ${INADIMPLENTES_MAX}`).all(...args);
+  return comTotal({ brutas: docs.length, visiveis: docs.map((r) => ({ doc: r.doc, name: r.name, ...customerBlock(cid, r.doc) })), teto: INADIMPLENTES_MAX,
+    contar: () => db.prepare(`SELECT COUNT(*) FROM (SELECT 1 ${de} GROUP BY doc)`).pluck().get(...args) });
 }
 
 // ---------- alçada de desconto (dono 21/12/2026: até 10% quem emite; acima, a alçada superior = administrador) ----------
@@ -1662,7 +1670,7 @@ export function saveInvoiceFiscal(cid, actor, id, b = {}) {
   return db.prepare('SELECT * FROM invoice_fiscal WHERE invoice_id = ?').get(x.id);
 }
 export function exportCsv(cid, actor, q = {}) {
-  const list = listInvoices(cid, actor, q);
+  const list = listInvoices(cid, actor, q, { limite: 0 }); // 215 (P-212c): a planilha leva TODAS as faturas do filtro (antes parava em 500, sem avisar)
   const csvCell = (v) => { const s = String(v ?? ''); const safe = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
   const head = ['Número', 'Tipo', 'CNPJ emissor', 'Cliente', 'CPF/CNPJ', 'Emissão', 'Vencimento', 'Situação', 'Total', 'Recebido', 'Saldo', 'Contrato', 'Placa'];
   const lines = list.map((x) => {
@@ -1728,7 +1736,7 @@ export function faturamentoCompletoRouter({ auth }) {
   r.get('/feriados', auth, wrap((req) => ({ list: listHolidays(cid(req), actor(req)) })));
   r.post('/feriados', auth, wrap((req) => ({ list: addHoliday(cid(req), actor(req), B(req)) })));
   r.post('/feriados/:id/arquivar', auth, wrap((req) => ({ list: archiveHoliday(cid(req), actor(req), req.params.id) })));
-  r.get('/inadimplentes', auth, wrap((req) => ({ list: listDelinquents(cid(req), actor(req)) })));
+  r.get('/inadimplentes', auth, wrap((req) => listDelinquentsInfo(cid(req), actor(req)))); // 215: { list, total, limite, cortada }
   r.get('/inadimplencia/:doc', auth, wrap((req) => { viewer(actor(req)); return customerBlock(cid(req), req.params.doc); }));
   r.post('/inadimplencia/desbloquear', auth, wrap((req) => releaseCustomer(cid(req), actor(req), B(req))));
   r.post('/inadimplencia/desbloqueios/:id/revogar', auth, wrap((req) => revokeRelease(cid(req), actor(req), req.params.id)));

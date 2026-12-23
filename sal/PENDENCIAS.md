@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 138 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 14 |
-| Resolvidas | 146 |
-| **Total de pendências** | **331** |
+| Abertas — desenvolvimento | 16 |
+| Resolvidas | 148 |
+| **Total de pendências** | **335** |
 
 Dentro de "dependem do dono":
 
@@ -346,11 +346,13 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-210d** | Reforçar por dentro as funções só de leitura do servidor que dependem da rota para conferir o autor. | As funções que gravam já conferem o autor por dentro (frente 214); a que cria o cliente a partir da conversa aceita a rotina do sistema por desenho. A lista é fechada por teste (`test/210-lion-funcoes.json`). |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
 | **P-214b** | Rever 58 frases em negrito do Manual que não são nome de botão (texto de regra) e que o conferidor acusa como "não achado na tela". | Só afeta o relatório do conferidor; o texto do Manual está certo. |
-| **P-212c** | Pôr "mostrando X de Y" nas listas com teto que ainda não avisam (Faturas, Reservas, Multas, Ordens de serviço, Inadimplentes, Contratos, Relatório de atendimento, Rateio) e conferir se a procura delas olha todos os registros. | Clientes, Financeiro, Caixa e a exportação da Auditoria já avisam. |
-| **P-212d** | Trava "em andamento" também no botão "Atualizar" da caução; trava que valha entre processos se um dia houver mais de um servidor; registrar na auditoria o CSV completo do Financeiro da frente 212 (a exportação da frente 214 já registra). | Capturar e liberar caução e cancelar cobrança já aceitam um pedido por vez. |
 | **P-212e** | Consultas que levam de 0,4 a 0,8 s com dois anos de dados (reforma tributária, inadimplentes, indicadores, painel do Lion, custo total, precificação) e a exportação da Auditoria (1,9 s); ensaiar Contabilidade e Portal do cliente com volume. | Nenhuma tela passa de 1 s, fora a exportação da Auditoria. |
 | **P-213a** | Conferir o envio da cópia em partes contra o Dropbox de verdade antes de o banco passar de 140 MB. | Só foi testado contra Dropbox simulado. Depende de a base crescer ou de autorização do dono para um envio de teste. |
 | **P-213e** | A cifra e o teste de restauração carregam o banco inteiro em memória; acima de 1 GB o teste pula a passagem pela cifra. | Baixa: a base de ensaio de 410 MB passou inteira. |
+| **P-215a** | Pôr total e aviso "Mostrando X de Y" nas demais listas com teto (recibos, lançamentos contábeis, combustível e pedágio, conversas, contratos do Fleet, governança, qualidade, RH, jurídico, patrimônio, compras) e conferir a procura de cada uma. | As oito listas da P-212c já avisam; o ajudante existe (`src/core/lista-teto.js`). |
+| **P-215b** | Para quem é restrito às suas unidades, Pedidos, Contratos, Multas e Ordens de serviço cortam a lista antes do filtro de unidade: a pessoa pode ver menos que o teto e não recebe o total. Levar o filtro de unidade para a consulta. | Só pesa em empresa com mais de 300 a 500 registros e pessoas restritas. |
+| **P-215c** | Procura sem acento em Pedidos, Contratos, Faturas, Ordens de serviço e Multas ("joao" não acha "João"). | Clientes já ignora acento. |
+| **P-215d** | Medir, na base grande do ensaio 212, o tempo do Relatório de atendimento (agora percorre o período inteiro) e das contagens novas; trava entre processos fica só descrita em docs/ENSAIO-CARGA-212.md. | Não medido. |
 
 ## Resolvidas
 
@@ -504,6 +506,8 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-210b** | 23/12/2026, frente 214 (as duas rotas respondem com o código de "sem permissão") | `test/214-f-acesso.test.js` |
 | **P-210g** | 23/12/2026, frente 214 (o teste antigo de segurança de rotas roda pelo servidor sem rede) | `test/seguranca-rotas.test.js` |
 | **P-189d** | 23/12/2026, frente 213 (as 47 datas simuladas que faltavam rodaram a suíte inteira sem falha; 60 de 60) | relatório da frente 213; scripts/testes-em-datas.mjs |
+| **P-212c** | 23/12/2026, frente 215 (Faturas, Pedidos, Multas, Ordens de serviço, Inadimplentes, Contratos, Relatório de atendimento e Rateio avisam "Mostrando X de Y"; o que sobrou virou P-215a) | test/215-a-listas-teto.test.js |
+| **P-212d** | 23/12/2026, frente 215 (trava no "Atualizar" da caução; CSV do Financeiro registrado na auditoria; trava entre processos só descrita, por decisão) | test/215-b-travas-auditoria.test.js |
 
 ## Histórico por frente
 
@@ -922,4 +926,9 @@ Defeitos corrigidos: cópia sem cifra truncada era "restaurada" e deixava banco 
 - P-189d resolvida.
 - P-213b, P-213d (equipe), P-213c (dono): repetir o roteiro em servidor de teste; apagar cópias sem cifra; perda máxima de 24 horas.
 - P-213a, P-213e (dev): envio em partes contra o Dropbox real; banco inteiro em memória.
+
+### Frente 215 — listas com teto e travas (23/12/2026)
+Defeitos corrigidos: exportação CSV de faturas parava em 500; procura e planilha do Relatório de atendimento só olhavam 2.000; filtros "Rateadas" e "Sem rateio" aplicados depois do corte de 1.000; "Atualizar" da caução em dobro; multa de nome com acento não achada.
+- P-212c e P-212d resolvidas.
+- P-215a a P-215d (dev): demais listas com teto; corte antes do filtro de unidade; procura sem acento; medição com base grande.
 

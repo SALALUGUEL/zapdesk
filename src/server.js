@@ -810,12 +810,12 @@ app.post('/api/supervisor/tickets/:id/evaluate', auth, admin, wrap(async (req, r
 // Filtros do relatório: days (atalho) ou from/to (AAAA-MM-DD, horário de Cuiabá), user, dept
 function reportFilters(q) {
   const day = (s, end) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? Math.floor(new Date(`${s}T${end ? '23:59:59' : '00:00:00'}-04:00`).getTime() / 1000) : null);
-  return { days: q.days, from: day(q.from, false), to: day(q.to, true), user: q.user || null, dept: q.dept ?? null };
+  return { days: q.days, from: day(q.from, false), to: day(q.to, true), user: q.user || null, dept: q.dept ?? null, q: String(q.q ?? '').slice(0, 80) }; // 215: `q` procura em todos os atendimentos do período
 }
 app.get('/api/reports', auth, admin, (req, res) => res.json(report(reportFilters(req.query))));
 // Planilha (abre no Excel): lista de atendimentos com os mesmos filtros
 app.get('/api/reports.csv', auth, admin, (req, res) => {
-  const r = report(reportFilters(req.query));
+  const r = report({ ...reportFilters(req.query), listaLimite: 0 }); // 215 (P-212c): a planilha leva TODOS os atendimentos do filtro (antes parava em 2.000, sem avisar)
   const fmt = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }) : '');
   const mins = (s) => (s == null ? '' : String(Math.round(s / 60)));
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;

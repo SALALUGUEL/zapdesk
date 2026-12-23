@@ -1279,3 +1279,14 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Backup | Envio do banco ao Dropbox em partes acima de 140 MB | 🟡 | src/backup.js; test/213-b (só Dropbox simulado); P-213a |
 | Backup | Ensaio de desastre repetível e roteiro de restauração | ✅ | scripts/ensaio-desastre.mjs; docs/RESTAURACAO.md; docs/ENSAIO-DESASTRE-213.md |
 
+## Frente 215 — listas com teto e travas (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Plataforma | Aviso "Mostrando X de Y" em Faturas, Pedidos, Multas, Ordens de serviço, Inadimplentes, Contratos, Relatório de atendimento e Rateio | ✅ | src/core/lista-teto.js; test/215-a-listas-teto.test.js |
+| Faturamento | Exportação CSV de faturas leva todas as do filtro (antes parava em 500) | ✅ | src/faturamento-completo.js; test/215-a |
+| Atendimento | Relatório: procura em todos os atendimentos do período e planilha completa (antes 2.000) | ✅ | src/reports.js; test/215-a |
+| Financeiro | Rateio: filtros "Rateadas" e "Sem rateio" olham todas as movimentações do período; CSV de lançamentos registrado na auditoria | ✅ | src/fin-gestao.js; src/financeiro-routes.js; test/215-a, 215-b |
+| Frota | Multas: procura acha nome com acento; caução: "Atualizar" aceita um pedido por vez | ✅ | src/frota/multas.js; src/frota/caucao.js; test/215-a, 215-b |
+| Plataforma | Aviso de corte nas demais listas com teto | ⬜ | P-215a |
+

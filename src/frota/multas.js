@@ -82,15 +82,29 @@ export function fineAlert(f, day = today()) {
 
 const row = (f) => ({ ...f, status_label: FINE_STATUS[f.status] || f.status, charge_label: CHARGE[f.charge] || f.charge, alert: fineAlert(f) });
 
-export function listFines(companyId, { q = '', status = '', alert = '' } = {}) {
+// 215 (P-212c): a tela recebe até 500 multas. `listFinesInfo` devolve também `contar()` (quantas o filtro tem no banco)
+// para a rota montar o "Mostrando X de Y". O filtro "só com prazo em alerta" passou a ser feito no banco (mesma regra de
+// fineAlert): antes era aplicado DEPOIS do corte de 500 e o total não tinha como ser contado.
+export const MULTAS_MAX = 500;
+export const listFines = (companyId, f = {}) => listFinesInfo(companyId, f).list;
+export function listFinesInfo(companyId, { q = '', status = '', alert = '' } = {}) {
   const like = `%${String(q).trim().toUpperCase()}%`;
-  let rows = db.prepare(`SELECT * FROM fleet_fines WHERE company_id = ?
+  // 215: o banco só passa letras SEM acento para maiúsculas — "joão" virava "JOÃO" aqui e "JOãO" lá, e a multa do João não
+  // era achada. A procura pelo nome também é feita com o texto como foi digitado.
+  const cru = `%${String(q).trim()}%`;
+  const soAlerta = alert === 'sim' ? 1 : 0;
+  const where = `company_id = ?
       AND (? = '' OR (? = 'abertas' AND status IN ('recebida','aguardando_condutor','condutor_informado')) OR status = ? OR (? = 'cobrar' AND charge IN ('cobrar','cobrada')))
-      AND (? = '%%' OR plate LIKE ? OR upper(COALESCE(ait,'')) LIKE ? OR upper(COALESCE(customer_name,'')) LIKE ? OR upper(COALESCE(driver_name,'')) LIKE ?)
-    ORDER BY CASE WHEN status IN ('recebida','aguardando_condutor','condutor_informado') THEN 0 ELSE 1 END, COALESCE(indication_due, '9999'), infraction_date DESC LIMIT 500`)
-    .all(companyId, status, status, status, status, like, `%${normPlate(q) || '#'}%`, like, like, like).map(row);
-  if (alert === 'sim') rows = rows.filter((f) => f.alert);
-  return rows;
+      AND (? = '%%' OR plate LIKE ? OR upper(COALESCE(ait,'')) LIKE ? OR upper(COALESCE(customer_name,'')) LIKE ? OR upper(COALESCE(driver_name,'')) LIKE ?
+        OR COALESCE(customer_name,'') LIKE ? OR COALESCE(driver_name,'') LIKE ?)
+      AND (? = 0 OR (status IN ('recebida','aguardando_condutor','condutor_informado') AND COALESCE(indication_due, '') <> '' AND indication_due <= ?))`;
+  const args = [companyId, status, status, status, status, like, `%${normPlate(q) || '#'}%`, like, like, like, cru, cru, soAlerta, addDays(today(), WARN_DAYS)];
+  let rows = db.prepare(`SELECT * FROM fleet_fines WHERE ${where}
+    ORDER BY CASE WHEN status IN ('recebida','aguardando_condutor','condutor_informado') THEN 0 ELSE 1 END, COALESCE(indication_due, '9999'), infraction_date DESC LIMIT ${MULTAS_MAX}`)
+    .all(...args).map(row);
+  const brutas = rows.length;
+  if (soAlerta) rows = rows.filter((f) => f.alert);
+  return { list: rows, brutas, limite: MULTAS_MAX, contar: () => db.prepare(`SELECT COUNT(*) FROM fleet_fines WHERE ${where}`).pluck().get(...args) };
 }
 
 /** plates (M07): Set de placas visíveis ao funcionário restrito às suas unidades; null = todas. */

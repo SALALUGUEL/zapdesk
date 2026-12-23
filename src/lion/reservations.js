@@ -438,16 +438,23 @@ export function assertCheckoutAllowed(r) {
   }
 }
 
-export function listRequests(companyId, { status = '', q = '' } = {}) {
+// 215 (P-212c): a tela recebe até 500 pedidos. `listRequestsInfo` devolve também `contar()` (quantos o filtro tem no banco)
+// para a rota montar o "Mostrando X de Y" depois do filtro de unidade.
+export const PEDIDOS_MAX = 500;
+export const listRequests = (companyId, f = {}) => listRequestsInfo(companyId, f).list;
+export function listRequestsInfo(companyId, { status = '', q = '' } = {}) {
   sweepExpired();
   const like = `%${String(q).trim()}%`;
-  return db.prepare(`SELECT r.id, r.code, r.status, r.origin, r.customer_name, r.customer_phone, r.chat_id, r.version, r.total_cents, r.approved_version,
+  const where = "r.company_id = ? AND (? = '' OR r.status = ?) AND (? = '%%' OR r.customer_name LIKE ? OR r.code LIKE ? OR r.customer_phone LIKE ?)";
+  const args = [companyId, status, status, like, like, like, like];
+  const list = db.prepare(`SELECT r.id, r.code, r.status, r.origin, r.customer_name, r.customer_phone, r.chat_id, r.version, r.total_cents, r.approved_version,
       r.created_at, r.updated_at, r.approval_expires_at, r.quote_json, u.name AS reviewer_name
     FROM reservation_requests r LEFT JOIN users u ON u.id = r.reviewer_id
-    WHERE r.company_id = ? AND (? = '' OR r.status = ?) AND (? = '%%' OR r.customer_name LIKE ? OR r.code LIKE ? OR r.customer_phone LIKE ?)
-    ORDER BY CASE WHEN r.status IN ('solicitada','em_analise','docs_pendentes','correcao') THEN 0 ELSE 1 END, r.updated_at DESC LIMIT 500`)
-    .all(companyId, status, status, like, like, like, like)
+    WHERE ${where}
+    ORDER BY CASE WHEN r.status IN ('solicitada','em_analise','docs_pendentes','correcao') THEN 0 ELSE 1 END, r.updated_at DESC LIMIT ${PEDIDOS_MAX}`)
+    .all(...args)
     .map((r) => { const qj = JSON.parse(r.quote_json); delete r.quote_json; return { ...r, vehicle: qj.vehicle, days: qj.days, km: qj.km?.label, protection: qj.protection?.name || null }; });
+  return { list, brutas: list.length, limite: PEDIDOS_MAX, contar: () => db.prepare(`SELECT COUNT(*) FROM reservation_requests r WHERE ${where}`).pluck().get(...args) };
 }
 
 export function requestDetail(companyId, id) {

@@ -1662,12 +1662,32 @@ function repListRows(list) {
 function repFilteredList() {
   const s = $('#repSearch').value.trim().toLowerCase();
   const list = lastReport?.lista || [];
+  if (lastReport?.busca_no_servidor != null) return list; // 215: período com mais atendimentos do que a tela recebe — a procura já veio feita do servidor, sobre todos
   return s ? list.filter((x) => `${x.cliente} ${x.phone} ${x.atendente} ${x.setor}`.toLowerCase().includes(s)) : list;
 }
 function renderRepList() {
   const list = repFilteredList();
   $('#repList').innerHTML = repListRows(list);
-  $('#repListCount').textContent = `(${list.length}${lastReport?.lista.length >= 2000 ? '+' : ''})`;
+  const r = lastReport;
+  $('#repListCount').textContent = `(${list.length.toLocaleString('pt-BR')}${r?.lista_cortada ? ` de ${Number(r.lista_total).toLocaleString('pt-BR')}` : ''})`;
+  // 215 (P-212c): avisa quando o período tem mais atendimentos do que a tela mostra
+  avisoTeto('#repList', r && { cortada: r.lista_cortada, total: r.lista_total, list: r.lista }, 'atendimentos', 'Aparecem os abertos mais recentemente. A procura abaixo olha todos os atendimentos do período; o botão Planilha (Excel) leva todos.');
+}
+// 215 (P-212c): quando a lista foi cortada, a procura é refeita no servidor (olha todos os atendimentos do período, não só os da tela)
+let repBuscaT, repBuscaN = 0;
+function repBuscar() {
+  const s = $('#repSearch').value.trim();
+  if (!lastReport || !(lastReport.lista_cortada || lastReport.busca_no_servidor != null)) { renderRepList(); return; }
+  clearTimeout(repBuscaT);
+  repBuscaT = setTimeout(async () => {
+    const vez = ++repBuscaN;
+    try {
+      const r = await api(`/api/reports?${repQuery()}&q=${encodeURIComponent(s)}`);
+      if (vez !== repBuscaN || !lastReport) return;
+      Object.assign(lastReport, { lista: r.lista, lista_total: r.lista_total, lista_cortada: r.lista_cortada, busca_no_servidor: s || null });
+      renderRepList();
+    } catch (err) { toast(err.message); }
+  }, 300);
 }
 async function loadReports() {
   fillRepSelects();
@@ -1685,6 +1705,7 @@ async function loadReports() {
   const max = Math.max(1, ...Object.values(r.notas));
   $('#repStars').innerHTML = [5, 4, 3, 2, 1].map((n) => `<div><span>${n} ★</span><i style="width:${((r.notas[n] || 0) / max) * 100}%"></i><span class="num">${r.notas[n] || 0}</span></div>`).join('');
   renderRepList();
+  if (r.lista_cortada && $('#repSearch').value.trim()) repBuscar(); // 215: a procura digitada vale para todos os atendimentos do período
 }
 function printReport() {
   const r = lastReport;
@@ -1713,7 +1734,7 @@ function printReport() {
 const repReload = () => loadReports().catch((err) => dsToast(err.message, 'danger'));
 ['#repPeriod', '#repUser', '#repDept', '#repFrom', '#repTo'].forEach((s) => { $(s).onchange = repReload; });
 $('#repRefresh').onclick = repReload;
-$('#repSearch').oninput = renderRepList;
+$('#repSearch').oninput = repBuscar; // 215: com lista cortada, procura no servidor
 $('#repPrint').onclick = printReport;
 $('#repCsv').onclick = () => {
   const q = repQuery();
@@ -3687,6 +3708,7 @@ async function loadComList() {
       <td>${esc(x.customer_name)}<br><small class="muted">${esc(fmtTel(x.customer_phone))}</small></td><td>${esc(`${x.vehicle?.brand || ''} ${x.vehicle?.model || ''}`)}<br><small class="muted">${esc(x.km || '')}${x.protection ? ` · ${esc(x.protection)}` : ''}</small></td>
       <td class="num">${x.days}</td><td class="num">${money(x.total_cents)}</td><td>${comStatusChip(x.status, r.statuses[x.status])}</td><td><small>${fmtDT2(x.updated_at)}</small></td></tr>`).join('')
     || '<tr><td colspan="7" id="clEmpty"></td></tr>');
+  avisoTeto('#clTable', r, 'pedidos', 'Os pedidos em análise vêm primeiro, depois os de atualização mais recente. Para achar os demais, escolha a situação ou procure pelo nome, código ou telefone — a procura olha todos.'); // 215
   if (!r.list.length) dsEmpty($('#clEmpty'), { icone: '📋', titulo: st || q ? 'Nenhum pedido com estes filtros' : 'Nenhum pedido ainda', texto: st || q ? 'Mude a situação ou a busca.' : 'Os pedidos de reserva criados em “Cotar” (ou pelo Lion) aparecem aqui para aprovação.' });
 }
 $('#clStatus').onchange = () => loadComList();
@@ -3932,6 +3954,7 @@ async function renderContracts() {
       $('#ctTable').innerHTML = '<tr><th>Contrato</th><th>Cliente</th><th>Reserva</th><th>Valor</th><th>Situação</th></tr>'
         + (r.list.map((k) => `<tr class="clickable" data-ct-row="${k.reservation_id}"><td><b>${esc(k.number)}</b><br><small class="muted">${fmtDT2(k.created_at)}</small></td>
           <td>${esc(k.customer_name)}</td><td>${esc(k.reservation_code)}</td><td>${money(k.total_cents)}</td><td>${ctChip(k)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum contrato.</td></tr>');
+      avisoTeto('#ctTable', r, 'contratos', 'Aparecem os emitidos mais recentemente. Para achar os demais, escolha a situação ou procure pelo número, cliente ou reserva — a procura olha todos.'); // 215
     };
     let ctT; $('#ctStatus').onchange = load; $('#ctSearch').oninput = () => { clearTimeout(ctT); ctT = setTimeout(load, 300); };
     $('#ctTable').onclick = (e) => { const tr = e.target.closest('[data-ct-row]'); if (tr) openComDetail(Number(tr.dataset.ctRow)); };
@@ -5594,6 +5617,7 @@ async function loadMultas() {
         <td>${frD(x.indication_due)}${x.alert ? `<br>${frAlerts([x.alert])}` : ''}</td>
         <td>${esc(x.status_label)}${['cobrar', 'cobrada', 'recebida'].includes(x.charge) ? `<br><small class="muted">${esc(x.charge_label)}</small>` : ''}</td>
       </tr>`).join('')}` : '<tr><td class="muted">Nenhuma multa com esse filtro.</td></tr>';
+    avisoTeto('#fmTable', d, 'multas', 'As em aberto vêm primeiro, pelo prazo de indicação. Para achar as demais, escolha a situação ou procure pela placa, auto de infração, cliente ou condutor — a procura olha todas.'); // 215
   } catch (err) { $('#fmTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
 }
 let fmT;
@@ -6183,6 +6207,28 @@ $('#finSearch').addEventListener('input', () => { clearTimeout(finT); finT = set
 $('#finAudience').addEventListener('change', () => loadFin());
 $('#finStatus').addEventListener('change', () => loadFin());
 const finDoc = (d) => (d?.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d?.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d || '');
+/**
+ * 215 (P-212c): aviso "Mostrando X de Y" das listas com teto — só aparece quando a lista foi cortada. `r` é a resposta
+ * da lista ({ list, total, limite, cortada }); `oque` é o nome no plural ("faturas"); `dica` diz como ver as demais.
+ * total nulo (pessoa restrita às suas unidades): diz só que a lista foi cortada. Todo texto passa por esc().
+ */
+function avisoTetoHtml(r, oque, dica = '') {
+  if (!r?.cortada) return '';
+  const n = (v) => Number(v).toLocaleString('pt-BR');
+  const x = n((r.list || r.lista || []).length);
+  return `<div class="ds-hint aviso-teto" style="margin:6px 0"><span class="ds-badge warn">Lista cortada</span> ${r.total != null
+    ? `Mostrando <b>${x}</b> de <b>${n(r.total)}</b> ${esc(oque)}.`
+    : `Mostrando os primeiros <b>${x}</b> ${esc(oque)} — existem mais.`} ${esc(dica)}</div>`;
+}
+/** Põe (ou tira) o aviso logo acima da tabela. `tabela` = seletor ou elemento da tabela. */
+function avisoTeto(tabela, r, oque, dica = '') {
+  const el = typeof tabela === 'string' ? document.querySelector(tabela) : tabela;
+  if (!el) return;
+  const alvo = el.closest('.ds-table-wrap, .table-wrap') || el;
+  if (alvo.previousElementSibling?.classList.contains('aviso-teto')) alvo.previousElementSibling.remove();
+  alvo.insertAdjacentHTML('beforebegin', avisoTetoHtml(r, oque, dica));
+}
+window.avisoTeto = avisoTeto; window.avisoTetoHtml = avisoTetoHtml;
 /** 214 (P-209e): faixa acima da tabela do Financeiro — quantos lançamentos o filtro tem, o aviso de corte e a exportação completa. */
 function finAvisoCorte(r, q) {
   let box = $('#finCorte');
