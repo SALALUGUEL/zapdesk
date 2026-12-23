@@ -109,7 +109,8 @@ node scripts/manual-capturas.mjs --servidor       # deixa o servidor no ar com o
 ```
 
 O script sobe o servidor numa porta livre, com banco temporário (pasta em `TMPDIR`, apagada no fim) e
-`ZAPDESK_2FA_EMERGENCIA_OFF=1`, cadastra os dados fictícios pela API, abre cada tela do roteiro e grava a imagem em
+`ZAPDESK_2FA_EMERGENCIA_OFF=1` e `ZAPDESK_DEMO=1` (frente 205: o banco novo nasce com a empresa fictícia "Locadora
+Exemplo", sem os dados reais da SAL; ver `docs/QA-TELAS.md`), cadastra os dados fictícios pela API, abre cada tela do roteiro e grava a imagem em
 `public/manual/img/`. Precisa de Playwright e de um Chrome (não são dependência do projeto: o script usa a instalação
 global; `PLAYWRIGHT_DIR` e `CHROME` apontam para outro lugar) e do `sharp` que já vem em `node_modules` (na falta
 dele, `ffmpeg`).

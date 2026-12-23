@@ -277,6 +277,19 @@ export async function semear(api, { dataDir } = {}) {
   const motivos = await api.get('/api/locavia-186/tabelas/ocorrencia_negativa');
   if (Array.isArray(motivos) && motivos[0]) await api.post('/api/locavia-186/ocorrencias', { kind: 'desistencia', reason_id: motivos[0].id, customer_name: 'Cliente Exemplo Cinco', notes: 'Achou o valor alto para o período' });
 
+  // ---------------------------------------------------------------- frente 205: funil, sinistro e rascunho de fatura do Fleet
+  // (o QA de telas abre a ficha de cada um; o Manual mostra o Funil e os Rascunhos do Fleet preenchidos)
+  const oportunidades = [[k5, 'Locação mensal de camionete', 'proposta', 640000, 6], [k3, 'Carro reserva para viagem de férias', 'novo', 98000, 12], [k6, 'Ampliação da frota — mais dois carros', 'negociacao', 768000, 20], [k4, 'Sedan para evento de fim de ano', 'qualificacao', 132000, 9]];
+  D.oportunidades = [];
+  for (const [cli, title, stage, value_cents, dias] of oportunidades) D.oportunidades.push((await api.post('/api/crm/opportunities', { customer_id: cli.id, title, stage, value_cents, expected_close: dia(agora() + dias * DIA), owner_id: D.usuarios['bruno.vendedor'] })).id);
+  D.sinistro = (await api.post('/api/sinistros/sinistros', { vehicle_id: c4.id, kind: 'colisao', description: 'Colisão traseira leve no estacionamento, sem feridos', occurred_date: hoje, occurred_time: '09:30', place: 'Avenida das Flores, em frente ao número 500 — Centro', driver_name: k4.name })).id;
+  const contratinho = (D.fleetContratos || []).map((c) => c?.id ?? c)[0];
+  if (contratinho) {
+    await api.post('/api/fleet-master/calcular', { contracts: [contratinho], km: { [contratinho]: 4200 } });
+    await api.post('/api/fleet-master/fechar', { contracts: [contratinho] });
+    D.fleetRascunho = ((await api.post('/api/fleet-master/faturar', { contracts: [contratinho] })).drafts || [])[0]?.id;
+  }
+
   // ---------------------------------------------------------------- Assistência 24h e e-mail do sistema (frente 204)
   // Ficam por último: um chamado de exemplo ligado ao cadastro do cliente, e o e-mail do sistema apontado para um
   // endereço que NÃO EXISTE (domínio reservado .example) só para a janela "Enviar por e-mail" aparecer pronta na
