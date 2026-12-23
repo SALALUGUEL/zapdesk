@@ -395,6 +395,10 @@
         [
           "Apareceu uma diferença.",
           "Abra o registro no módulo indicado e corrija lá."
+        ],
+        [
+          "Apareceu “Multa cobrada do cliente sem a conta a pagar ao órgão lançada”.",
+          "A multa já foi cobrada do cliente (a receita entrou no carro), mas a conta a pagar ao órgão ainda não foi lançada (o custo não entrou). Clique na multa da lista: abre **🧾 Faturamento**, aba **📝 Rascunhos e medições**. No quadro **Contas a pagar de multas (rascunho)**, clique em **Confirmar no Financeiro** e informe o CNPJ do órgão (DETRAN, PRF, prefeitura). A conferência só avisa: não lança nada sozinha."
         ]
       ],
       "chaves": [

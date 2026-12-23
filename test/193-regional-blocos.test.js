@@ -79,7 +79,8 @@ before(async () => {
   restrito = await login('rita193', 'senha-ficticia-193');
   outra = await login('olga193', 'senha-ficticia-193');
 });
-after(() => { if (child && child.exitCode == null) child.kill('SIGTERM'); fs.rmSync(dataDir, { recursive: true, force: true }); });
+let dataDirLocal = null;
+after(() => { if (child && child.exitCode == null) child.kill('SIGTERM'); fs.rmSync(dataDir, { recursive: true, force: true }); if (dataDirLocal) fs.rmSync(dataDirLocal, { recursive: true, force: true }); });
 
 const dir = async (q, c = adm) => (await get(`/api/diretoria/painel?periodo=mes${q}`, c)).body;
 const ind = async (q, c = adm) => { const r = await get(`/api/bi/indicadores?${q}`, c); assert.equal(r.status, 200, r.text); return Object.fromEntries(r.body.items.map((x) => [x.key, x.atual])); };
@@ -247,6 +248,10 @@ test('BI › Relatórios: os que têm unidade seguem a regional; os que não tê
 });
 
 test('lista dos relatórios com unidade confere com o que existe no hub', async () => {
+  // 211 (P-206f): este import abre o banco DENTRO do processo do teste. Sem DATA_DIR ele criava a pasta data/ na raiz
+  // do repositório; agora usa uma pasta temporária própria (o servidor do teste continua com a dele), apagada no fim.
+  dataDirLocal = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-193-local-'));
+  process.env.DATA_DIR = dataDirLocal;
   const { RELATORIOS_COM_UNIDADE } = await import('../src/regional-193.js');
   const lista = (await get('/api/orcamento/relatorios', adm)).body.list.map((r) => r.key);
   for (const k of RELATORIOS_COM_UNIDADE) assert.ok(lista.includes(k), `relatório ${k} existe no hub`);
