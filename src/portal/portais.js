@@ -38,7 +38,7 @@ import { anonymizeHooks } from '../crm/hooks.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { STATUS as VEHICLE_STATUS, USE_KINDS, alertsOf, today } from '../frota/store.js'; // 030
 import { FINE_STATUS, CHARGE as FINE_CHARGE } from '../frota/multas.js';
-import { profitability } from '../frota/rentabilidade.js';
+import { profitability, period as rentPeriod, today as rentToday } from '../frota/rentabilidade.js';
 import { activeItems as checklistItems, createDriverInspection, ITEM_STATUS as CHECK_STATUS, FUEL as FUEL_LEVELS, POSITIONS as PHOTO_POSITIONS, DRIVER_MAX_PHOTOS, REVIEW_STATUS } from '../frota/vistoria.js'; // 101: checklist de retirada pelo celular
 import * as store from './store.js';
 
@@ -571,11 +571,23 @@ export function ownerView(a, { preset = '90', from, to } = {}) {
   if (!c || !activeProfile('proprietario', c.id)) throw fail('SEM_PERFIL', 'Este acesso não tem o portal do proprietário.', 403);
   const cars = ownedVehicles(c.id);
   if (!cars.length) throw fail('SEM_PERFIL', 'Nenhum carro ligado a você na frota da SAL.', 403);
-  const base = profitability(COMPANY, { preset: String(preset), from, to }); // valida e devolve o período
+  // 216 (P-212e): antes a rentabilidade da FROTA INTEIRA era calculada uma vez só para validar o período e mais uma vez
+  // para CADA carro do proprietário (30 carros = 31 cálculos da frota: 0,7 s em 90 dias e 2,5 s em um ano, com dois anos
+  // de dados). Agora o período é validado pela mesma função que a rentabilidade usa (rentPeriod) e os carros com o mesmo
+  // início de parceria são calculados juntos, só eles (`only`). A linha de cada carro é a mesma: `only` só escolhe quais
+  // carros saem na lista, não muda a conta de nenhum (test/216-a compara com o cálculo carro a carro).
+  const pr = rentPeriod({ preset: String(preset), from, to }); // valida e devolve o período
+  const hoje = rentToday();
+  const base = { from: pr.from, to: pr.to < hoje ? pr.to : hoje };
+  // a parceria começa em owner_since: antes disso o carro não era do investidor
+  const inicioDe = (v) => (v.owner_since && v.owner_since > base.from ? v.owner_since : base.from);
+  const porInicio = new Map();
+  for (const v of cars) { const pFrom = inicioDe(v); if (pFrom > base.to) continue; if (!porInicio.has(pFrom)) porInicio.set(pFrom, new Set()); porInicio.get(pFrom).add(v.id); }
+  const linhas = new Map();
+  for (const [pFrom, ids] of porInicio) for (const x of profitability(COMPANY, { from: pFrom, to: base.to, only: ids }).list) linhas.set(x.id, x);
   const list = cars.map((v) => {
-    // a parceria começa em owner_since: antes disso o carro não era do investidor
-    const pFrom = v.owner_since && v.owner_since > base.from ? v.owner_since : base.from;
-    const row = pFrom <= base.to ? profitability(COMPANY, { from: pFrom, to: base.to }).list.find((x) => x.id === v.id) : null;
+    const pFrom = inicioDe(v);
+    const row = pFrom <= base.to ? linhas.get(v.id) : null;
     return {
       plate: v.plate, model: [v.brand, v.model].filter(Boolean).join(' '), year: v.year, status_label: VEHICLE_STATUS[v.status] || v.status, owner_since: v.owner_since,
       from: pFrom, to: base.to,

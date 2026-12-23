@@ -36,6 +36,37 @@ export function encrypt(buf, aad) {
   const enc = Buffer.concat([c.update(buf), c.final()]);
   return Buffer.concat([MAGIC, iv, c.getAuthTag(), enc]);
 }
+/**
+ * 216 (P-213e): cifra um ARQUIVO em fluxo, sem carregá-lo na memória, no MESMO formato de encrypt():
+ * "ZDE1" (4) | vetor inicial (12) | etiqueta de autenticação (16) | conteúdo cifrado. A etiqueta só é conhecida no fim da
+ * cifra; como ela fica no começo do arquivo, o lugar dela é reservado com zeros e preenchido depois do último pedaço —
+ * até lá o arquivo não abre com chave nenhuma (um arquivo interrompido nunca passa por bom). O que encrypt() gravou
+ * abre com as mesmas ferramentas e vice-versa (test/216-b). `dst` não pode existir; se algo falhar, `dst` é apagado.
+ * Limite da cifra (AES-GCM): 64 GiB por arquivo.
+ */
+export async function encryptFile(src, dst, aad, { pedaco = 1024 * 1024 } = {}) {
+  const { key } = docsKey();
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
+  c.setAAD(Buffer.from(aad));
+  const saida = await fs.promises.open(dst, 'wx', 0o600);
+  let bytes = 0;
+  try {
+    await saida.write(Buffer.concat([MAGIC, iv, Buffer.alloc(16)]), 0, 32, 0);
+    let pos = 32;
+    const gravar = async (b) => { if (b.length) { await saida.write(b, 0, b.length, pos); pos += b.length; } };
+    for await (const parte of fs.createReadStream(src, { highWaterMark: pedaco })) { bytes += parte.length; await gravar(c.update(parte)); }
+    await gravar(c.final());
+    await saida.write(c.getAuthTag(), 0, 16, 16);
+    await saida.sync();
+  } catch (err) {
+    await saida.close().catch(() => {});
+    fs.rmSync(dst, { force: true });
+    throw err;
+  }
+  await saida.close();
+  return { bytes, cifrado: bytes + 32 };
+}
 export function decrypt(blob, aad) {
   if (!blob.subarray(0, 4).equals(MAGIC)) throw new Error('Arquivo de documento inválido');
   const { key } = docsKey();

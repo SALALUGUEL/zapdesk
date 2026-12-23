@@ -1126,19 +1126,26 @@ function saldoChildren(cid, id, depth = 0) {
 function divergences(cid, entityFilter) {
   const rows = db.prepare(`SELECT e.* FROM acc_entries e WHERE e.company_id = ? AND e.source_key IS NOT NULL AND e.status IN ('rascunho','lancado') AND e.reversed_at IS NULL ${entityFilter ? 'AND e.entity_id = ?' : ''}`).all(cid, ...(entityFilter ? [entityFilter] : []));
   const out = [];
+  // 216 (P-212e): cada lançamento contabilizado confere a sua origem (1 a 3 consultas). As consultas eram PREPARADAS de
+  // novo a cada lançamento — com 51 mil lançamentos, 60% do tempo de "Gerar do Financeiro" (1 s por mês gerado). Agora
+  // cada consulta é preparada uma vez por chamada; o que se lê do banco, e a ordem em que se lê, é igual.
+  const prep = {};
+  const q = (k, sql) => (prep[k] ||= db.prepare(sql));
+  const temAcordos = tableExists('fin_agreements'); const temRecibos = tableExists('receipts');
+  const statusFin = (id) => q('fin', 'SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(id, cid);
   for (const e of rows) {
     let why = null;
-    if (e.source_type === 'fatura') { const x = db.prepare('SELECT status FROM invoices WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!x || x.status === 'cancelada') why = 'A fatura foi cancelada'; }
-    if (e.source_type === 'fin_lancamento') { const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!f || (f.status === 'cancelado' && !renegotiated(cid, e.source_id))) why = 'A cobrança/pagamento foi cancelada no Financeiro'; }
-    if (e.source_type === 'acordo') { const a = tableExists('fin_agreements') ? db.prepare('SELECT status FROM fin_agreements WHERE id = ? AND company_id = ?').get(e.source_id, cid) : null; if (!a || !AGREEMENT_LIVE.has(a.status)) why = 'O acordo foi cancelado na Cobrança (as cobranças originais voltaram)'; }
+    if (e.source_type === 'fatura') { const x = q('fat', 'SELECT status FROM invoices WHERE id = ? AND company_id = ?').get(e.source_id, cid); if (!x || x.status === 'cancelada') why = 'A fatura foi cancelada'; }
+    if (e.source_type === 'fin_lancamento') { const f = statusFin(e.source_id); if (!f || (f.status === 'cancelado' && !renegotiated(cid, e.source_id))) why = 'A cobrança/pagamento foi cancelada no Financeiro'; }
+    if (e.source_type === 'acordo') { const a = temAcordos ? q('aco', 'SELECT status FROM fin_agreements WHERE id = ? AND company_id = ?').get(e.source_id, cid) : null; if (!a || !AGREEMENT_LIVE.has(a.status)) why = 'O acordo foi cancelado na Cobrança (as cobranças originais voltaram)'; }
     if (e.source_type === 'fin_baixa') {
-      const f = db.prepare('SELECT status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid);
+      const f = statusFin(e.source_id);
       if (!f || f.status !== 'pago') why = 'A baixa foi desfeita no Financeiro';
       // 152: a baixa sem conta já contabilizada ganhou movimentação no Caixa depois (o dinheiro entraria duas vezes)
-      else if (db.prepare("SELECT 1 FROM fin_movements WHERE company_id = ? AND fin_entry_id = ? AND kind <> 'estorno' AND reversed_at IS NULL").get(cid, e.source_id)) why = 'A baixa sem conta ganhou movimentação no Caixa depois (o dinheiro entraria duas vezes)';
+      else if (q('mov', "SELECT 1 FROM fin_movements WHERE company_id = ? AND fin_entry_id = ? AND kind <> 'estorno' AND reversed_at IS NULL").get(cid, e.source_id)) why = 'A baixa sem conta ganhou movimentação no Caixa depois (o dinheiro entraria duas vezes)';
     }
     if (e.source_type === 'recibo') { // 207: recibo cancelado, ou a baixa do saldo no Caixa foi estornada
-      const r = tableExists('receipts') ? db.prepare(`SELECT r.status, (SELECT 1 FROM fin_movements m WHERE m.company_id = r.company_id AND m.fin_entry_id = i.fin_entry_id AND m.kind <> 'estorno' AND m.reversed_at IS NULL) AS baixa
+      const r = temRecibos ? q('rec', `SELECT r.status, (SELECT 1 FROM fin_movements m WHERE m.company_id = r.company_id AND m.fin_entry_id = i.fin_entry_id AND m.kind <> 'estorno' AND m.reversed_at IS NULL) AS baixa
         FROM receipts r JOIN invoices i ON i.id = r.invoice_id WHERE r.id = ? AND r.company_id = ?`).get(e.source_id, cid) : null;
       if (!r || r.status !== 'emitido') why = 'O recibo parcial foi cancelado';
       else if (!r.baixa) why = 'A baixa do saldo da fatura no Caixa foi estornada';
@@ -1146,7 +1153,7 @@ function divergences(cid, entityFilter) {
     let action = e.status === 'rascunho' ? 'Descarte o rascunho' : 'Estorne o lançamento';
     // 152: valor da cobrança/pagamento alterado depois de contabilizado (o saldo de baixa parcial conta junto)
     if (!why && e.source_type === 'fin_lancamento') {
-      const f = db.prepare('SELECT amount_cents, status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid);
+      const f = q('val', 'SELECT amount_cents, status FROM fin_entries WHERE id = ? AND company_id = ?').get(e.source_id, cid);
       if (f && f.status !== 'cancelado' && f.amount_cents !== e.total_cents && f.amount_cents + saldoChildren(cid, e.source_id) !== e.total_cents) {
         why = `O valor no Financeiro (${brl(f.amount_cents)}) não bate com o contabilizado (${brl(e.total_cents)})`;
         action = e.status === 'rascunho' ? 'Corrija o valor do rascunho' : 'Estorne o lançamento e gere de novo';

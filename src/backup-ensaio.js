@@ -24,7 +24,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import * as backup from './backup.js';
-import { docsKey, encrypt } from './core/docs-crypto.js';
+import { docsKey, encryptFile } from './core/docs-crypto.js';
 import { audit } from './core/tenancy.js';
 import { compararRetratos } from './tools/retrato-banco.mjs';
 
@@ -33,7 +33,10 @@ export const ENSAIO_DIR = path.join(BACKUP_DIR, 'ensaio-restauracao');
 const TOOLS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tools');
 const HISTORICO = 30;                 // quantos resultados ficam guardados
 export const VELHO_H = 72;            // sem teste há mais que isso → aviso
-const CIFRA_MAX = 1024 ** 3;          // acima disso o teste não passa pela cifra (a cifra é feita em memória)
+// 216 (P-213e): a cifra e a restauração passaram a trabalhar EM FLUXO (um pedaço de 1 MB por vez), então o tamanho do
+// banco não pesa mais na memória e o teste passa pela cifra em qualquer tamanho prático. O único teto que sobra é o da
+// própria cifra (AES-GCM: 64 GiB por arquivo); acima de 60 GiB o teste restaura SEM a cifra e DIZ isso no resultado.
+export const CIFRA_MAX = 60 * 1024 ** 3;
 const now = () => Math.floor(Date.now() / 1000);
 
 /** Roda uma ferramenta de src/tools em processo filho. Devolve { ok, saida, erro }. */
@@ -71,6 +74,9 @@ export async function anotarRetrato(arquivo) {
   return nota;
 }
 
+let _cifraMax = CIFRA_MAX;
+/** Só para os testes: baixa o teto da cifra para exercitar o aviso de "etapa da cifra pulada" sem um banco de 60 GB. */
+export function _definirCifraMax(n) { _cifraMax = n || CIFRA_MAX; }
 let rodando = false;
 export const emAndamento = () => rodando;
 
@@ -109,10 +115,13 @@ export async function testarRestauracao({ origem = 'rotina', actor = null, compa
     fs.mkdirSync(tmp, { recursive: true, mode: 0o700 });
     const destino = path.join(tmp, 'zapdesk.db');
     let origemArq = c.arquivo; let env = {};
-    res.cifrado = backup.cifraBancoLigada() && backup.chaveBackupConfigurada() && tamanho <= CIFRA_MAX;
+    const cifraLigada = backup.cifraBancoLigada() && backup.chaveBackupConfigurada();
+    res.cifrado = cifraLigada && tamanho <= _cifraMax;
+    // a cifra está ligada mas o teste não passa por ela: fica ESCRITO no resultado (tela, Saúde do sistema, histórico)
+    if (cifraLigada && !res.cifrado) res.cifra_pulada = `a cópia tem ${(tamanho / 1024 ** 3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB e passa do limite da cifra (${Math.round(_cifraMax / 1024 ** 3)} GB por arquivo)`;
     if (res.cifrado) {
       origemArq = path.join(tmp, 'copia.db.zde');
-      fs.writeFileSync(origemArq, encrypt(fs.readFileSync(c.arquivo), backup.BANCO_AAD), { mode: 0o600 });
+      await encryptFile(c.arquivo, origemArq, backup.BANCO_AAD); // em fluxo: o mesmo arquivo .db.zde que sobe ao Dropbox
       env = { DOCS_ENCRYPTION_KEY: docsKey().key.toString('hex') };
     }
     res.etapa = 'restaurar';
@@ -135,7 +144,7 @@ export async function testarRestauracao({ origem = 'rotina', actor = null, compa
       if (dif.length) { res.detalhe = `O banco restaurado é DIFERENTE da cópia anotada na hora do backup em ${dif.length} tabela(s): ${dif.slice(0, 5).map((d) => d.tabela).join(', ')}`; return res; }
     }
     res.ok = true; res.etapa = 'fim';
-    res.detalhe = `Cópia ${c.nome} restaurada${res.cifrado ? ' (passando pela cifra)' : ''} e conferida: ${retrato.n_tabelas} tabelas, ${retrato.linhas} linhas${nota ? ', iguais às anotadas na hora do backup' : ' (sem anotação da hora do backup para comparar)'}`;
+    res.detalhe = `Cópia ${c.nome} restaurada${res.cifrado ? ' (passando pela cifra)' : ''} e conferida: ${retrato.n_tabelas} tabelas, ${retrato.linhas} linhas${nota ? ', iguais às anotadas na hora do backup' : ' (sem anotação da hora do backup para comparar)'}${res.cifra_pulada ? `. ATENÇÃO: a etapa da CIFRA foi pulada — ${res.cifra_pulada}; a cópia que sobe ao Dropbox não foi testada com a chave` : ''}`;
     return res;
   } catch (err) {
     res.ok = false; res.detalhe = `O teste de restauração parou na etapa "${res.etapa}": ${String(err.message).slice(0, 300)}`;
@@ -149,7 +158,7 @@ export async function testarRestauracao({ origem = 'rotina', actor = null, compa
     try {
       setSetting('backup_teste_restauracao', JSON.stringify(res));
       let h = []; try { h = JSON.parse(getSetting('backup_teste_restauracao_historico') || '[]'); } catch { h = []; }
-      h.unshift({ at: res.at, origem: res.origem, ok: res.ok, arquivo: res.arquivo || null, linhas: res.linhas ?? null, ms: res.ms, detalhe: res.ok ? null : res.detalhe });
+      h.unshift({ at: res.at, origem: res.origem, ok: res.ok, arquivo: res.arquivo || null, linhas: res.linhas ?? null, ms: res.ms, detalhe: res.ok && !res.cifra_pulada ? null : res.detalhe });
       setSetting('backup_teste_restauracao_historico', JSON.stringify(h.slice(0, HISTORICO)));
       if (origem === 'manual' && actor) audit(companyId, actor, 'backup.restauracao_testada', 'backup', null, { ok: res.ok, arquivo: res.arquivo || null, etapa: res.etapa, linhas: res.linhas ?? null, ms: res.ms });
       if (res.ok === false) console.error('Teste de restauração do backup:', res.detalhe);
@@ -183,6 +192,8 @@ export function situacaoTeste(nowS = now()) {
   if (u.ok == null) return { status: 'aviso', detalhe: `Não foi possível testar em ${quando}: ${u.detalhe}` };
   const horas = (nowS - Math.floor(Date.parse(u.at) / 1000)) / 3600;
   if (horas > VELHO_H) return { status: 'aviso', detalhe: `Último teste há ${Math.round(horas / 24)} dias (${quando}): o teste roda depois de cada backup — confira se o backup está rodando` };
+  // 216 (P-213e): a cópia restaurou, mas a etapa da cifra foi pulada — vira AVISO (o texto já diz o motivo), não "tudo certo"
+  if (u.cifra_pulada) return { status: 'aviso', detalhe: `${u.detalhe} (${quando})` };
   return { status: 'ok', detalhe: `${u.detalhe} (${quando}, ${(u.ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s)` };
 }
 

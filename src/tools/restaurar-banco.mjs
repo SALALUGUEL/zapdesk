@@ -26,7 +26,8 @@ function chave(keyText) {
   return k;
 }
 
-/** Devolve o conteúdo do banco (SQLite) a partir da cópia baixada, cifrada ou não. */
+/** Devolve o conteúdo do banco (SQLite) a partir da cópia baixada, cifrada ou não — EM MEMÓRIA (cópias pequenas e testes;
+ *  a restauração de verdade, restaurarBanco(), trabalha em fluxo desde a 216). */
 export function abrirCopiaBanco(buf, keyText) {
   if (buf.subarray(0, SQLITE.length).equals(SQLITE)) return { banco: buf, cifrado: false };
   if (!buf.subarray(0, 4).equals(MAGIC)) throw new Error('o arquivo não é uma cópia do banco do ZapDesk (nem SQLite, nem cifrado)');
@@ -41,6 +42,52 @@ export function abrirCopiaBanco(buf, keyText) {
   return { banco, cifrado: true };
 }
 
+// 216 (P-213e): a restauração lê e grava EM FLUXO (pedaços de 1 MB) em vez de carregar a cópia inteira — e o banco
+// decifrado inteiro — na memória. O formato do arquivo não mudou (ver abrirCopiaBanco): a etiqueta de autenticação fica
+// no começo do arquivo, então dá para decifrar pedaço a pedaço e conferir a etiqueta no fim. O conteúdo decifrado vai
+// para o arquivo PROVISÓRIO; se a etiqueta não conferir (chave errada, arquivo alterado), o provisório é apagado e nada
+// fica no destino — ninguém usa um banco que não passou na conferência.
+const PEDACO = 1024 * 1024;
+/** 'sqlite' (cópia antiga, sem cifra) ou 'cifrada' (ZDE1); lança se não for nenhuma das duas. Lê só o começo do arquivo. */
+function tipoDaCopia(origem) {
+  const cab = Buffer.alloc(SQLITE.length);
+  const fd = fs.openSync(origem, 'r');
+  let lidos;
+  try { lidos = fs.readSync(fd, cab, 0, cab.length, 0); } finally { fs.closeSync(fd); }
+  const c = cab.subarray(0, lidos);
+  if (c.equals(SQLITE)) return 'sqlite';
+  if (!c.subarray(0, 4).equals(MAGIC)) throw new Error('o arquivo não é uma cópia do banco do ZapDesk (nem SQLite, nem cifrado)');
+  return 'cifrada';
+}
+function copiarParaArquivo(origem, provisorio) {
+  fs.copyFileSync(origem, provisorio, fs.constants.COPYFILE_EXCL);
+  fs.chmodSync(provisorio, 0o600);
+  return fs.statSync(provisorio).size;
+}
+async function decifrarParaArquivo(origem, provisorio, key) {
+  const ERRO = 'não foi possível decifrar: a chave não é a deste backup ou o arquivo está danificado';
+  const cab = Buffer.alloc(32);
+  const fd = fs.openSync(origem, 'r');
+  let lidos;
+  try { lidos = fs.readSync(fd, cab, 0, 32, 0); } finally { fs.closeSync(fd); }
+  if (lidos < 32) throw new Error(ERRO); // arquivo cortado antes do fim do cabeçalho
+  const d = crypto.createDecipheriv('aes-256-gcm', key, cab.subarray(4, 16));
+  d.setAAD(Buffer.from(BANCO_AAD));
+  d.setAuthTag(cab.subarray(16, 32));
+  const saida = fs.openSync(provisorio, 'wx', 0o600);
+  let bytes = 0; let inicio = Buffer.alloc(0);
+  try {
+    const gravar = (b) => { if (!b.length) return; if (inicio.length < SQLITE.length) inicio = Buffer.concat([inicio, b.subarray(0, SQLITE.length - inicio.length)]); fs.writeSync(saida, b); bytes += b.length; };
+    for await (const parte of fs.createReadStream(origem, { start: 32, highWaterMark: PEDACO })) gravar(d.update(parte));
+    let fim;
+    try { fim = d.final(); } catch { throw new Error(ERRO); } // a etiqueta não confere: o provisório é apagado por quem chamou
+    gravar(fim);
+    fs.fsyncSync(saida);
+  } finally { fs.closeSync(saida); }
+  if (!inicio.equals(SQLITE)) throw new Error('o conteúdo decifrado não é um banco SQLite');
+  return bytes;
+}
+
 /**
  * Grava o banco restaurado em destino (nunca sobrescreve) e confere a integridade.
  * 213: o banco é montado num arquivo provisório ao lado do destino e só recebe o nome final DEPOIS de passar na
@@ -53,13 +100,14 @@ export async function restaurarBanco(origem, destino, keyText) {
   for (const suf of ['-wal', '-shm']) {
     if (fs.existsSync(destino + suf)) throw new Error(`sobrou um arquivo do banco anterior (${destino}${suf}): mova-o junto com o banco antigo antes de restaurar`);
   }
-  const { banco, cifrado } = abrirCopiaBanco(fs.readFileSync(origem), keyText);
+  const tipo = tipoDaCopia(origem);
+  const key = tipo === 'cifrada' ? chave(keyText) : null; // sem a chave (ou chave mal escrita), nada é gravado
   fs.mkdirSync(path.dirname(path.resolve(destino)), { recursive: true });
   const provisorio = `${destino}.restaurando-${process.pid}`;
   const limpar = () => { for (const suf of ['', '-wal', '-shm', '-journal']) fs.rmSync(provisorio + suf, { force: true }); };
-  let resumo;
+  let resumo; let bytes; const cifrado = tipo === 'cifrada';
   try {
-    fs.writeFileSync(provisorio, banco, { flag: 'wx', mode: 0o600 });
+    bytes = cifrado ? await decifrarParaArquivo(origem, provisorio, key) : copiarParaArquivo(origem, provisorio);
     const { default: Database } = await import('better-sqlite3');
     let b;
     try { b = new Database(provisorio, { readonly: true, fileMustExist: true }); } catch (err) { throw new Error(`o banco restaurado não abre (${String(err.message).slice(0, 120)}): a cópia está danificada ou incompleta`); }
@@ -78,7 +126,7 @@ export async function restaurarBanco(origem, destino, keyText) {
     fs.renameSync(provisorio, destino);
   } catch (err) { limpar(); throw err; }
   limpar();
-  return { destino, cifrado, bytes: banco.length, ...resumo };
+  return { destino, cifrado, bytes, ...resumo };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
