@@ -387,7 +387,11 @@ export function listMovements(cid, actor, f = {}) {
   const uc = unitClause(sc, 'a.unit_id');
   const list = db.prepare(`SELECT m.*, a.name AS account_name FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE ${where.join(' AND ')}${uc.sql}
     ORDER BY m.date DESC, m.id DESC LIMIT 1000`).all(...args, ...uc.args).map(movementView);
-  return { list, entradas_cents: sum(list.filter((m) => m.amount_cents > 0), (m) => m.amount_cents), saidas_cents: sum(list.filter((m) => m.amount_cents < 0), (m) => -m.amount_cents) };
+  // 212: os totais do extrato são de TODAS as movimentações do filtro — antes somavam só as 1.000 que a tela mostra
+  // (entradas e saídas "fechavam" errado num período grande, sem aviso). `total` deixa a tela dizer "mostrando X de Y".
+  const t = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN m.amount_cents > 0 THEN m.amount_cents END), 0) AS e, COALESCE(SUM(CASE WHEN m.amount_cents < 0 THEN -m.amount_cents END), 0) AS s
+    FROM fin_movements m JOIN fin_accounts a ON a.id = m.account_id WHERE ${where.join(' AND ')}${uc.sql}`).get(...args, ...uc.args);
+  return { list, total: t.n, entradas_cents: t.e, saidas_cents: t.s };
 }
 
 /** Lançamento manual de caixa: direction entrada|saida, amount positivo. */

@@ -583,7 +583,9 @@ export function auditRows(companyId, actor, q = {}) {
   audit(companyId, { type: 'user', id: actor.user.id }, 'seguranca.auditoria_exportada', 'audit_log', null, { filtros: Object.fromEntries(Object.entries(q).filter(([k, v]) => v && k !== 'formato')), linhas: all.length });
   // 201 (P-200b): colunas de leitura comum primeiro; as técnicas (código da ação, tabela, detalhe gravado) ficam no fim
   return [['Quando (Cuiabá)', 'Quem', 'Tipo de ator', 'Ação', 'Registro', 'Nº do registro', 'Detalhe', 'Ação (código técnico)', 'Registro (código técnico)', 'Detalhe (técnico)'],
-    ...all.map((a) => [fmtCuiaba(a.at * 1000).replace(',', ''), a.actor_name || (a.actor_id ? `nº ${a.actor_id}` : ''), ATOR[a.actor_type] || a.actor_type, acaoLegivel(a.action), entidadeLegivel(a.entity), a.entity_id || '', detalheTexto(a.detail), a.action, a.entity || '', a.detail || ''])];
+    ...all.map((a) => [fmtCuiaba(a.at * 1000).replace(',', ''), a.actor_name || (a.actor_id ? `nº ${a.actor_id}` : ''), ATOR[a.actor_type] || a.actor_type, acaoLegivel(a.action), entidadeLegivel(a.entity), a.entity_id || '', detalheTexto(a.detail), a.action, a.entity || '', a.detail || '']),
+    // 212: a exportação traz no máximo 10.000 registros — quando o filtro tem mais, a última linha DIZ isso (antes cortava calada)
+    ...(r.total > all.length ? [['ATENÇÃO', `Esta exportação traz os ${all.length.toLocaleString('pt-BR')} registros mais recentes dos ${r.total.toLocaleString('pt-BR')} deste filtro. Para os demais, filtre por período (ou por pessoa/ação) e exporte de novo.`, '', '', '', '', '', '', '', '']] : [])];
 }
 
 // ------------------------------------------------------------------ LGPD: pedidos do titular

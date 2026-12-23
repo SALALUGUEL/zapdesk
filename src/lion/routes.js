@@ -16,6 +16,7 @@ import { assistenteRouter } from './assistente.js'; // 132: Lion assistente inte
 import { gestaoRouter } from './gestao.js'; // 140: setor de cada assunto, FAQ, feedback e indicadores do Lion
 import { modeloFotoRouter } from './modelo-foto.js'; // 148: foto do modelo de veículo por arquivo
 import { conferirPedidoNovo, conferirTrocaDeCliente } from '../crm/carteira-197.js'; // 197: restrição por carteira (pedido novo)
+import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
 
 // ---------------------------------------------------------------------------
 // API do módulo comercial (LION PRICE + LION SALES + CHECKOUT).
@@ -105,6 +106,8 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
     try { linkReservation(cid(req), actor(req), out.id); } catch (err) { console.error('CRM: vínculo da reserva falhou:', err.message); }
     return out;
   }));
+  r.use('/reservations/:id', fichaVersionada(auth, { tabela: 'reservation_requests', rotulo: 'esta reserva', entidades: ['reservation'], perms: ['reservas.criar'], // 212
+    ignorar: ['local_notes', 'local_updated_by', 'local_updated_at'] }));
   r.get('/reservations/:id', auth, perm('reservas.ver'), wrap((req) => resv.requestDetail(cid(req), req.params.id)));
   r.put('/reservations/:id', auth, wrap((req) => {
     // 199 (P-197b): trocar o cliente da reserva = pedido novo para o cliente de destino (só quem pode alterar a reserva chega a ser conferido)

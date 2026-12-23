@@ -27,6 +27,7 @@ import { limiteDoPlano, mensagemLimiteLote, auditLimiteLote } from '../licenciam
 import { unitScope, scopeGuard, denyRestricted, keepInScope, visibleVehicleIds, vehicleIdByPlate, vehicleInScope, outOfScope } from '../core/escopo.js';
 import { reservationGuard } from '../core/escopo.js'; // 138: saídas do pedido/contrato de outra unidade = 404 para o restrito
 import { nomeDaEmpresa } from '../core/email-empresa-203.js'; // 205 (P-204b)
+import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
 
 // ---------------------------------------------------------------------------
 // API da frota (/api/frota). Documentação: docs/FROTA.md
@@ -59,6 +60,8 @@ export function frotaRouter({ auth, inspectionSender = null }) {
     return { units, restricted: !!sc };
   };
   r.use('/veiculos/:id', scopeGuard(auth, one('SELECT id FROM fleet_vehicles WHERE id = ? AND company_id = ?')));
+  r.use('/veiculos/:id', fichaVersionada(auth, { tabela: 'fleet_vehicles', rotulo: 'a ficha deste veículo', entidades: ['fleet_vehicle'], perms: ['frota.editar'], // 212
+    ignorar: ['photo_file', 'photo_mime', 'photo_size', 'photo_at', 'photo_by', 'depreciation_monthly_cents', 'depreciation_daily_cents'] }));
   r.use('/servicos/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_services WHERE id = ? AND company_id = ?')));
   r.use('/usos/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_uses WHERE id = ? AND company_id = ?')));
   r.use('/vistorias/:id', scopeGuard(auth, one('SELECT vehicle_id FROM fleet_inspections WHERE id = ? AND company_id = ?')));

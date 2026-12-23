@@ -33,6 +33,7 @@ import './rentabilidade.js';                   // fin_entries.plate (037)
 import { scopeOf, scopeGuard, keepInScope, vehicleInScope, outOfScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
 import { rescheduleOrder } from './calendario.js'; // 148: remarcar OS aprovada pelo calendário
 import { checkAlcada, registrarReprovacao } from '../alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
+import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
 
 migration('047_manutencao', (d) => {
   d.exec(`
@@ -592,6 +593,7 @@ export function manutencaoRouter({ auth }) {
   r.get('/revisoes', auth, wrap((req) => { viewer(actor(req)); return { list: keepInScope(cid(req), scopeOf(actor(req), cid(req)), revisionAlerts(cid(req))) }; }));
   r.get('/os', auth, wrap((req) => ({ list: listOrders(cid(req), actor(req), { status: String(req.query.status ?? 'abertas'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }) })));
   r.post('/os', auth, wrap((req) => createOrder(cid(req), actor(req), b(req))));
+  r.use('/os/:id', fichaVersionada(auth, { tabela: 'fleet_work_orders', rotulo: 'esta ordem de serviço', entidades: ['fleet_work_order', 'os'], perms: ['manutencao.editar'] })); // 212
   r.get('/os/:id', auth, wrap((req) => orderDetail(cid(req), actor(req), req.params.id)));
   r.put('/os/:id', auth, wrap((req) => updateOrder(cid(req), actor(req), req.params.id, b(req))));
   r.put('/os/:id/itens', auth, wrap((req) => setItems(cid(req), actor(req), req.params.id, b(req).items)));

@@ -175,22 +175,43 @@ export const entryInScope = (companyId, scope, e) => !scope || unitInScope(scope
 /** Escopo do usuário (rotas): null = vê tudo. */
 export const entryScope = (actor, companyId) => scopeOf(actor, companyId);
 
-export function listEntries(companyId, { status = 'aberto', audience = '', q = '', doc = '' } = {}, { scope = null } = {}) {
+/** 212: quantos lançamentos a tela mostra de uma vez. O que passar disso é AVISADO (total) e sai inteiro na exportação. */
+export const LISTA_MAX = 1000;
+/**
+ * Lançamentos do filtro: { list (até `limit`), total (todos os do filtro), amount_cents (soma de todos) }.
+ * 212: a procura por nome/descrição/documento vale para TODOS os lançamentos do filtro — antes ela olhava só os 1.000
+ * primeiros, e um lançamento antigo "não existia" para quem procurava pelo nome. limit = 0 → todos (exportação).
+ */
+export function entriesPage(companyId, { status = 'aberto', audience = '', q = '', doc = '' } = {}, { scope = null, limit = LISTA_MAX } = {}) {
   const d = onlyDigits(doc);
   const uc = unitClause(scope, ENTRY_UNIT_SQL());
-  const list = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ?
+  const st = db.prepare(`SELECT * FROM fin_entries WHERE company_id = ?
       AND (? = '' OR (? = 'vencido' AND status = 'aberto' AND due_date < ?) OR status = ?)
       AND (? = '' OR audience = ?) AND (? = '' OR doc = ?)${uc.sql}
-    ORDER BY CASE status WHEN 'aberto' THEN 0 ELSE 1 END, COALESCE(due_date, '9999') ASC, id DESC LIMIT 1000`)
-    .all(companyId, status, status, today(), status, audience, audience, d, d, ...uc.args);
+    ORDER BY CASE status WHEN 'aberto' THEN 0 ELSE 1 END, COALESCE(due_date, '9999') ASC, id DESC`);
   const nq = norm(q), dq = onlyDigits(q);
-  return (q ? list.filter((e) => norm(`${e.name} ${e.description} ${e.ref}`).includes(nq) || (dq.length >= 3 && e.doc.includes(dq))) : list).map(row);
+  const list = []; let total = 0, amount = 0;
+  for (const e of st.iterate(companyId, status, status, today(), status, audience, audience, d, d, ...uc.args)) {
+    if (q && !(norm(`${e.name} ${e.description} ${e.ref}`).includes(nq) || (dq.length >= 3 && e.doc.includes(dq)))) continue;
+    total++; amount += e.amount_cents || 0;
+    if (!limit || list.length < limit) list.push(row(e));
+  }
+  return { list, total, amount_cents: amount };
+}
+export function listEntries(companyId, f = {}, { scope = null } = {}) { return entriesPage(companyId, f, { scope }).list; }
+
+/** 212: exportação COMPLETA (CSV) dos lançamentos do filtro — sem o limite da tela. */
+export function entriesCsv(companyId, f = {}, { scope = null } = {}) {
+  const cel = (v) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`; return /[";\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const reais = (c) => (c == null ? '' : (c / 100).toFixed(2).replace('.', ','));
+  const linhas = [['Tipo', 'Nome', 'CPF/CNPJ', 'Descrição', 'Referência', 'Placa', 'Valor', 'Vencimento', 'Situação', 'Pago em', 'Valor pago', 'Forma']];
+  for (const e of entriesPage(companyId, f, { scope, limit: 0 }).list) linhas.push([e.audience_label, e.name, e.doc, e.description, e.ref, e.plate, reais(e.amount_cents), e.due_date, e.status_label, e.paid_at, reais(e.paid_cents), e.method_label]);
+  return `\uFEFF${linhas.map((l) => l.map(cel).join(';')).join('\r\n')}\r\n`;
 }
 
 // 214 (P-209e): a tela mostra no máximo 1.000 lançamentos. Estas duas funções dizem QUANTOS o filtro acha no total (para a
 // tela avisar que cortou) e entregam TODOS para a exportação. A busca por texto olha o filtro inteiro, não só os 1.000
 // primeiros (antes, um título além do milésimo não era achado pela busca). Mesma ordem e mesmos filtros de listEntries.
-export const LISTA_MAX = 1000;
 function* lancamentosDoFiltro(companyId, { status = 'aberto', audience = '', q = '', doc = '' } = {}, scope = null) {
   const d = onlyDigits(doc);
   const uc = unitClause(scope, ENTRY_UNIT_SQL());

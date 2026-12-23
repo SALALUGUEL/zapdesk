@@ -121,6 +121,7 @@ import '../fleet-master/substituicao-175.js'; import '../reservas-175.js'; // 17
 import '../sistema-176.js'; import '../reservas-176.js'; // 176 (regras de senha, regionais, preferências, logo por empresa; PDF da reserva pelo WhatsApp)
 import { sweepExpired } from './reservations.js';
 import '../decisoes-178.js'; // 178 (decisões delegadas de 22/12/2026 como padrões; migração 178_decisoes_padrao)
+import '../core/indices-212.js'; // 212 (ensaio de carga: índices medidos sobre a base grande; migração 212_indices; docs/ENSAIO-CARGA-212.md)
 
 try {
   runMigrations();

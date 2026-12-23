@@ -125,7 +125,8 @@
         "Veículo não é apagado: quando sai da frota, é dada a baixa (aba **🏷️ Renovação e venda**).",
         "Ações em vários carros de uma vez (em lote) exigem permissão própria.",
         "Registrar a caução: quem edita a Frota ou o Financeiro. Ficar com o valor ou liberar: só quem edita o Financeiro.",
-        "**Carro reservado para cliente**: marcar exige a permissão de editar a Frota e alcança só os carros das suas unidades. Quem é restrito à própria carteira não reserva para cliente de outra carteira nem desfaz a marcação feita para ele."
+        "**Carro reservado para cliente**: marcar exige a permissão de editar a Frota e alcança só os carros das suas unidades. Quem é restrito à própria carteira não reserva para cliente de outra carteira nem desfaz a marcação feita para ele.",
+        "**Duas pessoas na mesma ficha:** se alguém alterar e salvar enquanto você está com ela aberta, ao salvar aparece o aviso **Alterada por outra pessoa**, dizendo quem mexeu por último e quando — e nada é gravado por cima. Feche, abra de novo para ver o que mudou e refaça a sua alteração."
       ],
       "duvidas": [
         [
@@ -143,7 +144,9 @@
         [
           "Onde cadastro os equipamentos e acessórios que vêm em cada modelo?",
           "No módulo **🗂️ Cadastros LOCAVIA**, aba **🧾 Taxas e equipamentos**."
-        ]
+        ],
+        ["Fui salvar a ficha do carro e apareceu “Alterada por outra pessoa”.", "Outra pessoa (ou você mesmo, em outra aba) gravou uma alteração depois que você abriu a tela. O que ela gravou está guardado e o que você digitou ainda não foi gravado. Feche e abra de novo para ver como ficou e refaça a sua alteração. Se você salvar outra vez sem reabrir, o que está na sua tela substitui o que a outra pessoa gravou — só faça isso se tiver certeza."],
+        ["Cliquei em Capturar (ou Liberar) a caução e apareceu “Esta operação já está em andamento”.", "Outra pessoa — ou um segundo clique seu — já tinha mandado capturar ou liberar essa mesma caução, e o sistema ainda estava falando com o gateway do cartão. A segunda ordem é recusada para o cartão do cliente não receber duas cobranças (ou uma cobrança e uma liberação). Aguarde alguns segundos, atualize a tela e confira a situação da caução antes de tentar de novo."]
       ],
       "chaves": [
         "veículo",
@@ -696,7 +699,8 @@
         "Enquanto a OS está em execução, o carro fica como **Em manutenção** e não entra na disponibilidade.",
         "As revisões que estão chegando aparecem nesta aba, calculadas pela última revisão e pelo intervalo de km/meses de cada carro.",
         "A OS só gera a **requisição de compra** depois que as duas **etapas do orçamento** estão registradas: quando o orçamento foi solicitado à oficina e quando foi recebido. As etapas são registradas em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**. O administrador pode desligar essa exigência na mesma aba.",
-        "OS concluída ou cancelada por engano pode voltar: **Reabrir** e **Desfazer cancelamento** ficam em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, pedem a permissão de aprovar a manutenção e um motivo."
+        "OS concluída ou cancelada por engano pode voltar: **Reabrir** e **Desfazer cancelamento** ficam em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, pedem a permissão de aprovar a manutenção e um motivo.",
+        "**Duas pessoas na mesma OS:** se alguém alterar e salvar enquanto você está com ela aberta, ao salvar aparece o aviso **Alterada por outra pessoa**, dizendo quem mexeu por último e quando — e nada é gravado por cima. Feche, abra de novo para ver o que mudou e refaça a sua alteração."
       ],
       "duvidas": [
         [
@@ -714,7 +718,8 @@
         [
           "Concluí (ou cancelei) a OS errada. Como volto?",
           "Em **🗂️ Cadastros LOCAVIA › 🔧 Ordens de serviço**, com **Reabrir** ou **Desfazer cancelamento**. A OS com conta já paga não reabre."
-        ]
+        ],
+        ["Fui salvar a OS e apareceu “Alterada por outra pessoa”.", "Outra pessoa (ou você mesmo, em outra aba) gravou uma alteração depois que você abriu a tela. O que ela gravou está guardado e o que você digitou ainda não foi gravado. Feche e abra de novo para ver como ficou e refaça a sua alteração. Se você salvar outra vez sem reabrir, o que está na sua tela substitui o que a outra pessoa gravou — só faça isso se tiver certeza."]
       ],
       "chaves": [
         "ordem de serviço",

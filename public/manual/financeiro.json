@@ -84,7 +84,8 @@
         "**Comprovante enviado pelo cliente não confirma pagamento**: só a baixa feita aqui.",
         "Cobrança vencida há mais de 3 dias deixa o cliente “em débito” e bloqueia novas reservas e contratos para ele.",
         "Lançamento não é apagado: cancela-se, com o motivo.",
-        "Quem é restrito a uma unidade vê só os lançamentos das suas unidades."
+        "Quem é restrito a uma unidade vê só os lançamentos das suas unidades.",
+        "**Lista grande:** a tela mostra até 1.000 lançamentos por vez. Quando o filtro tem mais que isso, aparece no pé da lista o aviso **Mostrando 1.000 de …** com o link **baixe a lista completa (CSV)**, que traz todos os lançamentos do filtro. A procura por nome, CPF/CNPJ ou descrição olha **todos** os lançamentos, não só os que estão na tela."
       ],
       "duvidas": [
         [
@@ -113,7 +114,9 @@
         "segunda via",
         "2ª via do boleto",
         "reenviar cobrança",
-        "cliente pagou"
+        "cliente pagou",
+        "exportar lançamentos",
+        "lista completa"
       ]
     },
     {
@@ -198,7 +201,8 @@
       ],
       "regras": [
         "O saldo de cada conta é o saldo inicial mais as movimentações registradas.",
-        "Movimentação errada não é apagada: é estornada, e fica registrado."
+        "Movimentação errada não é apagada: é estornada, e fica registrado.",
+        "**Extrato grande:** a lista de movimentações mostra as 1.000 mais recentes do filtro; a linha de totais (quantidade, entradas e saídas) soma **todas**. Quando há mais do que a tela mostra, aparece o aviso ⚠️ ao lado dos totais: escolha uma conta ou um período menor para ver as demais."
       ],
       "duvidas": [
         [

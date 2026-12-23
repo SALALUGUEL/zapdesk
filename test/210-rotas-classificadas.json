@@ -297,6 +297,7 @@
 "GET /api/financeiro/busca":"permissao",
 "GET /api/financeiro/lancamentos":"permissao",
 "GET /api/financeiro/lancamentos-exportar":"permissao",
+"GET /api/financeiro/lancamentos.csv":"permissao",
 "GET /api/financeiro/lancamentos/:id/arquivo":"permissao",
 "GET /api/financeiro/meta":"permissao",
 "GET /api/financeiro/reajustes":"permissao",

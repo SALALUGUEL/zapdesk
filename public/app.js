@@ -5,18 +5,24 @@ const state = { me: null, filter: 'fila', chats: [], current: null, users: [], q
 
 async function api(url, opts = {}) {
   const isForm = opts.body instanceof FormData;
+  const fichaLida = String(url).split('?')[0], versaoLida = opts.method === 'PUT' && opts.versao !== false ? api.versoes.get(fichaLida) : null; // 212
   const res = await fetch(url, {
     ...opts,
-    headers: isForm || !opts.body ? {} : { 'Content-Type': 'application/json' },
+    headers: { ...(isForm || !opts.body ? {} : { 'Content-Type': 'application/json' }), ...(versaoLida ? { 'X-Versao-Lida': versaoLida } : {}) },
     body: isForm || !opts.body ? opts.body : JSON.stringify(opts.body),
   });
   if (res.status === 401 && url !== '/api/login' && url !== '/api/accounts/add') { showLogin(); throw new Error('Faça login'); }
   const data = await res.json().catch(() => ({}));
+  // 212: fichas críticas (cliente, carro, reserva, OS) devolvem a "versão" lida; ao salvar, a tela manda a versão de volta e
+  // o servidor avisa se outra pessoa alterou no meio-tempo. O aviso sai UMA vez: salvar de novo sem reabrir grava por cima.
+  const versaoNova = res.headers.get('X-Versao');
+  if (res.status === 409 && data.code === 'ALTERADO_POR_OUTRA_PESSOA') { api.versoes.delete(fichaLida); setTimeout(() => dsAlert({ titulo: 'Alterada por outra pessoa', texto: data.error, tipo: 'warn' }), 0); } else if (versaoNova) api.versoes.set(fichaLida, versaoNova);
   if (!res.ok) throw Object.assign(new Error(data.error || 'Erro'), { data });
   const licAviso = res.headers.get('X-Licenciamento-Aviso'); if (licAviso) setTimeout(() => dsAlert({ titulo: 'Limite do plano', texto: decodeURIComponent(licAviso), tipo: 'warn' }), 0); // 126: limite do plano do licenciado (modo "só avisar")
   return data;
 }
 
+api.versoes = new Map(); // 212: versão lida de cada ficha (caminho → versão)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~ e links
 const fmt = (s) => esc(s)
@@ -6204,7 +6210,7 @@ async function loadFin() {
       <td>${window.dsBadge(x.status_label, finSit(x))}${x.paid_at ? `<br><small class="muted">em ${frD(x.paid_at)}</small>` : ''}</td>
       <td class="row">${x.has_file ? `<a class="btn small" href="/api/financeiro/lancamentos/${x.id}/arquivo?view=1" target="_blank" rel="noopener" aria-label="Abrir o arquivo">📄</a>` : ''}
         ${ed && x.status === 'aberto' && x.audience === 'cliente' && x.source !== 'faturamento' && window.mktBenefitDialog ? '<button class="btn small" data-fin-act="beneficio" title="Benefício do Marketing (cupom/indicação aprovados)">🎁</button> ' : ''}${ed && x.status === 'aberto' ? `<button class="btn small" data-fin-act="pago">✅ ${x.audience === 'cliente' ? 'Recebido' : 'Pago'}</button> <button class="btn small" data-fin-act="avisar" title="Manda no WhatsApp com o boleto/nota">📲 Avisar</button>${!['faturamento', 'acordo'].includes(x.source) && window.finParcialDialog ? ' <button class="btn small" data-fin-act="parcial" title="Recebeu/pagou só uma parte: o saldo vira uma cobrança nova">💵 Parcial</button>' : ''}` : ''}
-        ${ed ? `<button class="btn small" data-fin-act="editar" aria-label="Editar lançamento">✏️</button>` : ''}</td></tr>`).join('')}</tbody>`;
+        ${ed ? `<button class="btn small" data-fin-act="editar" aria-label="Editar lançamento">✏️</button>` : ''}</td></tr>`).join('')}</tbody>`; // o aviso de lista cortada e a exportação completa ficam em finAvisoCorte (214)
   } catch (err) {
     $('#finTable').innerHTML = '<tr><td colspan="6"></td></tr>';
     window.dsError($('#finTable td'), err, () => loadFin());

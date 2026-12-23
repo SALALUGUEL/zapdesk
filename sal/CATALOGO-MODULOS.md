@@ -1260,3 +1260,12 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Segurança | Código de "sem permissão" nas recusas; funções que gravam conferem o autor por dentro | ✅ | test/214-f-acesso.test.js |
 | Manual | 8 telas com dados de exemplo; 66 imagens conferidas em tamanho real | 🟡 | P-206d, P-206e |
 
+## Frente 212 — uso simultâneo e carga (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Plataforma | Uma operação por vez nas ações que falam com o gateway (capturar e liberar caução, cancelar cobrança) | ✅ | src/core/exclusivo.js; test/212-simultaneo.test.js |
+| Plataforma | Aviso "alterada por outra pessoa" em cliente, carro, reserva e ordem de serviço | ✅ | src/core/trava-otimista.js; test/212-simultaneo.test.js |
+| Financeiro, Caixa, Auditoria | Procura em todos os lançamentos, totais do extrato de todas as movimentações, aviso na exportação da auditoria | ✅ | test/212-listas.test.js |
+| Plataforma | Ensaio de carga (3.000 clientes, 2 anos, 639 MB): 947 consultas, 1 acima de 1 s; 30 pessoas ao mesmo tempo sem erro; índices novos | 🟡 | scripts/ensaio-carga.mjs; docs/ENSAIO-CARGA-212.md; P-212c a P-212e |
+

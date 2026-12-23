@@ -54,6 +54,15 @@ export function financeiroRouter({ auth, sender = null }) {
       res.set({ 'Content-Type': x.mime, 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="${x.filename}"` }).send(x.content);
     } catch (err) { res.status(err.name === 'PermissionError' ? 403 : (err.status || 400)).json({ error: err.message, code: err.code || null }); }
   });
+  // 212: CSV completo (mantido ao lado da exportação da 214, que também gera Excel e registra na auditoria)
+  const filtroLanc = (req) => ({ status: String(req.query.status ?? 'aberto'), audience: String(req.query.audience || ''), q: String(req.query.q || ''), doc: String(req.query.doc || '') });
+  r.get('/lancamentos.csv', auth, ver, (req, res) => {
+    try {
+      const csv = s.entriesCsv(cid(req), filtroLanc(req), { scope: scope(req) });
+      res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="financeiro-lancamentos.csv"', 'Cache-Control': 'private, no-store' });
+      res.send(csv);
+    } catch (err) { res.status(err.status || 400).json({ error: err.message }); }
+  });
   r.post('/lancamentos', auth, editar, upload.single('file'), wrap((req) => {
     const b = { ...(req.body || {}) };
     if (scope(req) && b.unit_id === undefined) b.unit_id = ''; // restrito: a unidade é conferida (com uma só, ela é usada)

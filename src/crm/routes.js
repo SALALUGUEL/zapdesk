@@ -16,6 +16,7 @@ import * as seg from './segmentos.js';
 import * as rel from './relacionamento.js';
 import { setConsent } from '../marketing-crescimento.js'; // 143: consentimento do formulário com histórico e evidência
 import { exportarClientes } from './exportar-214.js'; // 214 (P-209e): exportação completa da lista de clientes
+import { fichaVersionada } from '../core/trava-otimista.js'; // 212: aviso de "alterado por outra pessoa"
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: docs.MAX_BYTES, files: 1 } });
 
@@ -78,6 +79,9 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
     const novo = crm.createCustomer(cid(req), actor(req), req.body || {});
     return gravarConsentimento(req, novo.id, c);
   }));
+  // 212: duas pessoas na mesma ficha — quem salva por último é avisado em vez de apagar em silêncio o que a outra gravou
+  r.use('/customers/:id', fichaVersionada(auth, { tabela: 'customers', rotulo: 'a ficha deste cliente', entidades: ['customer'], perms: ['crm.editar'],
+    ignorar: ['auto_debt', 'debt_days', 'default_risk', 'debt_auto_set', 'situation_before'], confere: (req, c) => crm.customerDetail(c, req.params.id, { carteira: carteiraDe(c, actor(req)) }) }));
   r.get('/customers/:id', auth, ver, wrap((req) => { const d = crm.customerDetail(cid(req), req.params.id, { carteira: carteiraDe(cid(req), actor(req)) }); registrarAcesso(cid(req), req.user, 'customer', d.id, 'ficha do cliente'); return d; }));
   // ----- Ficha 360º (cada bloco conforme a permissão de quem pede) — docs/CRM.md
   r.get('/customers/:id/360', auth, ver, wrap((req) => { const d = customer360(cid(req), actor(req), req.params.id); registrarAcesso(cid(req), req.user, 'customer', Number(req.params.id), 'cliente 360'); return d; }));

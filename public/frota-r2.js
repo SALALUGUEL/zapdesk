@@ -368,7 +368,7 @@
     const d = e.detail;
     const nova = await dsPrompt({ titulo: `Previsão de término · ${d.code || 'OS'} · ${v.plate}`, texto: 'Até quando o carro fica na oficina. Deixe em branco para “sem previsão”.', rotulo: 'Previsão de término', tipo: 'date', valor: d.expected_return || '', obrigatorio: false, confirmar: 'Salvar' });
     if (nova == null || nova === (d.expected_return || '')) return;
-    try { await api(`/api/manutencao/os/${d.work_order_id}`, { method: 'PUT', body: { expected_return: nova } }); dsToast(nova ? `Previsão de término: ${br(nova)}` : 'OS sem previsão de término'); load(); } catch (err) { dsToast(err.message, 'danger'); }
+    try { await api(`/api/manutencao/os/${d.work_order_id}`, { method: 'PUT', body: { expected_return: nova }, versao: false }); dsToast(nova ? `Previsão de término: ${br(nova)}` : 'OS sem previsão de término'); load(); } catch (err) { dsToast(err.message, 'danger'); }
   }
 
   // 146: arrastar a manutenção agendada para outro dia do MESMO carro (a célula sob o ponteiro dá o dia)

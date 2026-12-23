@@ -888,8 +888,12 @@ export function racComposition(cid, reservationId) {
     }
   }
   // faturas anteriores ativas da mesma locação (adiantamento, caução, faturas de prorrogação/fechamento): abatidas
-  const prev = db.prepare(`SELECT i.id, i.number, i.total_cents, i.status, COALESCE(x.meio, 'normal') AS meio, COALESCE(x.doc_type, 'fatura') AS doc_type FROM invoices i LEFT JOIN invoice_ext x ON x.invoice_id = i.id
-    WHERE i.company_id = ? AND i.status <> 'cancelada' AND (i.reservation_id = ? ${k ? 'OR i.contract_id = ? OR i.contract_number = ?' : ''}) ORDER BY i.id`).all(cid, r.id, ...(k ? [k.id, k.number] : []));
+  // 212: parte das faturas DESTA locação/contrato (cada uma achada pelo próprio índice — idx212_invoices_*) e só então lê a
+  // fatura; CROSS JOIN fixa essa ordem. Antes a consulta varria todas as faturas da empresa para cada locação.
+  const prev = db.prepare(`SELECT i.id, i.number, i.total_cents, i.status, COALESCE(x.meio, 'normal') AS meio, COALESCE(x.doc_type, 'fatura') AS doc_type
+    FROM (SELECT id FROM invoices WHERE reservation_id = ? ${k ? 'UNION SELECT id FROM invoices WHERE contract_id = ? UNION SELECT id FROM invoices WHERE contract_number = ?' : ''}) s
+    CROSS JOIN invoices i ON i.id = s.id LEFT JOIN invoice_ext x ON x.invoice_id = i.id
+    WHERE i.company_id = ? AND i.status <> 'cancelada' ORDER BY i.id`).all(r.id, ...(k ? [k.id, k.number] : []), cid);
   for (const p of prev) {
     if (p.meio === 'rac_final') { blocking.push(`Esta locação já tem a fatura de encerramento nº ${p.number}: cancele-a para refazer.`); continue; }
     items.push(item('deducao', 'adiantamento', `${DOC_TYPES[p.doc_type]} nº ${p.number} já emitida${p.meio === 'antecipada' ? ' (antecipada)' : ''}`, p.total_cents, { origin_type: 'invoice', origin_id: p.id }));

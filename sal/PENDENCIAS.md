@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 133 |
+| Abertas — dependem do dono | 135 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 10 |
+| Abertas — desenvolvimento | 13 |
 | Resolvidas | 145 |
-| **Total de pendências** | **321** |
+| **Total de pendências** | **326** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 80 |
+| Decisões do dono | 82 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 13 |
@@ -209,6 +209,8 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-210e** | Recusar arquivo SVG no anexo do pedido de compra e no anexo da multa? | São aceitos e saem só como documento isolado, para baixar. |
 | **P-211b** | Régua de cobrança: criar o botão "enviar agora"? | A régua envia no horário dela; a tela tem a prévia "Ver o que seria enviado agora", que não envia nada. |
 | **P-214a** | Trocar a frase "Opção inválida" do robô quando o setor escolhido no menu não tem opções? | O robô responde "Opção inválida" e repete o menu, por desenho: ele nunca passa a conversa para a fila sozinho. |
+| **P-212a** | Aviso de ficha "alterada por outra pessoa": avisar uma vez e deixar gravar por cima, ou obrigar a reabrir a ficha? | Avisa uma vez; se a pessoa salvar de novo sem reabrir, grava por cima. Exemplo: Ana muda a CNH e salva; Bia, com a ficha aberta, muda o bairro e salva: vê o aviso; se salvar de novo, a CNH volta ao valor antigo. |
+| **P-212b** | Criar uma trava no banco para o número do contrato nunca repetir? | O número é contado; no ensaio de uso simultâneo não repetiu nem pulou, mas não há essa rede de proteção. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -342,6 +344,9 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-210d** | Reforçar por dentro as funções só de leitura do servidor que dependem da rota para conferir o autor. | As funções que gravam já conferem o autor por dentro (frente 214); a que cria o cliente a partir da conversa aceita a rotina do sistema por desenho. A lista é fechada por teste (`test/210-lion-funcoes.json`). |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
 | **P-214b** | Rever 58 frases em negrito do Manual que não são nome de botão (texto de regra) e que o conferidor acusa como "não achado na tela". | Só afeta o relatório do conferidor; o texto do Manual está certo. |
+| **P-212c** | Pôr "mostrando X de Y" nas listas com teto que ainda não avisam (Faturas, Reservas, Multas, Ordens de serviço, Inadimplentes, Contratos, Relatório de atendimento, Rateio) e conferir se a procura delas olha todos os registros. | Clientes, Financeiro, Caixa e a exportação da Auditoria já avisam. |
+| **P-212d** | Trava "em andamento" também no botão "Atualizar" da caução; trava que valha entre processos se um dia houver mais de um servidor; registrar na auditoria o CSV completo do Financeiro da frente 212 (a exportação da frente 214 já registra). | Capturar e liberar caução e cancelar cobrança já aceitam um pedido por vez. |
+| **P-212e** | Consultas que levam de 0,4 a 0,8 s com dois anos de dados (reforma tributária, inadimplentes, indicadores, painel do Lion, custo total, precificação) e a exportação da Auditoria (1,9 s); ensaiar Contabilidade e Portal do cliente com volume. | Nenhuma tela passa de 1 s, fora a exportação da Auditoria. |
 
 ## Resolvidas
 
@@ -901,4 +906,9 @@ Resolvidas: P-208j, P-208n, P-206c, P-206f, P-206g, P-205b, P-201b, P-189b, P-18
 Resolvidas: P-211a, P-211c, P-211d, P-211e, P-209e, P-209i, P-210b, P-210g. Atualizadas e ainda abertas: P-210d, P-206d, P-206e.
 - P-214a (dono): frase do robô quando o setor escolhido não tem opções.
 - P-214b (dev, baixa): frases em negrito do Manual que não são nome de botão.
+
+### Frente 212 — uso simultâneo e carga (23/12/2026)
+Defeitos corrigidos: caução do cartão capturada ou liberada em dobro, cobrança cancelada em dobro, ficha gravada por cima em silêncio, procura do Financeiro e totais do extrato limitados a 1.000 (ver docs/ENSAIO-CARGA-212.md).
+- P-212a, P-212b (dono): aviso de ficha alterada; trava do número do contrato.
+- P-212c, P-212d, P-212e (dev): listas com teto sem aviso; travas que faltam; consultas de 0,4 a 0,8 s.
 
