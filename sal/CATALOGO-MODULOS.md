@@ -1290,3 +1290,12 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Frota | Multas: procura acha nome com acento; caução: "Atualizar" aceita um pedido por vez | ✅ | src/frota/multas.js; src/frota/caucao.js; test/215-a, 215-b |
 | Plataforma | Aviso de corte nas demais listas com teto | ⬜ | P-215a |
 
+## Frentes 216 e 217 — desempenho, cifra em fluxo e imagens do Manual (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Plataforma | Doze índices novos e consultas reescritas (reforma tributária, inadimplentes, indicadores, painel do Lion, custo total, precificação, exportação da Auditoria, portal do proprietário), com resposta idêntica | ✅ | src/core/indices-216.js; docs/DESEMPENHO-216.md; test/216-a-desempenho-identico.test.js |
+| Backup | Cifra, envio e restauração do banco em fluxo, mesmo formato de arquivo | ✅ | src/core/docs-crypto.js; src/backup.js; test/216-b-cifra-fluxo.test.js |
+| Manual | As 300 imagens abertas uma a uma e conferidas contra o capítulo; 45 telas vazias com dados fictícios; conferidor sem falso "não achado" | ✅ | docs/MANUAL-IMAGENS-217.md; test/217-manual-imagens.test.js |
+| Manual | Imagem dos 2 capítulos do site e das 17 telas ainda vazias | ⬜ | P-217a; P-217b |
+

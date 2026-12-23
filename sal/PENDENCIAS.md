@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 138 |
+| Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 16 |
-| Resolvidas | 148 |
-| **Total de pendências** | **335** |
+| Abertas — desenvolvimento | 17 |
+| Resolvidas | 153 |
+| **Total de pendências** | **342** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 83 |
+| Decisões do dono | 84 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 15 |
@@ -212,6 +212,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-212a** | Aviso de ficha "alterada por outra pessoa": avisar uma vez e deixar gravar por cima, ou obrigar a reabrir a ficha? | Avisa uma vez; se a pessoa salvar de novo sem reabrir, grava por cima. Exemplo: Ana muda a CNH e salva; Bia, com a ficha aberta, muda o bairro e salva: vê o aviso; se salvar de novo, a CNH volta ao valor antigo. |
 | **P-212b** | Criar uma trava no banco para o número do contrato nunca repetir? | O número é contado; no ensaio de uso simultâneo não repetiu nem pulou, mas não há essa rede de proteção. |
 | **P-213c** | Diminuir a perda máxima de dados em caso de desastre? | A cópia de segurança é diária (a partir das 3h): o que foi lançado depois da última cópia se perde, até 24 horas. Diminuir exige cópia mais frequente, que não está construída. |
+| **P-217d** | Trocar o texto fixo de tela que cita a SAL (exemplos de e-mail com o domínio, sigla em rótulos, marca na entrada) pelo nome da empresa cadastrada? | Só importa se a plataforma for licenciada a outras empresas; para a SAL está certo como está. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -341,18 +342,19 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
-| **P-206d** | Pôr imagem nos 2 capítulos do Manual que ainda não têm (as duas páginas do Site) e dar dados às telas que ainda aparecem vazias na foto. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 276 de 278 capítulos têm imagem. Seguem vazias as telas que dependem de configuração do dono, de serviço externo ou do contador, e parte das abas do RH. |
-| **P-206e** | Abrir em tamanho real, uma a uma, as cerca de 234 imagens do Manual que faltam e conferir a legenda. | Até a frente 214, 66 das 300 foram abertas em tamanho real e 45 corrigidas; todas foram conferidas por roteiro e em miniatura. |
 | **P-210d** | Reforçar por dentro as funções só de leitura do servidor que dependem da rota para conferir o autor. | As funções que gravam já conferem o autor por dentro (frente 214); a que cria o cliente a partir da conversa aceita a rotina do sistema por desenho. A lista é fechada por teste (`test/210-lion-funcoes.json`). |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
-| **P-214b** | Rever 58 frases em negrito do Manual que não são nome de botão (texto de regra) e que o conferidor acusa como "não achado na tela". | Só afeta o relatório do conferidor; o texto do Manual está certo. |
-| **P-212e** | Consultas que levam de 0,4 a 0,8 s com dois anos de dados (reforma tributária, inadimplentes, indicadores, painel do Lion, custo total, precificação) e a exportação da Auditoria (1,9 s); ensaiar Contabilidade e Portal do cliente com volume. | Nenhuma tela passa de 1 s, fora a exportação da Auditoria. |
 | **P-213a** | Conferir o envio da cópia em partes contra o Dropbox de verdade antes de o banco passar de 140 MB. | Só foi testado contra Dropbox simulado. Depende de a base crescer ou de autorização do dono para um envio de teste. |
-| **P-213e** | A cifra e o teste de restauração carregam o banco inteiro em memória; acima de 1 GB o teste pula a passagem pela cifra. | Baixa: a base de ensaio de 410 MB passou inteira. |
 | **P-215a** | Pôr total e aviso "Mostrando X de Y" nas demais listas com teto (recibos, lançamentos contábeis, combustível e pedágio, conversas, contratos do Fleet, governança, qualidade, RH, jurídico, patrimônio, compras) e conferir a procura de cada uma. | As oito listas da P-212c já avisam; o ajudante existe (`src/core/lista-teto.js`). |
 | **P-215b** | Para quem é restrito às suas unidades, Pedidos, Contratos, Multas e Ordens de serviço cortam a lista antes do filtro de unidade: a pessoa pode ver menos que o teto e não recebe o total. Levar o filtro de unidade para a consulta. | Só pesa em empresa com mais de 300 a 500 registros e pessoas restritas. |
 | **P-215c** | Procura sem acento em Pedidos, Contratos, Faturas, Ordens de serviço e Multas ("joao" não acha "João"). | Clientes já ignora acento. |
 | **P-215d** | Medir, na base grande do ensaio 212, o tempo do Relatório de atendimento (agora percorre o período inteiro) e das contagens novas; trava entre processos fica só descrita em docs/ENSAIO-CARGA-212.md. | Não medido. |
+| **P-216a** | Contabilidade: "Gerar do Financeiro" e "lançar em lote" de um mês cheio (cerca de 2.000 lançamentos) ainda podem passar de 0,5 s; medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | São gravações; as leituras ficaram abaixo de 0,3 s na máquina de desenvolvimento. Não medido em produção. |
+| **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
+| **P-217a** | Imagem dos 2 capítulos do Manual sobre o site (Minha conta e Área do fornecedor): pede captura própria do site público (servidor local, bloqueio de pedidos externos, sessão de exemplo). | 298 de 300 capítulos com tela têm imagem. |
+| **P-217b** | 17 telas ainda aparecem vazias nas imagens do Manual (licenciados, migração, prorrogações, trocas, contratos a vencer, novo disparo, rateio, notificações do jurídico, NF de entrada, venda de veículos, fornecedores do site). | A legenda diz que a lista está vazia. |
+| **P-217c** | 16 defeitos de tela vistos nas imagens do Manual (campo por cima de outro em Indicadores › Relatórios, colunas espremidas, nomes técnicos em inglês no detalhe da Auditoria, "disponivel" sem acento, CNPJ sem pontuação e outros). Lista em docs/MANUAL-IMAGENS-217.md. | Nenhum corrigido ainda; nenhum impede o uso. |
+| **P-217f** | Conferidor do Manual: olhar à mão cerca de 300 diferenças pequenas de grafia entre o Manual e a tela; unificar o nome "Compliance e segurança" (Manual) e "Compliance e riscos" (tela). | Os falsos "não achado" foram zerados. |
 
 ## Resolvidas
 
@@ -508,6 +510,11 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-189d** | 23/12/2026, frente 213 (as 47 datas simuladas que faltavam rodaram a suíte inteira sem falha; 60 de 60) | relatório da frente 213; scripts/testes-em-datas.mjs |
 | **P-212c** | 23/12/2026, frente 215 (Faturas, Pedidos, Multas, Ordens de serviço, Inadimplentes, Contratos, Relatório de atendimento e Rateio avisam "Mostrando X de Y"; o que sobrou virou P-215a) | test/215-a-listas-teto.test.js |
 | **P-212d** | 23/12/2026, frente 215 (trava no "Atualizar" da caução; CSV do Financeiro registrado na auditoria; trava entre processos só descrita, por decisão) | test/215-b-travas-auditoria.test.js |
+| **P-212e** | 23/12/2026, frente 216 (sete consultas de 0,3–1,7 s para 70–215 ms e portal do proprietário abaixo de 30 ms, na máquina de desenvolvimento, com resposta idêntica; Contabilidade e Portal ensaiados com volume) | docs/DESEMPENHO-216.md; test/216-a |
+| **P-213e** | 23/12/2026, frente 216 (cifra, envio e restauração do banco em fluxo, mesmo formato de arquivo) | test/216-b-cifra-fluxo.test.js |
+| **P-206e** | 23/12/2026, frente 217 (as 300 imagens do Manual abertas em tamanho real: 177 certas, 49 com legenda corrigida, 52 recapturadas, 22 com problema registrado) | docs/MANUAL-IMAGENS-217.md |
+| **P-214b** | 23/12/2026, frente 217 (conferidor separa ênfase de regra de nome de tela; 64 falsos "não achado" zerados, 2 eram erro do Manual e foram corrigidos) | scripts/manual-conferir-enfase.json; test/217 |
+| **P-206d** | 23/12/2026, frente 217 (45 telas vazias ganharam dados fictícios; o que sobrou virou P-217a e P-217b) | scripts/manual-capturas-dados.mjs |
 
 ## Histórico por frente
 
@@ -931,4 +938,9 @@ Defeitos corrigidos: cópia sem cifra truncada era "restaurada" e deixava banco 
 Defeitos corrigidos: exportação CSV de faturas parava em 500; procura e planilha do Relatório de atendimento só olhavam 2.000; filtros "Rateadas" e "Sem rateio" aplicados depois do corte de 1.000; "Atualizar" da caução em dobro; multa de nome com acento não achada.
 - P-212c e P-212d resolvidas.
 - P-215a a P-215d (dev): demais listas com teto; corte antes do filtro de unidade; procura sem acento; medição com base grande.
+
+### Frentes 216 e 217 — desempenho, cifra em fluxo e imagens do Manual (23/12/2026)
+- P-212e, P-213e, P-206e, P-214b e P-206d resolvidas.
+- P-216a, P-216b (dev): gravações da Contabilidade e medição em produção; teto de 64 GiB da cifra.
+- P-217a, P-217b, P-217c, P-217f (dev) e P-217d (dono): imagens do site, telas vazias, defeitos de tela vistos nas imagens, grafia; texto fixo que cita a SAL.
 
