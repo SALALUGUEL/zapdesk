@@ -48,11 +48,20 @@ test('205 celular: as regras que o QA de telas cobrou continuam na folha', () =>
   regra(/\.dlg td button\.link[^{]*\{[^}]*min-height:\s*40px/, 'link de texto em célula de tabela com 40 px (era 32)');
   regra(/\.dlg a:not\(\.btn\)::after\s*\{[^}]*width:\s*max\(100%, 40px\)[^}]*height:\s*max\(100%, 40px\)/, 'link <a> sozinho: área de toque de 40 × 40 px');
   regra(/#usersTable \.dept-toggle\s*\{[^}]*min-height:\s*40px/, 'Equipe: botões de setor com 40 px (a regra da tabela vencia a da frente 204)');
-  regra(/\.rep-filters > label input:is\(\[type=checkbox\], \[type=radio\]\)\s*\{[^}]*width:\s*auto !important/, 'caixa de marcar não herda largura 100%');
   regra(/\.rep-filters > label:not\(\.check\):has\([^{]*\{[^}]*min-width:\s*min\(140px, 100%\)/, 'campo com "flex: 1" não encolhe a 22 px');
-  regra(/dialog\.fin-ux\.com-dlg\s*\{[^}]*width:\s*100vw/, 'janela do Financeiro em tela cheia no celular');
   regra(/\.dlg \.fc-form \.fc-inline\s*\{[^}]*flex-wrap:\s*wrap/, 'campo de buscar e escolher desce de linha');
   regra(/\.dlg \.bc-vars \.chip\s*\{[^}]*min-height:\s*40px/, 'variáveis do disparo com 40 px');
+  // 211 (P-205b): estas duas foram corrigidas NA ORIGEM e o contorno saiu daqui
+  const semComentario = (rel) => ler(rel).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(celular, /input:is\(\[type=checkbox\], \[type=radio\]\)/, 'o contorno da caixa de marcar saiu da 205.css');
+  assert.doesNotMatch(celular, /fin-ux\.com-dlg/, 'o contorno da largura do Financeiro saiu da 205.css');
+  const pessoas = semComentario('public/css/pessoas.css');
+  assert.doesNotMatch(pessoas, /\.rep-filters > label :is\(input, select\)\s*\{[^}]*width:\s*100% !important/, 'pessoas.css: largura total não pega mais a caixa de marcar');
+  assert.match(pessoas, /\.rep-filters > label :is\(input:not\(\[type=checkbox\]\):not\(\[type=radio\]\), select\)\s*\{[^}]*width:\s*100% !important/, 'pessoas.css: campo e lista continuam com a largura total no celular');
+  assert.match(pessoas, /\.rep-filters > label input:is\(\[type=checkbox\], \[type=radio\]\)\s*\{[^}]*width:\s*auto/, 'pessoas.css: caixa de marcar com a largura dela');
+  const fin = semComentario('public/css/financeiro.css');
+  assert.match(fin, /@media \(min-width: 801px\) \{ \.fin-ux\.com-dlg \{ width: min\(1200px, 97vw\)/, 'financeiro.css: 97% só no computador');
+  assert.doesNotMatch(fin.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''), /\.fin-ux\.com-dlg\s*\{[^}]*width/, 'financeiro.css: nenhuma largura da janela fora de @media');
   // as causas continuam onde estavam (folhas de outras frentes): se alguém as tirar, estas regras podem sair também
   assert.match(ler('public/style.css'), /\.dlg p button\.link[^{]*\{[^}]*min-height:\s*32px/, 'a regra antiga de 32 px ainda existe na folha geral');
 });

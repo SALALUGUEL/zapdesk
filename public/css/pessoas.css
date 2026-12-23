@@ -124,7 +124,10 @@ body:not(.is-admin) #adminDlg .p-adm-grp:not([data-g="conta"]) { display: none; 
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .pt-card { padding: var(--s2) var(--s3); }
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) .pt-card b { font-size: 20px; }
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg) .rep-filters > label:not(.check) { flex: 1 1 140px; min-width: 0; }
-  :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg) .rep-filters > label :is(input, select) { width: 100% !important; min-width: 0; }
+  /* 211 (P-205b): a largura total vale para campo e lista, NÃO para a caixa de marcar (ela empurrava o próprio texto
+     para fora da tela: RH › Escalas, RH › Fechamento, Jurídico › Contratos). Antes isso era desfeito na 205.css. */
+  :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg) .rep-filters > label :is(input:not([type=checkbox]):not([type=radio]), select) { width: 100% !important; min-width: 0; }
+  :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg) .rep-filters > label input:is([type=checkbox], [type=radio]) { width: auto; flex: 0 0 auto; }
   .p-ficha-head { align-items: stretch; }
   .p-ficha-acts { width: 100%; }
   .p-ficha-acts .btn { flex: 1 1 0; }
