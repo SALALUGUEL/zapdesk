@@ -64,6 +64,6 @@ export async function clienteHttp(base, username = 'admin', password = 'admin123
     if (r2.status >= 400) { falhas.push(`${metodo} ${url} → ${r2.status} ${JSON.stringify(r2.body).slice(0, 220)}`); return {}; }
     return r2.body;
   };
-  return { cookies, chamar, falhas, get: pedir('GET'), post: pedir('POST'), put: pedir('PUT'), del: pedir('DELETE') };
+  return { base, cookies, chamar, falhas, get: pedir('GET'), post: pedir('POST'), put: pedir('PUT'), del: pedir('DELETE') }; // 211: base, para as chamadas públicas (chat do site)
 }
 

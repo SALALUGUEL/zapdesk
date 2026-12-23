@@ -77,7 +77,7 @@
     },
     {
       "id": "relatorio", "titulo": "Relatório de marketing",
-        "imagens": [{ "arquivo": "marketing-relatorio.webp", "legenda": "Relatório de marketing: ver o resultado por origem e por campanha: leads, pedidos, contratos e receita, e os cupons usados. A lista mostra Origem, Leads, Pedidos, Confirmadas e Contratos.", "alt": "Janela Marketing, aba Relatório. Quadros: Por origem, Por campanha e Cupons usados no período. Campos: De e Até. Tabela com as colunas Origem, Leads, Pedidos, Confirmadas e Contratos." }],
+        "imagens": [{ "arquivo": "marketing-relatorio.webp", "legenda": "Relatório de marketing: ver o resultado por origem e por campanha: leads, pedidos, contratos e receita, e os cupons usados. A lista mostra Origem, Leads, Pedidos, Confirmadas e Contratos.", "alt": "Janela Marketing, aba Relatório. Quadros: Por origem e Por campanha. Campos: De e Até. Botão: CSV. Tabela com as colunas Origem, Leads, Pedidos, Confirmadas e Contratos." }],
         "rotulo": "📈 Relatório", "aba": "mktRel",
       "acesso": { "perms": ["marketing.ver"] },
       "serve": "Ver o resultado por origem e por campanha: leads, pedidos, contratos e receita, e os cupons usados.",

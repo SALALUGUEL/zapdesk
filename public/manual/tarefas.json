@@ -16,8 +16,8 @@
       "imagens": [
         {
           "arquivo": "tarefas-usar.webp",
-          "legenda": "Criar e acompanhar tarefas: não deixar nada esquecido: cada tarefa tem responsável, prazo e histórico. Nesta tela ficam os botões 0 Minhas em aberto, 0 Minhas para hoje e 0 Minhas atrasadas.",
-          "alt": "Janela Tarefas. Campo: Procurar. Botões: 0 Minhas em aberto, 0 Minhas para hoje e 0 Minhas atrasadas. Aviso: “Nenhuma tarefa aqui”."
+          "legenda": "Criar e acompanhar tarefas: não deixar nada esquecido: cada tarefa tem responsável, prazo e histórico. Os cartões do alto contam as suas tarefas em aberto, as de hoje e as atrasadas; o botão Nova tarefa cria uma, e a lista mostra o prazo de cada uma, com as palavras atrasada e hoje em destaque.",
+          "alt": "Janela Tarefas. Cartões: Minhas em aberto, Minhas para hoje, Minhas atrasadas, Atrasadas (todas que vejo) e Sem responsável. Campos: Ver, Situação, Setor e Procurar. Botão: Nova tarefa. Tabela com as colunas Tarefa, Responsável, Setor, Prazo e Situação, com três tarefas de exemplo."
         }
       ],
       "botao": "#btnTask",

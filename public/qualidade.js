@@ -540,7 +540,7 @@
     } catch { /* sem sessão: o botão continua como está */ }
   }
   $('#btnQual').onclick = () => open();
-  setTimeout(refreshBadge, 6500);
+  setTimeout(refreshBadge, 4300); // 211 (P-206c): era 6500 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 600000);
   window.openQualidade = open;
 })();

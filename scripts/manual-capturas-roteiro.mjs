@@ -2,7 +2,7 @@
 // Cada item vira public/manual/img/<arquivo>.webp. A legenda, o texto alternativo e o capítulo onde a imagem aparece
 // ficam no conteúdo do Manual (public/manual/<modulo>.json, campo "imagens") — aqui é só o caminho até a tela.
 //
-// Item: { arquivo, ir: async (A, D) => {…}, alvo?, alturaMax?, inteira?, semLogin? }
+// Item: { arquivo, ir: async (A, D) => {…}, alvo?, alturaMax?, inteira?, semLogin?, depois?: async (A, D) => {…} }
 //   A = funções de apoio de scripts/manual-capturas-tela.mjs (modulo, aba, clicar, clicarTexto, preencher, rolarAte…)
 //   D = o que scripts/manual-capturas-dados.mjs cadastrou (ids dos carros, clientes, pedidos…)
 //   Sem "alvo", a foto é da janela do módulo aberta (a área útil); "inteira" fotografa a tela toda.
@@ -32,6 +32,25 @@ async function cotacaoPreenchida(A) {
   await A.preencher('#comDlg [name=end]', fim);
   await A.page.locator('#comDlg [name=protection]').nth(2).check();
   await A.pausa(1500);
+}
+
+// 211: conversas — a lista (Fila, Minhas, Todas) e uma conversa aberta. Volta para a tela inicial com sairDaConversa.
+async function listaDeConversas(A, filtro) {
+  await A.fechar();
+  await A.page.evaluate((f) => document.querySelector(`#tabs [data-filter="${f}"]`).click(), filtro);
+  await A.pausa(900);
+}
+async function abrirConversa(A, filtro, id) {
+  await listaDeConversas(A, filtro);
+  const ok = await A.page.evaluate((alvo) => { const li = [...document.querySelectorAll('#chatList li[data-id]')].find((x) => !alvo || x.dataset.id === alvo); if (li) li.click(); return !!li; }, id || '');
+  if (!ok) throw new Error(`a conversa de exemplo não está na lista "${filtro}"`);
+  await A.page.waitForSelector('#messages .msg, #messages [data-mid], #messages > *', { timeout: 10000 });
+  await A.pausa(1200);
+}
+/** Sai da conversa aberta sem finalizar (o mesmo que a tecla Esc faz) e volta para a tela inicial, na lista "Fila". */
+async function sairDaConversa(A) {
+  await A.page.evaluate(() => { document.querySelector('#btnBack')?.click(); document.querySelector('#convView')?.classList.add('hidden'); document.querySelector('#emptyState')?.classList.remove('hidden'); document.querySelector('#tabs [data-filter="fila"]')?.click(); });
+  await A.pausa(600);
 }
 
 export const ROTEIRO = [
@@ -144,6 +163,21 @@ export const ROTEIRO = [
   { arquivo: 'ajustes-usuarios', ir: tela('#btnAdmin', 'paneUsers') },
   { arquivo: 'ajustes-usuarios-permissoes', ir: async (A) => { await tela('#btnAdmin', 'paneUsers')(A); await A.page.evaluate(() => { const t = document.querySelector('#adminDlg table'); for (let p = t; p && p.id !== 'adminDlg'; p = p.parentElement) if (p.scrollWidth > p.clientWidth + 4) { p.scrollLeft = 520; break; } }); await A.pausa(400); } },
   { arquivo: 'ajustes-empresas', ir: tela('#btnAdmin', 'paneEmpresas') },
+  // 211: capítulos que não tinham imagem — conversas (chat do site, com visitantes fictícios), Lion, verificação em duas
+  // etapas, filtro por regional e aparência. As conversas ficam na tela principal (não é janela de módulo).
+  { arquivo: 'conversas-listas', inteira: true, ir: async (A) => { await listaDeConversas(A, 'todas'); } },
+  { arquivo: 'conversas-atender', inteira: true, ir: async (A, D) => { await abrirConversa(A, 'minhas', D.conversas?.minha); }, depois: async (A) => { await A.fechar(); await sairDaConversa(A); } },
+  { arquivo: 'conversas-ficha', ir: async (A, D) => { await abrirConversa(A, 'minhas', D.conversas?.minha); await A.page.evaluate(() => document.querySelector('#btnProfile').click()); await A.page.waitForSelector('#profileDlg[open]'); await A.pausa(700); }, depois: async (A) => { await A.fechar(); await sairDaConversa(A); } },
+  { arquivo: 'conversas-ia', alvo: '#composer', margem: 10, ir: async (A, D) => { await abrirConversa(A, 'minhas', D.conversas?.minha); await A.preencher('#aiInstruction', 'oferecer a retirada no sábado de manhã'); await A.page.evaluate(() => document.activeElement?.blur?.()); }, depois: async (A) => { await A.preencher('#aiInstruction', ''); await A.fechar(); await sairDaConversa(A); } },
+  { arquivo: 'lion-atendimento', alvo: '#conversation', ir: async (A, D) => { await abrirConversa(A, 'fila', D.conversas?.fila?.[0]); }, depois: async (A) => { await A.fechar(); await sairDaConversa(A); } },
+  { arquivo: 'lion-assistente', ir: async (A) => { await listaDeConversas(A, 'fila'); await A.page.evaluate(() => window.abrirLion()); await A.page.waitForSelector('#lionDlg[open]'); await A.pausa(1800); } },
+  // a janela de segurança é desligada no começo das capturas (ela abre sozinha para o administrador): aqui ela volta só para a foto
+  { arquivo: 'inicio-verificacao-whatsapp', ir: async (A) => { await A.fechar(); await A.page.evaluate(() => { delete document.getElementById('segDlg').showModal; document.querySelector('[data-menu="seguranca"]').click(); }); await A.page.waitForSelector('#segDlg[open]'); await A.pausa(1200);
+    // o servidor das capturas roda com a exigência suspensa (para o roteiro conseguir entrar): esse aviso só existe aqui, não na tela de quem usa
+    await A.page.evaluate(() => { const d = document.getElementById('segDlg'); d.showModal = () => {}; document.activeElement?.blur?.(); for (const el of d.querySelectorAll('b, strong, span, small')) if (/válvula de emergência/.test(el.textContent) && !el.children.length) el.remove(); }); } },
+  { arquivo: 'inicio-aparencia', ir: async (A) => { await A.fechar(); await A.page.evaluate(() => document.querySelector('[data-menu="wall"]').click()); await A.page.waitForSelector('#wallDlg[open]'); await A.pausa(700); } },
+  { arquivo: 'inicio-filtro-regional', alvo: '#emptyState', alturaMax: 330, ir: async (A) => { await A.fechar(); await sairDaConversa(A); await A.page.evaluate(() => { const e = document.querySelector('#emptyState'); if (e) e.scrollTop = 0; }); await A.page.locator('select[data-pe-regional]').first().selectOption({ index: 1 }); await A.pausa(2200); },
+    depois: async (A) => { await A.page.locator('select[data-pe-regional]').first().selectOption({ index: 0 }); await A.pausa(1500); } }, // volta para "Todas as regionais": as próximas fotos não saem filtradas
   // 206: o chat da equipe abre num painel (não é janela de módulo): a foto é da tela inteira
   { arquivo: 'equipe-conversar', inteira: true, ir: async (A) => { await A.fechar(); await A.page.evaluate(() => document.querySelector('#btnTeam').click()); await A.pausa(1200); } },
 ];
@@ -179,7 +213,7 @@ export const TELAS_DOS_CAPITULOS = {
   "fiscal": ["apuracao", "guias", "tabelas", "reforma", "obrigacoes", "retencoes"],
   "orcamento-bi": ["orcamento", "orcado-realizado", "centros-de-custo", "metas", "relatorios-salvos", "lion"],
   "rh": ["colaboradores", "documentos", "ferias", "ponto", "solicitacoes", "admissao-desligamento", "cargos", "contabilidade", "avaliacoes", "escalas", "ferias-coletivas", "aso", "fechamento", "minha-area"],
-  "qualidade": ["materiais", "trilhas", "registros", "pops", "nao-conformidades", "indicadores"],
+  "qualidade": ["minhas-trilhas", "materiais", "trilhas", "registros", "pops", "nao-conformidades", "indicadores"],
   "tarefas": ["usar"],
   "diretoria": ["painel"],
   "alcadas": ["fila", "historico", "regras", "niveis"],

@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 131 |
+| Abertas — dependem do dono | 132 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 23 |
-| Resolvidas | 127 |
-| **Total de pendências** | **314** |
+| Abertas — desenvolvimento | 17 |
+| Resolvidas | 137 |
+| **Total de pendências** | **319** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 78 |
+| Decisões do dono | 79 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 13 |
@@ -207,6 +207,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-210a** | A busca de origens do Marketing deve respeitar a unidade de quem é restrito por unidade? | Quem é restrito por unidade e gerencia o Marketing vê reservas de outra unidade nessa busca. |
 | **P-210c** | O atendente deve ver só o nome e o setor dos colegas? | Qualquer pessoa logada vê o usuário de entrada e as permissões dos colegas. |
 | **P-210e** | Recusar arquivo SVG no anexo do pedido de compra e no anexo da multa? | São aceitos e saem só como documento isolado, para baixar. |
+| **P-211b** | Régua de cobrança: criar o botão "enviar agora"? | A régua envia no horário dela; a tela tem a prévia "Ver o que seria enviado agora", que não envia nada. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -330,29 +331,23 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 
 | Código | O que é | Como está hoje |
 |---|---|---|
-| **P-170-02** | Conferir o código da operação fiscal (CFOP) da nota de entrada contra a tabela oficial. | Só o formato (4 dígitos) é conferido. |
-| **P-170-07** | Conferir no manual oficial a regra do dígito verificador da chave da nota fiscal eletrônica. Não confirmado: o portal estava fora do ar em 21/12. | A chave é aceita pelo formato. |
+| **P-170-02** | Conferir o código da operação fiscal (CFOP) da nota de entrada contra a tabela oficial. Fonte localizada (Convênio s/nº de 1970, Anexo II, e a tabela do Portal da NF-e); a lista não foi conferida código a código. | Só o formato (4 dígitos) é conferido. |
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
-| **P-201b** | Pôr um nome comum ao lado dos identificadores de integração que ainda aparecem na tela (avisos automáticos, variáveis de modelos, pastas do Dropbox). | Aparecem como nomes técnicos, porque são usados assim na integração. |
-| **P-205b** | Corrigir na origem duas regras de estilo que a frente 205 só contornou no celular: a caixa de marcar com largura total nas janelas de RH e Jurídico (`public/css/pessoas.css`) e a largura de 97% da janela do Financeiro (`public/css/financeiro.css`). | As telas estão certas no celular pela folha `public/css/205.css`; as regras antigas continuam nos arquivos de origem. |
-| **P-189b** | Trocar as esperas fixas curtas de alguns testes automáticos. | Passam hoje; podem falhar num servidor muito mais lento. |
-| **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
-| **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
+| **P-189d** | Rodar a suíte inteira nas 47 datas simuladas que faltam (`node scripts/testes-em-datas.mjs`, cerca de 4 minutos por data). | A lista tem 60 datas até 01/2031; a suíte passou inteira em 13 delas e a campanha já achou três testes que quebrariam sozinhos em 2027 (corrigidos). |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
-| **P-206c** | Na primeira abertura do módulo Qualidade, o botão "Abrir esta tela" do Manual pode avisar que a aba não está disponível; corrigir a espera. | Na segunda tentativa abre. |
-| **P-206d** | Pôr imagem nos 11 capítulos do Manual que ainda não têm (Conversas, Lion, Site, verificação em duas etapas, aparência, Minhas trilhas) e ampliar os dados fictícios das telas fotografadas com lista vazia. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 267 de 278 capítulos têm imagem. |
-| **P-206e** | Revisar uma a uma as legendas das 203 imagens novas do Manual, geradas a partir do que a tela mostra. | Revisadas por amostragem. |
-| **P-206f** | Achar o teste automático que cria a pasta `data/` na raiz ao rodar a suíte (banco aberto sem pasta própria). | A pasta é ignorada pelo controle de versão; não afeta a produção. |
-| **P-206g** | Levar para o repositório a conferência do selo "Sem acesso" do Manual com a atendente padrão. | Foi feita por roteiro avulso na frente 206: 278 capítulos, nenhuma divergência. |
-| **P-208j** | Criar alerta de integridade para multa repassada ao cliente sem a conta a pagar ao órgão lançada. | A multa entra como receita do carro sem o custo até lançar a conta a pagar, que exige o CNPJ do órgão. |
-| **P-208n** | Régua de cobrança sem "enviar agora" nem modo simulado; relatório de indicadores sem PDF para baixar (só como anexo do e-mail agendado); DRE impressa sem ponto de milhar. | A régua foi conferida só pela prévia. |
+| **P-206d** | Pôr imagem nos 2 capítulos do Manual que ainda não têm (as duas páginas do Site, que ficam fora do painel e têm marca real) e dar dados às 8 telas que ainda aparecem vazias na foto. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 276 de 278 capítulos têm imagem (frente 211). |
+| **P-206e** | Abrir em tamanho real, uma a uma, as 300 imagens do Manual e conferir a legenda. | Na frente 211 as 310 citações foram conferidas por roteiro, as 300 imagens vistas em miniatura e 43 corrigidas; cerca de 20 foram abertas em tamanho real. |
 | **P-209e** | Lista de clientes com paginação e exportação completa; avisar quando o Financeiro corta a lista em 1.000 títulos. Os outros leitores de CSV (RH, combustível, contabilidade, orçamento, Fleet) escolhem o separador pela primeira linha, como o da migração fazia. | A lista de clientes mostra 200 e informa o total; a busca acha qualquer cliente. |
 | **P-209i** | A inadimplência do painel de indicadores deve considerar os títulos migrados. | Só olha as faturas emitidas na plataforma (no ensaio, R$ 622 mil migrados não apareciam). |
 | **P-210b** | Duas rotas (anonimizar cliente e apagar arquivo de documento do cliente) recusam quem não é administrador com o código de resposta errado; trocar para o código de "sem permissão". | A recusa acontece; só o código da resposta é diferente. |
 | **P-210d** | Reforçar por dentro as 189 funções do servidor que dependem só da rota para conferir o autor (cinco gravam: encargos e régua de cobrança, importação de contatos das conversas). | As rotas conferem; a lista é fechada por teste (`test/210-lion-funcoes.json`). |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
 | **P-210g** | O teste antigo das rotas de segurança chama o portal de compras do governo (PNCP) de verdade quando há rede; passar a rodar pelo servidor sem rede. | Só uma busca pública, sem dado nosso. |
+| **P-211a** | Multa já marcada como "cobrada" sai de "A faturar › Multas" e não há caminho de tela para gerar depois o rascunho da conta a pagar ao órgão. | O alerta novo de integridade aponta o caso; a correção é manual. |
+| **P-211c** | Tornar configuráveis por empresa o telefone e a marca que estão fixos no código: frase do robô, texto padrão do menu, site autorizado do chat, endereço da página de acompanhamento e exemplos de e-mail. | Aparecem iguais para todas as empresas e em duas imagens do Manual. |
+| **P-211d** | Auditoria ainda mostra termos em inglês em alguns registros ("Tag nº 6", "Department", "Enabled"). | A maior parte já aparece em português. |
+| **P-211e** | Investigar: no chat do site, responder "1" ao menu do robô devolveu "Opção inválida" e o menu de novo (visto ao montar dados de exemplo; não investigado). | Não confirmado se é defeito. |
 
 ## Resolvidas
 
@@ -487,6 +482,16 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-198b** | 23/12/2026, frente 206 (imagem em 267 de 278 capítulos do Manual, todas refeitas com dados fictícios; os 11 capítulos restantes seguem em P-206d) | `public/manual/img/` (290 imagens), `scripts/manual-capturas-roteiro.mjs`, `test/206-manual.test.js` |
 | **P-207m** | 23/12/2026, frente 208 (segunda parte do ensaio: pagamento online com gateway simulado local, parcelamento de fatura e números dos PDFs conferidos) | `scripts/ensaio-mes-parte2.mjs`, `test/208-ensaio.test.js`, `docs/ENSAIO-GERAL-208.md` |
 | **P-179c** | 23/12/2026, frente 209 (a trava do "desfazer lote" da migração passa a enxergar alteração feita no mesmo segundo da importação) | `src/migracao.js`, `test/209-migracao.test.js` |
+| **P-208j** | 23/12/2026, frente 211 (alerta de integridade "multa cobrada do cliente sem conta a pagar ao órgão") | `src/core/integridade.js`, `test/211-a-integridade-multa.test.js` |
+| **P-208n** | 23/12/2026, frente 211 (impressos com ponto de milhar; PDF do relatório salvo dos indicadores para baixar; prévia da régua fácil de achar ("nada foi enviado"); o "enviar agora" da régua virou a P-211b) | `test/211-b-impressos-bi-regua.test.js` |
+| **P-206c** | 23/12/2026, frente 211 ("Abrir esta tela" do Manual espera o módulo e as abas que chegam depois) | `public/manual.js`, `test/211-c-manual-abrir.test.js` |
+| **P-206f** | 23/12/2026, frente 211 (duas causas corrigidas: um teste e o apoio dos testes de ponta a ponta abriam o banco sem pasta temporária; trava nova) | `test/e2e-servidor.js`, `test/211-e-testes-pasta-temporaria.test.js` |
+| **P-206g** | 23/12/2026, frente 211 (conferência do selo "Sem acesso" do Manual com a atendente padrão no repositório) | `test/211-d-manual-selo.test.js` |
+| **P-205b** | 23/12/2026, frente 211 (as duas regras de estilo corrigidas na origem e o contorno removido) | `public/css/financeiro.css`, `public/css/pessoas.css`, `test/205-b-telas.test.js` |
+| **P-201b** | 23/12/2026, frente 211 (nome comum ao lado dos identificadores de integração (avisos automáticos, variáveis de modelos, permissões do Dropbox, eventos dos webhooks)) | `test/211-f-nome-comum.test.js` |
+| **P-189b** | 23/12/2026, frente 211 (esperas fixas dos testes trocadas por espera de condição) | `test/apoio-espera.js`, `test/211-g-*.test.js` |
+| **P-189c** | 23/12/2026, frente 211 (testes de troca de senha validados em datas futuras, com o relógio simulado alcançando o banco) | `test/apoio-relogio.js`, `test/211-g-*.test.js` |
+| **P-170-07** | 23/12/2026, frente 211 (regra do dígito verificador da chave da nota confirmada no Manual de Orientação do Contribuinte 7.0 (Portal da NF-e); o código já seguia a regra) | `test/211-h-chave-nfe.test.js` |
 
 ## Histórico por frente
 
@@ -883,4 +888,10 @@ Seis defeitos corrigidos (ver docs/ENSAIO-MIGRACAO-209.md). Resolvida: P-179c.
 Nove falhas corrigidas (2 altas, 4 médias, 3 baixas; nenhuma crítica; ver docs/AUDITORIA-ACESSO-210.md).
 - P-210a, P-210c, P-210e (dono): busca de origens por unidade, o que o atendente vê dos colegas, SVG em anexos.
 - P-210b, P-210d, P-210f, P-210g (dev): código de resposta de duas rotas, reforço das funções que dependem da rota, erros das rotas de máquina, teste que chama o PNCP.
+
+### Frente 211 — pendências de desenvolvimento (23/12/2026)
+Resolvidas: P-208j, P-208n, P-206c, P-206f, P-206g, P-205b, P-201b, P-189b, P-189c, P-170-07. Atualizadas e ainda abertas: P-206d, P-206e, P-189d, P-170-02.
+- P-211b (dono): régua de cobrança com "enviar agora".
+- P-211a, P-211c, P-211d, P-211e (dev): multa cobrada sem caminho para a conta a pagar; telefone e marca fixos no código; termos em inglês na Auditoria; menu do robô no chat do site.
+- Avaliadas, sem alteração: P-197f (recomendação: registro interno visível só a administrador, com o "sim" do dono) e P-196f (recomendação: não fazer agora).
 

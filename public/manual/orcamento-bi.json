@@ -70,8 +70,8 @@
       "imagens": [
         {
           "arquivo": "bi-orcado-realizado.webp",
-          "legenda": "Orçado × realizado: comparar o que foi planejado com o que aconteceu de verdade.",
-          "alt": "Janela Orçamento e BI, aba Orçado × realizado. A foto mostra o alto da tela, com as abas do módulo."
+          "legenda": "Orçado × realizado: comparar o que foi planejado com o que aconteceu de verdade. Antes, crie uma versão do orçamento na aba Orçamento.",
+          "alt": "Janela Orçamento e BI, aba Orçado × realizado. Aviso de que ainda não há orçamento e de que a versão é criada na aba Orçamento."
         }
       ],
       "aba": "orcCmp",
@@ -314,8 +314,8 @@
       "imagens": [
         {
           "arquivo": "bi-relatorios-salvos.webp",
-          "legenda": "Relatórios salvos e agendados: guardar um relatório do seu jeito e mandar por WhatsApp ou e-mail em dias marcados. Nesta tela ficam os botões Montar relatório e Não.",
-          "alt": "Janela Orçamento e BI, aba Relatórios salvos. Quadros: Envio agendado e Quem pode (administrador). Botões: Montar relatório e Não. Tabela com as colunas Pessoa, Relatórios: ver, Metas: gerenciar e Relatórios: agendar envio."
+          "legenda": "Relatórios salvos e agendados: guardar um relatório do seu jeito e mandar por WhatsApp ou e-mail em dias marcados. O botão Montar relatório fica no alto; embaixo, o quadro Envio agendado e a tabela de quem pode ver relatórios, gerenciar metas e agendar envio.",
+          "alt": "Janela Orçamento e BI, aba Relatórios salvos. Botão: Montar relatório. Quadros: Envio agendado e Quem pode (administrador). Tabela com as colunas Pessoa, Relatórios: ver, Metas: gerenciar e Relatórios: agendar envio, com a marca Não em cada célula. Avisos: “Nenhum relatório salvo ainda” e “Nenhum envio agendado”."
         }
       ],
       "aba": "biSalvos",
@@ -334,6 +334,14 @@
             "Abra **📊 Orçamento e BI** e clique na aba **🧩 Relatórios salvos**.",
             "Clique em **➕ Montar relatório** e escolha o relatório e os filtros. Se a empresa tem regionais, escolha a **Regional** (ou deixe \"Todas\").",
             "Se quiser, marque os dias e os destinatários do envio. Salve."
+          ]
+        },
+        {
+          "titulo": "Baixar o relatório salvo em Excel, CSV ou PDF",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **🧩 Relatórios salvos**.",
+            "Na lista, abra o relatório salvo. O resultado aparece logo abaixo.",
+            "Clique em **⬇️ Excel**, **⬇️ CSV** ou **⬇️ PDF**. O PDF é o mesmo que vai de anexo no envio agendado."
           ]
         }
       ],
@@ -360,7 +368,8 @@
         "envio automático",
         "regional",
         "unidade",
-        "restrito"
+        "restrito",
+        "baixar pdf"
       ]
     },
     {

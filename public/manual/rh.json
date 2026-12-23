@@ -22,8 +22,8 @@
       "imagens": [
         {
           "arquivo": "rh-colaboradores.webp",
-          "legenda": "Colaboradores: manter a ficha de cada pessoa que trabalha na empresa. Nesta tela ficam os botões 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas.",
-          "alt": "Janela RH, aba Colaboradores. Campos: Procurar e Situação Ativos. Botões: 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas. Aviso: “Nenhum colaborador encontrado”."
+          "legenda": "Colaboradores: manter a ficha de cada pessoa que trabalha na empresa. Os cartões do alto mostram quantos colaboradores estão ativos e o que pede atenção (férias, exames médicos, mês ainda não fechado); o botão Novo colaborador abre a ficha em branco.",
+          "alt": "Janela RH, aba Colaboradores. Cartões, entre eles Colaboradores ativos, Férias vencendo, Férias vencidas, Férias aguardando aprovação, Alertas de ASO e Mês anterior ainda não fechado. Campos: Procurar, Situação, Setor e Vínculo. Botão: Novo colaborador. Tabela com as colunas Nome, Cargo, Setor, Empresa / unidade, Vínculo, Admissão, WhatsApp e Documentos."
         }
       ],
       "aba": "rhCol",
@@ -82,7 +82,7 @@
         {
           "arquivo": "rh-documentos.webp",
           "legenda": "Documentos a vencer: ver os documentos de colaboradores que venceram ou vão vencer (CNH, exame médico e outros).",
-          "alt": "Janela RH, aba Documentos a vencer. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela RH, aba Documentos a vencer. Campo: Vencendo em até (30 dias). Aviso: “Nenhum documento vencido ou vencendo nesse prazo”."
         }
       ],
       "aba": "rhDocs",
@@ -175,7 +175,7 @@
         {
           "arquivo": "rh-ponto.webp",
           "legenda": "Ponto: importar as marcações do relógio de ponto e acompanhar o banco de horas. Nesta tela ficam os botões Importar, Banco de horas e Regras de jornada e banco de horas.",
-          "alt": "Janela RH, aba Ponto. Quadro: Importar arquivo do ponto. Campos: Arquivo e Mês. Botões: Importar, Banco de horas e Regras de jornada e banco de horas."
+          "alt": "Janela RH, aba Ponto. Quadro: Importar arquivo do ponto. Campos: Arquivo e Mês. Botões: Importar, Banco de horas e Regras de jornada e banco de horas. Tabela com as colunas Colaborador, Dias com marcação, Horas, Extras, Atrasos, Faltas, Noturnas e Saldo do mês."
         }
       ],
       "aba": "rhPonto",
@@ -222,7 +222,7 @@
         {
           "arquivo": "rh-solicitacoes.webp",
           "legenda": "Solicitações dos colaboradores: responder os pedidos feitos pelos colaboradores na Minha área: atestado, ajuste de ponto, férias.",
-          "alt": "Janela RH, aba Solicitações. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela RH, aba Solicitações. Campo: Situação (Aguardando o RH). Aviso: “Nenhuma solicitação”."
         }
       ],
       "aba": "rhSol",
@@ -454,7 +454,7 @@
         {
           "arquivo": "rh-escalas.webp",
           "legenda": "Escalas: montar a escala de trabalho e de folgas da equipe. Nesta tela fica o botão Aplicar revezamento.",
-          "alt": "Janela RH, aba Escalas. Quadro: Revezamento. Campos: A partir de, Visão Semana, De e Até. Botão: Aplicar revezamento. Tabela com as colunas Colaborador, ter22/12, qua23/12, qui24/12 e sex25/12."
+          "alt": "Janela RH, aba Escalas. Quadro: Revezamento. Campos: Unidade, A partir de, Visão Semana, De e Até. Botão: Aplicar revezamento. Tabela com a coluna Colaborador, uma coluna para cada dia da semana e a coluna Horas; no exemplo, a unidade escolhida ainda não tem colaborador."
         }
       ],
       "aba": "rhEsc",
@@ -546,8 +546,8 @@
       "imagens": [
         {
           "arquivo": "rh-aso.webp",
-          "legenda": "ASO (exames médicos): controlar os exames médicos ocupacionais e os avisos de vencimento. Nesta tela fica o botão Salvar.",
-          "alt": "Janela RH, aba ASO. Botão: Salvar."
+          "legenda": "ASO (exames médicos): controlar os exames médicos ocupacionais e os avisos de vencimento. A coluna Alerta mostra, em vermelho, quem está sem exame ou com exame vencendo; o botão Salvar guarda o prazo do exame de retorno.",
+          "alt": "Janela RH, aba ASO. Tabela com as colunas Colaborador, Cargo, Periodicidade e Alerta; no exemplo, três colaboradores com o alerta de nenhum ASO cadastrado. Campo: ASO de retorno depois de afastamento de (dias). Botão: Salvar."
         }
       ],
       "aba": "rhAso",
@@ -632,8 +632,8 @@
       "imagens": [
         {
           "arquivo": "rh-minha-area.webp",
-          "legenda": "Minha área (do colaborador): ver os seus próprios dados: férias, ponto, banco de horas, documentos. Nesta tela ficam os botões 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas.",
-          "alt": "Janela RH, aba Minha área. Campos: Procurar e Situação Ativos. Botões: 0Colaboradores ativos, 0Férias vencendo e 0Férias vencidas. Aviso: “Nenhum colaborador encontrado”."
+          "legenda": "Minha área (do colaborador): ver os seus próprios dados: férias, ponto, banco de horas, documentos. No alto aparecem o seu nome, o cargo e a admissão; logo abaixo, o formulário Nova solicitação ao RH (atestado, ajuste de ponto, férias), com o botão Enviar ao RH.",
+          "alt": "Janela RH, aba Minha área, com o nome do colaborador de exemplo, o cargo e a data de admissão. Quadros: Nova solicitação ao RH e Minhas solicitações. Campos: Tipo, Início, Dias, Anexo e Detalhes / motivo. Botão: Enviar ao RH. Aviso: “Nenhuma solicitação”."
         }
       ],
       "aba": "rhEu",

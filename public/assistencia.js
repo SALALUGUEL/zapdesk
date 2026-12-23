@@ -353,6 +353,6 @@
   async function refreshBadge() {
     try { if (!state.me) return; setBadge(await api('/api/assistencia/resumo')); } catch { /* sem permissão */ }
   }
-  setTimeout(refreshBadge, 9000);
+  setTimeout(refreshBadge, 5000); // 211 (P-206c): era 9000 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 120000);
 })();

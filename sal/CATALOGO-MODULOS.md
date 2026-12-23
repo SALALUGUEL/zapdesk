@@ -1236,3 +1236,15 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Segurança | Lion, rotinas e gateway recusados em toda ação que exige pessoa, inclusive nas frentes 195–208 | ✅ | test/210-d-lion-automacoes.test.js |
 | Segurança | Sessão, verificação em duas etapas e envio de arquivo: arquivo com página ou script dentro sai só como download; erro sem caminho interno | ✅ | test/210-e-sessao-entrada.test.js; src/server.js |
 
+## Frente 211 — pendências de desenvolvimento (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Compliance › Integridade | Nova verificação "multa cobrada do cliente sem conta a pagar ao órgão" | ✅ | src/core/integridade.js; test/211-a-integridade-multa.test.js |
+| Orçamento e BI | Relatório salvo com botão para baixar o PDF | ✅ | test/211-b-impressos-bi-regua.test.js |
+| Financeiro › Régua de cobrança | Botão "Ver o que seria enviado agora" (prévia; nada é enviado) | ✅ | test/211-b-impressos-bi-regua.test.js |
+| Contabilidade, Frota, Migração | Impressos com ponto de milhar | ✅ | test/211-b-impressos-bi-regua.test.js |
+| Manual | Imagem em 276 de 278 capítulos; "Abrir esta tela" espera o módulo carregar; selo "Sem acesso" conferido por teste | ✅ | test/211-c, 211-d, 211-i |
+| Telas | Nome comum ao lado dos identificadores de integração | ✅ | test/211-f-nome-comum.test.js |
+| Testes | Espera por condição, relógio simulado que alcança o banco, roteiro de datas simuladas até 2031 (13 de 60 datas rodadas) | 🟡 | scripts/testes-em-datas.mjs; P-189d |
+

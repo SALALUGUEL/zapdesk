@@ -112,7 +112,8 @@ test('187.13 comparativo por cliente e relatório de medições', () => {
   fc.generateMeasurement(1, emissor, d1.id); fc.decideMeasurement(1, emissor, d1.id, true);
   fc.generateMeasurement(1, emissor, d2.id); fc.decideMeasurement(1, emissor, d2.id, false, 'Cliente pediu revisão');
   fc.generateMeasurement(1, emissor, d3.id);
-  const hoje = new Date().toISOString().slice(0, 10); const p = { from: '2000-01-01', to: '2002-01-01' };
+  // 211 (P-189d): o dia é o de Cuiabá (UTC-4), como o sistema grava — em 31/12 depois das 20h o dia em UTC já é do ano seguinte e a medição ficava fora do período
+  const hoje = new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10); const p = { from: '2000-01-01', to: '2002-01-01' };
   const per = { from: hoje.slice(0, 4) + '-01-01', to: (Number(hoje.slice(0, 4)) + 1) + '-01-01' };
   assert.equal(D.measurements(1, emissor, p).rows.length, 0, 'fora do período');
   const m = D.measurements(1, emissor, per);

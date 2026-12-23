@@ -4,8 +4,9 @@
    o cabeçalho de tela compartilhado e o encaixe da marcação antiga (rótulo com campo dentro) no padrão. */
 
 /* diálogo com tamanho estável: não "pula" de largura/altura ao trocar de aba */
-.fin-ux.com-dlg { width: min(1200px, 97vw); }
-@media (min-width: 801px) { .fin-ux.com-dlg { height: min(880px, 92vh); } }
+/* 211 (P-205b): a largura de 97% vale só no computador. No celular vale a regra geral dos módulos em tela cheia
+   (style.css: .com-dlg com 100vw); antes esta regra vencia aquela e sobrava uma faixa à direita. */
+@media (min-width: 801px) { .fin-ux.com-dlg { width: min(1200px, 97vw); height: min(880px, 92vh); } }
 .fin-ux { background: var(--bg); }
 .fin-ux > .dlg-head { background: var(--panel); position: sticky; top: 0; z-index: 4; }
 .fin-ux > .dlg-head strong { font-size: 17px; }

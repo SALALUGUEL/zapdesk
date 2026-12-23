@@ -27,6 +27,10 @@ export const isoDay = (ts) => new Date((ts - 4 * 3600) * 1000).toISOString().sli
  *  deixa a exigência de verificação em duas etapas valendo (padrão: suspensa, como sempre foi nestes testes). */
 export async function subir(prefixo, { script = 'src/server.js', emergencia2fa = true } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), `zapdesk-${prefixo}-`));
+  // frente 211: o PROCESSO DO TESTE também passa a apontar para a pasta temporária. Vários testes importam módulos de
+  // src/ contando que um teste anterior chamou modulosNoMesmoBanco(); quando esse anterior falhava, o import abria o
+  // banco padrão e criava a pasta data/ na raiz do repositório.
+  if (!process.env.DATA_DIR) process.env.DATA_DIR = dataDir;
   const env = { ...process.env, DATA_DIR: dataDir, DOCS_ENCRYPTION_KEY: '', ZAPDESK_2FA_EMERGENCIA_OFF: emergencia2fa ? '1' : '' };
   for (const k of ['ANTHROPIC_API_KEY', 'DROPBOX_TOKEN', 'DROPBOX_REFRESH_TOKEN', 'SMTP_HOST', 'WA_TOKEN', 'ZAPDESK_MCP_READ_TOKEN', 'ZAPDESK_MCP_ACTION_TOKEN']) delete env[k];
   // 189: subida à prova de porta tomada por outro teste no intervalo (ver test/apoio-servidor.js)

@@ -25,18 +25,14 @@
   .dlg summary.small-note { min-height: 40px; padding-block: 11px; box-sizing: border-box; }
 
   /* 5. Barra de filtros e de formulário curto (RH, Jurídico, Compliance, Documentos, Governança, Alçadas, Tarefas,
-        Qualidade, Integrações, Migração, E-mail):
-        a) a caixa de marcar herdava "largura 100%" dos campos e empurrava o próprio texto para fora da tela
-           (RH › Escalas "substituir dias já lançados", RH › Fechamento, Jurídico › Contratos "só com alerta");
-        b) o campo com "flex: 1" escrito no próprio elemento encolhia até 22 px (RH › Escalas "Padrão", Cargos e
-           salários, Avaliações, Fechamento; Jurídico › Prazos): agora tem 140 px ou a linha inteira. */
-  :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg) .rep-filters > label input:is([type=checkbox], [type=radio]) { width: auto !important; flex: 0 0 auto; }
+        Qualidade, Integrações, Migração, E-mail): o campo com "flex: 1" escrito no próprio elemento encolhia até
+        22 px (RH › Escalas "Padrão", Cargos e salários, Avaliações, Fechamento; Jurídico › Prazos): agora tem 140 px
+        ou a linha inteira. (A caixa de marcar com largura total foi corrigida na origem pela frente 211, P-205b:
+        public/css/pessoas.css.) */
   :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg, #emailDlg) .rep-filters > label:not(.check):has(> :is(input:not([type=checkbox]):not([type=radio]), select, textarea)) { min-width: min(140px, 100%); }
 
-  /* 6. Financeiro, Faturamento, Despesas, Contabilidade e Fiscal: a janela ficava com 97% da largura no celular
-        (a regra da largura do computador vencia a regra de tela cheia), sobrava uma faixa da tela de trás à direita
-        e, a 360 px, o conteúdo passava 8 px da janela. No celular a janela do módulo ocupa a tela inteira. */
-  dialog.fin-ux.com-dlg { width: 100vw; max-width: 100vw; }
+  /* 6. (Janela do Financeiro com 97% da largura no celular: corrigida na origem pela frente 211, P-205b —
+        public/css/financeiro.css. Não há mais regra aqui.) */
 
   /* 7. Disparos › Novo disparo: os botões das variáveis ("Primeiro nome", "Nome completo") tinham 21 px. */
   .dlg .bc-vars .chip { min-height: 40px; padding-inline: 12px; }

@@ -369,7 +369,7 @@
     } catch { $('#btnGed').classList.add('hidden'); } // sem permissão: esconde o botão
   }
   $('#btnGed').onclick = () => open();
-  setTimeout(refreshBadge, 7000);
+  setTimeout(refreshBadge, 4450); // 211 (P-206c): era 7000 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 600000);
   window.openGed = open;
 })();

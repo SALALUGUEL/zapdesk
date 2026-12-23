@@ -17,7 +17,7 @@
         {
           "arquivo": "despesas-minhas.webp",
           "legenda": "Minhas solicitações: reembolso e adiantamento: pedir de volta um gasto feito pela empresa ou pedir dinheiro antes de gastar. Nesta tela ficam os botões Pedir reembolso e Pedir adiantamento.",
-          "alt": "Janela Despesas da equipe, aba Minhas solicitações. Botões: Pedir reembolso e Pedir adiantamento. Tabela com as colunas Nº, Tipo, Finalidade, Valor e Situação."
+          "alt": "Janela Despesas da equipe, aba Minhas solicitações. Cartões: Em rascunho, Aguardando aprovação, A pagar pela empresa e A devolver. Botões: Pedir reembolso e Pedir adiantamento. Tabela com as colunas Nº, Tipo, Finalidade, Valor e Situação, com um reembolso de exemplo aguardando aprovação."
         }
       ],
       "aba": "dpMinhas",
@@ -69,8 +69,8 @@
       "imagens": [
         {
           "arquivo": "despesas-aprovar.webp",
-          "legenda": "Para aprovar: aprovar ou recusar os pedidos de reembolso, de adiantamento e as prestações de contas da equipe. A lista mostra Nº, Pessoa, O quê, Valor e Alçada.",
-          "alt": "Janela Despesas da equipe, aba Para aprovar. Tabela com as colunas Nº, Pessoa, O quê, Valor e Alçada."
+          "legenda": "Para aprovar: aprovar ou recusar os pedidos de reembolso, de adiantamento e as prestações de contas da equipe. A lista mostra Nº, Pessoa, O quê, Valor e Alçada; o botão Abrir, no fim da linha, mostra o pedido para decidir.",
+          "alt": "Janela Despesas da equipe, aba Para aprovar. Tabela com as colunas Nº, Pessoa, O quê, Valor e Alçada, com um pedido de reembolso de exemplo e o botão Abrir."
         }
       ],
       "aba": "dpAprovar",
@@ -113,7 +113,7 @@
         {
           "arquivo": "despesas-todas.webp",
           "legenda": "Todas / pagar: ver todos os pedidos da empresa e pagar os aprovados. A lista mostra Nº, Pessoa, Tipo, Finalidade e Valor.",
-          "alt": "Janela Despesas da equipe, aba Todas / pagar. Tabela com as colunas Nº, Pessoa, Tipo, Finalidade e Valor."
+          "alt": "Janela Despesas da equipe, aba Todas / pagar. Tabela com as colunas Nº, Pessoa, Tipo, Finalidade, Valor e Situação, com um reembolso de exemplo aguardando aprovação e o botão Abrir."
         }
       ],
       "aba": "dpTodas",
@@ -157,7 +157,7 @@
         {
           "arquivo": "despesas-cartoes.webp",
           "legenda": "Meus cartões: ver os cartões corporativos que estão em seu nome e as despesas deles. A lista mostra Cartão, Limite, Usado e A conferir.",
-          "alt": "Janela Despesas da equipe, aba Meus cartões. Tabela com as colunas Cartão, Limite, Usado e A conferir."
+          "alt": "Janela Despesas da equipe, aba Meus cartões. Tabela com as colunas Cartão, Limite, Usado e A conferir, com um cartão de exemplo e o botão Faturas."
         }
       ],
       "aba": "dpCartoes",

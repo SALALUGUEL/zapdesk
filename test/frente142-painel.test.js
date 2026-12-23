@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ate } from './apoio-espera.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-142-painel-'));
 let db, P, frota, fin, server, base;
@@ -278,11 +279,12 @@ test('tempo real: rota de módulo com sucesso avisa só as telas da mesma empres
   try {
     await call(admin, 'GET', '/api/frota/teste');
     await call(admin, 'POST', '/api/frota/teste', { falhar: true });
-    await new Promise((r) => setTimeout(r, 3300));
+    await new Promise((r) => setTimeout(r, 3300)); // espera NEGATIVA (nada pode sair nos 3 s do agrupamento): lentidão não a faz falhar
     assert.deepEqual(ouvidos, [], 'GET e resposta 400 não avisam');
     await call(admin, 'POST', '/api/frota/teste', {});
     await call(admin, 'POST', '/api/frota/teste', {}); // juntados num aviso só
-    await new Promise((r) => setTimeout(r, 3300));
+    await ate(() => ouvidos.length >= 1 && recebidos.length >= 1, 'o aviso do painel sair (3 s depois da rota)'); // 211 (P-189b): era espera fixa de 3,3 s
+    await new Promise((r) => setTimeout(r, 300)); // espera negativa: um segundo aviso (se os dois POST não fossem juntados) sairia junto
     assert.deepEqual(ouvidos, [1]);
     assert.deepEqual(recebidos.map((x) => x.nome), ['um'], 'só a tela da empresa 1');
     assert.equal(recebidos[0].ev, 'painel');

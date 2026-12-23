@@ -162,6 +162,7 @@ export async function capturar({ browser, base, cookies, dados, api, roteiro, gr
         return { janela: j(raiz.querySelector('.dlg-head h2, .dlg-head h3, header h2, header h3, h2, h3, .dlg-title')?.textContent), abas: txt('button.active, [role="tab"][aria-selected="true"]', 40), botoes: (() => { const barras = new Set([...raiz.querySelectorAll('button.active')].map((x) => x.parentElement)); return [...new Set([...raiz.querySelectorAll('button')].filter((x) => dentro(x) && !barras.has(x.parentElement) && x.getAttribute('role') !== 'tab').map((x) => j(x.textContent)).filter((t) => t && t.length <= 40 && !/^(✕|×|❓ Manual|🦁 Lion)$/.test(t)))]; })(), colunas: txt('th', 30), titulos: txt('h3, h4, legend, .ds-section-title', 60), rotulos: txt('label > span:first-child, label', 40).slice(0, 12), vazio: txt('.ds-empty, .empty, .ds-empty-title', 200)[0] || '', linhas: [...raiz.querySelectorAll('tbody tr')].filter(dentro).length };
       }, clip).catch(() => null);
       await gravar(item.arquivo, png, info);
+      if (item.depois) await item.depois(A, dados); // 211: desfaz o que a foto precisou mudar (filtro, conversa aberta) para não afetar as próximas
       ok.push(item.arquivo);
       process.stdout.write('.');
     } catch (err) {

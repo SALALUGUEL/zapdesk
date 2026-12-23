@@ -204,7 +204,7 @@
     $('#audList').innerHTML = `<p class="muted">${r.total} registro(s)${r.total > r.limit ? ` — mostrando ${r.offset + 1} a ${Math.min(r.offset + r.limit, r.total)}` : ''}</p>
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table aud-tabela"><tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Registro</th><th>Detalhe</th></tr>
       ${r.list.map((a) => `<tr><td data-l="Quando"><small>${esc(a.quando || dt(a.at))}</small></td><td data-l="Quem">${ator[a.actor_type] || ''} ${esc(a.actor_name || (a.actor_id && a.actor_type === 'user' ? `Pessoa nº ${a.actor_id}` : quem[a.actor_type] || 'Sistema'))}</td><td data-l="Ação"><b>${esc(a.action_label || 'Registro')}</b></td>
-        <td data-l="Registro"><small>${esc(a.entity_label || '')}${a.entity_id ? ` nº ${esc(a.entity_id)}` : ''}</small></td><td data-l="Detalhe" class="aud-det-cel">${detalhe(a)}</td></tr>`).join('')}</table></div>
+        <td data-l="Registro"><small>${esc(a.entity_label || '')}${a.entity_ref ? ` — ${esc(a.entity_ref)}` : (a.entity_id ? ` nº ${esc(a.entity_id)}` : '')}</small></td><td data-l="Detalhe" class="aud-det-cel">${detalhe(a)}</td></tr>`).join('')}</table></div>
       <p class="row">${r.offset > 0 ? '<button type="button" class="btn small" data-aud-pg="-1">← Anteriores</button>' : ''} ${r.offset + r.limit < r.total ? '<button type="button" class="btn small" data-aud-pg="1">Próximos →</button>' : ''}</p>`;
     $('#audList').querySelectorAll('[data-aud-pg]').forEach((b) => { b.onclick = () => { q.offset = Math.max(0, q.offset + Number(b.dataset.audPg) * r.limit); loadAud(); }; });
   }

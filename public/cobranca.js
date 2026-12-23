@@ -9,6 +9,8 @@
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const fail = (err) => dsToast(err.message, 'danger');
+  // 211 (P-201b): nome comum ao lado da variável da mensagem (a variável não muda: é o que a pessoa copia para o texto)
+  const NOME_VAR = { '{nome}': 'Primeiro nome do cliente', '{descricao}': 'Descrição da cobrança', '{valor}': 'Valor em aberto', '{valor_atualizado}': 'Valor com multa e juros', '{data}': 'Data de vencimento', '{dias}': 'Dias de atraso', '{pix}': 'Pix copia e cola', '{link}': 'Link de pagamento' };
   const PANES = { cbAcordos: '🤝 Acordos', cbRegua: '📏 Régua de cobrança', cbAging: '⏳ Aging' };
 
   for (const [id, label] of Object.entries(PANES)) {
@@ -143,7 +145,7 @@
     try { [cfg, rules, hist] = await Promise.all([api('/api/cobranca/regua'), api('/api/cobranca/encargos'), api('/api/cobranca/regua/historico')]); } catch (err) { dsError(el, err); return; }
     const can = cb.meta.can_negotiate;
     el.innerHTML = `
-      <p class="muted small-note">Mensagens automáticas antes e depois do vencimento das cobranças de clientes em aberto. Cada etapa vai <b>uma vez</b> por cobrança. Ligada, a régua substitui os lembretes de cobrança de Ajustes › Avisos automáticos. Variáveis: ${cfg.vars.map(esc).join(' ')}.</p>
+      <p class="muted small-note">Mensagens automáticas antes e depois do vencimento das cobranças de clientes em aberto. Cada etapa vai <b>uma vez</b> por cobrança. Ligada, a régua substitui os lembretes de cobrança de Ajustes › Avisos automáticos. No texto, use (copie o que está entre chaves, como está): ${cfg.vars.map((v) => `${esc(NOME_VAR[v] || 'Campo')} — ${esc(v)}`).join(' · ')}.</p>
       <div class="row wrap" style="gap:8px;margin-bottom:8px">
         <b>${cfg.enabled ? '🟢 Régua ligada' : '⚪ Régua desligada'}</b>
         ${can ? `<button type="button" class="btn ${cfg.enabled ? '' : 'primary'}" id="cbRgToggle">${cfg.enabled ? 'Desligar' : 'Ligar'}</button>
@@ -151,7 +153,7 @@
         <button type="button" class="btn" id="cbRgHours">Salvar horário</button>
         ${cfg.steps.length ? '' : '<button type="button" class="btn" id="cbRgSug">✨ Criar régua sugerida (D-3, D0, D+3, D+10)</button>'}
         <button type="button" class="btn" id="cbRgNew">➕ Etapa</button>` : ''}
-        <button type="button" class="btn" id="cbRgPrev">👀 O que sairia hoje</button>
+        <button type="button" class="btn" id="cbRgPrev" title="Só mostra a lista: nenhuma mensagem é enviada">👀 Ver o que seria enviado agora</button>
       </div>
       <div id="cbRgForm"></div>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Quando</th><th>Canal</th><th>Mensagem</th><th>Ativa</th><th></th></tr>
@@ -182,7 +184,8 @@
     $('#cbRgPrev').onclick = async () => {
       try {
         const { list } = await api('/api/cobranca/regua/previa');
-        $('#cbRgForm').innerHTML = `<div class="ds-card fin-card">${list.map((p) => `<p><b>${esc(p.name || '')}</b> · ${esc(p.description)} · D${p.offset_days >= 0 ? '+' : ''}${p.offset_days} · ${esc(cb.meta.channels[p.channel])}<br><small style="white-space:pre-wrap">${esc(p.body)}</small></p>`).join('') || '<p class="muted">Nada a enviar hoje.</p>'}</div>`;
+        // 211 (P-208n): a prévia diz com todas as letras que é só conferência (nada é enviado por este botão)
+        $('#cbRgForm').innerHTML = `<div class="ds-card fin-card"><p><b>Prévia — nada foi enviado.</b> ${list.length ? `${list.length} mensagem(ns) que a régua enviaria agora` : 'Nenhuma mensagem para enviar agora'}${cfg.enabled ? '. A régua está ligada: o envio é automático, dentro do horário escolhido.' : '. A régua está desligada: nada é enviado até alguém ligar.'}</p>${list.map((p) => `<p><b>${esc(p.name || '')}</b> · ${esc(p.description)} · D${p.offset_days >= 0 ? '+' : ''}${p.offset_days} · ${esc(cb.meta.channels[p.channel])}<br><small style="white-space:pre-wrap">${esc(p.body)}</small></p>`).join('')}</div>`;
       } catch (err) { fail(err); }
     };
     renderAcordoFatura(); // 125 (P-53)

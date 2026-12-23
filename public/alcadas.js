@@ -176,7 +176,7 @@
     } catch { $('#btnAlc').classList.add('hidden'); }
   }
   $('#btnAlc').onclick = () => open();
-  setTimeout(refreshBadge, 7500);
+  setTimeout(refreshBadge, 4600); // 211 (P-206c): era 7500 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 300000);
   window.openAlcadas = open;
   window.refreshAlcadasBadge = refreshBadge;

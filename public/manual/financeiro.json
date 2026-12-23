@@ -256,7 +256,7 @@
         {
           "arquivo": "financeiro-regras-conciliacao.webp",
           "legenda": "Regras de conciliação: ensinar o sistema a sugerir a categoria e o centro de custo das linhas do extrato que se repetem todo mês. Nesta tela fica o botão Nova regra.",
-          "alt": "Janela Financeiro, aba Regras de conciliação. Botão: Nova regra. Tabela com as colunas Regra, Texto, Sentido / conta / valor, Sugere e Tolerância."
+          "alt": "Janela Financeiro, aba Regras de conciliação. Botão: Nova regra. Tabela com as colunas Regra, Texto, Sentido / conta / valor, Sugere e Tolerância, com uma regra de exemplo para a tarifa bancária."
         }
       ],
       "aba": "fgReg",
@@ -420,9 +420,9 @@
           "passos": [
             "Abra **💰 Financeiro**, clique no grupo **🤝 Cobrança** e na aba **📏 Régua de cobrança**.",
             "Clique em **✨ Criar régua sugerida (D-3, D0, D+3, D+10)** ou em **➕ Etapa** para criar as suas.",
-            "Em cada etapa, escreva a mensagem e clique em **Salvar etapa**.",
+            "Em cada etapa, escreva a mensagem e clique em **Salvar etapa**. No alto da aba há a lista do que pode ir no texto, com o nome comum ao lado (por exemplo, **Valor em aberto — {valor}**): copie o que está entre chaves, como está.",
             "Ajuste o horário de envio e clique em **Salvar horário**.",
-            "Clique em **👀 O que sairia hoje** para conferir antes.",
+            "Clique em **👀 Ver o que seria enviado agora** para conferir antes.",
             "Clique em **Ligar**."
           ]
         },
@@ -436,6 +436,7 @@
       ],
       "regras": [
         "Cada etapa vai uma vez por cobrança.",
+        "O botão **👀 Ver o que seria enviado agora** só mostra a lista (a prévia): nenhuma mensagem é enviada por ele. Não existe botão de enviar tudo na hora: ligada, a régua envia sozinha, dentro do horário escolhido.",
         "Ligada, a régua substitui os lembretes de cobrança de **⚙️ Ajustes › 🔔 Avisos automáticos**.",
         "As mensagens só saem com o WhatsApp da empresa conectado."
       ],
@@ -548,7 +549,7 @@
         {
           "arquivo": "financeiro-reajustes.webp",
           "legenda": "Reajustes: aplicar o reajuste anual dos recorrentes e contratos por índice (IPCA, IGP-M, INPC ou outro).",
-          "alt": "Janela Financeiro, aba Reajustes. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela Financeiro, grupo Cobrança, aba Reajustes. Caixa de marcar Usar reajuste por índice nesta empresa, desmarcada, e a frase “Desligado nesta empresa (padrão)”."
         }
       ],
       "aba": "frRj",
@@ -730,7 +731,7 @@
         {
           "arquivo": "financeiro-cartoes.webp",
           "legenda": "Cartões corporativos: controlar os cartões de crédito da empresa: limite, portador, despesas da fatura e conferência. Nesta tela fica o botão Novo cartão.",
-          "alt": "Janela Financeiro, aba Cartões corporativos. Botão: Novo cartão. Tabela com as colunas Cartão, Portador, Limite, Usado e Fecha / vence."
+          "alt": "Janela Financeiro, aba Cartões corporativos. Botão: Novo cartão. Tabela com as colunas Cartão, Portador, Limite, Usado e Fecha / vence, com um cartão de exemplo e o botão Faturas."
         }
       ],
       "aba": "fgCart",

@@ -227,7 +227,7 @@
     let ev; let dest; let ent;
     try { [ev, dest, ent] = await Promise.all([api('/api/webhooks-saida/eventos'), api('/api/webhooks-saida/destinos'), api('/api/webhooks-saida/entregas')]); } catch (err) { el.innerHTML = `<p>${esc(err.message)}</p>`; return; }
     const evts = ev.list.filter((e) => e.nome !== 'webhook.teste');
-    const checks = (sel = []) => evts.map((e) => `<label title="${esc(e.descricao)}" style="display:block"><input type="checkbox" name="ev" value="${esc(e.nome)}"${sel.includes(e.nome) ? ' checked' : ''}> <code>${esc(e.nome)}</code> <small class="muted">${esc(e.descricao)}</small></label>`).join('');
+    const checks = (sel = []) => evts.map((e) => `<label title="${esc(e.descricao)}" style="display:block"><input type="checkbox" name="ev" value="${esc(e.nome)}"${sel.includes(e.nome) ? ' checked' : ''}> ${esc(e.descricao)} — <code>${esc(e.nome)}</code></label>`).join('');
     const ST = { pendente: '⏳ pendente', entregue: '✅ entregue', desistiu: '❌ desistiu' };
     el.classList.remove('muted');
     el.innerHTML = `
@@ -236,7 +236,7 @@
       <h3>Destinos</h3>
       <ul class="plain">${dest.list.map((d) => `<li data-wh="${d.id}" style="display:block">
           <b>${esc(d.name)}</b> ${d.active ? '🟢' : '⚪ desligado'} <small class="muted">${esc(d.url)} · segredo …${esc(d.secret_last4)} · ${d.pendentes} na fila · ${d.falhas_24h} falha(s) em 24 h${d.include_contact ? ' · inclui contato' : ''}</small><br>
-          <small>${d.events.map((e) => `<code>${esc(e)}</code>`).join(' ')}</small><br>
+          <small>${d.events.map((e) => { const nome = ev.list.find((x) => x.nome === e)?.descricao; return `${nome ? `${esc(nome)} — ` : ''}<code>${esc(e)}</code>`; }).join(' · ')}</small><br>
           <button type="button" class="btn small" data-whtest>Enviar teste</button>
           <button type="button" class="btn small" data-whtog="${d.active ? 0 : 1}">${d.active ? 'Desligar' : 'Ligar'}</button>
           <button type="button" class="btn small" data-whrot>Gerar novo segredo</button></li>`).join('') || '<li class="muted">Nenhum destino cadastrado.</li>'}</ul>

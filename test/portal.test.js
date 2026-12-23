@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ate } from './apoio-espera.js';
 import http from 'node:http';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-portal-'));
@@ -93,7 +94,7 @@ test('criar: protocolo SOL, chave, prazo pela urgência e aviso por WhatsApp com
   assert.equal(row.status, 'nova');
   assert.ok(row.due_at - row.created_at === 24 * 3600);
   assert.notEqual(row.access_key_hash, r.key, 'a chave não fica gravada em texto');
-  await sleep(10);
+  await ate(() => sent.length >= 1, 'o aviso da solicitação sair pelo WhatsApp'); // 211 (P-189b): era espera fixa de 10 ms
   assert.equal(sent.length, 1);
   assert.equal(sent[0].phone, '5565999991234');
   assert.ok(sent[0].text.includes(r.protocol) && sent[0].text.includes(r.key));

@@ -495,6 +495,7 @@ const ROTULOS = {
   contrato: { tabelas: ['contracts'], sql: "SELECT id, 'Contrato ' || COALESCE(number, '#' || id) AS r FROM contracts WHERE company_id = ? AND id IN (@IDS@)" },
   os: { tabelas: ['fleet_work_orders'], sql: "SELECT id, 'OS nº ' || number || COALESCE(' · placa ' || plate, '') AS r FROM fleet_work_orders WHERE company_id = ? AND id IN (@IDS@)" },
   contabil: { tabelas: ['acc_entries'], sql: "SELECT id, 'Lançamento contábil nº ' || number || COALESCE(' · ' || history, '') AS r FROM acc_entries WHERE company_id = ? AND id IN (@IDS@)" },
+  multa: { tabelas: ['fleet_fines'], sql: "SELECT id, 'Multa ' || COALESCE('AIT ' || NULLIF(ait, ''), '#' || id) || ' · placa ' || plate || COALESCE(' · ' || NULLIF(organ, ''), '') AS r FROM fleet_fines WHERE company_id = ? AND id IN (@IDS@)" }, // 211 (P-208j)
   cliente: { tabelas: ['customers'], sql: "SELECT id, name || COALESCE(' · ' || doc, '') AS r FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND id IN (@IDS@)" },
 };
 /** Conferência → tipo do registro, onde abrir (botão original do rail + aba) e o texto a procurar na lista. */
@@ -513,6 +514,7 @@ export const INTEGRIDADE_ALVOS = {
   lancamento_contabil_desequilibrado: { tipo: 'contabil', btn: '#btnCtb', aba: '#ctbTabs [data-ctbpane="ctbLanc"]' },
   saldo_estoque_divergente: { tipo: 'estoque', btn: '#btnCompras', aba: '#ceTabs [data-cepane="ceInv"]' },
   cliente_documento_repetido: { tipo: 'cliente', btn: '#btnCrm', aba: '#crmTabs [data-rpane="crmList"]' },
+  multa_repassada_sem_conta_pagar: { tipo: 'multa', btn: '#btnFat', aba: '#ftTabs [data-ftpane="ftDraft"]' }, // 211 (P-208j)
 };
 export function rotulosIntegridade(cid, actor, itens = []) {
   human(actor);

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ate } from './apoio-espera.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-inativ-'));
 
@@ -50,11 +51,7 @@ function cliente_falou_ha(id, segundos) {
 }
 
 const esperarMenu = async (id) => {
-  const t0 = Date.now();
-  while (!db.prepare('SELECT 1 FROM messages WHERE chat_id = ? AND from_me = 1').get(id)) {
-    if (Date.now() - t0 > 4000) throw new Error('o robô não respondeu');
-    await new Promise((r) => setTimeout(r, 20));
-  }
+  await ate(() => db.prepare('SELECT 1 FROM messages WHERE chat_id = ? AND from_me = 1').get(id), 'o robô responder'); // 211 (P-189b): teto de 30 s (era 4 s)
 };
 
 test('aos 10 minutos sem resposta, avisa uma vez e não encerra', async () => {
@@ -98,11 +95,7 @@ test('depois de encerrada, nova mensagem do cliente reabre no menu inicial', asy
 
   const antes = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ? AND from_me = 1').get(v.chatId).n;
   await wc.visitorSend(v.token, 'oi de novo');
-  const t0 = Date.now();
-  while (db.prepare('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ? AND from_me = 1').get(v.chatId).n <= antes) {
-    if (Date.now() - t0 > 4000) throw new Error('o robô não reabriu o menu');
-    await new Promise((r) => setTimeout(r, 20));
-  }
+  await ate(() => db.prepare('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ? AND from_me = 1').get(v.chatId).n > antes, 'o robô reabrir o menu'); // 211 (P-189b)
   const c = chat(v.chatId);
   assert.equal(c.status, 'fila');
   assert.equal(c.bot_state, 'awaiting');

@@ -41,8 +41,15 @@ test('RH: colaboradores CLT ligados aos usuários; dados sensíveis só para que
 
 test('férias: programadas pelo RH, entram na fila única da Governança com o SLA; aprovação por pessoa; ninguém aprova as próprias', async () => {
   ok(await S.put('/api/governanca/sla', { sla: { ferias: 48 } }, adm));
-  const body = { start_date: isoDay(inicioFerias), days: 20, employee_agreed: true, notice_date: hoje };
-  const fa = ok(await S.post(`/api/rh/colaboradores/${X.ana.id}/ferias`, body, rh));
+  // frente 211: a terça escolhida pode cair nos 2 dias antes de um feriado (ex.: terça 20/04/2027, véspera de Tiradentes);
+  // o servidor recusa com razão (INICIO_VEDADO) e o teste passa para a terça seguinte, em vez de quebrar em certas datas
+  let body; let r;
+  for (let semana = 0; semana < 8; semana += 1) {
+    body = { start_date: isoDay(inicioFerias + semana * 7 * DAY), days: 20, employee_agreed: true, notice_date: hoje };
+    r = await S.post(`/api/rh/colaboradores/${X.ana.id}/ferias`, body, rh);
+    if (!(r.status === 400 && r.body?.code === 'INICIO_VEDADO')) break;
+  }
+  const fa = ok(r);
   const fc = ok(await S.post(`/api/rh/colaboradores/${X.chefe.id}/ferias`, body, rh));
   X.fa = fa; X.fc = fc;
   assert.equal(fa.status, 'solicitada');

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ate, estavel } from './apoio-espera.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-robo-'));
 
@@ -55,12 +56,9 @@ const botMsgs = (v) => wc.visitorMessages(v.token).messages.filter((m) => !m.min
 
 /** Espera o robô responder e devolve só as mensagens novas desde a última vez. */
 async function resposta(v) {
-  const t0 = Date.now();
-  while (botMsgs(v).length <= v.seen) {
-    if (Date.now() - t0 > 4000) throw new Error('o robô não respondeu');
-    await sleep(15);
-  }
-  await sleep(40); // deixa chegar o restante da resposta
+  // 211 (P-189b): espera a resposta chegar (teto de 30 s, era 4 s) e parar de crescer (era uma espera fixa de 40 ms)
+  await ate(() => botMsgs(v).length > v.seen, 'o robô responder');
+  await estavel(() => botMsgs(v).length);
   const todas = botMsgs(v);
   const novas = todas.slice(v.seen).map((m) => m.body);
   v.seen = todas.length;

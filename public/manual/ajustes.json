@@ -17,8 +17,8 @@
       "imagens": [
         {
           "arquivo": "ajustes-whatsapp.webp",
-          "legenda": "Conectar o WhatsApp: ligar o número de WhatsApp da empresa ao sistema, para receber e responder as conversas.",
-          "alt": "Janela Ajustes, aba WhatsApp. A foto mostra o alto da tela, com as abas do módulo."
+          "legenda": "Conectar o WhatsApp: ligar o número de WhatsApp da empresa ao sistema, para receber e responder as conversas. Aponte a câmera do celular para o QR Code ou use o botão Gerar código.",
+          "alt": "Janela Ajustes, aba WhatsApp. Linha de situação pedindo para ler o QR Code, o QR Code no meio e, embaixo, o campo do número do WhatsApp com DDD e o botão Gerar código."
         }
       ],
       "aba": "paneWa",
@@ -366,6 +366,7 @@
       ],
       "regras": [
         "Cada aviso vai uma vez só para cada caso, só no horário escolhido e com o WhatsApp conectado.",
+        "No texto do aviso, o que fica entre chaves é trocado pelo dado de cada cliente. A tela mostra o nome comum ao lado de cada um (por exemplo, **Primeiro nome do cliente — {nome}**, **Placa — {placa}**): copie para o texto o que está entre chaves, exatamente como está.",
         "Com a régua de cobrança ligada (**💰 Financeiro › 📏 Régua de cobrança**), ela substitui os lembretes de cobrança daqui."
       ],
       "duvidas": [
@@ -657,7 +658,7 @@
         {
           "arquivo": "ajustes-ia-geral.webp",
           "legenda": "IA e geral: ligar a inteligência artificial e ajustar as opções gerais do sistema.",
-          "alt": "Janela Ajustes, aba IA e geral. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela Ajustes, aba IA e geral. Campos: Chave da API, Modelo de IA e Informações da empresa para a IA."
         }
       ],
       "aba": "paneSettings",
@@ -812,6 +813,7 @@
       ],
       "regras": [
         "É uma função técnica: cadastre só com orientação do suporte.",
+        "Cada evento aparece com o nome comum e, ao lado, o nome que vai para o outro sistema (por exemplo, o nome comum seguido de um código em letras minúsculas com ponto). O código é o que o sistema de destino recebe: não muda.",
         "Só são aceitos endereços seguros (https) e públicos."
       ],
       "duvidas": [

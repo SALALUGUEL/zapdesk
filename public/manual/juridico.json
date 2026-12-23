@@ -19,8 +19,8 @@
       "imagens": [
         {
           "arquivo": "juridico-processos.webp",
-          "legenda": "Processos: cadastrar cada processo judicial ou administrativo e acompanhar o andamento. Nesta tela ficam os botões 0Processos ativos, 0Suspensos e 0Prazos vencidos.",
-          "alt": "Janela Jurídico, aba Processos. Campo: Procurar. Botões: 0Processos ativos, 0Suspensos e 0Prazos vencidos. Aviso: “Nenhum processo”."
+          "legenda": "Processos: cadastrar cada processo judicial ou administrativo e acompanhar o andamento. Os cartões do alto contam os processos ativos, os suspensos, os prazos e as audiências; o botão Novo processo abre o cadastro e cada linha da lista é um processo.",
+          "alt": "Janela Jurídico, aba Processos. Cartões: Processos ativos, Suspensos, Prazos vencidos, Prazos em 7 dias, Audiências em 7 dias e Audiências sem resultado. Campos: Procurar, Situação e Tipo. Botão: Novo processo. Tabela com as colunas Processo, Tipo / polo, Objeto, Partes, Comarca / vara, Próximo prazo e Situação, com um processo de exemplo."
         }
       ],
       "aba": "jurProc",
@@ -302,7 +302,7 @@
         {
           "arquivo": "juridico-carteira.webp",
           "legenda": "Carteira e provisão: classificar o risco de cada processo e ver quanto a empresa deve reservar. Nesta tela fica o botão Relatório para a diretoria.",
-          "alt": "Janela Jurídico, aba Carteira e provisão. Quadro: Alertas diários por e-mail / WhatsApp. Campos: De e Até. Botão: Relatório para a diretoria."
+          "alt": "Janela Jurídico, aba Carteira e provisão. Quadro: Alertas diários por e-mail / WhatsApp. Campos: De e Até. Botão: Relatório para a diretoria. Tabela com as colunas Processo, Objeto, Polo, Risco, Base, Tratamento, Classificado por e Avisos, com um processo de exemplo ainda sem classificação de risco."
         }
       ],
       "aba": "jurCarteira",

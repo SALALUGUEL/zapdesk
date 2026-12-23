@@ -99,7 +99,7 @@ for (const p of rotasApi) {
   if (PULA.test(p)) continue;
   const url = p.replace(/:[A-Za-z_]+\??/g, '777777').replace(/\*.*$/, '');
   const um = async (cookie) => {
-    const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 8000);
+    const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 30000); // 211 (P-189b): era 8 s por rota — apertado num servidor lento; rota normal responde em milissegundos
     try { const r = await fetch(base + url, { headers: { cookie }, signal: ac.signal }); const b = Buffer.from(await r.arrayBuffer()); return { s: r.status, m1: b.includes(M1), g1: b.includes(G1) }; } catch (e) { return { s: `ERRO ${e.name}` }; } finally { clearTimeout(to); }
   };
   res.push({ p, url, A: await um(ck.A), B: await um(ck.B), C: await um(ck.C) });

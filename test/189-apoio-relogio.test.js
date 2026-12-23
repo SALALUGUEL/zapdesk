@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fixarRelogio, soltarRelogio, afastarDaViradaDoDia } from './apoio-relogio.js';
 
-const RealDate = Date;
-const realAntes = Date.now();
+const RealDate = globalThis.__zapdeskDateReal || Date; // 211: o Date de verdade (este arquivo também roda numa data simulada)
+const realAntes = (globalThis.__zapdeskDateReal || Date).now(); // 211: o relógio de verdade, mesmo quando a suíte roda numa data simulada
 const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('fixarRelogio: "hoje" passa a ser o instante pedido, o relógio continua andando e o resto do Date não muda', async () => {

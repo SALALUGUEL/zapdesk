@@ -154,6 +154,15 @@ const VERIFICACOES = [
   { key: 'saldo_estoque_divergente', label: 'Saldo do estoque diferente da soma das movimentações (item × local)', onde: '📦 Compras › Inventário (contagem e ajuste aprovado)',
     tabelas: ['stock_balances', 'stock_items', 'stock_movements'], sql: `SELECT b.item_id || ':' || b.location_id FROM stock_balances b JOIN stock_items i ON i.id = b.item_id WHERE i.company_id = ?
       AND b.qty_milli != COALESCE((SELECT SUM(m.qty_milli) FROM stock_movements m WHERE m.item_id = b.item_id AND m.location_id = b.location_id), 0)` },
+  // 211 (P-208j, ensaio 208 RO-4b): multa COBRADA do cliente (repasse faturado) sem a conta a pagar ao órgão lançada no
+  // Financeiro. O repasse já entrou como receita do carro; o custo só entra quando a conta a pagar é confirmada (ela exige
+  // o CNPJ do órgão, e o rascunho costuma ficar parado por falta dele). Só AVISA: não lança nem gera nada. Fica de fora a
+  // multa que o próprio cliente pagou ao órgão (não há conta a pagar) e a que ainda não foi cobrada do cliente.
+  { key: 'multa_repassada_sem_conta_pagar', label: 'Multa cobrada do cliente sem a conta a pagar ao órgão lançada (a receita entrou no carro, o custo ainda não)',
+    onde: 'Faturamento › Rascunhos e medições › "Contas a pagar de multas (rascunho)": clique em "Confirmar no Financeiro" e informe o CNPJ do órgão (DETRAN, PRF, prefeitura). Se a multa não estiver no quadro, fale com o financeiro: o rascunho é gerado na ficha da multa, em Faturamento › A faturar › Multas',
+    tabelas: ['fleet_fines', 'fine_billing', 'fine_payable_drafts'], sql: `SELECT f.id FROM fleet_fines f WHERE f.company_id = ? AND f.charge IN ('cobrada','recebida')
+      AND NOT EXISTS (SELECT 1 FROM fine_billing b WHERE b.fine_id = f.id AND b.paid_by_customer = 1)
+      AND NOT EXISTS (SELECT 1 FROM fine_payable_drafts p WHERE p.fine_id = f.id AND p.company_id = f.company_id AND p.status = 'confirmada')` },
   { key: 'cliente_documento_repetido', label: 'Clientes com o mesmo CPF/CNPJ gravado com e sem pontuação', onde: 'CRM › Relacionamento › Duplicados (unir cadastros)',
     tabelas: ['customers'], sql: `SELECT MIN(id) FROM customers WHERE company_id = ? AND doc IS NOT NULL AND anonymized_at IS NULL
       GROUP BY replace(replace(replace(replace(doc, '.', ''), '-', ''), '/', ''), ' ', '') HAVING COUNT(*) > 1` },

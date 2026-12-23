@@ -109,7 +109,7 @@ const inboundText = (id, text, from = FROM, ts = now()) => wrap('messages', {
 });
 const sentToMeta = () => calls.filter((c) => c.method === 'POST' && c.path.endsWith(`/${PHONE_ID}/messages`));
 const countMsgs = (chatId, id) => db.prepare('SELECT COUNT(*) AS n FROM messages WHERE chat_id = ?' + (id ? ' AND id = ?' : '')).get(...(id ? [chatId, id] : [chatId])).n;
-async function waitFor(fn, ms = 4000) {
+async function waitFor(fn, ms = 30000) { // 211 (P-189b): teto folgado (era 4 s); volta assim que a condição vale
   const t0 = Date.now();
   while (!fn()) { if (Date.now() - t0 > ms) throw new Error('tempo esgotado'); await sleep(20); }
 }

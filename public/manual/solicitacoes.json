@@ -11,7 +11,7 @@
     {
       "id": "atender-solicitacao",
       "titulo": "Solicitações",
-      "imagens": [{ "arquivo": "solicitacoes-atender-solicitacao.webp", "legenda": "Solicitações: acompanhar e resolver cada pedido que chegou pelo site. Nesta tela ficam os botões 0 Em aberto, 0 Novas e 0 Comigo.", "alt": "Janela Solicitações do site, aba Solicitações. Campos: Procurar e Só atrasadas. Botões: 0 Em aberto, 0 Novas e 0 Comigo. Tabela com as colunas Protocolo, Solicitação, Quem enviou, Situação e Prazo." }],
+      "imagens": [{ "arquivo": "solicitacoes-atender-solicitacao.webp", "legenda": "Solicitações: acompanhar e resolver cada pedido que chegou pelo site. Os cartões do alto contam os pedidos em aberto, os novos, os que estão com você, os sem responsável e os atrasados; no exemplo ainda não chegou nenhum.", "alt": "Janela Solicitações do site, aba Solicitações. Botão: Abrir solicitação para cliente ou fornecedor. Cartões: Em aberto, Novas, Comigo, Sem responsável e Atrasadas. Campos: Procurar e Só atrasadas. Tabela com as colunas Protocolo, Solicitação, Quem enviou, Situação, Prazo e Responsável, ainda sem nenhuma solicitação." }],
       "rotulo": "📋 Solicitações",
       "aba": "portalList",
       "acesso": { "perms": ["solicitacoes.ver"], "nota": "Para responder, mudar situação, prazo e responsável é preciso a permissão de **atender** solicitações (todo atendente tem por padrão)." },
@@ -79,7 +79,7 @@
     {
       "id": "acessos",
       "titulo": "Acessos à Minha conta do site",
-      "imagens": [{ "arquivo": "solicitacoes-acessos.webp", "legenda": "Acessos à Minha conta do site: liberar ou recusar o pedido de quem quer entrar na Minha conta do site, mas não tem WhatsApp ou e-mail confirmado no cadastro (ou trocou de contato).", "alt": "Janela Solicitações do site, aba Acessos. A foto mostra o alto da tela, com as abas do módulo." }],
+      "imagens": [{ "arquivo": "solicitacoes-acessos.webp", "legenda": "Acessos à Minha conta do site: liberar ou recusar o pedido de quem quer entrar na Minha conta do site, mas não tem WhatsApp ou e-mail confirmado no cadastro (ou trocou de contato).", "alt": "Janela Solicitações do site, aba Acessos. Campo: Mostrar (Aguardando liberação). Aviso: “Nenhum pedido aguardando liberação”." }],
       "rotulo": "🔑 Acessos",
       "aba": "portalAcc",
       "acesso": { "admin": true },

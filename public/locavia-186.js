@@ -355,6 +355,6 @@
     } catch { btn.classList.add('hidden'); }
   }
   btn.onclick = () => open();
-  setTimeout(refresh, 7800);
+  setTimeout(refresh, 4800); // 211 (P-206c): era 7800 ms — espera só para escalonar as consultas da abertura; encurtada
   window.openLocavia186 = open;
 })();

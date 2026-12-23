@@ -19,8 +19,8 @@
       "imagens": [
         {
           "arquivo": "fiscal-apuracao.webp",
-          "legenda": "Apuração (estimativa de impostos): estimar quanto de imposto a empresa deve no mês, para comparar com o que o contador calculou. Nesta tela fica o botão Abrir as tabelas.",
-          "alt": "Janela Fiscal, aba Apuração. Botão: Abrir as tabelas."
+          "legenda": "Apuração (estimativa de impostos): estimar quanto de imposto a empresa deve no mês, para comparar com o que o contador calculou. Escolha a empresa e o mês e clique em Calcular (prévia); Salvar como rascunho guarda a conta no quadro Apurações salvas.",
+          "alt": "Janela Fiscal, aba Apuração. Faixa amarela avisando que é uma estimativa para conferir com o contador. Campos: Empresa, Apuração e Mês. Botões: Calcular (prévia), Salvar como rascunho e Tipos dos itens das faturas. Quadro: Apurações salvas."
         }
       ],
       "aba": "fisApur",
@@ -208,8 +208,8 @@
       "imagens": [
         {
           "arquivo": "fiscal-obrigacoes.webp",
-          "legenda": "Obrigações (calendário fiscal): lembrar os prazos das obrigações fiscais de cada CNPJ. A tela traz os quadros Próximos vencimentos (60 dias) e atrasadas.",
-          "alt": "Janela Fiscal, aba Obrigações. Quadros: Próximos vencimentos (60 dias) e atrasadas."
+          "legenda": "Obrigações (calendário fiscal): lembrar os prazos das obrigações fiscais de cada CNPJ. A tela traz o quadro Próximos vencimentos (60 dias) e atrasadas; no exemplo ele está vazio, com o aviso de que não há nada no período.",
+          "alt": "Janela Fiscal, aba Obrigações. Quadro: Próximos vencimentos (60 dias) e atrasadas. Aviso: “Nada no período”."
         }
       ],
       "aba": "fisObr",

@@ -20,8 +20,8 @@
       "imagens": [
         {
           "arquivo": "contabilidade-lancamentos.webp",
-          "legenda": "Lançamentos contábeis: registrar os lançamentos contábeis e confirmar os rascunhos gerados pelo sistema. Nesta tela fica o botão Abrir o plano de contas.",
-          "alt": "Janela Contabilidade, aba Lançamentos. Campos: De e Até. Botão: Abrir o plano de contas."
+          "legenda": "Lançamentos contábeis: registrar os lançamentos contábeis e confirmar os rascunhos gerados pelo sistema. No alto ficam os filtros e os botões Novo lançamento e Lançar selecionados; no exemplo ainda não há lançamento no filtro.",
+          "alt": "Janela Contabilidade, aba Lançamentos. Campos: Empresa, De, Até, Situação, Origem e Procurar. Botões: Novo lançamento e Lançar selecionados. Aviso: “Nenhum lançamento no filtro”."
         }
       ],
       "aba": "ctbLanc",
@@ -76,8 +76,8 @@
       "imagens": [
         {
           "arquivo": "contabilidade-gerar.webp",
-          "legenda": "Gerar do Financeiro: transformar o que aconteceu no Financeiro em rascunhos de lançamentos contábeis. Nesta tela fica o botão Abrir o plano de contas.",
-          "alt": "Janela Contabilidade, aba Gerar do Financeiro. Botão: Abrir o plano de contas."
+          "legenda": "Gerar do Financeiro: transformar o que aconteceu no Financeiro em rascunhos de lançamentos contábeis. Nesta tela ficam os botões Prévia e Gerar rascunhos; embaixo, o quadro De-para diz de onde vem cada valor e para qual conta ele vai.",
+          "alt": "Janela Contabilidade, aba Gerar do Financeiro. Campos: De, Até e Empresa. Botões: Prévia e Gerar rascunhos. Quadros: De-para (de onde vem → qual conta) e Regras gerais."
         }
       ],
       "aba": "ctbGerar",
@@ -125,8 +125,8 @@
       "imagens": [
         {
           "arquivo": "contabilidade-plano.webp",
-          "legenda": "Plano de contas: manter a lista de contas contábeis da empresa. Nesta tela ficam os botões Carregar plano sugerido (locadora) e Nova conta.",
-          "alt": "Janela Contabilidade, aba Plano de contas. Campos: mostrar inativas e Importar CSV. Botões: Carregar plano sugerido (locadora) e Nova conta. Aviso: “Nenhuma conta”."
+          "legenda": "Plano de contas: manter a lista de contas contábeis da empresa. No exemplo o plano sugerido já foi carregado: cada linha é uma conta, e o lápis no fim da linha abre a conta para alterar. Os botões Carregar plano sugerido (locadora) e Nova conta ficam no alto.",
+          "alt": "Janela Contabilidade, aba Plano de contas. Campos: mostrar inativas e Importar CSV. Botões: Carregar plano sugerido (locadora), Nova conta e Exportar CSV. Tabela com as colunas Código, Conta, Tipo, Natureza, Analítica?, Cód. do contador e Partidas, com as primeiras contas do plano sugerido."
         }
       ],
       "aba": "ctbPlano",
@@ -172,8 +172,8 @@
       "imagens": [
         {
           "arquivo": "contabilidade-balancete.webp",
-          "legenda": "Balancete: ver o saldo de cada conta no período. Nesta tela fica o botão Abrir o plano de contas.",
-          "alt": "Janela Contabilidade, aba Balancete. Campos: De, Até e todas as contas. Botão: Abrir o plano de contas."
+          "legenda": "Balancete: ver o saldo de cada conta no período. Escolha a empresa e as datas; os botões Imprimir, CSV e Excel levam o balancete para o papel ou para a planilha. No exemplo ainda não há lançamento lançado no período.",
+          "alt": "Janela Contabilidade, aba Balancete. Campos: Empresa, De, Até, Unidade e todas as contas. Botões: Imprimir, CSV e Excel. Aviso: “Nenhum lançamento lançado no período”."
         }
       ],
       "aba": "ctbBal",
@@ -218,8 +218,8 @@
       "imagens": [
         {
           "arquivo": "contabilidade-dre.webp",
-          "legenda": "DRE (resultado): ver o resultado do período: receitas, custos, despesas e lucro ou prejuízo. Nesta tela fica o botão Abrir o plano de contas.",
-          "alt": "Janela Contabilidade, aba DRE. Campos: De e Até. Botão: Abrir o plano de contas. Tabela com as colunas Código, Descrição e Valor."
+          "legenda": "DRE (resultado): ver o resultado do período: receitas, custos, despesas e lucro ou prejuízo. A tabela desce das receitas até o resultado do período; os botões Imprimir, CSV e Excel ficam ao lado das datas.",
+          "alt": "Janela Contabilidade, aba DRE. Campos: Empresa, De, Até e Unidade. Botões: Imprimir, CSV e Excel. Tabela com as colunas Código, Descrição e Valor e as linhas Receitas, Custos, Resultado bruto, Despesas e Resultado do período."
         }
       ],
       "aba": "ctbDre",

@@ -142,7 +142,17 @@ alto da janela (540 px: abas, filtros, botões e as primeiras linhas). O arquivo
 - `MANUAL_IMG_INFO=/caminho/info.json node scripts/manual-capturas.mjs …` grava, para cada foto, o que aparece no
   recorte (aba ativa, botões, colunas, quadros, campos, aviso de lista vazia). Serve de apoio para escrever o texto
   alternativo: descreva o que a imagem mostra, não o que a tela faz.
-- Tela que aparece vazia na foto: cadastre o dado fictício em `scripts/manual-capturas-dados.mjs` (bloco "frente 206").
+- Tela que aparece vazia na foto: cadastre o dado fictício em `scripts/manual-capturas-dados.mjs` (blocos "frente 206" e "frente 211").
+- (frente 211) Conversas de exemplo: `conversasDeExemplo(api)` (em `manual-capturas-dados.mjs`) abre três conversas
+  pelo chat do site com visitantes fictícios — é o que alimenta as fotos de Conversas e do Lion no atendimento. O
+  texto do robô e o site autorizado do chat também são trocados por fictícios ali.
+- (frente 211) Item do roteiro que muda algo para a foto (um filtro, a aparência) pode ter `depois: async (A, D) => {…}`,
+  que roda logo depois da foto e desfaz a mudança, para não vazar para a foto seguinte.
+- (frente 211) Legenda e alt citam **nomes** (cartões, botões, colunas), nunca números que mudam com o dado de exemplo
+  ("0 Processos ativos") nem datas ("ter 22/12"). Lista vazia na foto: o texto diz que está vazia.
+- (frente 211) Seguem sem imagem só os dois capítulos do Site (`site/minha-conta` e `site/area-do-fornecedor`): as
+  páginas ficam fora do painel (`site-aluguenasal/`), com a marca e o telefone de verdade e chamando o servidor de
+  produção — fora do alcance da captura com dados fictícios.
 - `test/206-manual.test.js` cobra **pelo menos 200 capítulos com imagem** e legenda/alt que não se repetem.
 
 Mudou uma tela? Rode o script para as imagens daquele módulo e confira o resultado antes de enviar. Tirou uma
@@ -171,6 +181,20 @@ atrasada da aba anterior em vez de desenhá-la por cima da nova: Contratos (`ren
 reservas (`public/frente174.js`). Tela nova com sub-aba
 segue a mesma regra: guarde o elemento em que vai desenhar antes do `await` e confira se ele ainda está na tela
 (`el.isConnected`) ou se o número do desenho ainda é o último, antes de escrever.
+
+### Módulo e abas que chegam depois (frente 211, P-206c)
+
+Vários módulos só mostram o botão alguns segundos depois de a página carregar (cada um pergunta ao servidor se a pessoa
+pode vê-lo, com um `setTimeout` para escalonar as consultas da abertura), e alguns só abrem a janela depois de outra
+consulta (Qualidade, Cadastros LOCAVIA). Por isso o **Abrir esta tela**:
+
+- enquanto a página é nova (até 12 s, `ESPERA_MODULOS_MS` em `public/manual.js`), **espera o botão do módulo aparecer**
+  (o botão do Manual mostra "Abrindo…"); depois disso, botão escondido é falta de acesso e o aviso sai na hora;
+- conta a espera da **aba** (3 s) a partir de a **janela do módulo estar aberta**, não do clique.
+
+As esperas de escalonamento dos módulos que apareciam mais tarde foram encurtadas: nenhuma passa de 5,5 s (o Cadastros
+LOCAVIA aparecia aos 7,8 s; agora aos 4,8 s). Módulo novo: use uma espera de até 5,5 s — `test/211-c-manual-abrir.test.js`
+cobra.
 
 ## Passo a passo: acrescentei uma aba (ou um módulo). E agora?
 
@@ -280,9 +304,11 @@ node scripts/manual-fluxos.mjs --lista                # lista os fluxos
   passo é escrito como o Manual escreve. As funções de apoio (`F.modulo`, `F.clicar`, `F.campo`, `F.ve`…) acham o
   botão e o campo **pelo nome que a pessoa lê**: se o Manual manda clicar num nome que não existe, o passo falha e o
   relatório diz qual. Mudou um fluxo de tela? Rode o fluxo, acerte o Manual e o roteiro juntos.
-- Selo **🔒 Sem acesso**: a conferência com a atendente padrão (sem permissão a mais) é feita entrando com
-  `ana.atendente` no servidor de `node scripts/manual-capturas.mjs --servidor` e abrindo cada capítulo; o que o selo
-  diz tem de bater com o que a tela deixa abrir.
+- Selo **🔒 Sem acesso**: a conferência com a atendente padrão (sem permissão a mais) está no repositório desde a
+  frente 211 (`test/211-d-manual-selo.test.js`, P-206g): sobe o servidor, entra como atendente comum e compara, capítulo
+  por capítulo, o selo que a tela calcula (a própria função `temAcesso` de `public/manual.js`) com a conta do servidor
+  (`can()`) e com a resposta de verdade (200 ou 403) da rota principal de cada módulo. Módulo novo: acrescente a rota
+  dele na lista `ROTAS` do teste.
 
 ## Botão "❓ Manual desta tela"
 

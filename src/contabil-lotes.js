@@ -61,7 +61,7 @@ const fail = (code, msg, status = 400) => Object.assign(new ValidationError(code
 const txt = (v, max = 200) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s ? s.slice(0, max) : null; };
 const truthy = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'sim';
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
-const dec = (c) => (Number(c || 0) / 100).toFixed(2).replace('.', ',');
+const dec = (c) => (Number(c || 0) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); // 211 (P-208n): ponto de milhar
 const brMonth = (p) => String(p).split('-').reverse().join('/');
 const monthEnd = (p) => { const [y, m] = p.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
 const fmtWhen = (unix) => new Date(unix * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' });

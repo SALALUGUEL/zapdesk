@@ -613,5 +613,5 @@
     try { if (!state.me) return; await api('/api/fleet-master/meta'); btn.classList.remove('hidden'); } catch { btn.classList.add('hidden'); } // sem permissão: esconde o botão
   }
   btn.onclick = () => open();
-  setTimeout(refresh, 7600);
+  setTimeout(refresh, 4700); // 211 (P-206c): era 7600 ms — espera só para escalonar as consultas da abertura; encurtada
 })();

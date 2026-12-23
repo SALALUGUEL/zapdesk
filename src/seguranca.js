@@ -45,7 +45,7 @@ import { PERMISSIONS, HUMAN_ONLY, userPermissions, requirePerm, PermissionError 
 import { ValidationError, isoDate } from './core/validate.js';
 import { permNome } from './core/formato-tela.js'; // 202 (P-201c)
 import { writeXlsx } from './core/xlsx.js';
-import { acaoLegivel, entidadeLegivel, moduloLegivel, detalheItens, detalheTexto, quandoLegivel } from './core/auditoria-leitura.js'; // 201: leitura comum (só apresentação)
+import { acaoLegivel, entidadeLegivel, moduloLegivel, detalheItens, detalheTexto, quandoLegivel, registroLegivel } from './core/auditoria-leitura.js'; // 201: leitura comum (só apresentação)
 
 const COOKIE = 'zapdesk_session';
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -560,7 +560,7 @@ export function auditList(companyId, actor, q = {}) {
     LEFT JOIN users u ON a.actor_type = 'user' AND u.id = CAST(a.actor_id AS INTEGER) AND u.company_id = a.company_id
     WHERE ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset);
   // 201 (P-200b): campos de leitura comum ACRESCENTADOS à resposta (os técnicos continuam iguais; nada é gravado)
-  for (const a of list) { a.action_label = acaoLegivel(a.action); a.entity_label = entidadeLegivel(a.entity); a.detail_itens = detalheItens(a.detail); a.quando = quandoLegivel(a.at); }
+  for (const a of list) { a.action_label = acaoLegivel(a.action); a.entity_label = entidadeLegivel(a.entity); a.entity_ref = registroLegivel(a.entity, a.entity_id); a.detail_itens = detalheItens(a.detail); a.quando = quandoLegivel(a.at); }
   return { total, limit, offset, list };
 }
 export function auditFacets(companyId, actor) {

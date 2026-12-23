@@ -394,7 +394,7 @@
     } catch { /* sem sessão */ }
   }
   if ($('#btnEmail')) $('#btnEmail').onclick = () => open();
-  setTimeout(refreshBadge, 7000);
+  setTimeout(refreshBadge, 4400); // 211 (P-206c): era 7000 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 120000);
   window.openEmail = open;
   window.openEmailThread = openThreadFrom;

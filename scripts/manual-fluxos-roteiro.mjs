@@ -286,7 +286,7 @@ export const FLUXOS = [
     id: 'regua', nome: 'Abrir a régua de cobrança e conferir o que sairia hoje', manual: 'financeiro/regua',
     passos: async (F, passo) => {
       await passo('Abrir 💰 Financeiro, o grupo 🤝 Cobrança e a aba 📏 Régua de cobrança', async () => { await F.modulo('💰 Financeiro'); await F.clicar('🤝 Cobrança'); await F.clicar('📏 Régua de cobrança'); await F.ve('➕ Etapa'); });
-      await passo('Clicar em 👀 O que sairia hoje', async () => { await F.clicar('👀 O que sairia hoje'); await F.pausa(1000); });
+      await passo('Clicar em 👀 Ver o que seria enviado agora', async () => { await F.clicar('👀 Ver o que seria enviado agora'); await F.pausa(1000); });
       await passo('Há ⚖️ Encargos por atraso com Salvar encargos, e Salvar horário', async () => { await F.ve('⚖️ Encargos por atraso'); await F.ve('Salvar encargos'); await F.ve('Salvar horário'); });
     },
   },

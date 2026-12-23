@@ -42,7 +42,7 @@ Numeração `AC-AAAA-NNNN` por empresa (acordo não é documento fiscal; faturas
 - Cada etapa vai **uma vez** por cobrança e vencimento (`fin_dunning_log` UNIQUE). Se o sistema ficou parado, recupera até 2 dias e manda só a etapa mais recente (não dispara a sequência atrasada). Mesmo dia e canais diferentes: uma por canal.
 - Vale para cobranças de clientes em aberto com vencimento, **não pausadas** (`PUT /api/cobranca/lancamentos/:id/pausa`). Quem pediu SAIR no WhatsApp é pulado.
 - WhatsApp: o mesmo dos Avisos automáticos; e-mail: o SMTP do sistema (Ajustes › Portal do site). Os dois são da empresa principal: em outras empresas a etapa fica registrada como "pulado" com o motivo (nada sai em nome de outra empresa).
-- Histórico de envios (enviado / pulado com motivo / falhou) na aba e por cobrança (`GET /api/cobranca/regua/historico?entry_id=`). **👀 O que sairia hoje** mostra a prévia sem enviar.
+- Histórico de envios (enviado / pulado com motivo / falhou) na aba e por cobrança (`GET /api/cobranca/regua/historico?entry_id=`). **👀 Ver o que seria enviado agora** mostra a prévia sem enviar.
 - Com a régua ligada, os lembretes "Cobrança: antes do vencimento" e "Cobrança: vencida" dos Avisos deixam de sair (sem mensagem em dobro).
 
 ## ⏳ Aging
