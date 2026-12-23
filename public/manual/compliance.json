@@ -317,7 +317,7 @@
           "passos": [
             "Abra **🛡️ Compliance** e clique na aba **📜 Auditoria**.",
             "Escolha o período, a pessoa ou a ação e clique em **Filtrar**. Em **Ação contém**, escolha o nome do módulo (por exemplo, Frota ou Segurança); em **Registro**, o tipo de registro (Reserva, Fatura, Veículo…).",
-            "Leia cada linha: **Quando** (dia e hora), **Quem**, **Ação** (com o nome da tela, por exemplo “Frota · Vistoria assinada”), **Registro** e **Detalhe**, em uma lista “Campo: valor” com data em dd/mm/aaaa, valor em R$ e sim/não.",
+            "Leia cada linha: **Quando** (dia e hora), **Quem**, **Ação** (com o nome da tela, por exemplo “Frota · Vistoria assinada”), **Registro** (o tipo e o número; nos ajustes, o nome da área alterada, por exemplo “Opções — chat do site”) e **Detalhe**, em uma lista “Campo: valor” com data em dd/mm/aaaa, valor em R$ e sim/não.",
             "Clique em **⬇️ CSV** ou **⬇️ Excel** para baixar."
           ]
         },

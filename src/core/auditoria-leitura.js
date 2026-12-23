@@ -186,6 +186,20 @@ export function entidadeLegivel(entity) {
   return maiuscula(partes.map((p) => PALAVRAS_EN[p] ?? PALAVRAS[p] ?? p).join(' '));
 }
 
+// Frente 211: registro cujo "número" é um nome interno (os ajustes gravam a ÁREA: geral, chat_do_site, encaminhamento:3…).
+// Devolve o nome comum da área; null quando o registro tem número de verdade (a tela escreve "nº N").
+const AREAS_DE_AJUSTE = { geral: 'gerais', fiscalizacao: 'fiscalização', avisos: 'avisos automáticos', chat_do_site: 'chat do site', encaminhamento: 'encaminhamento' };
+export function registroLegivel(entity, entityId) {
+  const id = String(entityId ?? '').trim();
+  if (!id || /^\d+$/.test(id)) return null;
+  if (String(entity) === 'settings') {
+    const [area, n] = id.split(':');
+    const nome = AREAS_DE_AJUSTE[area] ?? palavras(area);
+    return n && /^\d+$/.test(n) ? `${nome} (setor nº ${n})` : nome;
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ detalhe: "Campo: valor"
 const CAMPOS = {
   name: 'Nome', nome: 'Nome', title: 'Título', titulo: 'Título', description: 'Descrição', descricao: 'Descrição', reason: 'Motivo', motivo: 'Motivo',
