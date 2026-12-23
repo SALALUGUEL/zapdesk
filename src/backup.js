@@ -5,7 +5,7 @@ import Database from 'better-sqlite3';
 import { db, DATA_DIR, getSetting, setSetting } from './db.js';
 import * as arquivos from './backup-arquivos.js';
 import { logIntegration } from './core/integracoes-log.js';
-import { encrypt } from './core/docs-crypto.js';
+import { docsKey, encryptFile } from './core/docs-crypto.js';
 import { requirePerm, PermissionError } from './core/permissions.js';
 import { audit } from './core/tenancy.js';
 
@@ -155,16 +155,24 @@ export function definirCifraBanco(actor, { ligar, confirmo } = {}, companyId = 1
 /**
  * Prepara o que sobe ao Dropbox: cifrado com a chave dos arquivos quando ela existe (nome .db.zde);
  * sem chave (ou chave inválida), o banco como está, com aviso. Nunca lança: o backup não pode parar por isso.
+ * 216 (P-213e): devolve o ARQUIVO a enviar (`file`), não mais o conteúdo em memória. A cópia cifrada é gravada em fluxo
+ * num arquivo provisório ao lado da cópia do dia (`<cópia>.zde.enviando`, mesmo formato ZDE1 de sempre) e quem chama o
+ * apaga depois do envio (`apagar: true`). Antes o banco inteiro e a versão cifrada ficavam os dois na memória.
  */
-export function prepararEnvioBanco(file, day) {
-  const raw = fs.readFileSync(file);
-  if (!cifraBancoLigada()) return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: AVISO_DESLIGADA };
-  if (chaveBackupConfigurada()) {
-    try { return { body: encrypt(raw, BANCO_AAD), name: `zapdesk-dia-${day}.db.zde`, cifrado: true }; } catch (err) {
-      return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: `${AVISO_SEM_CIFRA} (chave inválida: ${err.message})` };
-    }
+export async function prepararEnvioBanco(file, day) {
+  const sem = (aviso) => ({ file, name: `zapdesk-dia-${day}.db`, cifrado: false, apagar: false, aviso });
+  if (!cifraBancoLigada()) return sem(AVISO_DESLIGADA);
+  if (!chaveBackupConfigurada()) return sem(AVISO_SEM_CIFRA);
+  try { docsKey(); } catch (err) { return sem(`${AVISO_SEM_CIFRA} (chave inválida: ${err.message})`); }
+  const cifrada = `${file}.zde.enviando`;
+  try {
+    fs.rmSync(cifrada, { force: true }); // sobra de um backup interrompido
+    await encryptFile(file, cifrada, BANCO_AAD);
+    return { file: cifrada, name: `zapdesk-dia-${day}.db.zde`, cifrado: true, apagar: true };
+  } catch (err) {
+    fs.rmSync(cifrada, { force: true });
+    return sem(`${AVISO_SEM_CIFRA} (não foi possível cifrar a cópia: ${err.message})`);
   }
-  return { body: raw, name: `zapdesk-dia-${day}.db`, cifrado: false, aviso: AVISO_SEM_CIFRA };
 }
 
 // 213: o envio simples do Dropbox aceita no máximo 150 MB. Um banco maior que isso passava a FALHAR todo dia ("Falha ao
@@ -173,38 +181,61 @@ export function prepararEnvioBanco(file, day) {
 export const LIMITE_SIMPLES = 140 * 1024 * 1024;
 const PARTE = 48 * 1024 * 1024;
 const DBX_SESSAO = 'https://content.dropboxapi.com/2/files/upload_session';
+
+// 216 (P-213e): o que sobe pode ser um conteúdo em memória (Buffer — testes e arquivos pequenos) ou um ARQUIVO no disco
+// (caminho): do arquivo só se lê o pedaço que está sendo enviado (no máximo 48 MB por vez, ou o arquivo inteiro quando
+// ele cabe no envio simples, até 140 MB). `fonte` = { length, ler(inicio, fim), fechar() }.
+function fonteDe(corpo) {
+  if (Buffer.isBuffer(corpo)) return { length: corpo.length, ler: (a, b) => corpo.subarray(a, b), fechar: () => {} };
+  const fd = fs.openSync(corpo, 'r');
+  const length = fs.fstatSync(fd).size;
+  return {
+    length,
+    ler: (a, b) => {
+      const fim = Math.min(b ?? length, length); const buf = Buffer.allocUnsafe(Math.max(0, fim - a));
+      let lidos = 0;
+      while (lidos < buf.length) { const n = fs.readSync(fd, buf, lidos, buf.length - lidos, a + lidos); if (!n) throw new Error('a cópia mudou de tamanho durante o envio'); lidos += n; }
+      return buf;
+    },
+    fechar: () => fs.closeSync(fd),
+  };
+}
 async function dropboxUploadEmPartes(body, name, token, parte = PARTE) {
   const chamar = async (rota, arg, pedaco) => {
     const r = await dbxFetch(`${DBX_SESSAO}/${rota}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream', 'Dropbox-API-Arg': JSON.stringify(arg) }, body: pedaco });
     if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox em partes (${rota} ${r.status}: ${(await r.text()).slice(0, 200)})`);
     return r;
   };
-  const inicio = await chamar('start', { close: false }, body.subarray(0, parte));
+  const inicio = await chamar('start', { close: false }, body.ler(0, parte));
   const { session_id: sessao } = await inicio.json().catch(() => ({}));
   if (!sessao) throw new Error('Falha ao enviar para o Dropbox em partes (o Dropbox não abriu a sessão de envio)');
   let pos = Math.min(parte, body.length);
   while (body.length - pos > parte) {
-    await chamar('append_v2', { cursor: { session_id: sessao, offset: pos }, close: false }, body.subarray(pos, pos + parte));
+    await chamar('append_v2', { cursor: { session_id: sessao, offset: pos }, close: false }, body.ler(pos, pos + parte));
     pos += parte;
   }
-  await chamar('finish', { cursor: { session_id: sessao, offset: pos }, commit: { path: `/${name}`, mode: 'overwrite', mute: true } }, body.subarray(pos));
+  await chamar('finish', { cursor: { session_id: sessao, offset: pos }, commit: { path: `/${name}`, mode: 'overwrite', mute: true } }, body.ler(pos));
 }
-/** Só para os testes: envia em partes com pedaços pequenos. */
-export const _enviarEmPartes = async (body, name, parte) => dropboxUploadEmPartes(body, name, await dropboxAccessToken(), parte);
+/** Só para os testes: envia em partes com pedaços pequenos (conteúdo em memória ou caminho de um arquivo). */
+export const _enviarEmPartes = async (body, name, parte) => { const f = fonteDe(body); try { return await dropboxUploadEmPartes(f, name, await dropboxAccessToken(), parte); } finally { f.fechar(); } };
 
-async function dropboxUpload(body, name) {
+/** Envia ao Dropbox um conteúdo (Buffer) ou um arquivo (caminho), em partes quando passa do limite do envio simples. */
+async function dropboxUpload(corpo, name) {
   const token = await dropboxAccessToken();
-  if (body.length > LIMITE_SIMPLES) return dropboxUploadEmPartes(body, name, token);
-  const r = await dbxFetch(DBX_UPLOAD, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/octet-stream',
-      'Dropbox-API-Arg': JSON.stringify({ path: `/${name}`, mode: 'overwrite', mute: true }),
-    },
-    body,
-  });
-  if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox (${r.status}: ${(await r.text()).slice(0, 200)})`);
+  const body = fonteDe(corpo);
+  try {
+    if (body.length > LIMITE_SIMPLES) return await dropboxUploadEmPartes(body, name, token);
+    const r = await dbxFetch(DBX_UPLOAD, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/octet-stream',
+        'Dropbox-API-Arg': JSON.stringify({ path: `/${name}`, mode: 'overwrite', mute: true }),
+      },
+      body: body.ler(0),
+    });
+    if (!r.ok) throw new Error(`Falha ao enviar para o Dropbox (${r.status}: ${(await r.text()).slice(0, 200)})`);
+  } finally { body.fechar(); }
 }
 
 /** Grava um texto no Dropbox (sobrescreve o arquivo). Devolve false se o Dropbox não estiver conectado. */
@@ -255,8 +286,8 @@ export async function runBackup() {
     if (dropboxConnected()) {
       // Um arquivo por dia do mês: o Dropbox guarda sempre os últimos ~30 dias
       // 159: cifrado com a chave dos arquivos (zapdesk-dia-DD.db.zde); sem chave, como antes + aviso
-      const envio = prepararEnvioBanco(file, day);
-      await dropboxUpload(envio.body, envio.name);
+      const envio = await prepararEnvioBanco(file, day);
+      try { await dropboxUpload(envio.file, envio.name); } finally { if (envio.apagar) fs.rmSync(envio.file, { force: true }); } // 216: a cópia cifrada provisória não fica no disco
       result.dropbox = 'ok';
       result.dropbox_arquivo = envio.name;
       result.dropbox_cifrado = envio.cifrado;

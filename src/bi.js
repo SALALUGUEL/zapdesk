@@ -320,9 +320,16 @@ const docKey = (d) => String(d || '').replace(/\D/g, '') || null;
 /** Faturas não canceladas com o CPF/CNPJ do cliente (base de clientes, recorrência e LTV realizado). */
 function invoiceRows(cid, entityId = null, units = null) {
   if (!has('invoices')) return [];
-  return db.prepare(`SELECT customer_doc, customer_name, issue_date, total_cents, entity_id FROM invoices WHERE company_id = ? AND status != 'cancelada' ${entityId ? 'AND entity_id = ?' : ''}${unitIn(INVOICE_UNIT_SQL, units)}`)
+  // 216 (P-212e): os Indicadores comparam três períodos e cada um relia TODAS as faturas da empresa (a lista não depende
+  // do período). Dentro de UMA montagem dos indicadores a lista é lida uma vez só; nada fica guardado depois dela.
+  const k = faturasDaMontagem ? JSON.stringify([cid, entityId ? Number(entityId) : null, units, unitIn(INVOICE_UNIT_SQL, units)]) : null;
+  if (k && faturasDaMontagem.has(k)) return faturasDaMontagem.get(k);
+  const rows = db.prepare(`SELECT customer_doc, customer_name, issue_date, total_cents, entity_id FROM invoices WHERE company_id = ? AND status != 'cancelada' ${entityId ? 'AND entity_id = ?' : ''}${unitIn(INVOICE_UNIT_SQL, units)}`)
     .all(cid, ...(entityId ? [Number(entityId)] : [])).filter((i) => docKey(i.customer_doc));
+  if (k) faturasDaMontagem.set(k, rows);
+  return rows;
 }
+let faturasDaMontagem = null; // só existe enquanto indicadoresBase() roda (função síncrona): ver invoiceRows
 /** Clientes faturados no período: novos (primeira fatura no período), recorrentes, ticket por cliente. */
 export function clientStats(cid, { from, to }, entityId = null, units = null) {
   const first = new Map(); const inP = new Map();
@@ -631,9 +638,13 @@ function indicadoresBase(cid, actor, f = {}) {
   const units = commercialUnits(cid, actor, f.unit_id || null);
   const opts = { only, entityId: f.entity_id || null, units, frotaUnits }; // 203 (P-183l): frotaUnits = unidades de quem pede, para a rentabilidade
   const cmp = compareRanges(range);
-  const cur = snapshot(cid, actor, range, opts);
-  const prev = new Map(snapshot(cid, actor, cmp.anterior, opts).map((x) => [x.key, x.value]));
-  const yoy = new Map(snapshot(cid, actor, cmp.ano_anterior, opts).map((x) => [x.key, x.value]));
+  let cur; let prev; let yoy;
+  faturasDaMontagem = new Map(); // 216: as três fotos abaixo leem a mesma lista de faturas uma vez só (ver invoiceRows)
+  try {
+    cur = snapshot(cid, actor, range, opts);
+    prev = new Map(snapshot(cid, actor, cmp.anterior, opts).map((x) => [x.key, x.value]));
+    yoy = new Map(snapshot(cid, actor, cmp.ano_anterior, opts).map((x) => [x.key, x.value]));
+  } finally { faturasDaMontagem = null; }
   const items = cur.map((x) => {
     const p = prev.get(x.key) ?? null; const y = yoy.get(x.key) ?? null;
     const dp = delta(x.value, p); const dy = delta(x.value, y);

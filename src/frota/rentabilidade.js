@@ -42,6 +42,8 @@ const now = () => Math.floor(Date.now() / 1000);
 export const today = (t = now()) => new Date((t - 4 * 3600) * 1000).toISOString().slice(0, 10);
 const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const days = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000) + 1; // inclusivo
+/** Número do dia (dias desde 1970) de uma data AAAA-MM-DD; NaN quando o texto não é uma data nesse formato. */
+const diaNum = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? Date.parse(`${iso}T00:00:00Z`) / 86400000 : NaN);
 const maxD = (...l) => l.filter(Boolean).sort().at(-1);
 const minD = (...l) => l.filter(Boolean).sort()[0];
 const fail = (msg) => Object.assign(new Error(msg), { status: 400, code: 'PERIODO_INVALIDO' });
@@ -67,7 +69,15 @@ export function profitability(companyId, opts = {}) {
   const end = minD(to, today());
   // opts.only (M07): Set de ids de carros visíveis ao funcionário restrito às suas unidades; null/ausente = todos
   const vehicles = db.prepare('SELECT * FROM fleet_vehicles WHERE company_id = ? ORDER BY plate').all(companyId).filter((v) => !opts.only || opts.only.has(v.id));
-  const uses = db.prepare(`SELECT * FROM fleet_uses WHERE company_id = ? AND kind IN ('locacao','substituto') AND start_date <= ?
+  // 216 (P-212e): quando o relatório é de POUCOS carros (custo total de um carro mês a mês, lista de desmobilização), busca
+  // só as saídas desses carros pelo índice do carro, em vez de ler todas as saídas da empresa no período a cada chamada.
+  // As saídas dos outros carros nunca eram usadas (só as de `vehicles` entram na conta): o resultado é o mesmo.
+  // "+company_id" vale o mesmo que "company_id"; só faz o banco entrar pelo índice do carro.
+  const poucos = opts.only && vehicles.length <= 40;
+  const uses = poucos
+    ? db.prepare(`SELECT * FROM fleet_uses WHERE +company_id = ? AND kind IN ('locacao','substituto') AND start_date <= ?
+    AND COALESCE(returned_at, '9999-12-31') >= ? AND vehicle_id IN (SELECT value FROM json_each(?))`).all(companyId, end, from, JSON.stringify(vehicles.map((v) => v.id)))
+    : db.prepare(`SELECT * FROM fleet_uses WHERE company_id = ? AND kind IN ('locacao','substituto') AND start_date <= ?
     AND COALESCE(returned_at, '9999-12-31') >= ?`).all(companyId, end, from);
   const services = db.prepare("SELECT vehicle_id, kind, cost_cents FROM fleet_services WHERE company_id = ? AND status = 'feita' AND date BETWEEN ? AND ?").all(companyId, from, end);
   const fines = has('fleet_fines') ? db.prepare('SELECT plate, vehicle_id, amount_cents, charged_cents, charge FROM fleet_fines WHERE company_id = ? AND infraction_date BETWEEN ? AND ?').all(companyId, from, end) : [];
@@ -128,7 +138,11 @@ export function profitability(companyId, opts = {}) {
       const a = maxD(u.start_date, from), b = minD(uEnd, end);
       if (a > b) continue;
       rentals += 1;
-      for (let d = a; d <= b; d = addDays(d, 1)) seen.add(d); // dias distintos (reserva + substituto não contam dobrado)
+      // dias distintos (reserva + substituto não contam dobrado). 216 (P-212e): conta pelo NÚMERO do dia em vez de montar
+      // o texto de cada data (era ~40% do tempo da Precificação com um ano de locações); só o tamanho do conjunto é usado.
+      const na = diaNum(a), nb = diaNum(b);
+      if (Number.isInteger(na) && Number.isInteger(nb)) for (let n = na; n <= nb; n += 1) seen.add(n);
+      else for (let d = a; d <= b; d = addDays(d, 1)) seen.add(d); // data fora do padrão AAAA-MM-DD: caminho de sempre
       if (u.amount_cents) revUses += Math.round(u.amount_cents * days(a, b) / Math.max(1, days(u.start_date, uEnd)));
       if (u.returned_at && u.returned_at <= end && u.km_in != null && u.km_out != null) km += u.km_in - u.km_out;
     }

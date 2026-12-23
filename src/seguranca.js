@@ -380,7 +380,9 @@ export function revokeTeam(companyId, actor, req, { session_id, user_id } = {}) 
 // ------------------------------------------------------------------ alerta de login em aparelho novo
 let waSender = { connected: () => false, send: async () => { throw new Error('WhatsApp não configurado'); } };
 export function setWhatsappSender(s) { waSender = { ...waSender, ...(s || {}) }; }
-const fmtCuiaba = (ms) => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+// 216 (P-212e): formatador criado uma vez (toLocaleString montava um novo a cada linha da exportação); mesmo texto.
+const FMT_CUIABA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Cuiaba', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtCuiaba = (ms) => FMT_CUIABA.format(new Date(ms));
 /**
  * Chamado depois de um login certo (sessão já aberta). Registra o aparelho; se for novo (e não for o 1º login da
  * pessoa), audita e — se a empresa ligou — avisa a própria pessoa pelo WhatsApp. Nunca lança erro nem atrasa o login.
@@ -550,15 +552,17 @@ function auditWhere(companyId, q = {}) {
   if (txt(q.entidade_id, 40)) { w.push('a.entity_id = ?'); args.push(txt(q.entidade_id, 40)); }
   return { where: w.join(' AND '), args };
 }
+const auditTotal = (where, args) => db.prepare(`SELECT COUNT(*) AS n FROM audit_log a WHERE ${where}`).get(...args).n;
+const auditPage = (where, args, limit, offset) => db.prepare(`SELECT a.id, a.actor_type, a.actor_id, u.name AS actor_name, a.action, a.entity, a.entity_id, a.detail, a.at FROM audit_log a
+    LEFT JOIN users u ON a.actor_type = 'user' AND u.id = CAST(a.actor_id AS INTEGER) AND u.company_id = a.company_id
+    WHERE ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset);
 export function auditList(companyId, actor, q = {}) {
   needPerm(actor, 'seguranca.ver');
   const { where, args } = auditWhere(companyId, q);
   const limit = Math.min(Math.max(Number(q.limit) || 100, 1), 500);
   const offset = Math.max(Number(q.offset) || 0, 0);
-  const total = db.prepare(`SELECT COUNT(*) AS n FROM audit_log a WHERE ${where}`).get(...args).n;
-  const list = db.prepare(`SELECT a.id, a.actor_type, a.actor_id, u.name AS actor_name, a.action, a.entity, a.entity_id, a.detail, a.at FROM audit_log a
-    LEFT JOIN users u ON a.actor_type = 'user' AND u.id = CAST(a.actor_id AS INTEGER) AND u.company_id = a.company_id
-    WHERE ${where} ORDER BY a.id DESC LIMIT ? OFFSET ?`).all(...args, limit, offset);
+  const total = auditTotal(where, args);
+  const list = auditPage(where, args, limit, offset);
   // 201 (P-200b): campos de leitura comum ACRESCENTADOS à resposta (os técnicos continuam iguais; nada é gravado)
   for (const a of list) { a.action_label = acaoLegivel(a.action); a.entity_label = entidadeLegivel(a.entity); a.entity_ref = registroLegivel(a.entity, a.entity_id); a.detail_itens = detalheItens(a.detail); a.quando = quandoLegivel(a.at); }
   return { total, limit, offset, list };
@@ -577,9 +581,13 @@ export function auditFacets(companyId, actor) {
 }
 const ATOR = { user: 'Pessoa', lion: 'Lion (IA)', system: 'Sistema', gateway: 'Gateway' };
 export function auditRows(companyId, actor, q = {}) {
-  const r = auditList(companyId, actor, { ...q, limit: 500, offset: 0 });
-  const all = [...r.list];
-  for (let off = 500; off < Math.min(r.total, 10000); off += 500) all.push(...auditList(companyId, actor, { ...q, limit: 500, offset: off }).list);
+  // 216 (P-212e): a exportação pedia a lista em 20 páginas de 500 e, a cada página, CONTAVA de novo todos os registros do
+  // filtro e montava os textos de tela (que a planilha não usa). Agora conta uma vez e lê as mesmas linhas (as 10.000
+  // mais recentes do filtro, na mesma ordem) numa consulta só. Mesma permissão, mesmo filtro, mesma planilha.
+  needPerm(actor, 'seguranca.ver');
+  const { where, args } = auditWhere(companyId, q);
+  const r = { total: auditTotal(where, args) };
+  const all = auditPage(where, args, 10000, 0);
   audit(companyId, { type: 'user', id: actor.user.id }, 'seguranca.auditoria_exportada', 'audit_log', null, { filtros: Object.fromEntries(Object.entries(q).filter(([k, v]) => v && k !== 'formato')), linhas: all.length });
   // 201 (P-200b): colunas de leitura comum primeiro; as técnicas (código da ação, tabela, detalhe gravado) ficam no fim
   return [['Quando (Cuiabá)', 'Quem', 'Tipo de ator', 'Ação', 'Registro', 'Nº do registro', 'Detalhe', 'Ação (código técnico)', 'Registro (código técnico)', 'Detalhe (técnico)'],

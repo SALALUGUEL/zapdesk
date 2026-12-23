@@ -52,7 +52,9 @@ Código: `src/backup-ensaio.js`. Depois de cada `runBackup()` com cópia local (
 1. anota o retrato e o SHA-256 da cópia em `data/backups/zapdesk-AAAA-MM-DD.db.retrato.json` (apaga as anotações das
    cópias que saíram na rotação dos 14 dias);
 2. restaura a cópia em `data/backups/ensaio-restauracao/` com `restaurar-banco.mjs` em **processo filho** — passando
-   pela cifra (`encrypt(..., 'backup:banco')`) quando a cifra do banco está ligada e o banco tem até 1 GB;
+   pela cifra (`encryptFile(..., 'backup:banco')`, em fluxo) quando a cifra do banco está ligada. Desde a 216 não há
+   mais o teto de 1 GB: só uma cópia acima de 60 GB (limite da própria cifra, ver "Limites conhecidos") é restaurada
+   sem a cifra — e aí o resultado diz **"a etapa da CIFRA foi pulada"** e a Saúde do sistema fica em **aviso**;
 3. tira o retrato do banco restaurado (processo filho), exige `integrity_check = ok`, as tabelas `users`, `settings` e
    `schema_migrations` com linhas e o retrato **igual** ao anotado;
 4. apaga a pasta e grava o resultado nos ajustes `backup_teste_restauracao` (último) e
@@ -78,7 +80,21 @@ servidor difere da gravada no banco — ajuste `docs_key_id`, anotado na subida;
 - Perda máxima: 24 horas (backup diário). Não há cópia contínua.
 - A cópia local (`data/backups`) fica sem cifra e no mesmo disco do banco: protege de banco estragado, não de perda do
   servidor. Sem Dropbox conectado, os **arquivos** não têm cópia nenhuma.
-- A cifra e o envio do banco são feitos em memória (cerca de 2× o tamanho do banco durante o envio).
+- Memória (216, P-213e): a cifra, o envio e a restauração do banco trabalham **em fluxo** — leem e gravam um pedaço
+  por vez, sem carregar o banco na memória. Medido nesta máquina de desenvolvimento com um banco fictício de 639 MB:
+  cifrar usava 2.611 MB de memória e passou a usar 86 MB; restaurar usava 1.961 MB e passou a usar 104 MB. No envio ao
+  Dropbox fica na memória um pedaço de 48 MB por vez (o arquivo inteiro quando ele tem até 140 MB, que é o envio simples).
+  Durante o envio existe no disco, ao lado da cópia do dia, a cópia cifrada provisória
+  (`data/backups/zapdesk-AAAA-MM-DD.db.zde.enviando`, do tamanho do banco), apagada ao terminar — conte com esse espaço.
+- O **formato do arquivo `.db.zde` não mudou** (`"ZDE1"` + vetor inicial de 12 bytes + etiqueta de 16 bytes + conteúdo
+  cifrado, AES-256-GCM, dado autenticado `backup:banco`): cópia feita antes da 216 abre com a ferramenta nova e cópia
+  nova abre com a ferramenta antiga (`test/216-b-cifra-fluxo.test.js`). A etiqueta fica no começo do arquivo: ao cifrar,
+  o lugar dela é reservado e preenchido no fim; ao restaurar, o conteúdo decifrado vai para um arquivo provisório que só
+  vira o destino depois que a etiqueta confere (cópia alterada ou cortada é recusada e o provisório é apagado).
+- Tamanho máximo de uma cópia cifrada: 64 GiB (limite do AES-GCM por arquivo). O teste automático usa 60 GB como teto e
+  avisa quando pula a cifra. Banco perto disso precisa de outro desenho de cópia (não é o caso hoje).
+- `abrirCopiaBanco(buffer)` (usada só em testes) e a decifra de documentos e fotos continuam em memória: são arquivos
+  pequenos, um por vez.
 - Cópia **sem cifra** com bytes trocados dentro de uma página pode passar na verificação do SQLite (não há soma de
   verificação por página). A cópia cifrada recusa qualquer alteração. No servidor, a anotação do SHA-256 pega os dois casos.
 - Depois de uma restauração, todos os arquivos são reenviados ao Dropbox (a data de gravação muda), no ritmo de 3.000

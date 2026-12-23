@@ -237,6 +237,9 @@ derrubou o p95 de todas as telas. Telas mais pesadas depois: A faturar (p95 320 
 
 ## 5. O que não foi ensaiado
 
+> **Atualização (frente 216):** as rotas de 0,3 a 1,9 s que tinham sobrado na tabela acima foram corrigidas, e a
+> Contabilidade e o Portal do cliente foram ensaiados com volume — ver `docs/DESEMPENHO-216.md`.
+
 - **Contabilidade** com volume (a base grande não tem lançamentos contábeis), folha/RH, orçamento e BI com dados próprios.
 - **WhatsApp de verdade** e gateway de verdade (sempre os falsos locais); e-mail; Dropbox (a cópia medida é a local).
 - **Portal do cliente / site** sob carga (30 rotas pedem a sessão do cliente) e webhooks em volume.
