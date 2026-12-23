@@ -151,6 +151,7 @@ import { rastreioAjustes, integridadeRouter } from './core/integridade.js'; // 1
 import { listRoutes } from './core/rotas.js'; // 138: lista das rotas para a varredura de segurança (só nos testes)
 import { CSP_BASE, cspHtmlRigida, cspPainel } from './core/csp.js'; // 147
 import { setorPertence } from './core/setores-empresa.js'; // 210: vínculo com setor só da própria empresa
+import { ajusteComEmpresa, dadosDeTela } from './core/dados-empresa-214.js'; // 214 (P-211c): telefone, nome e site do cadastro da empresa
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -405,6 +406,7 @@ app.get('/api/me', auth, (req, res) => {
     team_unread: semAtendimento ? 0 : safe('equipe', () => team.totalUnread(req.user.id), 0),
     departments: safe('setores', () => userDepartments(req.user.id), []),
     wait_alert_minutes: safe('alerta_espera', () => Number(getSetting('wait_alert_minutes') || 0), 0),
+    empresa_tela: safe('empresa_tela', () => dadosDeTela(1), null), // 214 (P-211c): site, nome e telefone da empresa para os exemplos da tela
     ...(degradado.length ? { degradado } : {}),
   });
 });
@@ -1572,9 +1574,9 @@ app.get('/api/settings', auth, admin, (req, res) => {
   res.json({
     company_context: getSetting('company_context'), sign_messages: getSetting('sign_messages') === '1',
     include_groups: getSetting('include_groups') === '1', read_receipts: getSetting('read_receipts') === '1', privacy_mode: getSetting('privacy_mode') === '1', has_api_key: ai.aiEnabled(), ai_model: getSetting('ai_model'),
-    menu_enabled: getSetting('menu_enabled') === '1', menu_text: getSetting('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
+    menu_enabled: getSetting('menu_enabled') === '1', menu_text: ajusteComEmpresa('menu_text'), msg_dept_chosen: getSetting('msg_dept_chosen'),
     hours_enabled: getSetting('hours_enabled') === '1', hours, msg_after_hours: getSetting('msg_after_hours'), msg_handoff_closed: getSetting('msg_handoff_closed'),
-    closing_enabled: getSetting('closing_enabled') === '1', msg_closing: getSetting('msg_closing'),
+    closing_enabled: getSetting('closing_enabled') === '1', msg_closing: ajusteComEmpresa('msg_closing'),
     rating_enabled: getSetting('rating_enabled') === '1', msg_rating: getSetting('msg_rating'), msg_rating_thanks: getSetting('msg_rating_thanks'),
     google_review_enabled: getSetting('google_review_enabled') === '1', google_review_url: getSetting('google_review_url') || '', google_review_min: Number(getSetting('google_review_min') || 4), msg_google_review: getSetting('msg_google_review') || REVIEW_DEFAULTS.msg_google_review,
     wait_alert_minutes: Number(getSetting('wait_alert_minutes') || 0),
@@ -1816,7 +1818,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/locavia-186.js"', `src="/locavia-186.js?v=${BUILD}"`).replace('href="/css/186.css"', `href="/css/186.css?v=${BUILD}"`) // 186
   .replace('src="/carteira-196.js"', `src="/carteira-196.js?v=${BUILD}"`) // 196
   .replace('src="/locavia-187.js"', `src="/locavia-187.js?v=${BUILD}"`).replace('href="/css/187.css"', `href="/css/187.css?v=${BUILD}"`) // 187
-  .replace('src="/frente-203.js"', `src="/frente-203.js?v=${BUILD}"`).replace('href="/css/203.css"', `href="/css/203.css?v=${BUILD}"`).replace('href="/css/204.css"', `href="/css/204.css?v=${BUILD}"`).replace('href="/css/205.css"', `href="/css/205.css?v=${BUILD}"`) // 203: enviar documento por e-mail, cliente do chamado, carro reservado
+  .replace('src="/frente-203.js"', `src="/frente-203.js?v=${BUILD}"`).replace('src="/frente-214.js"', `src="/frente-214.js?v=${BUILD}"`).replace('href="/css/203.css"', `href="/css/203.css?v=${BUILD}"`).replace('href="/css/204.css"', `href="/css/204.css?v=${BUILD}"`).replace('href="/css/205.css"', `href="/css/205.css?v=${BUILD}"`) // 203: enviar documento por e-mail, cliente do chamado, carro reservado
   .replace('src="/formato-201.js"', `src="/formato-201.js?v=${BUILD}"`).replace('href="/css/201.css"', `href="/css/201.css?v=${BUILD}"`) // 201: telefone com máscara, competência fiscal e leitura comum da auditoria
   .replace('href="/css/191.css"', `href="/css/191.css?v=${BUILD}"`) // 191: acabamentos (forma de pagamento no fechamento, Cadastros LOCAVIA no celular)
   .replace('src="/manual.js"', `src="/manual.js?v=${BUILD}"`).replace('href="/css/manual.css"', `href="/css/manual.css?v=${BUILD}"`) // 185: Manual da plataforma

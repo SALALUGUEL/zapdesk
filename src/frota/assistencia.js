@@ -39,6 +39,7 @@ import { createOrder, osNumber } from './ordens.js';                     // OS (
 import { createClaim } from './sinistros.js';                            // sinistros (048)
 import { createLogTask } from './logistica.js';                          // entregas e retiradas (054)
 import { scopeOf, scopeGuard, keepInScope, vehicleInScope, unitScope, outOfScope } from '../core/escopo.js';
+import { comNomeDaEmpresa } from '../core/dados-empresa-214.js'; // 214 (P-211c)
 import '../manutencao.js';                                               // maintenance_requests (015)
 import '../patrimonio.js';                                               // pat_categories (064), para a parte do Patrimônio da 073
 
@@ -768,7 +769,7 @@ export function openClaim(cid, actor, id, b = {}) {
 export function renderTemplate(cid, actor, id, key) {
   viewer(actor);
   const c = callFor(cid, actor, id);
-  const tpl = TEMPLATES[key];
+  const tpl = TEMPLATES[key] ? { ...TEMPLATES[key], text: comNomeDaEmpresa(TEMPLATES[key].text, cid) } : null; // 214 (P-211c): nome da empresa do chamado
   if (!tpl) throw fail('MODELO_INVALIDO', 'Modelo de mensagem inválido');
   const d = db.prepare("SELECT * FROM ass_dispatches WHERE call_id = ? AND status <> 'cancelado' ORDER BY id DESC LIMIT 1").get(c.id);
   const rep = c.replacement_vehicle_id ? db.prepare('SELECT plate, brand, model FROM fleet_vehicles WHERE id = ?').get(c.replacement_vehicle_id) : null;

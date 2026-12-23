@@ -10,6 +10,7 @@ import { createManutencao, INTAKE_MANUTENCAO } from './manutencao.js';
 import { reviewInvite } from './avaliacao.js';
 import { abertoNoCanal, avisarForaDoHorario } from './atendimento-canais.js'; // 112: horário e mensagem fora do horário por canal
 import { pesquisaNoCanal } from './atendimento-pesquisa-canal.js'; // 119: pesquisa de satisfação ligada/desligada por canal
+import { ajusteComEmpresa, fraseLigue } from './core/dados-empresa-214.js'; // 214 (P-211c): telefone e nome vêm do cadastro da empresa
 
 // Robô de atendimento: menu de setores, aviso fora do horário e mensagem de encerramento.
 // Toda opção abre o robô. A conversa só vai para a equipe quando o robô não tem mais opções e o cliente
@@ -22,7 +23,7 @@ export const departments = (onlyActive = true) =>
 
 export function menuText() {
   const list = departments().filter((d) => !d.parent_id).map((d) => `*${d.position}* - ${d.name}`).join('\n');
-  return `${getSetting('menu_text') || ''}\n\n${list}`.trim();
+  return `${ajusteComEmpresa('menu_text') || ''}\n\n${list}`.trim();
 }
 
 /** Data e hora local (fuso configurado, padrão Cuiabá). */
@@ -147,6 +148,7 @@ export const lion = createLion({
 // ---------------- robô: LION FLOW publicado, ou o menu clássico (um setor por opção) ----------------
 const CLASSICO = 'classico'; // versão do menu clássico: não é publicada, então não tem número
 const flowCtx = (chatId) => ({
+  ligue: fraseLigue(1), // 214: "ligue para …" com o telefone da empresa
   isOpen: !fechadoAgora(chatId), // 112: horário do canal da conversa, se houver
   isLunch: isLunchNow(),
   // o setor de agendamento (ex.: manutenção) tem robô próprio: começa direto, sem a oferta de atendente
@@ -163,7 +165,7 @@ function blocoDoSetor(d) {
  *  abre uma segunda tela com essas opções, "Outro assunto" (o robô oferece um atendente) e "Voltar ao menu principal". */
 function menuClassico() {
   const ativos = departments();
-  const nodes = { inicio: { type: 'menu', text: getSetting('menu_text') || '', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' } };
+  const nodes = { inicio: { type: 'menu', text: ajusteComEmpresa('menu_text') || '', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' } };
   for (const d of ativos.filter((x) => !x.parent_id)) {
     const dentro = ativos.filter((x) => x.parent_id === d.id);
     const id = `setor_${d.id}`;
@@ -278,7 +280,7 @@ bus.on('incoming', async ({ chat, message, opened, ratingReply }) => {
 export async function onClose(chatId) {
   lion.end(chatId);
   if (chatId.endsWith('@g.us')) return;
-  if (getSetting('closing_enabled') === '1') await sendAuto(chatId, getSetting('msg_closing'));
+  if (getSetting('closing_enabled') === '1') await sendAuto(chatId, ajusteComEmpresa('msg_closing'));
   if (pesquisaNoCanal(chatId, getSetting('rating_enabled') === '1')) { // 119: sem escolha no canal = o ajuste geral
     await sendAuto(chatId, getSetting('msg_rating'));
     updateChat(chatId, { bot_state: 'rating' }); // a próxima resposta (1 a 5) vira a nota

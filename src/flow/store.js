@@ -3,6 +3,7 @@ import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { ValidationError, NotFoundError } from '../core/validate.js';
 import { validateFlow, NODE_TYPES } from './engine.js';
+import { ajusteComEmpresa } from '../core/dados-empresa-214.js'; // 214 (P-211c)
 
 // ---------------------------------------------------------------------------
 // LION FLOW — rascunho, versões publicadas, modelos e estatísticas.
@@ -51,7 +52,7 @@ const departments = () => db.prepare('SELECT * FROM departments ORDER BY positio
 export function templateCurrentMenu() {
   const deps = departments().filter((d) => d.active);
   const nodes = {}; const root = 'inicio';
-  nodes[root] = { type: 'menu', title: 'Menu principal', text: getSetting('menu_text') || 'Olá! Digite o número do setor:', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' };
+  nodes[root] = { type: 'menu', title: 'Menu principal', text: ajusteComEmpresa('menu_text') || 'Olá! Digite o número do setor:', options: [], invalid_text: 'Não entendi. Por favor, responda só com o número do setor.' };
   for (const d of deps.filter((x) => !x.parent_id)) {
     const q = `setor_${d.id}`;
     const dentro = deps.filter((x) => x.parent_id === d.id);

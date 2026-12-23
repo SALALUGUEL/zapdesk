@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, getSetting, setSetting, DATA_DIR } from './db.js';
 import { recordMessage, systemNote, bus } from './chats.js';
+import { origensDePartida } from './core/dados-empresa-214.js'; // 214 (P-211c)
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const now = () => Math.floor(Date.now() / 1000);
@@ -52,7 +53,8 @@ const DEFAULTS = {
   webchat_title: 'Fale com a gente',
   webchat_greeting: 'Olá! 👋 Mande sua mensagem que um atendente já responde por aqui.',
   webchat_color: '#B62025', // 163: vermelho oficial do Manual da Marca SAL (antes #b8312b)
-  webchat_origins: 'https://aluguenasal.com.br\nhttps://www.aluguenasal.com.br',
+  // 214 (P-211c): o site autorizado de partida é o da empresa (Dados da empresa › site); sem site cadastrado, o de sempre
+  get webchat_origins() { return origensDePartida(1); },
 };
 const setting = (k) => getSetting(k) ?? DEFAULTS[k];
 

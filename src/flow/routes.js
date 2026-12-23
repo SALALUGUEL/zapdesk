@@ -2,6 +2,7 @@ import express from 'express';
 import { companyOf } from '../core/tenancy.js';
 import * as store from './store.js';
 import { startFlow, stepFlow, NODE_TYPES, SAVE_FIELDS, CHECKS } from './engine.js';
+import { fraseLigue } from '../core/dados-empresa-214.js'; // 214 (P-211c)
 
 // API do LION FLOW (só administradores). Documentação: docs/API.md
 export function flowRouter({ auth }) {
@@ -36,7 +37,7 @@ export function flowRouter({ auth }) {
     const b = req.body || {};
     // 210: sem o fluxo (ou com algo que não é um fluxo) a resposta era o erro de programação cru ("Cannot read properties of undefined")
     if (!b.flow || typeof b.flow !== 'object' || Array.isArray(b.flow) || !b.flow.nodes || typeof b.flow.nodes !== 'object') throw Object.assign(new Error('Envie o fluxo para simular.'), { code: 'FLUXO_OBRIGATORIO' });
-    const ctx = { isOpen: b.ctx?.isOpen !== false, isLunch: !!b.ctx?.isLunch };
+    const ctx = { isOpen: b.ctx?.isOpen !== false, isLunch: !!b.ctx?.isLunch, ligue: fraseLigue(1) }; // 214: mesma frase do robô de verdade
     const out = b.state ? stepFlow(b.flow, b.state, b.input, ctx) : startFlow(b.flow, ctx);
     return out;
   }));

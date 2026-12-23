@@ -20,6 +20,7 @@ import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { scopeOf, unitInScope, unitClause, unitOfPlate, recordUnitFor } from './core/escopo.js';
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
+import { enderecoDoSite } from './core/dados-empresa-214.js'; // 214 (P-211c)
 
 migration('035_financeiro', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fin_entries (
@@ -453,9 +454,9 @@ export const META = () => ({ audiences: AUDIENCES, status: STATUS, methods: METH
 /** Endereço da Minha conta, derivado do link de acompanhamento configurado no portal. */
 function siteUrl() {
   try {
-    const v = getSetting('portal_track_url') || 'https://www.aluguenasal.com.br/acompanhar';
+    const v = getSetting('portal_track_url') || enderecoDoSite(1, '/acompanhar');
     return v.replace(/\/acompanhar(\.html)?\/?$/, '/minha-conta');
-  } catch { return 'https://www.aluguenasal.com.br/minha-conta'; }
+  } catch { return enderecoDoSite(1, '/minha-conta'); }
 }
 
 /** Manda a cobrança (texto + boleto/nota, se houver) no WhatsApp do cliente ou fornecedor. */

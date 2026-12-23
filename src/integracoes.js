@@ -34,6 +34,7 @@ import { NOMES as WA_CRED_NOMES, SEGREDOS as WA_SEGREDOS, credStatus, legacyCred
 import { copyLegacyToVault } from './core/cofre-instalacao.js';
 import { logIntegration } from './core/integracoes-log.js';
 import { runTest, testInfo } from './integracoes-testar.js';
+import { dominioDeEmail } from './core/dados-empresa-214.js'; // 214 (P-211c)
 
 export { logIntegration };
 
@@ -253,7 +254,8 @@ export const CATALOG = [
     },
   },
   {
-    key: 'webchat', name: 'Chat do site (aluguenasal.com.br)', category: 'site', scope: 'instalacao', where: 'Ajustes › Chat do site',
+    key: 'webchat', get name() { return `Chat do site (${dominioDeEmail(1)})`; }, // 214 (P-211c): o site da empresa
+    category: 'site', scope: 'instalacao', where: 'Ajustes › Chat do site',
     detect() {
       const last_at = scalar('SELECT MAX(last_seen) FROM webchat_sessions');
       if (getSetting('webchat_enabled') !== '1') return { situation: 'inativa', detail: 'Desligado.', last_at };

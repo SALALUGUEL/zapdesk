@@ -292,10 +292,10 @@
     const ports = (obj, cur) => Object.entries(obj).map(([p, l]) => `<option value="${p}"${Number(cur) === Number(p) ? ' selected' : ''}>${p} (${esc(l)})</option>`).join('');
     box.innerHTML = `<form id="emAccF" class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;display:grid;gap:6px;grid-template-columns:1fr 1fr">
       <h4 style="grid-column:1/-1;margin:0">${a ? `Editar ${esc(a.address)}` : shared ? '📮 Cadastrar caixa compartilhada' : 'Cadastrar a minha caixa'}</h4>
-      ${shared ? '<p class="small-note muted" style="grid-column:1/-1;margin:0">Caixa do atendimento (ex.: contato@aluguenasal.com.br). Só as pessoas marcadas na lista leem e respondem; cada resposta registra quem respondeu. Você configura, mas só lê se marcar a si mesmo.</p>' : ''}
+      ${shared ? `<p class="small-note muted" style="grid-column:1/-1;margin:0">Caixa do atendimento (ex.: ${esc(exemploDaEmpresa214('contato@aluguenasal.com.br'))}). Só as pessoas marcadas na lista leem e respondem; cada resposta registra quem respondeu. Você configura, mas só lê se marcar a si mesmo.</p>` : ''}
       ${shared && opt.users ? `<fieldset style="grid-column:1/-1;border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 10px"><legend>Quem pode acessar</legend>${opt.users.map((x) => `<label style="display:inline-block;margin:2px 12px 2px 0"><input type="checkbox" class="em-mem" value="${x.id}"${(a?.members || []).some((m) => m.id === x.id) ? ' checked' : ''} /> ${esc(x.name)}${x.has_perm ? '' : ' <small class="muted">(sem a permissão E-mail)</small>'}</label>`).join('')}</fieldset>` : ''}
       <p class="small-note muted" style="grid-column:1/-1;margin:0">Usa a Locaweb? <button type="button" class="link" id="emLw">Preencher a sugestão ${esc(s.label)}</button> (${esc(s.imap_host)}, entrada ${s.imap_port}, saída ${s.smtp_port}; confira com o seu provedor). ${esc(s.note)}</p>
-      <label>${shared ? 'E-mail da caixa' : 'Seu e-mail'} <input name="address" type="email" required value="${esc(v.address)}" placeholder="fulano@aluguenasal.com.br" /></label>
+      <label>${shared ? 'E-mail da caixa' : 'Seu e-mail'} <input name="address" type="email" required value="${esc(v.address)}" placeholder="${esc(exemploDaEmpresa214('fulano@aluguenasal.com.br'))}" /></label>
       <label>Nome que aparece no "De" <input name="display_name" value="${esc(v.display_name || '')}" maxlength="80" /></label>
       <label>Servidor de entrada (IMAP) <input name="imap_host" required value="${esc(v.imap_host)}" placeholder="servidor IMAP do seu provedor" /></label>
       <label>Porta de entrada <select name="imap_port">${ports(ex.meta.imap_ports, v.imap_port)}</select></label>
@@ -352,7 +352,7 @@
     if (!box) return;
     let r;
     try { r = await api('/api/email/compartilhadas'); } catch (err) { box.innerHTML = `<p>${esc(err.message)}</p>`; return; }
-    box.innerHTML = `<p class="muted small-note" style="margin-top:0">Opcional: uma caixa do atendimento (ex.: contato@aluguenasal.com.br) que várias pessoas leem e respondem. Só quem está na lista vê; cada resposta registra quem respondeu (histórico e auditoria). As caixas pessoais continuam privadas.</p>
+    box.innerHTML = `<p class="muted small-note" style="margin-top:0">Opcional: uma caixa do atendimento (ex.: ${esc(exemploDaEmpresa214('contato@aluguenasal.com.br'))}) que várias pessoas leem e respondem. Só quem está na lista vê; cada resposta registra quem respondeu (histórico e auditoria). As caixas pessoais continuam privadas.</p>
       ${r.list.map((a) => { const st = STATE[a.sync_state] || STATE.nunca; return `<div class="int-card" style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px;margin:8px 0">
         <div class="row wrap" style="justify-content:space-between;gap:6px"><span><b>${esc(accLabel(a))}</b> ${a.active ? tag(st[0], st[1]) : tag('#6b7280', 'Desligada')}</span><small class="muted">senha ${a.has_password ? 'guardada (cifrada)' : '<b>não informada</b>'}</small></div>
         <small class="muted" style="display:block">Quem acessa: ${a.members.map((m) => esc(m.name || `#${m.id}`)).join(', ') || '<b>ninguém ainda</b>'}${a.last_error ? ` · <span style="color:#b42318">${esc(a.last_error)}</span>` : ''}</small>

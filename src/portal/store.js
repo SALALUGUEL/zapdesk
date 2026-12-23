@@ -14,6 +14,7 @@ import { anonymizeHooks } from '../crm/hooks.js';
 import { digits, isCpf, isCnpj, normPhone, phoneVariants, isEmail, isoDate, ValidationError } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { DEFAULT_ROOTS } from './dropbox.js';
+import { enderecoDoSite } from '../core/dados-empresa-214.js'; // 214 (P-211c)
 
 migration('022_portal', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS portal_accounts (
@@ -250,7 +251,8 @@ export function publicTypes() {
 const DEFAULTS = {
   portal_enabled: '1',
   portal_notify_whatsapp: '1',
-  portal_track_url: 'https://www.aluguenasal.com.br/acompanhar',
+  // 214 (P-211c): endereço de partida = site da empresa (Dados da empresa › site) + /acompanhar; sem site, o de sempre
+  get portal_track_url() { return enderecoDoSite(1, '/acompanhar'); },
   portal_login_enabled: '1',
   portal_docs_enabled: '1',
   portal_docs_root: '/Portal SAL',

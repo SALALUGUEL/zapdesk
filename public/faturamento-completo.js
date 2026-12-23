@@ -39,6 +39,7 @@
         <div id="fcDraftDetail"></div>
         <h4>Contas a pagar de multas (rascunho)</h4>
         <div class="table-wrap"><table class="ds-table fc-table" id="fcPayTable"></table></div>
+        <div id="fcSemConta"></div>
       </div>
       <div id="ftParam" class="ft-pane com-pane hidden fc-pane"></div>`);
     tabs.addEventListener('click', (e) => {
@@ -238,6 +239,22 @@
         if (ok) { const organ_doc = await dsPrompt({ titulo: 'Confirmar conta a pagar', texto: 'Lança a conta a pagar ao órgão no Financeiro.', rotulo: 'CNPJ do órgão autuador', confirmar: 'Lançar' }); if (!organ_doc) return; await api(`${API}/contas-pagar-multas/${ok.dataset.fcPayok}/confirmar`, { method: 'POST', body: { organ_doc } }); dsToast('Conta a pagar lançada'); loadDrafts(); }
         if (del) { const reason = await dsPrompt({ titulo: 'Descartar', rotulo: 'Motivo', confirmar: 'Descartar', perigo: true }); if (!reason) return; await api(`${API}/contas-pagar-multas/${del.dataset.fcPaydel}/descartar`, { method: 'POST', body: { reason } }); loadDrafts(); }
       } catch (err) { fail(err); }
+    };
+    await loadSemConta();
+  }
+  // 214 (P-211a): multas já cobradas do cliente sem a conta a pagar ao órgão — gera o RASCUNHO; a confirmação é no quadro acima
+  async function loadSemConta() {
+    const box = $('#fcSemConta'); if (!box) return;
+    let r; try { r = await api(`${API}/multas-sem-conta-pagar`); } catch { box.innerHTML = ''; return; }
+    const faltam = r.list.filter((x) => !x.rascunho_id);
+    if (!faltam.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<h4>Multas já cobradas do cliente sem conta a pagar ao órgão (${faltam.length})</h4>
+      <p class="ds-hint">O repasse já foi cobrado do cliente, mas a conta a pagar ao órgão não foi gerada. Clique em <b>Gerar rascunho</b>: a conta aparece no quadro acima, e só entra no Financeiro quando uma pessoa clica em <b>Confirmar no Financeiro</b> e informa o CNPJ do órgão.</p>
+      <div class="table-wrap"><table class="ds-table fc-table" id="fcSemContaTable"><tr><th>AIT</th><th>Placa</th><th>Órgão</th><th>Cliente</th><th>Data</th><th class="ds-num">Valor da multa</th><th></th></tr>${faltam.map((x) => `<tr><td>${esc(x.ait || '—')}</td><td>${esc(x.plate)}</td><td>${esc(x.organ || '—')}</td><td>${esc(x.customer_name || '—')}</td><td>${day(x.infraction_date)}</td><td class="ds-num">${money(x.amount_cents)}</td><td>${r.can_draft ? `<button type="button" class="btn small" data-fc-semconta="${x.id}">📄 Gerar rascunho</button>` : '<small class="muted">peça a quem prepara faturas</small>'}</td></tr>`).join('')}</table></div>`;
+    $('#fcSemContaTable').onclick = async (e) => {
+      const b = e.target.closest('[data-fc-semconta]'); if (!b) return;
+      b.disabled = true;
+      try { await api(`${API}/multas/${b.dataset.fcSemconta}/conta-pagar`, { method: 'POST', body: {} }); dsToast('Rascunho criado. Confira o valor e clique em "Confirmar no Financeiro" no quadro acima.'); loadDrafts(); } catch (err) { b.disabled = false; fail(err); }
     };
   }
   function draftDetail(d) {
