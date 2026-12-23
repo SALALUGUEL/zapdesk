@@ -68,6 +68,15 @@
             "Na linha do lançamento em aberto, clique em **📲 Avisar**.",
             "O cliente recebe a cobrança pelo WhatsApp, com o boleto ou a nota anexados, se houver."
           ]
+        },
+        {
+          "titulo": "Ver ou exportar uma lista muito grande",
+          "passos": [
+            "Quando o filtro tem mais lançamentos do que a tela mostra, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem.",
+            "Para achar um lançamento, filtre por situação ou tipo, ou busque pelo nome ou CPF/CNPJ: a busca procura em todos, não só nos que estão na tela.",
+            "Para levar a lista inteira, clique em **📊 Excel** ou **📄 CSV** no próprio aviso: o arquivo traz todos os lançamentos do filtro."
+          ],
+          "obs": "Quem é restrito a uma unidade exporta só os lançamentos das suas unidades. A exportação fica registrada na Auditoria."
         }
       ],
       "regras": [
@@ -85,6 +94,10 @@
         [
           "Para que serve o botão 🎁?",
           "Para aplicar um benefício do Marketing (cupom ou indicação) já aprovado àquela cobrança."
+        ],
+        [
+          "A lista parou em mil lançamentos. Onde estão os outros?",
+          "A tela mostra os primeiros, os mais próximos do vencimento. O aviso **Lista cortada** diz o total; filtre, busque pelo nome ou exporte a lista completa."
         ]
       ],
       "chaves": [

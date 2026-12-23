@@ -131,7 +131,8 @@
         }
       ],
       "regras": [
-        "Os atendentes respondem o chat do site do mesmo jeito que o WhatsApp."
+        "Os atendentes respondem o chat do site do mesmo jeito que o WhatsApp.",
+        "Enquanto ninguém preencher os **sites autorizados**, vale o site do cadastro da empresa (**Dados da empresa e valores**, em Contratos), com e sem “www”."
       ],
       "duvidas": [
         [
@@ -277,12 +278,17 @@
       "regras": [
         "O número do setor é o que o cliente digita.",
         "Um setor pode ficar dentro de outro.",
-        "Fora do horário, o cliente recebe a mensagem de ausência."
+        "Fora do horário, o cliente recebe a mensagem de ausência.",
+        "O telefone que o robô informa (“ligue para …”) e o nome da empresa nas mensagens de partida vêm do cadastro: o telefone de **Dados da empresa e valores** (em Contratos) e o nome fantasia do CNPJ padrão (em Empresas e unidades). Mudou o cadastro, muda a frase. Texto que você mesmo escreveu no menu ou no encerramento não é alterado."
       ],
       "duvidas": [
         [
           "O cliente não recebe o menu.",
           "Confira se o robô está ligado e se o WhatsApp está conectado."
+        ],
+        [
+          "O cliente escolheu uma opção do menu e o robô respondeu “Opção inválida” com o telefone e o menu de novo. Por quê?",
+          "A opção foi entendida, mas o setor escolhido não tem mais nada para o robô oferecer: sem o Lion ligado e sem fluxo com perguntas para aquele setor, o robô informa o telefone e mostra o menu de novo. Ele não passa a conversa para a fila sozinho: um atendente assume pela tela de Conversas. Para mudar o que acontece depois da escolha, ligue o Lion ou monte o fluxo do setor. O texto “Opção inválida” nesse caso é o mesmo de quando a pessoa digita algo fora do menu."
         ]
       ],
       "chaves": [

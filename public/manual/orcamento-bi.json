@@ -247,12 +247,17 @@
       ],
       "regras": [
         "Os indicadores são calculados na hora, com os dados do sistema.",
-        "Com o filtro **Regional**, os indicadores de frota, comercial e faturamento contam só as unidades da regional (registro sem unidade fica de fora). A regional aparece no cabeçalho e na exportação."
+        "Com o filtro **Regional**, os indicadores de frota, comercial e faturamento contam só as unidades da regional (registro sem unidade fica de fora). A regional aparece no cabeçalho e na exportação.",
+        "**Inadimplência** soma as faturas emitidas aqui e os títulos migrados do sistema anterior (contas a receber de clientes que estão no Financeiro sem fatura). A conta aparece escrita embaixo do indicador: valor em aberto ÷ valor que venceu no período. Com o filtro de empresa (CNPJ), os títulos migrados ficam de fora, e a tela avisa."
       ],
       "duvidas": [
         [
           "Um indicador veio vazio.",
           "Não há dados daquela área no período."
+        ],
+        [
+          "A inadimplência daqui é diferente da que aparece na Diretoria. Qual está certa?",
+          "São duas contas diferentes. Aqui: do que venceu no período escolhido, quanto continua em aberto. Na Diretoria: do que está em aberto hoje, quanto já venceu, comparado com o que vence nos próximos 180 dias. As duas usam os mesmos títulos do Financeiro; qual delas a empresa adota como oficial é decisão da direção."
         ]
       ],
       "chaves": [

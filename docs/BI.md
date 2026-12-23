@@ -275,3 +275,29 @@ Testes: `test/195-relatorios-escopo.test.js` (servidor real, relatório por rela
 ## Rentabilidade com a unidade de quem pede (frente 203)
 
 `fleetList` recebe as unidades de quem pede e devolve `adiantamento_clientes_cents`; com carros filtrados e sem unidades, o adiantamento não entra (nunca o total da empresa). Detalhes: `docs/FRENTE-203.md`, seção 4.
+
+## Inadimplência com títulos migrados (frente 214, P-209i)
+
+O indicador **Inadimplência** do painel de indicadores (e o relatório `kpi_inadimplencia`) passou a somar, às faturas
+emitidas na plataforma, os **títulos migrados**: contas a receber de clientes que vieram do sistema anterior e ficam no
+Financeiro sem fatura aqui (`fin_entries` com origem de migração — `ORIGENS_MIGRADAS` em `src/bi.js`).
+
+- Conta (a mesma de antes, com mais títulos): **em aberto ÷ valor que venceu no período, até ontem**. Título pago depois
+  do vencimento conta como pago.
+- `overdueStats` devolve o total e as duas partes (`so_faturas`, `migrados`); `overdueExplain` escreve a conta com os
+  valores, e a tela mostra essa frase embaixo do indicador (`nota`).
+- O relatório ganhou três colunas no fim (migrados vencidos, migrados em aberto, quantidade); as sete primeiras não mudaram.
+- Com o filtro de **empresa (CNPJ)** os migrados ficam de fora — o título migrado não guarda o CNPJ emissor — e a frase
+  diz isso. O escopo de unidade vale para as duas partes.
+
+**Diferença que continua para a Diretoria** (não foi unificada: qual conta vale é decisão do dono, P-207j):
+
+| | Indicadores (BI) | Diretoria |
+|---|---|---|
+| Pergunta | Do que venceu no período, quanto continua em aberto? | Do que está em aberto hoje, quanto já venceu? |
+| Conta | em aberto ÷ vencido no período (inclui o que já foi pago) | vencido ÷ (vencido + a vencer em 180 dias) |
+| Títulos | faturas emitidas + títulos migrados | todas as cobranças em aberto do Financeiro |
+| Momento | período escolhido, até ontem | situação de hoje |
+
+No conjunto de dados do teste (`test/214-d-inadimplencia-migrados.test.js`) o BI dá 75,6% e a Diretoria 100% para os
+mesmos títulos: o BI conta no divisor o que venceu e foi pago; a Diretoria só olha o que ainda está em aberto.

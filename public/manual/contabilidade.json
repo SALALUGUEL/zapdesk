@@ -20,8 +20,8 @@
       "imagens": [
         {
           "arquivo": "contabilidade-lancamentos.webp",
-          "legenda": "Lançamentos contábeis: registrar os lançamentos contábeis e confirmar os rascunhos gerados pelo sistema. No alto ficam os filtros e os botões Novo lançamento e Lançar selecionados; no exemplo ainda não há lançamento no filtro.",
-          "alt": "Janela Contabilidade, aba Lançamentos. Campos: Empresa, De, Até, Situação, Origem e Procurar. Botões: Novo lançamento e Lançar selecionados. Aviso: “Nenhum lançamento no filtro”."
+          "legenda": "Lançamentos contábeis: registrar os lançamentos contábeis e confirmar os rascunhos gerados pelo sistema. No alto ficam os filtros e os botões Novo lançamento e Lançar selecionados; na lista, cada lançamento mostra o histórico, as partidas (D de débito, C de crédito), o valor e a situação (Rascunho ou Lançado).",
+          "alt": "Janela Contabilidade, aba Lançamentos. Campos: Empresa, De, Até, Situação, Origem e Procurar. Botões: Novo lançamento e Lançar selecionados. Tabela com as colunas Lançamento, Data, Empresa, Histórico, Partidas, Origem, Valor e Situação; no exemplo, um rascunho de compra de peças e um recebimento de locação."
         }
       ],
       "aba": "ctbLanc",
@@ -172,8 +172,8 @@
       "imagens": [
         {
           "arquivo": "contabilidade-balancete.webp",
-          "legenda": "Balancete: ver o saldo de cada conta no período. Escolha a empresa e as datas; os botões Imprimir, CSV e Excel levam o balancete para o papel ou para a planilha. No exemplo ainda não há lançamento lançado no período.",
-          "alt": "Janela Contabilidade, aba Balancete. Campos: Empresa, De, Até, Unidade e todas as contas. Botões: Imprimir, CSV e Excel. Aviso: “Nenhum lançamento lançado no período”."
+          "legenda": "Balancete: ver o saldo de cada conta no período. Escolha a empresa e as datas; os botões Imprimir, CSV e Excel levam o balancete para o papel ou para a planilha. Clique numa conta da lista para ver o razão dela.",
+          "alt": "Janela Contabilidade, aba Balancete. Campos: Empresa, De, Até, Unidade e todas as contas. Botões: Imprimir, CSV e Excel. Tabela com as colunas Código, Conta, Saldo anterior, Débitos, Créditos e Saldo atual; no exemplo aparecem as contas do Ativo com o movimento do período."
         }
       ],
       "aba": "ctbBal",
@@ -265,7 +265,7 @@
         {
           "arquivo": "contabilidade-fechamento.webp",
           "legenda": "Fechamento do mês: gerar a depreciação e as provisões, conferir e travar o mês. Nesta tela fica o botão Fechar o mês.",
-          "alt": "Janela Contabilidade, aba Fechamento. Quadro: Fechamento do mês. Campo: Mês. Botão: Fechar o mês. Tabela com as colunas Mês, Depreciação (veículos), Provisões, Encerramento e Bloqueio."
+          "alt": "Janela Contabilidade, aba Fechamento. Quadro: Fechamento do mês. Campos: Empresa (CNPJ) e Mês. Botão: Fechar o mês. Tabela com as colunas Mês, Depreciação (veículos), Provisões, Encerramento, Bloqueio e Rascunhos, com os últimos meses em aberto."
         }
       ],
       "aba": "ctbFech",

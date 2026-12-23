@@ -352,6 +352,25 @@ export async function semear(api, { dataDir } = {}) {
   await api.post('/api/sistema-176/regionais', { nome: 'Cuiabá e região', descricao: 'Matriz e cidades vizinhas (exemplo)', unidade_ids: [D.un1].filter(Boolean) });
   await api.post('/api/sistema-176/regionais', { nome: 'Várzea Grande', descricao: 'Filial de Várzea Grande (exemplo)', unidade_ids: [D.un2].filter(Boolean) });
 
+  // ---------------------------------------------------------------- frente 214: as últimas telas que apareciam vazias
+  // (medição do Fleet, rascunho manual de fatura, vencimentos do Fiscal, lançamentos e balancete da Contabilidade,
+  // documentos a vencer e solicitações do RH). Tudo fictício; nada depende de serviço de fora.
+  const contratinho2 = (D.fleetContratos || []).map((c) => c?.id ?? c)[1];
+  if (contratinho2) {
+    await api.post('/api/fleet-master/calcular', { contracts: [contratinho2], km: { [contratinho2]: 3900 } });
+    D.fleetMedicao = (await api.post('/api/fleet-master/medicoes', { contracts: [contratinho2] })).id;
+  }
+  D.rascunhoManual = (await api.post('/api/faturamento/rascunhos', { entity_id: D.ent, customer_doc: k1.doc, customer_name: k1.name, items: [{ description: 'Diária extra de exemplo', qty: 2, unit: '120,00' }] })).id;
+  // Fiscal: o calendário de vencimentos só aparece para CNPJ com regime tributário (aqui, um regime de exemplo)
+  await api.post(`/api/empresas/${D.ent}/regimes`, { regime: 'simples', valid_from: `${hoje.slice(0, 4)}-01-01` });
+  // Contabilidade: um lançamento já lançado (aparece no Balancete) e um rascunho
+  await api.post('/api/contabil/lancamentos', { entity_id: D.ent, date: hoje, history: 'Recebimento de locação em dinheiro (exemplo)', doc_ref: 'REC-0001', lancar: 1, lines: [{ account_code: '1.1.1.01', debit: '350,00' }, { account_code: '3.1.01', credit: '350,00' }] });
+  await api.post('/api/contabil/lancamentos', { entity_id: D.ent, date: hoje, history: 'Compra de peças para a oficina (exemplo)', lines: [{ account_code: '4.1.01', debit: '711,00' }, { account_code: '2.1.1.01', credit: '711,00' }] });
+  // RH: dois documentos vencendo nos próximos dias e uma solicitação do próprio administrador
+  if (D.colaboradores?.[1]) await api.post(`/api/rh/colaboradores/${D.colaboradores[1]}/documentos`, { type: 'cnh', number: '00000000000', expires_at: dia(agora() + 12 * DIA) });
+  if (D.colaboradores?.[2]) await api.post(`/api/rh/colaboradores/${D.colaboradores[2]}/documentos`, { type: 'certificado', expires_at: dia(agora() + 20 * DIA) });
+  await api.post('/api/rh/eu/solicitacoes', { kind: 'declaracao', body: 'Declaração de vínculo para abrir conta no banco (exemplo)' });
+
   // ---------------------------------------------------------------- frente 211: conversas de exemplo (chat do site)
   // Nenhum WhatsApp é usado: as conversas entram pelo chat do site do próprio servidor temporário. O texto de boas-vindas
   // do robô e o endereço do site são trocados pelos da empresa fictícia antes (nada real na imagem).
