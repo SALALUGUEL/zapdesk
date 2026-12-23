@@ -436,12 +436,14 @@
     <div class="pane hidden" id="paneBackup">
       <div class="grid">
         <h4 class="pane-title">Backup automático</h4>
-        <p class="muted" style="margin:0">Todo dia, a partir das 3h, o ZapDesk guarda uma cópia das conversas, usuários e configurações. Ficam as cópias dos últimos 14 dias no servidor. Com o Dropbox conectado, os arquivos (fotos de vistoria, documentos, certidões, boletos e as mídias das conversas) também sobem, cifrados, só o que é novo a cada dia.</p>
+        <p class="muted" style="margin:0">Todo dia, a partir das 3h, o ZapDesk guarda uma cópia das conversas, usuários e configurações. Ficam as cópias dos últimos 14 dias no servidor. Com o Dropbox conectado, os arquivos (fotos de vistoria, documentos, certidões, boletos e as mídias das conversas) também sobem, cifrados, só o que é novo a cada dia. Depois de cada backup o sistema testa a restauração da cópia numa pasta de teste (nada do sistema em uso é tocado).</p>
         <p id="backupStatus" style="margin:0"></p>
         <div class="row wrap">
           <button type="button" class="btn" id="btnBackupNow">Fazer backup agora</button>
           <a class="btn" id="btnBackupDownload" href="/api/backup/download">Baixar cópia agora</a>
+          <button type="button" class="btn" id="btnBackupTeste">Testar restauração agora</button>
         </div>
+        <p id="backupTeste" class="small-note" style="margin:0"></p>
         <h4 class="pane-title">Cópia no Dropbox</h4>
         <div id="dbxOn" class="hidden">
           <p style="margin:0">✅ Conectado. Os backups vão para a pasta <b>Aplicativos › (nome do seu app)</b> no Dropbox, um arquivo por dia do mês.</p>

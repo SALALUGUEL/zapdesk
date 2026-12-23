@@ -969,6 +969,7 @@
 "POST /api/backup/dropbox/finish":"permissao",
 "POST /api/backup/dropbox/start":"permissao",
 "POST /api/backup/run":"permissao",
+"POST /api/backup/teste-restauracao":"permissao",
 "POST /api/bi/agendamentos":"permissao",
 "POST /api/bi/agendamentos/:id/enviar":"permissao",
 "POST /api/bi/metas":"permissao",

@@ -1,6 +1,7 @@
 {
  "src/alcadas.js inLevel": "passou",
  "src/alcadas.js registrarReprovacao": "passou",
+ "src/backup-ensaio.js testarRestauracao": "grava",
  "src/bi-gerencial.js agingPagar": "passou",
  "src/bi-gerencial.js dreMensal": "validou",
  "src/bi-gerencial.js tcoFrota": "passou",

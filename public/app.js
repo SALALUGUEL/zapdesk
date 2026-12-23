@@ -1949,6 +1949,8 @@ async function renderBackup() {
     : 'Nenhum backup feito ainda. O primeiro acontece hoje a partir das 3h, ou clique em "Fazer backup agora".';
   if (s.cifra_banco?.aviso) $('#backupStatus').insertAdjacentHTML('beforeend', `<span class="ds-alert warn" style="display:block;margin-top:6px">⚠️ ${esc(s.cifra_banco.aviso)}</span>`); // 159
   renderBackupCifra(s.cifra_banco);
+  const tr = s.teste_restauracao; // 213: teste automático de restauração (restaura a última cópia numa pasta temporária)
+  if (tr) $('#backupTeste').innerHTML = `Teste de restauração: ${tr.rodando ? '⏳ em andamento… ' : ''}${!tr.ultimo ? '' : { ok: '✅', aviso: '⚠️', erro: '❌' }[tr.situacao.status] || ''} <span class="${tr.situacao.status === 'erro' ? 'error' : ''}">${esc(tr.situacao.detalhe)}</span>`;
   $('#dbxOn').classList.toggle('hidden', !s.dropbox_connected);
   $('#dbxOff').classList.toggle('hidden', s.dropbox_connected);
   if (s.dropbox_app_key && !$('#dbxKey').value) $('#dbxKey').value = s.dropbox_app_key;
@@ -2004,6 +2006,14 @@ $('#btnBkKeys').onclick = async (e) => { // 145: o link só baixa depois do "Bai
 $('#btnBackupNow').onclick = () => action(async () => {
   $('#btnBackupNow').disabled = true;
   try { await api('/api/backup/run', { method: 'POST' }); await renderBackup(); } finally { $('#btnBackupNow').disabled = false; }
+});
+$('#btnBackupTeste').onclick = () => action(async () => { // 213
+  $('#btnBackupTeste').disabled = true;
+  $('#backupTeste').textContent = '⏳ Restaurando a última cópia numa pasta temporária e conferindo…';
+  try {
+    const r = await api('/api/backup/teste-restauracao', { method: 'POST' });
+    dsToast(r.ok ? 'A cópia restaurou e conferiu.' : r.ok === false ? 'O teste de restauração FALHOU: veja a mensagem na tela.' : r.detalhe, r.ok ? 'ok' : 'danger');
+  } finally { $('#btnBackupTeste').disabled = false; await renderBackup(); }
 });
 $('#btnDbxStart').onclick = () => action(async () => {
   const { url } = await api('/api/backup/dropbox/start', { method: 'POST', body: { app_key: $('#dbxKey').value } });

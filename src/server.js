@@ -25,6 +25,7 @@ import * as push from './push.js';
 import * as team from './team.js';
 import * as bot from './bot.js';
 import * as backup from './backup.js';
+import * as backupEnsaio from './backup-ensaio.js'; // 213: teste automático de restauração do backup
 import { audit as auditLog, companyOf } from './core/tenancy.js';
 import { agendarRelatorio, caminhoRelatorio, relatorioSaude } from './saude-whatsapp.js';
 import { report } from './reports.js';
@@ -1321,7 +1322,9 @@ app.delete('/api/scheduled/:id', auth, (req, res) => {
 });
 
 // ---------- backup ----------
-app.get('/api/backup', auth, admin, (req, res) => res.json(backup.status()));
+app.get('/api/backup', auth, admin, (req, res) => res.json({ ...backup.status(), teste_restauracao: backupEnsaio.statusTeste() }));
+system.registrarChecagem(backupEnsaio.checagens); // 213: "Teste de restauração do backup" e "Chave dos documentos" na Saúde do sistema
+app.post('/api/backup/teste-restauracao', auth, admin, wrap(async (req, res) => res.json(await backupEnsaio.testarRestauracao({ origem: 'manual', actor: { type: 'user', id: req.user.id }, companyId: companyOf(req.user) })))); // 213: restaura a última cópia numa pasta temporária e confere
 app.post('/api/backup/run', auth, admin, wrap(async (req, res) => res.json(await backup.runBackup())));
 app.post('/api/backup/arquivos/run', auth, admin, wrap(async (req, res) => {
   if (!backup.dropboxConnected()) throw Object.assign(new Error('Conecte o Dropbox primeiro'), { status: 400 });
