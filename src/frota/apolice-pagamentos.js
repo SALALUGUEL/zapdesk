@@ -30,7 +30,7 @@ import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit, companyOf } from '../core/tenancy.js';
 import { can, requirePerm, PermissionError } from '../core/permissions.js';
-import { scopeOf, assertVehicleInScope, visibleVehicleIds } from '../core/escopo.js';
+import { scopeOf, assertVehicleInScope, visibleVehicleIds, unitInScope, notFound } from '../core/escopo.js'; // 210: unitInScope, notFound
 import '../financeiro.js'; // fin_entries (035) antes da 156
 import './rentabilidade.js'; // fin_entries.plate (037)
 import './sinistros.js'; // fleet_insurance_policies (048)
@@ -202,6 +202,7 @@ function entryOf(cid, actor, entryId) {
   if (!e) throw fail('NAO_ENCONTRADO', 'Lançamento não encontrado', 404);
   const vid = e.plate ? db.prepare('SELECT id FROM fleet_vehicles WHERE company_id = ? AND plate = ?').pluck().get(cid, e.plate) : null;
   if (vid) assertVehicleInScope(cid, scopeOf(actor, cid), vid); // carro de outra unidade = 404
+  else if (e.unit_id && !unitInScope(scopeOf(actor, cid), e.unit_id)) throw notFound(); // 210: lançamento sem placa, de outra unidade = 404 para o restrito
   return { e, vid };
 }
 

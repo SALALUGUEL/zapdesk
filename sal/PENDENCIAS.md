@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 128 |
+| Abertas — dependem do dono | 131 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 19 |
+| Abertas — desenvolvimento | 23 |
 | Resolvidas | 127 |
-| **Total de pendências** | **307** |
+| **Total de pendências** | **314** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 75 |
+| Decisões do dono | 78 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 13 |
@@ -204,6 +204,9 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-209d** | Títulos em aberto migrados com placa devem contar como receita do carro no mês do vencimento? | Contam: no ensaio, janeiro começou com R$ 12.609,13 de receita vinda de títulos migrados. |
 | **P-209f** | Migração: cliente com e-mail, telefone ou UF inválidos deve entrar sem o campo, com aviso? | O cliente inteiro é recusado e, com ele, seus contratos e títulos (99 clientes e 29 registros no ensaio). |
 | **P-209g** | Migração: como tratar caução, saldo a favor do cliente e saldo de banco no dia da virada? | O importador não traz esses três; teriam de ser lançados à mão. |
+| **P-210a** | A busca de origens do Marketing deve respeitar a unidade de quem é restrito por unidade? | Quem é restrito por unidade e gerencia o Marketing vê reservas de outra unidade nessa busca. |
+| **P-210c** | O atendente deve ver só o nome e o setor dos colegas? | Qualquer pessoa logada vê o usuário de entrada e as permissões dos colegas. |
+| **P-210e** | Recusar arquivo SVG no anexo do pedido de compra e no anexo da multa? | São aceitos e saem só como documento isolado, para baixar. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -346,6 +349,10 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-208n** | Régua de cobrança sem "enviar agora" nem modo simulado; relatório de indicadores sem PDF para baixar (só como anexo do e-mail agendado); DRE impressa sem ponto de milhar. | A régua foi conferida só pela prévia. |
 | **P-209e** | Lista de clientes com paginação e exportação completa; avisar quando o Financeiro corta a lista em 1.000 títulos. Os outros leitores de CSV (RH, combustível, contabilidade, orçamento, Fleet) escolhem o separador pela primeira linha, como o da migração fazia. | A lista de clientes mostra 200 e informa o total; a busca acha qualquer cliente. |
 | **P-209i** | A inadimplência do painel de indicadores deve considerar os títulos migrados. | Só olha as faturas emitidas na plataforma (no ensaio, R$ 622 mil migrados não apareciam). |
+| **P-210b** | Duas rotas (anonimizar cliente e apagar arquivo de documento do cliente) recusam quem não é administrador com o código de resposta errado; trocar para o código de "sem permissão". | A recusa acontece; só o código da resposta é diferente. |
+| **P-210d** | Reforçar por dentro as 189 funções do servidor que dependem só da rota para conferir o autor (cinco gravam: encargos e régua de cobrança, importação de contatos das conversas). | As rotas conferem; a lista é fechada por teste (`test/210-lion-funcoes.json`). |
+| **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
+| **P-210g** | O teste antigo das rotas de segurança chama o portal de compras do governo (PNCP) de verdade quando há rede; passar a rodar pelo servidor sem rede. | Só uma busca pública, sem dado nosso. |
 
 ## Resolvidas
 
@@ -871,4 +878,9 @@ Seis defeitos corrigidos (ver docs/ENSAIO-MIGRACAO-209.md). Resolvida: P-179c.
 - P-209h (equipe): completar a CNH na primeira locação do cliente migrado.
 - P-209e, P-209i (dev): lista de clientes e Financeiro com muitos registros; inadimplência do painel com títulos migrados.
 - O layout real do LOCAVIA continua não confirmado (P-23, P-04): a lista do que conferir quando o arquivo chegar está na seção 9 do documento.
+
+### Frente 210 — auditoria de acesso (23/12/2026)
+Nove falhas corrigidas (2 altas, 4 médias, 3 baixas; nenhuma crítica; ver docs/AUDITORIA-ACESSO-210.md).
+- P-210a, P-210c, P-210e (dono): busca de origens por unidade, o que o atendente vê dos colegas, SVG em anexos.
+- P-210b, P-210d, P-210f, P-210g (dev): código de resposta de duas rotas, reforço das funções que dependem da rota, erros das rotas de máquina, teste que chama o PNCP.
 

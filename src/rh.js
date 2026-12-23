@@ -52,7 +52,7 @@ import './empresas.js';                       // legal_entities e units (042)
 import { onAssign } from './tarefas.js';      // tarefas (039)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, outOfScope } from './core/escopo.js'; // 072
 import { registrarAcesso } from './core/acesso-dados.js'; // 138: registro de acesso aos dados sensíveis (LGPD art. 37)
-import { setoresDaEmpresa } from './core/setores-empresa.js'; // 154
+import { setoresDaEmpresa, setorPertence } from './core/setores-empresa.js'; // 154; 210
 
 migration('050_rh', (d) => {
   d.exec(`
@@ -391,7 +391,7 @@ function shape(e, actor) {
 function refOrNull(cid, table, v, label) {
   if (v === '' || v == null) return null;
   const sql = table === 'departments' ? 'SELECT id FROM departments WHERE id = ?' : `SELECT id FROM ${table} WHERE id = ? AND company_id = ?`;
-  const r = table === 'departments' ? db.prepare(sql).get(Number(v)) : db.prepare(sql).get(Number(v), cid);
+  const r = table === 'departments' ? (setorPertence(cid, v) ? db.prepare(sql).get(Number(v)) : null) : db.prepare(sql).get(Number(v), cid); // 210: setor de outra empresa = não encontrado
   if (!r) throw fail('REFERENCIA_INVALIDA', `${label} não encontrado(a)`);
   return r.id;
 }

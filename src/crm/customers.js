@@ -102,6 +102,19 @@ const txt = (v, max = 200) => { const s = String(v ?? '').trim(); return s ? s.s
 export const cleanHooks = [];
 /** 182: conferências de quem grava o cadastro — fn(companyId, actor, body, atual|null, campos) lança o erro ou devolve fn(customerId) para rodar depois de gravar (auditoria). */
 export const writeGuards = [];
+/**
+ * 210: o responsável (do cliente ou da oportunidade) tem de ser pessoa DESTA empresa, ou com acesso liberado a ela.
+ * Antes qualquer número era aceito — e a tela devolvia o NOME da pessoa, mesmo sendo de outra empresa do sistema.
+ * Só confere quando o responsável MUDA (cadastro antigo com responsável que saiu continua editável).
+ */
+function donoDaEmpresa(companyId, ownerId, atual = null) {
+  const id = Number(ownerId) || null;
+  if (!id || id === (Number(atual) || null)) return;
+  const u = db.prepare('SELECT COALESCE(company_id, 1) AS cid FROM users WHERE id = ?').get(id);
+  let ok = !!u && u.cid === Number(companyId);
+  if (u && !ok) { try { ok = !!db.prepare('SELECT 1 FROM user_companies WHERE user_id = ? AND company_id = ? AND revoked_at IS NULL').get(id, Number(companyId)); } catch { ok = false; } }
+  if (!ok) throw new ValidationError('RESPONSAVEL_INVALIDO', 'Responsável não encontrado nesta empresa');
+}
 // ---------- validação ----------
 function clean(b, current = {}) {
   const type = (b.type ?? current.type) === 'pj' ? 'pj' : 'pf';
@@ -162,6 +175,7 @@ function addIdentity(companyId, customerId, channel, value, actor = null) {
 
 export function createCustomer(companyId, actor, b) {
   const f = clean(b, { company_id: companyId }); // 169: a empresa vai para os ganchos (cleanHooks) conferirem as tabelas auxiliares
+  donoDaEmpresa(companyId, f.owner_id); // 210
   const dup = docConflict(companyId, f.doc, 0, actor);
   if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este ${f.type === 'pj' ? 'CNPJ' : 'CPF'}: ${dup.name}`);
   const depois = writeGuards.map((g) => g(companyId, actor, b, null, f)).filter(Boolean); // 182
@@ -182,6 +196,7 @@ export function updateCustomer(companyId, actor, id, b) {
   const cur = getCustomer(companyId, id);
   if (cur.anonymized_at) throw new ValidationError('ANONIMIZADO', 'Cadastro anonimizado (LGPD) não pode ser alterado');
   const f = clean(b, cur);
+  donoDaEmpresa(companyId, f.owner_id, cur.owner_id); // 210
   const dup = docConflict(companyId, f.doc, cur.id, actor);
   if (dup) throw new ValidationError('DOC_DUPLICADO', `Já existe um cadastro com este documento: ${dup.name}. Use "Unir cadastros".`);
   const depois = writeGuards.map((g) => g(companyId, actor, b, cur, f)).filter(Boolean); // 182
@@ -388,6 +403,7 @@ export function saveOpportunity(companyId, actor, id, b) {
     if (!o) throw new NotFoundError('NAO_ENCONTRADO', 'Oportunidade não encontrada');
     const next = stage || o.stage;
     if (next === 'perdido' && !txt(b.lost_reason ?? o.lost_reason)) throw new ValidationError('MOTIVO_OBRIGATORIO', 'Informe o motivo da perda');
+    if (b.owner_id !== undefined) donoDaEmpresa(companyId, b.owner_id, o.owner_id); // 210
     db.prepare('UPDATE opportunities SET title = ?, stage = ?, value_cents = ?, expected_close = ?, lost_reason = ?, owner_id = ?, updated_at = ? WHERE id = ?')
       .run(txt(b.title, 160) || o.title, next, b.value_cents !== undefined ? value : o.value_cents, b.expected_close !== undefined ? isoDate(b.expected_close) : o.expected_close,
         b.lost_reason !== undefined ? txt(b.lost_reason, 300) : o.lost_reason, b.owner_id !== undefined ? Number(b.owner_id) || null : o.owner_id, t, o.id);
@@ -401,6 +417,7 @@ export function saveOpportunity(companyId, actor, id, b) {
   getCustomer(companyId, b.customer_id);
   const title = txt(b.title, 160);
   if (!title) throw new ValidationError('TITULO_OBRIGATORIO', 'Dê um título à oportunidade');
+  donoDaEmpresa(companyId, b.owner_id); // 210
   const oid = Number(db.prepare('INSERT INTO opportunities (company_id, customer_id, title, stage, value_cents, owner_id, reservation_id, expected_close, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
     .run(companyId, Number(b.customer_id), title, stage || 'novo', value, Number(b.owner_id) || (actor?.type === 'user' ? actor.user.id : null), Number(b.reservation_id) || null, isoDate(b.expected_close), t, t).lastInsertRowid);
   addNote(companyId, actor, Number(b.customer_id), `Nova oportunidade: ${title}`, 'funil');

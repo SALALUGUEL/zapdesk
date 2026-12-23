@@ -28,6 +28,7 @@ import crypto from 'node:crypto';
 import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
+import { setorPertence } from './core/setores-empresa.js'; // 210
 import { digits } from './core/validate.js';
 import { PermissionError, can } from './core/permissions.js';
 import { unitInScope, unitClause } from './core/escopo.js';
@@ -550,7 +551,8 @@ function cleanPosition(cid, b, cur = {}) {
   if (b.cbo !== undefined) { const d = digits(b.cbo); if (d && d.length !== 6) throw fail('CBO_INVALIDO', 'CBO tem 6 dígitos (ex.: 7825-10)'); v.cbo = d ? `${d.slice(0, 4)}-${d.slice(4)}` : null; }
   if (b.department_id !== undefined) {
     if (b.department_id === '' || b.department_id == null) v.department_id = null;
-    else { const d = db.prepare('SELECT id FROM departments WHERE id = ?').get(Number(b.department_id)); if (!d) throw fail('REFERENCIA_INVALIDA', 'Setor não encontrado'); v.department_id = d.id; }
+    else { const d = setorPertence(cid, b.department_id) ? db.prepare('SELECT id FROM departments WHERE id = ?').get(Number(b.department_id)) : null; if (!d) // 210
+      throw fail('REFERENCIA_INVALIDA', 'Setor não encontrado'); v.department_id = d.id; }
   }
   if (b.description !== undefined) v.description = longTxt(b.description, 3000);
   if (b.salary_min !== undefined) v.salary_min_cents = parseCentsIn(b.salary_min, 'Salário mínimo da faixa');

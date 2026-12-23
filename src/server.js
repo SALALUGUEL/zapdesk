@@ -150,6 +150,7 @@ import * as ativa from './core/empresa-ativa.js'; // 111: empresa ativa (multi-C
 import { rastreioAjustes, integridadeRouter } from './core/integridade.js'; // 137: auditoria dos ajustes antigos e conferência de integridade
 import { listRoutes } from './core/rotas.js'; // 138: lista das rotas para a varredura de segurança (só nos testes)
 import { CSP_BASE, cspHtmlRigida, cspPainel } from './core/csp.js'; // 147
+import { setorPertence } from './core/setores-empresa.js'; // 210: vínculo com setor só da própria empresa
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -157,6 +158,7 @@ const COOKIE = 'zapdesk_session';
 const SESSION_DAYS = 30;
 
 const app = express();
+app.disable('x-powered-by'); // 210: não anunciar a tecnologia do servidor
 // Cabeçalhos básicos de segurança
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -236,7 +238,10 @@ function admin(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Apenas administradores' });
   next();
 }
-const wrap = (fn) => (req, res) => Promise.resolve(fn(req, res)).catch((err) => {
+// 210: `new Promise` (e não Promise.resolve(fn())) para pegar também o erro lançado ANTES do primeiro await — função
+// comum (não async) que dava `throw` escapava deste tratamento e virava a página de erro do Express (500, em inglês,
+// com a pilha e os caminhos do servidor fora de produção).
+const wrap = (fn) => (req, res) => new Promise((ok) => { ok(fn(req, res)); }).catch((err) => {
   console.error(err);
   res.status(400).json({ error: err.message || 'Erro' });
 });
@@ -1374,7 +1379,7 @@ app.patch('/api/departments/:id', auth, admin, (req, res) => {
 });
 app.put('/api/users/:id/departments', auth, admin, (req, res) => {
   if (!req.user.is_superadmin && !db.prepare('SELECT 1 FROM users WHERE id = ? AND COALESCE(company_id, 1) = ?').get(Number(req.params.id), companyOf(req.user))) return res.status(404).json({ error: 'Usuário não encontrado' }); // 105
-  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger);
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger).filter((d) => setorPertence(companyOf(req.user), d)); // 210: só setores desta empresa
   db.transaction(() => {
     db.prepare('DELETE FROM user_departments WHERE user_id = ?').run(req.params.id);
     for (const d of ids) db.prepare('INSERT OR IGNORE INTO user_departments (user_id, department_id) VALUES (?, ?)').run(req.params.id, d);
@@ -1642,6 +1647,7 @@ function mediaUser(req) {
   return db.prepare('SELECT id, name, role FROM users WHERE id = ? AND active = 1').get(Number(uid)) || null;
 }
 const MEDIA_INLINE_OK = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'ogg', 'oga', 'opus', 'mp3', 'm4a', 'aac', 'amr', 'wav', 'mp4', '3gp', 'mov', 'webm', 'pdf', 'txt']); // 138
+const MEDIA_SCRIPT = new Set(['js', 'mjs', 'cjs', 'html', 'htm', 'xhtml', 'xht', 'svg', 'xml', 'css', 'wasm']); // 210
 app.get('/media/:file', (req, res) => {
   if (!mediaUser(req)) return res.status(401).type('html').send('<meta name="viewport" content="width=device-width"><p style="font:16px sans-serif;padding:20px">Link expirado. Volte ao ZapDesk e toque no arquivo de novo.</p>');
   const file = path.basename(req.params.file);
@@ -1654,9 +1660,15 @@ app.get('/media/:file', (req, res) => {
   }
   // 138: arquivo recebido de fora (WhatsApp/chat do site) pode vir como .html/.svg/.xml — abrir no navegador rodaria
   // script com a sessão da equipe (XSS). Fora da lista de tipos seguros: sempre download e documento isolado (sandbox).
-  if (!MEDIA_INLINE_OK.has(path.extname(file).slice(1).toLowerCase())) {
+  // 210: o TIPO do conteúdo vem do arquivo guardado, nunca do nome pedido no link — "?name=pagina.html" (ou .svg) fazia
+  // um arquivo guardado como .png/.pdf, mas com HTML dentro, abrir como página no endereço do painel.
+  const ext210 = path.extname(file).slice(1).toLowerCase();
+  if (req.query.name && ext210) res.type(ext210);
+  if (!MEDIA_INLINE_OK.has(ext210)) {
     res.set('Content-Disposition', `attachment; filename="${encodeURIComponent(String(req.query.name || file))}"`);
     res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    // 210: arquivo de script/página/estilo sai como dado puro — senão outra página do painel poderia carregá-lo com <script src>
+    if (!ext210 || MEDIA_SCRIPT.has(ext210)) res.type('application/octet-stream');
   }
   res.sendFile(full);
 });
@@ -1826,6 +1838,24 @@ app.use(express.static(path.resolve('public'), {
     if (/\.(html|css|js|webmanifest)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
   },
 }));
+
+// 210: última barreira de erro. Qualquer erro que escape de uma rota (função sem tratamento próprio) respondia a página
+// padrão do Express: HTML em inglês, com a pilha e os caminhos de arquivo do servidor fora de produção. Agora: JSON em
+// português, sem detalhe interno (o detalhe vai só para o log do servidor).
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  // envio de arquivo recusado pelo leitor de arquivos (acima do limite, campo a mais): antes virava erro 500
+  if (err?.name === 'MulterError' || /^LIMIT_/.test(String(err?.code || ''))) {
+    const grande = err.code === 'LIMIT_FILE_SIZE';
+    return res.status(grande ? 413 : 400).json({ error: grande ? 'Arquivo grande demais para este envio. Reduza o tamanho e tente de novo.' : 'Envio de arquivo inválido. Confira o arquivo e tente de novo.', code: 'UPLOAD' });
+  }
+  const status = Number(err?.status || err?.statusCode);
+  const st = status >= 400 && status < 500 ? status : 500;
+  if (st >= 500) console.error('erro não tratado:', req.method, req.originalUrl, err);
+  return res.status(st).json(st === 500
+    ? { error: 'Erro interno. Tente de novo; se continuar, fale com o suporte.', code: 'ERRO_INTERNO' }
+    : { error: st === 413 ? 'Os dados enviados são grandes demais para esta operação.' : 'Pedido inválido. Confira os dados e tente de novo.', code: 'PEDIDO_INVALIDO' });
+});
 
 // ---------- tempo real ----------
 const server = http.createServer(app);

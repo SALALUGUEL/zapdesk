@@ -1226,3 +1226,13 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Migração | Caução, saldo a favor do cliente e saldos bancários | ⬜ | sem entidade no importador (P-209g) |
 | Migração | Layout real do LOCAVIA | 🟡 | ensaio com o formato aceito hoje; falta o arquivo (P-23, P-04) |
 
+## Frente 210 — auditoria de acesso (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Segurança | Matriz automática de todas as rotas (2.128: 40 públicas justificadas, 2.088 classificadas); rota nova sem classificação derruba o teste | ✅ | test/210-a-matriz-rotas.test.js; scripts/auditoria-rotas.mjs; docs/AUDITORIA-ACESSO-210.md |
+| Segurança | Isolamento entre empresas, unidades e carteiras em todas as rotas; proprietário, repasse, documentos de veículo e apólice respeitam a unidade | ✅ | test/210-b-isolamento.test.js |
+| Segurança | Portal do cliente e do fornecedor e links públicos (contrato, fatura): token alterado, vencido ou de outra conta é recusado | ✅ | test/210-c-portais-links.test.js |
+| Segurança | Lion, rotinas e gateway recusados em toda ação que exige pessoa, inclusive nas frentes 195–208 | ✅ | test/210-d-lion-automacoes.test.js |
+| Segurança | Sessão, verificação em duas etapas e envio de arquivo: arquivo com página ou script dentro sai só como download; erro sem caminho interno | ✅ | test/210-e-sessao-entrada.test.js; src/server.js |
+

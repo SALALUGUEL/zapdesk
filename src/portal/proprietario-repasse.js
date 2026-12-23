@@ -21,6 +21,7 @@ import { db, DATA_DIR } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
+import { scopeOf, assertVehicleInScope } from '../core/escopo.js'; // 210: regra de repasse e documentos respeitam o escopo de unidade
 import { decrypt } from '../crm/documents.js';
 import '../frota/gestao.js'; // fleet_vehicle_docs (antes da 119)
 import { DOC_KINDS } from '../frota/gestao.js';
@@ -125,6 +126,7 @@ const vehicleOf = (cid, id) => {
 export function staffRule(cid, actor, vehicleId) {
   requirePerm(actor, 'frota.ver');
   const v = vehicleOf(cid, vehicleId);
+  assertVehicleInScope(cid, scopeOf(actor, cid), v.id); // 210
   return { vehicle_id: v.id, plate: v.plate, has_owner: !!v.owner_customer_id, regra: shapeRule(ruleOf(cid, v.id)), bases: BASES };
 }
 
@@ -133,6 +135,7 @@ export function staffSaveRule(cid, actor, vehicleId, b = {}) {
   human(actor);
   requirePerm(actor, 'frota.editar');
   const v = vehicleOf(cid, vehicleId);
+  assertVehicleInScope(cid, scopeOf(actor, cid), v.id); // 210
   const antes = ruleOf(cid, v.id);
   if (!b.base) { // tira a regra (configuração; o histórico fica na auditoria)
     db.prepare('DELETE FROM owner_payout_rules WHERE company_id = ? AND vehicle_id = ?').run(cid, v.id);
@@ -155,6 +158,7 @@ export function staffSaveRule(cid, actor, vehicleId, b = {}) {
 export function staffDocs(cid, actor, vehicleId) {
   requirePerm(actor, 'frota.ver');
   const v = vehicleOf(cid, vehicleId);
+  assertVehicleInScope(cid, scopeOf(actor, cid), v.id); // 210
   const list = db.prepare("SELECT id, kind, number, due_date, file_name, owner_visible FROM fleet_vehicle_docs WHERE company_id = ? AND vehicle_id = ? AND status = 'ativo' ORDER BY kind, id DESC").all(cid, v.id);
   return { vehicle_id: v.id, has_owner: !!v.owner_customer_id, list: list.map((d) => ({ ...d, kind_label: DOC_KINDS[d.kind] || d.kind, owner_visible: !!d.owner_visible })) };
 }
@@ -164,6 +168,7 @@ export function staffSetDocVisible(cid, actor, docId, visible) {
   requirePerm(actor, 'frota.editar');
   const d = db.prepare('SELECT id, vehicle_id, kind, owner_visible FROM fleet_vehicle_docs WHERE id = ? AND company_id = ?').get(Number(docId), cid);
   if (!d) throw fail('NAO_ENCONTRADO', 'Documento não encontrado', 404);
+  assertVehicleInScope(cid, scopeOf(actor, cid), d.vehicle_id); // 210: documento de carro de outra unidade = 404 para o restrito
   db.prepare('UPDATE fleet_vehicle_docs SET owner_visible = ?, updated_at = ? WHERE id = ?').run(visible ? 1 : 0, now(), d.id);
   audit(cid, { type: 'user', id: actor.user?.id }, 'frota.documento_proprietario', 'fleet_vehicle_doc', d.id, { de: !!d.owner_visible, para: !!visible });
   return staffDocs(cid, actor, d.vehicle_id);
