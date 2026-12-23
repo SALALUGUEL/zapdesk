@@ -434,7 +434,7 @@ export async function semear(api, { dataDir } = {}) {
   }
   // Documentos da empresa: pastas sugeridas, um modelo e três documentos com validade (dois vencendo)
   await api.post('/api/ged/pastas/sugeridas', {});
-  await api.post('/api/ged/modelos', { name: 'Declaração de quitação (exemplo)', category: 'declaracao', body: '{{empresa.razao}} declara que {{campo.nome_do_cliente}} não possui débitos em aberto nesta data.' });
+  await api.post('/api/ged/modelos', { name: 'Declaração de quitação (exemplo)', category: 'declaracao', body: '{{empresa.razao}} declara que {{campo.cliente}} não possui débitos em aberto nesta data.' });
   const pastas217 = (await api.get('/api/ged/pastas')).list || [];
   const pasta = (n) => pastas217.find((p) => p.name === n)?.id;
   await api.post('/api/ged/documentos', formDe({ title: 'Alvará de funcionamento da matriz (exemplo)', category: 'alvara_licenca', folder_id: pasta('Licenças e alvarás'), issued_at: dia(agora() - 340 * DIA), expires_at: dia(agora() + 25 * DIA), responsible_id: eu }));
