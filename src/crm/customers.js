@@ -4,6 +4,7 @@ import { audit } from '../core/tenancy.js';
 import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError, NotFoundError } from '../core/validate.js';
 import { anonymizeHooks } from './hooks.js';
 import { veCliente, nomeDoDono } from './carteira-197.js'; // 197: restrição por carteira (leitura)
+import { requirePerm } from '../core/permissions.js'; // 214 (P-210d)
 
 // ---------------------------------------------------------------------------
 // CRM — cadastro unificado de clientes (pessoa física e jurídica).
@@ -225,6 +226,9 @@ export function findByIdentity(companyId, channel, value) {
  * Procura por: número do WhatsApp → CPF/CNPJ da ficha → e-mail da ficha. Se não achar, cria.
  */
 export function customerForChat(companyId, actor, chat) {
+  // 214 (P-210d): quando é uma pessoa, precisa poder editar clientes (a rota já exige). O robô e o atendimento da LGPD
+  // chamam como rotina do sistema para abrir a ficha de quem escreveu — isso continua valendo.
+  if (actor?.type === 'user') requirePerm(actor, 'crm.editar', 'Sem permissão: criar cliente a partir da conversa (precisa de "editar clientes")');
   if (!chat || String(chat.id).endsWith('@g.us')) throw new ValidationError('CONVERSA_INVALIDA', 'Grupos não viram clientes');
   if (String(chat.id).endsWith('@web')) return customerForWebChat(companyId, actor, chat);
   const jidPhone = String(chat.id).endsWith('@s.whatsapp.net') ? String(chat.id).split('@')[0] : null; // @lid não é telefone
@@ -487,6 +491,8 @@ export function customerDetail(companyId, id, { carteira = null } = {}) {
 
 /** Importa as conversas do WhatsApp como clientes (sem duplicar). Devolve quantos foram criados. */
 export function importFromChats(companyId, actor) {
+  // 214 (P-210d): importar os contatos das conversas é ação de administrador (a rota já exige); conferido aqui também
+  if (actor?.type !== 'user' || !actor.user?.id || actor.user.role !== 'admin') throw Object.assign(new Error('Apenas administradores importam os contatos das conversas'), { status: 403, code: 'SEM_PERMISSAO' });
   if (Number(companyId) !== 1) return 0; // 111: as conversas são da empresa principal
   const rows = db.prepare("SELECT * FROM chats WHERE id NOT LIKE '%@g.us' AND id NOT LIKE '%@broadcast' AND id NOT LIKE '%@newsletter' AND (phone IS NOT NULL OR id LIKE '%@s.whatsapp.net')").all();
   let created;
@@ -501,7 +507,7 @@ export function importFromChats(companyId, actor) {
 
 /** LGPD: apaga os dados pessoais do cliente, mantendo registros financeiros/contratuais anonimizados. */
 export function anonymizeCustomer(companyId, actor, id, reason) {
-  if (actor?.type !== 'user' || actor.user.role !== 'admin') throw new ValidationError('SEM_PERMISSAO', 'Apenas administradores');
+  if (actor?.type !== 'user' || actor.user?.role !== 'admin') throw Object.assign(new ValidationError('SEM_PERMISSAO', 'Apenas administradores'), { status: 403 }); // 214 (P-210b): recusa por permissão responde 403
   return anonymizeNow(companyId, { type: 'user', id: actor.user.id }, id, reason);
 }
 
