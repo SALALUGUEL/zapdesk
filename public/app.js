@@ -4199,22 +4199,40 @@ $('#crmImport').onclick = async () => {
   try { const r = await api('/api/crm/import-chats', { method: 'POST' }); toast(`${r.created} cliente(s) importado(s)`); loadCrmList(); } catch (err) { dsToast(err.message, 'danger'); }
 };
 
-async function loadCrmList() {
-  const qs = new URLSearchParams({ q: $('#crmSearch').value, stage: $('#crmStage').value, type: $('#crmType').value });
+// 214 (P-209e): a lista vem de 200 em 200 ("Carregar mais") e a exportação leva TODOS os clientes do filtro
+const crmLista = { itens: [], total: 0, filtro: '' };
+function crmExportar(formato) {
+  const qs = new URLSearchParams({ q: $('#crmSearch').value, stage: $('#crmStage').value, type: $('#crmType').value, formato });
+  const a = document.createElement('a'); a.href = `/api/crm/clientes-exportar?${qs}`; a.download = ''; document.body.appendChild(a); a.click(); a.remove();
+}
+async function loadCrmList(mais = false) {
+  const filtro = new URLSearchParams({ q: $('#crmSearch').value, stage: $('#crmStage').value, type: $('#crmType').value });
+  const continua = mais === true && crmLista.filtro === String(filtro);
+  const qs = new URLSearchParams(filtro); if (continua) qs.set('offset', String(crmLista.itens.length));
   try {
-    const { list, total } = await api(`/api/crm/customers?${qs}`);
+    const r = await api(`/api/crm/customers?${qs}`);
+    crmLista.itens = continua ? crmLista.itens.concat(r.list) : r.list; crmLista.total = r.total; crmLista.filtro = String(filtro);
+    const list = crmLista.itens; const total = r.total;
+    const podeExportar = (state.me?.role === 'admin') || (state.me?.permissions || []).includes('relatorios.ver');
     $('#crmTable').innerHTML = `<thead><tr><th>Cliente</th><th>CPF/CNPJ</th><th>WhatsApp</th><th>Cidade</th><th>Situação</th><th>Negócios</th></tr></thead><tbody>${
       list.map((c) => `<tr class="clickable" data-cid="${c.id}"><td><b>${esc(c.name)}</b>${c.type === 'pj' ? ' <small class="muted">PJ</small>' : ''}${c.trade_name ? `<br><small class="muted">${esc(c.trade_name)}</small>` : ''}</td>
         <td>${esc(fmtDocJs(c.doc))}</td><td>${esc(fmtPhoneJs(c.phone))}</td><td>${esc([c.city, c.state].filter(Boolean).join('/'))}</td>
         <td><span class="bc-st ${CRM_ST[c.stage] || ''}">${esc(crm.meta.stages[c.stage] || c.stage)}</span></td>
         <td>${c.open_opps ? `${c.open_opps} aberto(s)` : ''}${c.reservations ? ` · ${c.reservations} reserva(s)` : ''}</td></tr>`).join('')
       || '<tr><td colspan="6" id="crmEmpty"></td></tr>'}</tbody>${
-      total > list.length ? `<tfoot><tr><td colspan="6" class="ds-hint">Mostrando os ${list.length} mais recentes de ${Number(total).toLocaleString('pt-BR')} clientes. Para achar os demais, procure por nome, CPF/CNPJ, telefone ou e-mail.</td></tr></tfoot>` : ''}`; // 209
+      list.length ? `<tfoot><tr><td colspan="6" class="ds-hint" id="crmRodape">${total > list.length
+        ? `Mostrando os ${list.length.toLocaleString('pt-BR')} mais recentes de ${Number(total).toLocaleString('pt-BR')} clientes. <button type="button" class="btn small" data-crm-mais>⬇️ Carregar mais ${Math.min(200, total - list.length)}</button> Para achar um cliente, procure por nome, CPF/CNPJ, telefone ou e-mail.`
+        : `${Number(total).toLocaleString('pt-BR')} cliente(s) neste filtro.`}
+        ${podeExportar ? `<br>Exportar os ${Number(total).toLocaleString('pt-BR')} clientes deste filtro (todos, não só os da tela): <button type="button" class="btn small" data-crm-exp="xlsx">📊 Excel</button> <button type="button" class="btn small" data-crm-exp="csv">📄 CSV</button>` : '<br><small class="muted">Exportar a lista exige a permissão "Relatórios".</small>'}</td></tr></tfoot>` : ''}`; // 209, 214
     window.cxKpisClientes?.(list, crm.meta.stages); // 143: faixa de indicadores (public/comercial-ux.js)
     if (!list.length) dsEmpty($('#crmEmpty'), { icone: '📇', titulo: 'Nenhum cliente encontrado', texto: 'Mude a busca ou os filtros, use “Novo cliente” ou, na conversa, 🪪 Ficha → “Abrir cadastro no CRM”.', acao: { rotulo: '➕ Novo cliente', onClick: () => crmEdit(null) } });
   } catch (err) { $('#crmTable').innerHTML = '<tbody><tr><td id="crmErr"></td></tr></tbody>'; dsError($('#crmErr'), err, loadCrmList); }
 }
-$('#crmTable').addEventListener('click', (e) => { const tr = e.target.closest('[data-cid]'); if (tr) openCrmDetail(tr.dataset.cid); });
+$('#crmTable').addEventListener('click', (e) => {
+  if (e.target.closest('[data-crm-mais]')) return loadCrmList(true); // 214
+  const exp = e.target.closest('[data-crm-exp]'); if (exp) return crmExportar(exp.dataset.crmExp);
+  const tr = e.target.closest('[data-cid]'); if (tr) openCrmDetail(tr.dataset.cid);
+});
 
 function crmEdit(c) {
   const v = (k) => esc(c?.[k] ?? '');
@@ -6146,10 +6164,24 @@ $('#finSearch').addEventListener('input', () => { clearTimeout(finT); finT = set
 $('#finAudience').addEventListener('change', () => loadFin());
 $('#finStatus').addEventListener('change', () => loadFin());
 const finDoc = (d) => (d?.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : d?.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d || '');
+/** 214 (P-209e): faixa acima da tabela do Financeiro — quantos lançamentos o filtro tem, o aviso de corte e a exportação completa. */
+function finAvisoCorte(r, q) {
+  let box = $('#finCorte');
+  if (!box) { box = document.createElement('div'); box.id = 'finCorte'; box.className = 'ds-hint'; box.style.margin = '6px 0'; const tw = $('#finTable').closest('.ds-table-wrap, .table-wrap') || $('#finTable'); tw.before(box); }
+  const total = Number(r.total ?? r.list.length);
+  if (!total) { box.innerHTML = ''; return; }
+  const n = (v) => Number(v).toLocaleString('pt-BR');
+  const exp = (f) => `/api/financeiro/lancamentos-exportar?${new URLSearchParams([...q, ['formato', f]])}`;
+  box.innerHTML = `${r.cortada
+    ? `<span class="ds-badge warn">Lista cortada</span> A tela mostra os primeiros <b>${n(r.list.length)}</b> de <b>${n(total)}</b> lançamentos deste filtro (os mais próximos do vencimento primeiro). Para ver os demais, <b>filtre</b> por situação, tipo ou busque pelo nome ou CPF/CNPJ — a busca procura em todos — ou exporte a lista completa: `
+    : `${n(total)} lançamento(s) neste filtro. Exportar: `}<a class="btn small" href="${esc(exp('xlsx'))}" download>📊 Excel</a> <a class="btn small" href="${esc(exp('csv'))}" download>📄 CSV</a>`;
+}
 async function loadFin() {
   try {
     const q = new URLSearchParams({ q: $('#finSearch').value, audience: $('#finAudience').value, status: $('#finStatus').value });
-    const [s, { list }] = await Promise.all([refreshFinBadge(), api(`/api/financeiro/lancamentos?${q}`)]);
+    const [s, lanc] = await Promise.all([refreshFinBadge(), api(`/api/financeiro/lancamentos?${q}`)]);
+    const { list } = lanc;
+    finAvisoCorte(lanc, q); // 214 (P-209e): avisa quando a lista foi cortada e oferece a exportação completa
     // 144: indicadores, tabela, situação e estados vazio/erro já no padrão (.ds-kpi/.ds-table/.ds-badge/dsEmpty)
     if (s) $('#finCards').innerHTML = [
       [money(s.a_receber_cents), `A receber (${s.a_receber})`], [money(s.receber_vencido_cents), `Clientes vencidos (${s.receber_vencido})`, s.receber_vencido],

@@ -143,7 +143,8 @@ test('clientes novos × recorrentes, LTV realizado e inadimplência por vencimen
   assert.equal(a[2], '2025-01-10'); assert.equal(a[5], 30000); assert.equal(a[6], 2); assert.equal(a[7], 2); assert.equal(a[8], 80000, 'LTV = jan + mar');
   assert.equal(cl.rows.some((x) => x[0] === 'Cliente C'), false);
   const ina = orc.runReport(1, admin, 'kpi_inadimplencia', M);
-  assert.deepEqual(ina.rows[0], ['2025-03', 2, 100000, 70000, 30000, 1, 0.3]);
+  assert.deepEqual(ina.rows[0].slice(0, 7), ['2025-03', 2, 100000, 70000, 30000, 1, 0.3]);
+  assert.deepEqual(ina.rows[0].slice(7), [0, 0, 0], '214 (P-209i): colunas dos títulos migrados no fim; sem migração, zero');
 });
 
 test('comparativo período × período: mês × mês anterior até o mesmo dia × ano anterior; blocos pelas permissões', () => {

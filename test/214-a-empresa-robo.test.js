@@ -59,6 +59,14 @@ test('P-211c: para a empresa atual (dados da SAL) nada muda — telefone, nome, 
   assert.equal(getSetting('menu_text'), E.PARTIDA.menu_text);
   assert.equal(getSetting('msg_closing'), E.PARTIDA.msg_closing);
   assert.equal(E.ajusteComEmpresa('menu_text'), E.PARTIDA.menu_text);
+  // mesmo que a SAL cadastre um nome fantasia no CNPJ, o nome nos textos continua o de sempre
+  const antes = db.prepare('SELECT id, fantasia FROM legal_entities WHERE company_id = 1 ORDER BY is_default DESC, id LIMIT 1').get();
+  if (antes) {
+    db.prepare('UPDATE legal_entities SET fantasia = ? WHERE id = ?').run('SAL', antes.id);
+    assert.equal(E.nomeMarca(1), 'SAL Aluguel de Carros');
+    assert.equal(E.ajusteComEmpresa('menu_text'), E.PARTIDA.menu_text);
+    db.prepare('UPDATE legal_entities SET fantasia = ? WHERE id = ?').run(antes.fantasia, antes.id);
+  }
   assert.equal(portal.settings().track_url, 'https://www.aluguenasal.com.br/acompanhar');
   assert.equal(mkt.defaultLanding(1), 'https://www.aluguenasal.com.br/');
   assert.deepEqual(wc.allowedOrigins(), ['https://aluguenasal.com.br', 'https://www.aluguenasal.com.br']);

@@ -29,6 +29,7 @@ import { readXlsx } from '../core/xlsx.js';
 import { normPlate, isPlate, today, bumpKm } from './store.js';
 import { whoHadIt } from './multas.js';
 import { createEntry, docOf } from '../financeiro.js';
+import { separadorCsv } from '../core/csv-separador.js'; // 214 (P-209e): separador pelo arquivo, não só pela primeira linha
 import './rentabilidade.js'; // fin_entries.plate (037)
 import { scopeOf, scopeGuard, denyRestricted, keepInScope, vehicleInScope, outOfScope, unitScope, vehicleScopeSql } from '../core/escopo.js'; // M07: restrito às suas unidades
 
@@ -475,9 +476,7 @@ function decodeText(buf) {
   return s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
 }
 export function parseCsv(text) {
-  const first = text.split(/\r?\n/).find((l) => l.trim()) || '';
-  const counts = [';', ',', '\t'].map((c) => [c, first.split(c).length - 1]).sort((a, b) => b[1] - a[1]);
-  const sep = counts[0][1] ? counts[0][0] : ';';
+  const sep = separadorCsv(text); // 214 (P-209e)
   const rows = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];

@@ -343,18 +343,29 @@ function filtroClientes({ q = '', stage = '', type = '', carteira = null }) {
     args: { stage, type, q: termo, dq, dqlike: `%${dq}%` },
   };
 }
-export function listCustomers(companyId, { q = '', stage = '', type = '', limit = 200, carteira = null } = {}) { // 197: carteira = só clientes sem responsável ou desta pessoa
+export function listCustomers(companyId, { q = '', stage = '', type = '', limit = 200, carteira = null, offset = 0 } = {}) { // 214 (P-209e): offset = "carregar mais" // 197: carteira = só clientes sem responsável ou desta pessoa
   const f = filtroClientes({ q, stage, type, carteira });
   return db.prepare(`SELECT c.id, c.type, c.name, c.trade_name, c.doc, c.phone, c.email, c.stage, c.city, c.state, c.updated_at, c.anonymized_at,
       (SELECT COUNT(*) FROM opportunities o WHERE o.customer_id = c.id AND o.stage NOT IN ('ganho','perdido')) AS open_opps,
       (SELECT COUNT(*) FROM reservation_requests r WHERE r.customer_id = c.id) AS reservations
     FROM customers c WHERE ${f.where}
-    ORDER BY c.updated_at DESC, c.id DESC LIMIT @limit`).all({ cid: companyId, ...f.args, limit: Math.min(1000, Number(limit) || 200) });
+    ORDER BY c.updated_at DESC, c.id DESC LIMIT @limit OFFSET @offset`).all({ cid: companyId, ...f.args, limit: Math.min(1000, Number(limit) || 200), offset: Math.max(0, Math.floor(Number(offset)) || 0) });
 }
 /** 209: quantos clientes o mesmo filtro acha no total (a lista mostra no máximo 200; a tela diz "200 de N"). */
 export function countCustomers(companyId, { q = '', stage = '', type = '', carteira = null } = {}) {
   const f = filtroClientes({ q, stage, type, carteira });
   return db.prepare(`SELECT COUNT(*) FROM customers c WHERE ${f.where}`).pluck().get({ cid: companyId, ...f.args });
+}
+
+/**
+ * 214 (P-209e): TODOS os clientes do filtro, para a exportação completa (a tela mostra 200 por vez). Mesmos filtros e
+ * mesma ordem da lista; lê em blocos para não montar uma consulta só com dezenas de milhares de linhas.
+ */
+export function allCustomers(companyId, filtros = {}) {
+  const f = filtroClientes(filtros);
+  const st = db.prepare(`SELECT c.id, c.type, c.name, c.trade_name, c.doc, c.phone, c.email, c.stage, c.city, c.state, c.created_at, c.updated_at, c.anonymized_at
+    FROM customers c WHERE ${f.where} ORDER BY c.updated_at DESC, c.id DESC`);
+  return st.all({ cid: companyId, ...f.args });
 }
 
 // ---------- notas, condutores, oportunidades, lembretes ----------

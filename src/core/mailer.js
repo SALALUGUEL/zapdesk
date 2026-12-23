@@ -8,7 +8,6 @@ import { isEmail, ValidationError } from './validate.js';
 import { logIntegration } from './integracoes-log.js';
 import { vaultGet, vaultSet, vaultRevoke, vaultStatus } from './cofre-instalacao.js';
 import { montarEmail } from './mailer-marca.js'; // frente 173: versão HTML com a marca SAL
-import { nomeMarca } from './dados-empresa-214.js'; // 214 (P-211c): nome do remetente de partida
 
 const AAD = 'smtp_pass';
 let transport = null; // recriado quando os ajustes mudam
@@ -36,7 +35,7 @@ export function mailSettings() {
   const port = Number(getSetting('smtp_port') || 465);
   return {
     host: getSetting('smtp_host') || '', port, secure: (getSetting('smtp_secure') ?? (port === 465 ? '1' : '0')) === '1',
-    user: getSetting('smtp_user') || '', from: getSetting('smtp_from') || '', from_name: getSetting('smtp_from_name') || nomeMarca(1),
+    user: getSetting('smtp_user') || '', from: getSetting('smtp_from') || '', from_name: getSetting('smtp_from_name') || 'SAL Aluguel de Carros',
     has_password: passStatus().configured,
     html_marca: getSetting('smtp_html_marca') !== '0', // 173: versão HTML com o logo SAL (padrão ligado)
   };

@@ -4,7 +4,8 @@
 //   telefone  Comercial › Contratos › Dados da empresa (company_settings.contract_telefone) e, se vazio, o telefone do
 //             CNPJ padrão (Empresas › CNPJs, legal_entities.telefone)
 //   site      Comercial › Contratos › Dados da empresa (company_settings.contract_site)
-//   nome      nome fantasia do CNPJ padrão; sem fantasia, a razão social (do CNPJ padrão ou dos Dados da empresa)
+//   nome      nome fantasia do CNPJ padrão; sem fantasia, a razão social (do CNPJ padrão ou dos Dados da empresa).
+//             Quando a razão social dos Dados da empresa é a da SAL, vale sempre o nome de partida.
 //
 // O texto de antes continua como VALOR DE PARTIDA: vale quando a empresa não tem o dado e quando a empresa é a própria
 // SAL (a razão social dela devolve o nome de sempre). Para a empresa atual nada muda.
@@ -33,11 +34,12 @@ const mesmaRazao = (a, b) => limpo(a).toUpperCase().replace(/[^A-Z0-9]/g, '') ==
 export function nomeMarca(companyId = 1) {
   const cid = idDe(companyId);
   const e = cnpjPadrao(cid);
+  const razaoDosDados = limpo(ajusteDaEmpresa(cid, 'contract_razao'), 80);
+  // a própria SAL (razão social dela nos Dados da empresa ou no CNPJ padrão): o nome de sempre, mesmo com fantasia cadastrada
+  if (mesmaRazao(razaoDosDados, PARTIDA.razao) || (!razaoDosDados && mesmaRazao(e?.razao, PARTIDA.razao))) return PARTIDA.nome;
   const fantasia = limpo(e?.fantasia, 80);
   if (fantasia) return fantasia;
-  const razao = limpo(e?.razao, 80) || limpo(ajusteDaEmpresa(cid, 'contract_razao'), 80);
-  if (!razao || mesmaRazao(razao, PARTIDA.razao)) return PARTIDA.nome;
-  return razao;
+  return limpo(e?.razao, 80) || razaoDosDados || PARTIDA.nome;
 }
 
 /** Telefone da empresa como o cliente disca: "+55 (65) 3626-1030". Sem telefone cadastrado, o valor de partida. */

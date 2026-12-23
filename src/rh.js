@@ -48,6 +48,7 @@ import { isoDate, isCpf, digits, isEmail, normPhone, ValidationError } from './c
 import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { readXlsx } from './core/xlsx.js';
+import { separadorCsv } from './core/csv-separador.js'; // 214 (P-209e): separador pelo arquivo, não só pela primeira linha
 import './empresas.js';                       // legal_entities e units (042)
 import { onAssign } from './tarefas.js';      // tarefas (039)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, outOfScope } from './core/escopo.js'; // 072
@@ -1099,9 +1100,7 @@ function decodeText(buf) {
   return s.charCodeAt(0) === 0xfeff ? s.slice(1) : s;
 }
 export function parseCsv(text) {
-  const first = text.split(/\r?\n/).find((l) => l.trim()) || '';
-  const counts = [';', ',', '\t'].map((c) => [c, first.split(c).length - 1]).sort((a, b) => b[1] - a[1]);
-  const sep = counts[0][1] ? counts[0][0] : ';';
+  const sep = separadorCsv(text); // 214 (P-209e)
   const rows = []; let row = []; let cell = ''; let q = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];

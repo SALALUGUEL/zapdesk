@@ -335,8 +335,50 @@ export function clientStats(cid, { from, to }, entityId = null, units = null) {
   const fat = [...inP.values()].reduce((a, b) => a + b, 0);
   return { clientes, novos, recorrentes: clientes - novos, recorrencia: ratio(clientes - novos, clientes), faturado_cents: fat, ticket_cliente_cents: clientes ? Math.round(fat / clientes) : null };
 }
-/** Faturas com vencimento no período (já vencidas): em aberto ÷ total = inadimplência. */
-export function overdueStats(cid, { from, to }, entityId = null, units = null) {
+// 214 (P-209i): títulos a receber que vieram da MIGRAÇÃO (contas a receber em aberto do sistema anterior). Eles ficam só
+// no Financeiro (fin_entries, origem "migracao"/"migracao_fatura") e não têm fatura na plataforma: sem eles a inadimplência
+// do painel ignorava a carteira migrada (no ensaio 209, R$ 622 mil). Não há contagem em dobro: a cobrança de uma fatura
+// emitida aqui tem outra origem ("faturamento") e fica de fora desta soma.
+export const ORIGENS_MIGRADAS = ['migracao', 'migracao_fatura'];
+const ENTRY_UNIT_SQL_BI = '(COALESCE(fin_entries.unit_id, (SELECT fv.unit_id FROM fleet_vehicles fv WHERE fv.company_id = fin_entries.company_id AND fv.plate = fin_entries.plate)))';
+const SEM_MIGRADOS = Object.freeze({ titulos: 0, titulos_abertos: 0, vencidas_cents: 0, aberto_cents: 0, pago_cents: 0, considerados: true });
+/** Títulos migrados (de clientes) com vencimento no período: valor vencido, saldo em aberto e o que já entrou. */
+export function migratedOverdue(cid, { from, to }, entityId = null, units = null) {
+  // o título migrado não guarda o CNPJ emissor: com o filtro de empresa (CNPJ) ele não pode ser atribuído e fica de fora
+  if (entityId) return { ...SEM_MIGRADOS, considerados: false };
+  if (!has('fin_entries')) return { ...SEM_MIGRADOS };
+  const t = today(); const end = to < t ? to : addDays(t, -1);
+  if (end < from) return { ...SEM_MIGRADOS };
+  const r = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS v, COALESCE(SUM(CASE WHEN status = 'aberto' THEN 1 ELSE 0 END), 0) AS nab,
+      COALESCE(SUM(CASE WHEN status = 'aberto' THEN MAX(0, amount_cents - COALESCE(received_cents, 0)) ELSE 0 END), 0) AS ab
+    FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND source IN (${ORIGENS_MIGRADAS.map(() => '?').join(', ')}) AND status != 'cancelado'
+      AND due_date BETWEEN ? AND ?${unitIn(ENTRY_UNIT_SQL_BI, units)}`).get(cid, ...ORIGENS_MIGRADAS, from, end);
+  return { titulos: r.n, titulos_abertos: r.nab, vencidas_cents: r.v, aberto_cents: r.ab, pago_cents: r.v - r.ab, considerados: true };
+}
+/**
+ * Inadimplência do período = em aberto ÷ valor que venceu no período (até ontem), somando as FATURAS emitidas na
+ * plataforma e os TÍTULOS MIGRADOS (214, P-209i). `so_faturas` e `migrados` trazem as duas parcelas da conta.
+ */
+export function overdueStats(cid, range, entityId = null, units = null) {
+  const f = invoiceOverdue(cid, range, entityId, units);
+  const m = migratedOverdue(cid, range, entityId, units);
+  const vencidas = f.vencidas_cents + m.vencidas_cents; const aberto = f.aberto_cents + m.aberto_cents;
+  return {
+    vencidas_cents: vencidas, aberto_cents: aberto, pago_cents: f.pago_cents + m.pago_cents, inadimplencia: vencidas ? ratio(aberto, vencidas) : (f.inadimplencia ?? null),
+    faturas: f.faturas, faturas_abertas: f.faturas_abertas, so_faturas: f, migrados: m,
+  };
+}
+const reaisBi = (c) => `R$ ${(Number(c || 0) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+/** A conta da inadimplência escrita para a tela (o que entrou no numerador e no denominador). */
+export function overdueExplain(o) {
+  const m = o.migrados || SEM_MIGRADOS; const f = o.so_faturas || o;
+  const partes = `venceu no período ${reaisBi(o.vencidas_cents)} (faturas emitidas aqui ${reaisBi(f.vencidas_cents)} + títulos migrados ${reaisBi(m.vencidas_cents)}); continua em aberto ${reaisBi(o.aberto_cents)} (faturas ${reaisBi(f.aberto_cents)} + migrados ${reaisBi(m.aberto_cents)})`;
+  return `Conta: em aberto ÷ valor que venceu no período, até ontem — ${partes}. `
+    + (m.considerados ? 'Títulos migrados = contas a receber de clientes que vieram do sistema anterior (ficam no Financeiro, sem fatura aqui). ' : 'Com o filtro de empresa (CNPJ), os títulos migrados ficam de fora: eles não guardam o CNPJ emissor. ')
+    + 'A Diretoria mostra outro número: lá é vencido ÷ (vencido + a vencer em 180 dias), sobre todas as cobranças em aberto do Financeiro, na situação de hoje.';
+}
+/** Só as faturas emitidas na plataforma (a conta de antes da frente 214). */
+function invoiceOverdue(cid, { from, to }, entityId = null, units = null) {
   if (!has('invoices')) return { vencidas_cents: 0, aberto_cents: 0, pago_cents: 0, inadimplencia: null, faturas: 0, faturas_abertas: 0 };
   const t = today(); const end = to < t ? to : addDays(t, -1);
   if (end < from) return { vencidas_cents: 0, aberto_cents: 0, pago_cents: 0, inadimplencia: null, faturas: 0, faturas_abertas: 0 };
@@ -499,15 +541,16 @@ const kpiReports = [
   },
   {
     key: 'kpi_inadimplencia', module: KPI_MODULE, title: 'Inadimplência das faturas por mês de vencimento', perms: ['faturamento.ver'], needs: 'invoices',
-    columns: [['Mês de vencimento', 'text'], ['Faturas vencidas', 'int'], ['Valor vencido', 'money'], ['Pago', 'money'], ['Em aberto', 'money'], ['Faturas em aberto', 'int'], ['Inadimplência', 'pct']],
+    columns: [['Mês de vencimento', 'text'], ['Faturas vencidas', 'int'], ['Valor vencido', 'money'], ['Pago', 'money'], ['Em aberto', 'money'], ['Faturas em aberto', 'int'], ['Inadimplência', 'pct'],
+      ['Títulos migrados vencidos', 'int'], ['Migrados: valor vencido', 'money'], ['Migrados: em aberto', 'money']], // 214 (P-209i): as três últimas já estão somadas nas colunas de valor
     run(cid, p, actor) {
       const units = commercialUnits(cid, actor, p.unit_id || null); // 113
       const rows = monthsBetween(p.from, p.to).slice(-36).map((m) => {
         const a = `${m}-01` < p.from ? p.from : `${m}-01`; const b = monthEnd(m) > p.to ? p.to : monthEnd(m);
         const s = overdueStats(cid, { from: a, to: b }, p.entity_id || null, units);
-        return [m, s.faturas, s.vencidas_cents, s.pago_cents, s.aberto_cents, s.faturas_abertas, s.inadimplencia];
+        return [m, s.faturas, s.vencidas_cents, s.pago_cents, s.aberto_cents, s.faturas_abertas, s.inadimplencia, s.migrados.titulos, s.migrados.vencidas_cents, s.migrados.aberto_cents];
       });
-      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[4] })), note: `Só faturas com vencimento até ontem (não canceladas). Inadimplência = em aberto ÷ valor vencido. Situação de hoje: fatura paga depois do vencimento conta como paga.${units ? ` ${INVOICE_UNIT_NOTE}` : ''}` };
+      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[4] })), note: `Faturas emitidas na plataforma e títulos a receber migrados do sistema anterior, com vencimento até ontem (não cancelados). Inadimplência = em aberto ÷ valor vencido; "Valor vencido", "Pago" e "Em aberto" já somam os migrados (as três últimas colunas mostram só a parte migrada). Situação de hoje: o que foi pago depois do vencimento conta como pago.${p.entity_id ? ' Com o filtro de empresa (CNPJ) os títulos migrados ficam de fora: eles não guardam o CNPJ emissor.' : ''} A Diretoria usa outra conta (vencido ÷ vencido + a vencer em 180 dias, sobre as cobranças em aberto do Financeiro).${units ? ` ${INVOICE_UNIT_NOTE}` : ''}` };
     },
   },
   {
@@ -528,7 +571,7 @@ export const KPI_KEYS = kpiReports.map((r) => r.key);
 /** Indicadores principais de um intervalo (só os blocos que a pessoa pode ver). */
 function snapshot(cid, actor, range, { only, entityId, units = null, frotaUnits = undefined }) {
   const out = [];
-  const add = (bloco, key, label, type, value, better = 'up') => out.push({ bloco, key, label, type, value, better });
+  const add = (bloco, key, label, type, value, better = 'up', nota = null) => out.push({ bloco, key, label, type, value, better, ...(nota ? { nota } : {}) }); // 214: nota = a conta explicada na tela
   if (can(actor, 'frota.ver') && has('fleet_vehicles')) {
     const f = fleetList(cid, range, only, frotaUnits); const a = fleetAgg(f.list, daysIncl(f.from, f.to));
     add('Frota', 'frota_media', 'Frota média (carros)', 'num', a.frota_media);
@@ -567,7 +610,7 @@ function snapshot(cid, actor, range, { only, entityId, units = null, frotaUnits 
     add('Faturamento e clientes', 'novos', 'Clientes novos', 'int', c.novos);
     add('Faturamento e clientes', 'recorrencia', 'Recorrência (clientes que já tinham fatura)', 'pct', c.recorrencia);
     add('Faturamento e clientes', 'ticket_cliente', 'Faturado por cliente', 'money', c.ticket_cliente_cents);
-    add('Faturamento e clientes', 'inadimplencia', 'Inadimplência (vencidas no período, em aberto)', 'pct', o.inadimplencia, 'down');
+    add('Faturamento e clientes', 'inadimplencia', 'Inadimplência (faturas e títulos migrados vencidos no período, em aberto)', 'pct', o.inadimplencia, 'down', overdueExplain(o)); // 214 (P-209i)
   }
   return out;
 }
