@@ -452,7 +452,7 @@
         {
           "arquivo": "comercial-contratos-a-vencer.webp",
           "legenda": "Contratos › A vencer (renovação): ver os contratos que estão terminando e renovar com um clique, sem redigitar o pedido. A lista mostra Contrato, Cliente, Veículo, Fim da locação e Faltam.",
-          "alt": "Janela Comercial, aba A vencer. Tabela com as colunas Contrato, Cliente, Veículo, Fim da locação e Faltam."
+          "alt": "Janela Comercial, aba A vencer. Campo: Terminando em. Tabela com as colunas Contrato, Cliente, Veículo, Fim da locação, Faltam e Renovação. Na imagem a lista está vazia: nenhum contrato termina no prazo escolhido."
         }
       ],
       "rotulo": "📄 Contratos",
@@ -1048,7 +1048,7 @@
         {
           "arquivo": "comercial-loc-prorrogacoes.webp",
           "legenda": "Locações › Prorrogações: aumentar o prazo de uma locação em andamento, com a decisão de quem aprova reservas. A lista mostra Pedido, Cliente, Devolução, Valor e Pedido por.",
-          "alt": "Janela Comercial, aba Prorrogações. Tabela com as colunas Pedido, Cliente, Devolução, Valor e Pedido por."
+          "alt": "Janela Comercial, aba Prorrogações. Tabela com as colunas Pedido, Cliente, Devolução, Valor e Pedido por. Na imagem a lista está vazia: não há prorrogação aguardando decisão."
         }
       ],
       "rotulo": "🗓️ Locações",
@@ -1115,7 +1115,7 @@
         {
           "arquivo": "comercial-loc-trocas.webp",
           "legenda": "Locações › Trocas de categoria: trocar a categoria do carro de uma locação (para cima ou para baixo), com o cálculo da diferença e a decisão de quem aprova. A lista mostra Pedido, Cliente, Troca, Diferença e Pedido por.",
-          "alt": "Janela Comercial, aba Trocas. Tabela com as colunas Pedido, Cliente, Troca, Diferença e Pedido por."
+          "alt": "Janela Comercial, aba Trocas. Tabela com as colunas Pedido, Cliente, Troca, Diferença e Pedido por. Na imagem a lista está vazia: não há troca aguardando decisão."
         }
       ],
       "rotulo": "🗓️ Locações",
@@ -1172,8 +1172,8 @@
       "imagens": [
         {
           "arquivo": "comercial-loc-espera.webp",
-          "legenda": "Locações › Lista de espera: anotar o cliente que quer um carro quando não há vaga, para avisá-lo assim que abrir. Nesta tela ficam os botões Incluir na espera, Avisado e Desistiu.",
-          "alt": "Janela Comercial, aba Lista de espera. Campos: Retirada, Devolução, Cliente e Whats. Botões: Incluir na espera, Avisado e Desistiu. Tabela com as colunas Cliente, Categoria, Período e Situação."
+          "legenda": "Locações › Lista de espera: anotar o cliente que quer um carro quando não há vaga, para avisá-lo assim que abrir. No alto fica o botão Incluir na espera; em cada linha, Avisado, Desistiu e Converter.",
+          "alt": "Janela Comercial, aba Locações, parte Lista de espera. Campos: Categoria, Retirada, Devolução, Cliente, WhatsApp, CPF/CNPJ e Obs. Botão: Incluir na espera. Tabela com as colunas Cliente, Categoria, Período e Situação, e em cada linha os botões Avisado, Desistiu e Converter."
         }
       ],
       "rotulo": "🗓️ Locações",
@@ -1381,8 +1381,8 @@
       "imagens": [
         {
           "arquivo": "comercial-loc-quem-pode.webp",
-          "legenda": "Locações › Quem pode: mostrar ao administrador quais pessoas têm cada permissão das locações (aprovar, bloquear, fechar). Nesta tela fica o botão Não.",
-          "alt": "Janela Comercial, aba Quem pode. Botão: Não. Tabela com as colunas Pessoa, Bloqueia vagas e Fecha locações."
+          "legenda": "Locações › Quem pode: mostrar ao administrador quais pessoas têm cada permissão das locações (bloquear vagas, fechar locações). Cada linha é uma pessoa; a marca Não quer dizer que ela não tem aquela permissão.",
+          "alt": "Janela Comercial, aba Locações, parte Quem pode. Tabela com as colunas Pessoa, Bloqueia vagas e Fecha locações; o administrador aparece como sempre e as outras pessoas com a marca Não."
         }
       ],
       "rotulo": "🗓️ Locações",
@@ -1525,8 +1525,8 @@
       "imagens": [
         {
           "arquivo": "comercial-loc-lista-exportacao.webp",
-          "legenda": "Locações › Lista e exportação: ver as reservas em lista, com filtros, e baixar para planilha. Nesta tela ficam os botões RES-2026-00001 e RES-2026-00007.",
-          "alt": "Janela Comercial, aba Lista e exportação. Campos: De e Até. Botões: RES-2026-00001 e RES-2026-00007. Tabela com as colunas Código, Situação, Cliente, Retirada e Devolução."
+          "legenda": "Locações › Lista e exportação: ver as reservas em lista, com filtros, e baixar para planilha. Os botões Excel (CSV) e PDF ficam logo acima da lista; o código da reserva abre o pedido.",
+          "alt": "Janela Comercial, aba Locações, parte Lista e exportação. Campos: De, Até, Situação, Regional, Empresa, Grupo, Modelo e Veículo. Botões: Excel (CSV) e PDF. Tabela com as colunas Código, Situação, Cliente, Retirada, Devolução, Grupo / modelo, Placa, Unidade / empresa e Total."
         }
       ],
       "rotulo": "🗓️ Locações",

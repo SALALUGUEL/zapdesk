@@ -21,7 +21,7 @@
         {
           "arquivo": "licenciados-lista.webp",
           "legenda": "Licenciados: cadastrar cada licenciado, que ganha uma empresa própria e separada dentro da plataforma. Nesta tela fica o botão Novo licenciado.",
-          "alt": "Janela Licenciados, aba Licenciados. Botão: Novo licenciado. Tabela com as colunas Licenciado, CNPJ, Situação, Plano e Território."
+          "alt": "Janela Licenciados e franquias, aba Licenciados. Botão: Novo licenciado. Tabela com as colunas Licenciado, CNPJ, Situação, Plano e Território. Na imagem a lista está vazia: nenhum licenciado cadastrado."
         }
       ],
       "aba": "licenLista",
@@ -68,7 +68,7 @@
         {
           "arquivo": "licenciados-planos.webp",
           "legenda": "Planos: cadastrar os planos de licenciamento. Nesta tela fica o botão Novo plano.",
-          "alt": "Janela Licenciados, aba Planos. Quadros: O que seria devido (relatório) e Por mês. Campo: Mês. Botão: Novo plano. Tabela com as colunas Plano, Módulos, Usuários, Carros e Unidades."
+          "alt": "Janela Licenciados e franquias, aba Planos. Botão: Novo plano. Tabela com as colunas Plano, Módulos, Usuários, Carros, Unidades, Adesão, Mensalidade, Royalty e Licenciados, com um plano de exemplo, os valores ainda a definir e os atalhos Editar e arquivar. Embaixo, os quadros O que seria devido (relatório), sem licenciado ativo na imagem, e Por mês, com o campo Mês e o botão CSV."
         }
       ],
       "aba": "licenPlanos",
@@ -112,7 +112,7 @@
         {
           "arquivo": "licenciados-territorios.webp",
           "legenda": "Territórios: ver qual licenciado tem cada cidade e se há conflito. A lista mostra Cidade, UF e Licenciados.",
-          "alt": "Janela Licenciados, aba Territórios. Tabela com as colunas Cidade, UF e Licenciados."
+          "alt": "Janela Licenciados e franquias, aba Territórios. Tabela com as colunas Cidade, UF e Licenciados. Na imagem a lista está vazia: nenhuma cidade cadastrada."
         }
       ],
       "aba": "licenTerr",
@@ -156,7 +156,7 @@
         {
           "arquivo": "licenciados-indicadores.webp",
           "legenda": "Indicadores dos licenciados: ver os números da rede: ativos, em prospecção, suspensos, conflitos e contratos vencidos. A lista mostra Licenciado, Situação, Plano, Módulos e Usuários.",
-          "alt": "Janela Licenciados, aba Indicadores. Tabela com as colunas Licenciado, Situação, Plano, Módulos e Usuários."
+          "alt": "Janela Licenciados e franquias, aba Indicadores. Cartões com os números da rede e tabela com as colunas Licenciado, Situação, Plano, Módulos e Usuários. Na imagem a lista está vazia: nenhum licenciado ativo ou suspenso."
         }
       ],
       "aba": "licenInd",
@@ -198,7 +198,7 @@
         {
           "arquivo": "licenciados-regras.webp",
           "legenda": "Regras do licenciamento: ligar as opções de exclusividade, suspensão e limites. Nesta tela fica o botão Salvar opções.",
-          "alt": "Janela Licenciados, aba Regras. Quadro: Limites do plano (plano + exceções). Botão: Salvar opções. Tabela com as colunas Licenciado, Plano, Usuários, Carros e Unidades."
+          "alt": "Janela Licenciados e franquias, aba Regras. Botão: Salvar opções. Quadro Limites do plano (plano + exceções), com a tabela de colunas Licenciado, Plano, Usuários, Carros e Unidades. Na imagem a tabela está vazia: nenhum licenciado ativo ou suspenso."
         }
       ],
       "aba": "licenRegras",

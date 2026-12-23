@@ -29,7 +29,7 @@
     },
     {
       "id": "licitacoes", "titulo": "Licitações",
-        "imagens": [{ "arquivo": "licitacoes-licitacoes.webp", "legenda": "Licitações: cadastrar cada licitação de que a empresa participa e acompanhar os prazos e o resultado. Nesta tela fica o botão Nova licitação.", "alt": "Janela Licitações e contratos públicos, aba Licitações. Campo: Procurar. Botão: Nova licitação." }],
+        "imagens": [{ "arquivo": "licitacoes-licitacoes.webp", "legenda": "Licitações: cadastrar cada licitação de que a empresa participa e acompanhar os prazos e o resultado. Nesta tela fica o botão Nova licitação.", "alt": "Janela Licitações e contratos públicos, aba Licitações. Campos: Procurar e Situação. Botão: Nova licitação. Cartões: Licitações na lista, Sessões em 7 dias, Com prazo vencendo, Ganhas na lista, Valor estimado (soma) e Nosso valor (soma). Tabela com as colunas Órgão, Modalidade / nº, Objeto, Sessão, Valores e Situação, com uma licitação de exemplo em Prospecção e o aviso do prazo da proposta." }],
         "rotulo": "📑 Licitações", "aba": "lcBids",
       "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
       "serve": "Cadastrar cada licitação de que a empresa participa e acompanhar os prazos e o resultado.",
@@ -51,7 +51,7 @@
     },
     {
       "id": "contratos-publicos", "titulo": "Contratos públicos",
-        "imagens": [{ "arquivo": "licitacoes-contratos-publicos.webp", "legenda": "Contratos públicos: guardar os contratos com órgãos públicos: vigência, valores, reajuste, garantia, fiscal do contrato e as notas fiscais. Nesta tela fica o botão Novo contrato.", "alt": "Janela Licitações e contratos públicos, aba Contratos. Campo: Procurar. Botão: Novo contrato." }],
+        "imagens": [{ "arquivo": "licitacoes-contratos-publicos.webp", "legenda": "Contratos públicos: guardar os contratos com órgãos públicos: vigência, valores, reajuste, garantia, fiscal do contrato e as notas fiscais. Nesta tela fica o botão Novo contrato.", "alt": "Janela Licitações e contratos públicos, aba Contratos. Campos: Procurar e Situação. Botão: Novo contrato. Tabela com as colunas Órgão / contrato, Vigência, Mensal, Veículos, A receber e Pendências, com um contrato de exemplo Vigente." }],
         "rotulo": "📄 Contratos", "aba": "lcCons",
       "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
       "serve": "Guardar os contratos com órgãos públicos: vigência, valores, reajuste, garantia, fiscal do contrato e as notas fiscais.",
@@ -73,7 +73,7 @@
     },
     {
       "id": "certidoes", "titulo": "Certidões",
-        "imagens": [{ "arquivo": "licitacoes-certidoes.webp", "legenda": "Certidões: guardar as certidões de habilitação da empresa com a validade, para nunca participar de licitação com certidão vencida. Nesta tela fica o botão Nova certidão.", "alt": "Janela Licitações e contratos públicos, aba Certidões. Botão: Nova certidão." }],
+        "imagens": [{ "arquivo": "licitacoes-certidoes.webp", "legenda": "Certidões: guardar as certidões de habilitação da empresa com a validade, para nunca participar de licitação com certidão vencida. Nesta tela fica o botão Nova certidão.", "alt": "Janela Licitações e contratos públicos, aba Certidões. Botão: Nova certidão. Tabela com as colunas Certidão, Nº / emissor, Emitida, Validade e Arquivo, com duas certidões de exemplo; uma delas traz o aviso de que vence em poucos dias." }],
         "rotulo": "🗂️ Certidões", "aba": "lcCerts",
       "acesso": { "perms": ["licitacoes.ver"], "nota": "Cadastrar e alterar exige a permissão de editar licitações." },
       "serve": "Guardar as certidões de habilitação da empresa com a validade, para nunca participar de licitação com certidão vencida.",

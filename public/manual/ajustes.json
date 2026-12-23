@@ -153,7 +153,7 @@
         {
           "arquivo": "ajustes-lion.webp",
           "legenda": "Lion (atendimento automático): definir o que o Lion responde aos clientes e para qual setor ele manda cada assunto. A lista mostra Assunto, Setor que recebe e Vai para agora.",
-          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Lion. Quadro: Setor de cada assunto. Campos: Setor para Financeiro, Setor para Comercial e Setor para Jurídico. Tabela com as colunas Assunto, Setor que recebe e Vai para agora."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Lion. Quadro: Setor de cada assunto, com uma tabela de colunas Assunto, Setor que recebe e Vai para agora e as linhas Financeiro, Frota / Assistência, Comercial e Jurídico, cada uma com a escolha do setor."
         }
       ],
       "aba": "paneLion",
@@ -306,7 +306,7 @@
         {
           "arquivo": "ajustes-sla-filas.webp",
           "legenda": "SLA, filas e motivos: definir o prazo de resposta de cada setor, a distribuição automática das conversas e os motivos de encerramento. No alto, o relatório de atendimento do período, com os botões Atualizar e Exportar CSV (Excel).",
-          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção SLA, filas e motivos. Quadros: Relatório de atendimento e Prazos (SLA) e distribuição por fila. Campos: De e Até. Botões: Atualizar e Exportar CSV (Excel). Tabela Por canal com as colunas Canal, Abertos, Finalizados, 1ª resposta, Duração, Nota, SLA 1ª resposta e SLA resolução; abaixo, as listas por atendente, por setor, por motivo de encerramento e de prazos estourados."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção SLA, filas e motivos. Quadros: Relatório de atendimento e Prazos (SLA) e distribuição por fila. Campos: De e Até. Botões: Atualizar e Exportar CSV (Excel). Tabela Por canal com as colunas Canal, Abertos, Finalizados, 1ª resposta, Duração, Nota, SLA 1ª resp. e SLA resolução; abaixo, recolhidas, as listas Por atendente, Por setor, Por motivo de encerramento e Prazos estourados."
         }
       ],
       "aba": "paneAtend",
@@ -612,7 +612,7 @@
         {
           "arquivo": "ajustes-empresas.webp",
           "legenda": "Empresas e unidades: em cima, as empresas do grupo (a marcada como padrão é usada quando nada for escolhido); embaixo, as unidades de cada uma, com a cidade e a quantidade de carros.",
-          "alt": "Tela Empresas e unidades com a lista de empresas, o botão Nova empresa e a tabela de unidades com o botão Editar."
+          "alt": "Seção Empresas e unidades da janela Configurações: quadro Empresas (CNPJs) com as colunas Razão social, CNPJ e Regime hoje, botão Nova empresa (CNPJ) e quadro Unidades / filiais com as colunas Unidade, Empresa, Cidade, Carros e Funcionários e o botão Editar em cada linha."
         }
       ],
       "aba": "paneEmpresas",
@@ -664,7 +664,7 @@
         {
           "arquivo": "ajustes-ia-geral.webp",
           "legenda": "IA e geral: ligar a inteligência artificial e ajustar as opções gerais do sistema.",
-          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção IA e geral. Campos: Chave da API, Modelo de IA e Informações da empresa para a IA."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção IA e geral. Campos: Chave da API da Claude, Modelo da IA e Informações da empresa para a IA."
         }
       ],
       "aba": "paneSettings",

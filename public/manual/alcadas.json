@@ -106,7 +106,7 @@
         {
           "arquivo": "alcadas-regras.webp",
           "legenda": "Regras de alçada: definir, por tipo de operação e faixa de valor, quais etapas de aprovação são exigidas.",
-          "alt": "Janela Alçadas de aprovação, aba Regras. Texto que explica a segregação de funções, o aviso de que nenhuma regra foi cadastrada e a orientação de cadastrar primeiro os níveis, na aba Níveis."
+          "alt": "Janela Alçadas de aprovação, aba Regras. Texto que explica a segregação de funções. Tabela com as colunas Tipo, Faixa, Etapas, Quem pediu (não admin) aprova? e Situação, com duas regras de exemplo para compra: a faixa menor passa pela Gerência e a maior, por Gerência e Diretoria. Cada linha tem os botões Editar e Desativar. Embaixo começa o quadro Nova regra, com o campo Tipo de operação."
         }
       ],
       "aba": "alcRegras",
@@ -151,7 +151,7 @@
         {
           "arquivo": "alcadas-niveis.webp",
           "legenda": "Níveis: criar os níveis de aprovação (por exemplo: gerente, diretor) e dizer quem faz parte de cada um. Nesta tela fica o botão Cadastrar nível.",
-          "alt": "Janela Alçadas de aprovação, aba Níveis. Campos: Nome, Administrador (admin), Ana Atendente e Bruno Vendedor. Botão: Cadastrar nível."
+          "alt": "Janela Alçadas de aprovação, aba Níveis. Tabela com as colunas Nível, Pessoas, Ou quem tem a permissão e Situação, com os níveis de exemplo Diretoria e Gerência e os botões Editar e Desativar em cada linha. Embaixo, o quadro Novo nível, com os campos Nome e Permissão (opcional), a lista Pessoas para marcar e o botão Cadastrar nível."
         }
       ],
       "aba": "alcNiveis",

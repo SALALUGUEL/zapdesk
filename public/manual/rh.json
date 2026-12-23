@@ -23,7 +23,7 @@
         {
           "arquivo": "rh-colaboradores.webp",
           "legenda": "Colaboradores: manter a ficha de cada pessoa que trabalha na empresa. Os cartões do alto mostram quantos colaboradores estão ativos e o que pede atenção (férias, exames médicos, mês ainda não fechado); o botão Novo colaborador abre a ficha em branco.",
-          "alt": "Janela RH, aba Colaboradores. Cartões, entre eles Colaboradores ativos, Documentos vencendo ou vencidos, Férias vencendo, Férias vencidas, Férias aguardando aprovação, Solicitações aguardando o RH, Alertas de ASO e Mês anterior ainda não fechado. Campos: Procurar, Situação, Setor e Vínculo. Botão: Novo colaborador. Tabela com as colunas Nome, Cargo, Setor, Empresa / unidade, Vínculo, Admissão, WhatsApp e Documentos."
+          "alt": "Janela RH e departamento pessoal, aba Colaboradores. Cartões, entre eles Colaboradores ativos, Documentos vencendo ou vencidos, Férias vencendo, Férias vencidas, Férias aguardando aprovação, Solicitações aguardando o RH, Alertas de ASO e Mês anterior ainda não fechado. Campos: Procurar, Situação, Setor e Vínculo. Botão: Novo colaborador. Tabela com as colunas Nome, Cargo, Setor, Empresa / unidade, Vínculo, Admissão, WhatsApp e Documentos."
         }
       ],
       "aba": "rhCol",
@@ -82,7 +82,7 @@
         {
           "arquivo": "rh-documentos.webp",
           "legenda": "Documentos a vencer: ver os documentos de colaboradores que venceram ou vão vencer (CNH, exame médico e outros). Escolha o prazo em Vencendo em até; a lista mostra o colaborador, o documento, a validade e a situação.",
-          "alt": "Janela RH, aba Documentos a vencer. Campo: Vencendo em até (30 dias). Tabela com as colunas Colaborador, Documento, Validade e Situação; no exemplo, uma CNH e um certificado de curso com a situação Vencendo."
+          "alt": "Janela RH e departamento pessoal, aba Documentos a vencer. Campo: Vencendo em até (30 dias). Tabela com as colunas Colaborador, Documento, Validade e Situação; no exemplo, uma CNH e um certificado de curso com a situação Vencendo."
         }
       ],
       "aba": "rhDocs",
@@ -126,7 +126,7 @@
         {
           "arquivo": "rh-ferias.webp",
           "legenda": "Férias e afastamentos: programar as férias e registrar os afastamentos (atestado, licença). Os filtros Situação, Tipo e as datas escolhem o que aparece na lista.",
-          "alt": "Janela RH, aba Férias e afastamentos. Campos: Situação, Tipo, De e Até. No exemplo, o aviso de que não há nada com esse filtro."
+          "alt": "Janela RH e departamento pessoal, aba Férias e afastamentos. Campos: Situação, Tipo, De e Até. No exemplo, o aviso de que não há nada com esse filtro."
         }
       ],
       "aba": "rhFer",
@@ -175,7 +175,7 @@
         {
           "arquivo": "rh-ponto.webp",
           "legenda": "Ponto: importar as marcações do relógio de ponto e acompanhar o banco de horas. Nesta tela ficam os botões Importar, Banco de horas e Regras de jornada e banco de horas.",
-          "alt": "Janela RH, aba Ponto. Quadro: Importar arquivo do ponto. Campos: Arquivo e Mês. Botões: Importar, Banco de horas e Regras de jornada e banco de horas. Tabela com as colunas Colaborador, Dias com marcação, Horas, Extras, Atrasos, Faltas, Noturnas e Saldo do mês."
+          "alt": "Janela RH e departamento pessoal, aba Ponto. Quadro: Importar arquivo do ponto. Campos: Arquivo e Mês. Botões: Importar, Banco de horas e Regras de jornada e banco de horas. Tabela com as colunas Colaborador, Dias com marcação, Horas, Extras, Atrasos, Faltas, Noturnas e Saldo do mês."
         }
       ],
       "aba": "rhPonto",
@@ -222,7 +222,7 @@
         {
           "arquivo": "rh-solicitacoes.webp",
           "legenda": "Solicitações dos colaboradores: responder os pedidos feitos pelos colaboradores na Minha área: atestado, declaração, ajuste de ponto. Em cada linha ficam os botões Aprovar e Recusar; ninguém decide a própria solicitação.",
-          "alt": "Janela RH, aba Solicitações. Campo: Situação (Aguardando o RH). Tabela com as colunas Nº, Colaborador, Tipo, Pedido, Enviada e Situação, e os botões Aprovar e Recusar; no exemplo, um pedido de declaração aguardando o RH."
+          "alt": "Janela RH e departamento pessoal, aba Solicitações. Campo: Situação (Aguardando o RH). Tabela com as colunas Nº, Colaborador, Tipo, Pedido, Enviada e Situação, e os botões Aprovar e Recusar; no exemplo, um pedido de declaração aguardando o RH."
         }
       ],
       "aba": "rhSol",
@@ -266,7 +266,7 @@
         {
           "arquivo": "rh-admissao-desligamento.webp",
           "legenda": "Admissão e desligamento: seguir uma lista de tarefas na entrada e na saída de cada colaborador, para não esquecer nada. Nesta tela fica o botão Salvar modelo.",
-          "alt": "Janela RH, aba Admissão e desligamento. Quadro: Checklists em aberto, com o aviso de que não há nenhum. Quadro: Modelo de admissão e integração, com a lista de tarefas sugerida numa caixa de texto. Botão: Salvar modelo."
+          "alt": "Janela RH e departamento pessoal, aba Admissão e desligamento. Quadro: Checklists em aberto, com o aviso de que não há nenhum. Quadro: Modelo de admissão e integração, com a lista de tarefas sugerida numa caixa de texto. Botão: Salvar modelo."
         }
       ],
       "aba": "rhCl",
@@ -316,7 +316,7 @@
         {
           "arquivo": "rh-cargos.webp",
           "legenda": "Cargos e salários: cadastrar os cargos da empresa e a faixa salarial de cada um. Nesta tela fica o botão Salvar.",
-          "alt": "Janela RH, aba Cargos e salários, com o aviso de que nenhum cargo foi cadastrado. Quadro: Novo cargo. Campos: Cargo, CBO, Setor, Salário mínimo (R$), Salário máximo (R$), ASO periódico a cada (meses) e Descrição / atribuições. Botão: Salvar."
+          "alt": "Janela RH e departamento pessoal, aba Cargos e salários, com o aviso de que nenhum cargo foi cadastrado. Quadro: Novo cargo. Campos: Cargo, CBO, Setor, Salário mínimo (R$), Salário máximo (R$), ASO periódico a cada (meses) e Descrição / atribuições. Botão: Salvar."
         }
       ],
       "aba": "rhCargos",
@@ -363,7 +363,7 @@
         {
           "arquivo": "rh-contabilidade.webp",
           "legenda": "Arquivo para a contabilidade: mandar ao escritório de contabilidade os eventos do mês (horas, faltas, férias). Escolha o mês e use Baixar CSV para a contabilidade; Baixar e fechar o mês também trava o mês. A lista mostra, por colaborador, as faltas, os atestados e os afastamentos.",
-          "alt": "Janela RH, aba Contabilidade. Campos: Mês e Empresa empregadora. Botões: Baixar CSV para a contabilidade e Baixar e fechar o mês. Tabela com as colunas Empresa, Matrícula, Nome, Cargo, Faltas não justificadas (dias), Faltas justificadas (dias), Atestado (dias) e Afastamento (dias)."
+          "alt": "Janela RH e departamento pessoal, aba Contabilidade. Campos: Mês e Empresa empregadora. Botões: Baixar CSV para a contabilidade e Baixar e fechar o mês. Tabela com as colunas Empresa, Matrícula, Nome, Cargo, Faltas não justificadas (dias), Faltas justificadas (dias), Atestado (dias) e Afastamento (dias)."
         }
       ],
       "aba": "rhContab",
@@ -407,7 +407,7 @@
         {
           "arquivo": "rh-avaliacoes.webp",
           "legenda": "Avaliações: fazer a avaliação de desempenho da equipe por ciclos. Nesta tela fica o botão Abrir ciclo.",
-          "alt": "Janela RH, aba Avaliações. Quadros: Ciclos (nenhum no exemplo), Novo ciclo e Formulários. Campos: Nome, Período de, até, Prazo, Unidade, Setor e Avaliador. Botão: Abrir ciclo."
+          "alt": "Janela RH e departamento pessoal, aba Avaliações. Quadros: Ciclos (nenhum no exemplo), Novo ciclo e Formulários. Campos: Nome, Período de, até, Prazo, Unidade, Setor e Avaliador. Botão: Abrir ciclo."
         }
       ],
       "aba": "rhAval",
@@ -454,7 +454,7 @@
         {
           "arquivo": "rh-escalas.webp",
           "legenda": "Escalas: montar a escala de trabalho e de folgas da equipe. Nesta tela fica o botão Aplicar revezamento.",
-          "alt": "Janela RH, aba Escalas. Quadro: Revezamento. Campos: Unidade, A partir de, Visão Semana, De e Até. Botão: Aplicar revezamento. Tabela com a coluna Colaborador, uma coluna para cada dia da semana e a coluna Horas; no exemplo, a unidade escolhida ainda não tem colaborador."
+          "alt": "Janela RH e departamento pessoal, aba Escalas. Quadro: Revezamento. Campos: Unidade, A partir de, Visão Semana, De e Até. Botão: Aplicar revezamento. Tabela com a coluna Colaborador, uma coluna para cada dia da semana e a coluna Horas; no exemplo, a unidade escolhida ainda não tem colaborador."
         }
       ],
       "aba": "rhEsc",
@@ -504,7 +504,7 @@
         {
           "arquivo": "rh-ferias-coletivas.webp",
           "legenda": "Férias coletivas: programar férias para um grupo de colaboradores de uma vez. Nesta tela ficam os botões Simular e Salvar rascunho.",
-          "alt": "Janela RH, aba Férias coletivas, com a lista das regras da CLT e o aviso de que não há férias coletivas. Quadro: Programar férias coletivas. Campos: Início, Dias (10 a 30), Empresa empregadora, ME/EPP, as unidades e os setores que entram. Botões: Simular e Salvar rascunho."
+          "alt": "Janela RH e departamento pessoal, aba Férias coletivas, com a lista das regras da CLT e o aviso de que não há férias coletivas. Quadro: Programar férias coletivas. Campos: Início, Dias (10 a 30), Empresa empregadora, ME/EPP, as unidades e os setores que entram. Botões: Simular e Salvar rascunho."
         }
       ],
       "aba": "rhColet",
@@ -547,7 +547,7 @@
         {
           "arquivo": "rh-aso.webp",
           "legenda": "ASO (exames médicos): controlar os exames médicos ocupacionais e os avisos de vencimento. A coluna Alerta mostra, em vermelho, quem está sem exame ou com exame vencendo; o botão Salvar guarda o prazo do exame de retorno.",
-          "alt": "Janela RH, aba ASO. Tabela com as colunas Colaborador, Cargo, Periodicidade e Alerta; no exemplo, três colaboradores com o alerta de nenhum ASO cadastrado. Campo: ASO de retorno depois de afastamento de (dias). Botão: Salvar."
+          "alt": "Janela RH e departamento pessoal, aba ASO. Tabela com as colunas Colaborador, Cargo, Periodicidade e Alerta; no exemplo, três colaboradores com o alerta de nenhum ASO cadastrado. Campo: ASO de retorno depois de afastamento de (dias). Botão: Salvar."
         }
       ],
       "aba": "rhAso",
@@ -591,7 +591,7 @@
         {
           "arquivo": "rh-fechamento.webp",
           "legenda": "Fechamento do mês do RH: travar o mês depois de conferido, para ninguém alterar o ponto e as férias por engano. Nesta tela fica o botão Fechar o mês.",
-          "alt": "Janela RH, aba Fechamento. Campos: Mês, Empresa empregadora e Observação. Botão: Fechar o mês. Aviso de que nenhum mês foi fechado."
+          "alt": "Janela RH e departamento pessoal, aba Fechamento. Campos: Mês, Empresa empregadora e Observação. Botão: Fechar o mês. Aviso de que nenhum mês foi fechado."
         }
       ],
       "aba": "rhFech",
@@ -633,7 +633,7 @@
         {
           "arquivo": "rh-minha-area.webp",
           "legenda": "Minha área (do colaborador): ver os seus próprios dados: férias, ponto, banco de horas, documentos. No alto aparecem o seu nome, o cargo e a admissão; logo abaixo, o formulário Nova solicitação ao RH (atestado, ajuste de ponto, férias), com o botão Enviar ao RH.",
-          "alt": "Janela RH, aba Minha área, com o nome do colaborador de exemplo, o cargo e a data de admissão. Quadros: Nova solicitação ao RH e Minhas solicitações. Campos: Tipo, Início, Dias, Anexo e Detalhes / motivo. Botão: Enviar ao RH. Em Minhas solicitações, um pedido de declaração aguardando o RH, com o botão Cancelar."
+          "alt": "Janela RH e departamento pessoal, aba Minha área, com o nome do colaborador de exemplo, o cargo e a data de admissão. Quadros: Nova solicitação ao RH e Minhas solicitações. Campos: Tipo, Início, Dias, Anexo e Detalhes / motivo. Botão: Enviar ao RH. Em Minhas solicitações, um pedido de declaração aguardando o RH, com o botão Cancelar."
         }
       ],
       "aba": "rhEu",

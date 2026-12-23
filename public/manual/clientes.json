@@ -150,7 +150,7 @@
         ] },
         { "titulo": "Atender no balcão um cliente de outra carteira", "passos": [
           "Se o cliente já tem reserva, contrato ou fatura, abra o registro no módulo dele (Reservas, Contratos, Faturamento): ele aparece normalmente, com o nome do cliente.",
-          "Se o cliente chegou sem reserva e o sistema avisar **Este cliente é da carteira de Fulano**, peça a Fulano ou à gerência para abrir o pedido.",
+          "Se o cliente chegou sem reserva e o sistema avisar **Este cliente é da carteira de …** (com o nome do colega), peça a esse colega ou à gerência para abrir o pedido.",
           "O mesmo aviso aparece se você tentar trocar o cliente de uma reserva, ou ligar um sinistro, um chamado de assistência, um contrato master ou uma indicação a um cliente de outra carteira: peça a Fulano ou à gerência.",
           "A gerência também pode passar o cliente para a sua carteira em **📇 Clientes**, **💼 Carteira de vendedores**, **Transferir**."
         ] },
@@ -241,7 +241,7 @@
     {
       "id": "segmentos",
       "titulo": "Segmentos",
-      "imagens": [{ "arquivo": "clientes-segmentos.webp", "legenda": "Segmentos: montar grupos de clientes por filtros (por exemplo: empresas de uma cidade que não alugam há 90 dias) para trabalhar ou para usar num disparo. Nesta tela fica o botão Novo segmento.", "alt": "Janela Clientes, aba Segmentos. Botão: Novo segmento. Tabela com as colunas Segmento, Filtros, Clientes e Último disparo." }],
+      "imagens": [{ "arquivo": "clientes-segmentos.webp", "legenda": "Segmentos: montar grupos de clientes por filtros (por exemplo: empresas de uma cidade que não alugam há 90 dias) para trabalhar ou para usar num disparo. Nesta tela fica o botão Novo segmento.", "alt": "Janela Clientes, aba Segmentos. Quadro Segmentos salvos, com o botão Novo segmento. Tabela com as colunas Segmento, Filtros, Clientes e Último disparo, com um segmento de exemplo e os botões Ver, alterar (lápis) e Arquivar." }],
       "rotulo": "🎯 Segmentos",
       "aba": "crmSeg",
       "acesso": { "perms": ["crm.ver"] },
@@ -266,7 +266,7 @@
     {
       "id": "relacionamento",
       "titulo": "Relacionamento: restrições, NPS e duplicados",
-      "imagens": [{ "arquivo": "clientes-relacionamento.webp", "legenda": "Relacionamento: restrições, NPS e duplicados: cuidar da qualidade da carteira: restrições internas de clientes, notas de satisfação (NPS), cadastros duplicados e programa de fidelidade. Nesta tela ficam os botões Restrições, NPS e Possíveis duplicados.", "alt": "Janela Clientes, aba Relacionamento. Botões: Restrições, NPS e Possíveis duplicados. Tabela com as colunas Cliente, Categoria, Motivo, Situação e Quem." }],
+      "imagens": [{ "arquivo": "clientes-relacionamento.webp", "legenda": "Relacionamento: restrições, NPS e duplicados: cuidar da qualidade da carteira: restrições internas de clientes, notas de satisfação (NPS), cadastros duplicados e programa de fidelidade. Nesta tela ficam os botões Restrições, NPS e Possíveis duplicados.", "alt": "Janela Clientes, aba Relacionamento. Botões: Restrições, NPS, Possíveis duplicados, Mesclagens e Configurar. Tabela com as colunas Cliente, Categoria, Motivo, Situação e Quem, com uma restrição de exemplo na situação Proposta (aguardando decisão) e os botões de aceitar e de recusar." }],
       "rotulo": "🤝 Relacionamento",
       "aba": "crmRel",
       "acesso": { "perms": ["crm.ver"], "nota": "**Aprovar, recusar e encerrar** restrições exige a permissão de aprovar restrições do CRM." },

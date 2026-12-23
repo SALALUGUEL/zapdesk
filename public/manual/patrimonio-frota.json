@@ -166,7 +166,7 @@
         {
           "arquivo": "patfrota-venda.webp",
           "legenda": "Venda de veículos: aprovar a venda dos carros que estão “à venda” e gerar as contas a receber. A lista mostra Placa, Veículo, Km, Desconto técnico e Valor de venda.",
-          "alt": "Janela Patrimônio da frota, aba Venda de veículos. Quadros: Carros à venda e Vendas. Tabela com as colunas Placa, Veículo, Km, Desconto técnico e Valor de venda."
+          "alt": "Janela Patrimônio da frota, OS e compras, OS e compras, aba Venda de veículos. Quadros: Carros à venda e Vendas. Tabela com as colunas Placa, Veículo, Km, Desconto técnico e Valor de venda. Na imagem os dois quadros estão vazios: nenhum carro à venda e nenhuma venda."
         }
       ],
       "aba": "venda",
@@ -208,7 +208,7 @@
         {
           "arquivo": "patfrota-nf-entrada.webp",
           "legenda": "NF de entrada: registrar a nota fiscal de compra (de carro, peça ou serviço) para gerar a conta a pagar. Nesta tela ficam os botões Importar e + Lançar manualmente.",
-          "alt": "Janela Patrimônio da frota, aba NF de entrada. Campo: Importar XML da NF-e. Botões: Importar e + Lançar manualmente. Tabela com as colunas Nº/Série, Fornecedor, Entrada, Valor e Impostos."
+          "alt": "Janela Patrimônio da frota, OS e compras, OS e compras, aba NF de entrada. Campo: Importar XML da NF-e. Botões: Importar e + Lançar manualmente. Tabela com as colunas Nº/Série, Fornecedor, Entrada, Valor e Impostos. Na imagem a lista está vazia: nenhuma nota."
         }
       ],
       "aba": "nf",
@@ -311,8 +311,8 @@
       "imagens": [
         {
           "arquivo": "patfrota-cadastros.webp",
-          "legenda": "Cadastros: manter as listas de apoio usadas nestas telas. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Patrimônio da frota, aba Cadastros. Quadro: Incluir em Grupos de despesa. Campos: Descrição, Código e Ativo. Botão: Salvar. Tabela com as colunas Descrição, Código e Ativo."
+          "legenda": "Cadastros: manter as listas de apoio usadas nestas telas. Escolha a lista no campo Tabela; o quadro de baixo inclui um item novo e o botão Salvar fica no fim dele.",
+          "alt": "Janela Patrimônio da frota, OS e compras, OS e compras, aba Cadastros. Campo: Tabela, com Grupos de despesa escolhido. Tabela com as colunas Descrição, Código e Ativo, com três grupos de exemplo (Combustível, Documentação e taxas e Manutenção) e o atalho Editar em cada linha. Embaixo, o quadro Incluir em Grupos de despesa, com os campos Descrição, Código e Ativo."
         }
       ],
       "aba": "cad",

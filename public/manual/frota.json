@@ -902,8 +902,8 @@
       "imagens": [
         {
           "arquivo": "frota-combustivel.webp",
-          "legenda": "Combustível e pedágio: registrar os abastecimentos e os pedágios de cada carro e acompanhar o consumo. Nesta tela ficam os botões Abastecimentos, Pedágios e Importar arquivo.",
-          "alt": "Janela Frota, aba Combustível e pedágio. Campos: Data, Hora, Km no painel e Litros. Botões: Abastecimentos, Pedágios e Importar arquivo. Tabela com as colunas Data, Placa, Km, Litros e Valor."
+          "legenda": "Combustível e pedágio: registrar os abastecimentos e os pedágios de cada carro e acompanhar o consumo. Os botões Abastecimentos, Pedágios e Importar arquivo trocam a lista; abra o quadro Lançar abastecimento para registrar um novo.",
+          "alt": "Janela Frota, aba Combustível e pedágio. Cartões: Combustível no mês (empresa), Litros no mês, Pedágios no mês, A repassar e Alertas de consumo/km/tanque no mês. Botões: Abastecimentos, Pedágios e Importar arquivo. Quadro recolhido Lançar abastecimento. Campos: De, Até, Procurar e Só com alerta. Tabela com as colunas Data, Placa, Km, Litros, Valor, R$/L, Consumo e Quem / posto."
         }
       ],
       "aba": "frComb",
@@ -958,8 +958,8 @@
       "imagens": [
         {
           "arquivo": "frota-entregas.webp",
-          "legenda": "Entregas e retiradas (logística): organizar quem leva o carro até o cliente e quem busca, com endereço e horário. Nesta tela fica o botão Agendar.",
-          "alt": "Janela Frota, aba Entregas e retiradas. Quadro: Sugestões sem agendamento. Campos: Data, Hora, Local / endereço e Cliente. Botão: Agendar. Tabela com as colunas Data, Tipo, Origem e Cliente."
+          "legenda": "Entregas e retiradas (logística): organizar quem leva o carro até o cliente e quem busca, com endereço e horário. Abra o quadro Agendar entrega ou retirada para marcar uma; em Sugestões sem agendamento, o botão Agendar aproveita o que já está na reserva.",
+          "alt": "Janela Frota, aba Entregas e retiradas. Cartões: Entregas hoje, Retiradas hoje, Concluídas hoje, Em rota e Atrasadas. Quadro recolhido Agendar entrega ou retirada. Campos: A partir de, Mostrar, Situação e Só as minhas (motorista). Aviso de que não há nada agendado no período e quadro Sugestões sem agendamento, com as colunas Data, Tipo, Origem e Cliente e o botão Agendar na linha."
         }
       ],
       "aba": "frLog",
@@ -1007,7 +1007,7 @@
         {
           "arquivo": "frota-preventiva.webp",
           "legenda": "Manutenção preventiva: cadastrar o plano de manutenção de cada modelo (o que trocar e de quanto em quanto) para o sistema avisar antes de vencer. Nesta tela fica o botão Novo plano; cada placa da lista abre a ficha do carro.",
-          "alt": "Janela Frota, aba Preventiva. Quadro: Planos de manutenção por modelo. Botão: Novo plano. Lista de carros com a placa de cada um."
+          "alt": "Janela Frota, aba Preventiva. Cartões: Vencidos, Chegando, Previstos no período, Itens sem registro anterior e Carros sem plano. Campos: Próximos e Situação. Aviso de que nada vence nem está previsto no período. Quadro Planos de manutenção por modelo, com o botão Novo plano e um plano de exemplo recolhido. Lista Carros sem plano, com a placa de cada carro."
         }
       ],
       "aba": "frPrev",
@@ -1060,7 +1060,7 @@
         {
           "arquivo": "frota-documentos-chaves.webp",
           "legenda": "Documentos e chaves: controlar os documentos de cada carro (seguro, licenciamento) e onde está cada chave. A tela traz os quadros Seguro: documentos duplicados com apólice, Parcelas do prêmio lançadas no Financeiro com a placa e Documentos vencendo (60 dias) ou vencidos.",
-          "alt": "Janela Frota, aba Documentos e chaves. Quadros: Seguro: documentos duplicados com apólice, Parcelas do prêmio lançadas no Financeiro com a placa e Documentos vencendo (60 dias) ou vencidos."
+          "alt": "Janela Frota, aba Documentos e chaves. Quadros: Seguro: documentos duplicados com apólice, Parcelas do prêmio lançadas no Financeiro com a placa, Documentos vencendo (60 dias) ou vencidos e Chaves fora do quadro, todos vazios no exemplo. Cartões: Documentos vencidos, Vencendo em 60 dias, Carros sem data de IPVA/CRLV/seguro, Chaves retiradas, Chaves atrasadas e Chaves extraviadas."
         }
       ],
       "aba": "frDocs",
@@ -1151,8 +1151,8 @@
       "imagens": [
         {
           "arquivo": "frota-renovacao-venda.webp",
-          "legenda": "Renovação e venda de veículos: decidir a hora de trocar cada carro e conduzir a venda ou a baixa (desmobilização). Nesta tela fica o botão Iniciar; cada placa da lista abre a ficha do carro.",
-          "alt": "Janela Frota, aba Renovação e venda. Quadros: Desmobilização e venda em andamento e Renovação da frota. Campos: Preço pedido (R$) e Por que sai da frota. Botão: Iniciar. Tabela com as colunas Carro, Idade, Km, Custo/mês (vida) e Custo/mês (90 dias)."
+          "legenda": "Renovação e venda de veículos: decidir a hora de trocar cada carro e conduzir a venda ou a baixa (desmobilização). Abra o quadro Iniciar venda ou baixa de um carro para começar; cada placa da lista abre a ficha do carro.",
+          "alt": "Janela Frota, aba Renovação e venda. Quadro Desmobilização e venda em andamento, com o quadro recolhido Iniciar venda ou baixa de um carro e o aviso de que não há nenhuma em andamento. Quadro Renovação da frota, com os cartões Candidatos (pela política e prejuízo), Já em venda e Sem data de compra e a tabela com as colunas Carro, Idade, Km, Custo/mês (vida), Custo/mês (90 dias), Resultado 6 meses e Motivos."
         }
       ],
       "aba": "frVenda",
@@ -1207,7 +1207,7 @@
         {
           "arquivo": "frota-pneus.webp",
           "legenda": "Pneus: controlar cada pneu: em que carro está, quanto rodou, o sulco e o custo por km. Nesta tela fica o botão Cadastrar pneu.",
-          "alt": "Janela Frota, aba Pneus. Quadros: Custo por km por marca e modelo. Campo: Procurar. Botão: Cadastrar pneu."
+          "alt": "Janela Frota, aba Pneus. Cartões: Montados, No estoque, Na recapagem, No limite de troca e Chegando ao limite. Campos: Procurar e Situação. Botão: Cadastrar pneu. Tabela com as colunas Pneu, Situação, Carro / posição, Km, Sulco e Custo/km, com dois pneus de exemplo No estoque. Embaixo começa o quadro Custo por km por marca e modelo."
         }
       ],
       "aba": "frPneus",
@@ -1254,7 +1254,7 @@
         {
           "arquivo": "frota-recall.webp",
           "legenda": "Recall: registrar as campanhas de recall dos fabricantes e saber quais carros da frota ainda precisam ser levados. Nesta tela fica o botão Cadastrar campanha.",
-          "alt": "Janela Frota, aba Recall. Quadro: Campanhas. Botão: Cadastrar campanha."
+          "alt": "Janela Frota, aba Recall. Cartões: Campanhas ativas e Carros com recall pendente. Quadro Carros pendentes, com as colunas Carro, Campanha e Situação e um carro de exemplo Pendente. Quadro Campanhas, com o botão Cadastrar campanha e a tabela com as colunas Campanha, Modelo, Situação e Carros, com uma campanha de exemplo Ativa."
         }
       ],
       "aba": "frRecall",
@@ -1299,8 +1299,8 @@
       "imagens": [
         {
           "arquivo": "frota-garantias.webp",
-          "legenda": "Garantias de serviços: não pagar duas vezes pelo mesmo conserto: o sistema avisa quando um defeito volta dentro da garantia.",
-          "alt": "Janela Frota, aba Garantias. Campo: Mostrar Vigentes."
+          "legenda": "Garantias de serviços: não pagar duas vezes pelo mesmo conserto. Quando uma OS nova parece repetir um serviço ainda na garantia, o sistema mostra no quadro do alto e você decide: acionar a garantia ou dizer que não é o mesmo defeito.",
+          "alt": "Janela Frota, aba Garantias. Campo: Mostrar. Cartões: Garantias vigentes, Defeitos que voltaram (decidir) e Acionadas aguardando a oficina. Quadro Defeito que voltou dentro da garantia, com as colunas OS nova, Garantia e Por quê e os atalhos acionar garantia e não é o mesmo defeito. Embaixo começa o quadro Garantias, com as colunas Carro, Peça / serviço, OS, Validade e Acionamentos."
         }
       ],
       "aba": "frGarantia",

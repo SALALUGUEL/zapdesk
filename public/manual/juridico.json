@@ -74,7 +74,7 @@
         {
           "arquivo": "juridico-prazos.webp",
           "legenda": "Prazos e audiências: ver em ordem de data os prazos e as audiências de todos os processos. A tela traz os quadros Prazos em aberto, Audiências agendadas e Feriados e suspensões locais (para o cálculo de prazos).",
-          "alt": "Janela Jurídico, aba Prazos e audiências. Quadros: Prazos em aberto, Audiências agendadas e Feriados e suspensões locais (para o cálculo de prazos). Campos: Data, Até (opcional) e Descrição."
+          "alt": "Janela Jurídico, aba Prazos e audiências. Quadro Prazos em aberto, com as colunas Vencimento, Prazo, Processo, Responsável e Alerta e um prazo de exemplo (Contestação). Quadro Audiências agendadas, com as colunas Data, Tipo, Processo, Local / link e Alerta e uma audiência de conciliação de exemplo. Embaixo começa o quadro Feriados e suspensões locais (para o cálculo de prazos)."
         }
       ],
       "aba": "jurAgenda",
@@ -119,7 +119,7 @@
         {
           "arquivo": "juridico-custos.webp",
           "legenda": "Custos dos processos: ver quanto cada processo custou (custas, honorários, acordos).",
-          "alt": "Janela Jurídico, aba Custos. Campo: Situação Registrados."
+          "alt": "Janela Jurídico, aba Custos. Campo: Situação. Linha com os totais a pagar e a receber. Tabela com as colunas Data, Processo, Tipo, Direção, Valor e Financeiro, com um custo de exemplo (custas processuais, a pagar)."
         }
       ],
       "aba": "jurCustos",
@@ -163,7 +163,7 @@
         {
           "arquivo": "juridico-modelos.webp",
           "legenda": "Modelos de documentos: guardar os textos-modelo (notificações, declarações) usados pelo Jurídico. Nesta tela fica o botão Novo modelo.",
-          "alt": "Janela Jurídico, aba Modelos. Botão: Novo modelo."
+          "alt": "Janela Jurídico, aba Modelos. Botão: Novo modelo. Tabela com as colunas Modelo, Categoria e Atualizado, com um modelo de notificação de cobrança de exemplo e os botões Editar e Arquivar."
         }
       ],
       "aba": "jurModelos",
@@ -208,7 +208,7 @@
         {
           "arquivo": "juridico-contratos.webp",
           "legenda": "Contratos da empresa: controlar os contratos que a empresa assinou (fornecedores, aluguel, serviços) e os prazos deles. Nesta tela fica o botão Novo contrato.",
-          "alt": "Janela Jurídico, aba Contratos. Campos: Procurar, Situação Vigente e só com alerta. Botão: Novo contrato."
+          "alt": "Janela Jurídico, aba Contratos. Campos: Procurar, Situação, Tipo e só com alerta. Botão: Novo contrato. Tabela com as colunas Contrato, Outra parte, Objeto, Vigência, Valor, Responsável e Alertas, com um contrato de prestação de serviços de exemplo."
         }
       ],
       "aba": "jurContratos",
@@ -255,7 +255,7 @@
         {
           "arquivo": "juridico-notificacoes.webp",
           "legenda": "Notificações de cobrança: gerar a notificação extrajudicial para o cliente que está devendo. A tela traz o quadro Clientes com contas vencidas.",
-          "alt": "Janela Jurídico, aba Notificações. Quadro: Clientes com contas vencidas. Campo: Vencidas há pelo menos dias."
+          "alt": "Janela Jurídico, aba Notificações. Quadro Clientes com contas vencidas, com o campo Vencidas há pelo menos dias; na imagem ele está vazio, com o aviso de que nenhum cliente tem contas vencidas nesse prazo. Embaixo, o quadro Notificações, com o campo Situação."
         }
       ],
       "aba": "jurNotif",

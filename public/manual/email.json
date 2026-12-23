@@ -102,7 +102,7 @@
     {
       "id": "contas-da-equipe",
       "titulo": "Contas da equipe e caixas compartilhadas",
-      "imagens": [{ "arquivo": "email-contas-da-equipe.webp", "legenda": "Contas da equipe e caixas compartilhadas: ver se as caixas da equipe estão funcionando e criar caixas compartilhadas (por exemplo, contato@) que várias pessoas leem e respondem. Nesta tela fica o botão Cadastrar caixa compartilhada.", "alt": "Janela E-mail, aba Contas da equipe. Quadro: Caixas compartilhadas. Botão: Cadastrar caixa compartilhada." }],
+      "imagens": [{ "arquivo": "email-contas-da-equipe.webp", "legenda": "Contas da equipe e caixas compartilhadas: ver se as caixas da equipe estão funcionando e criar caixas compartilhadas (por exemplo, contato@) que várias pessoas leem e respondem. Nesta tela fica o botão Cadastrar caixa compartilhada.", "alt": "Janela E-mail, aba Contas da equipe, com os avisos de que ninguém cadastrou caixa de e-mail e de que não há caixa compartilhada. Quadro: Caixas compartilhadas. Botão: Cadastrar caixa compartilhada." }],
       "rotulo": "👥 Contas da equipe",
       "aba": "emailTeam",
       "acesso": { "admin": true },

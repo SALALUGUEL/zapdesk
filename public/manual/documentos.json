@@ -19,8 +19,8 @@
       "imagens": [
         {
           "arquivo": "documentos-repositorio.webp",
-          "legenda": "Repositório: guardar os documentos da empresa que não moram em outro módulo: contratos com fornecedores, imóveis, licenças, laudos, políticas. Nesta tela ficam os botões Todas, Sem pasta e Pasta.",
-          "alt": "Janela Documentos da empresa, aba Repositório. Botões: Todas, Sem pasta e Pasta. Tabela com as colunas Documento, Tipo / pasta, Validade, Etiqueta e Arquivo."
+          "legenda": "Repositório: guardar os documentos da empresa que não moram em outro módulo: contratos com fornecedores, imóveis, licenças, laudos, políticas. Os botões do alto são as pastas; Novo documento inclui um documento.",
+          "alt": "Janela Documentos da empresa, aba Repositório. Botões das pastas (Todas, Atas e deliberações, Certidões, Contratos com fornecedores, Imóveis, Licenças e alvarás, Seguros e outras), Sem pasta e Pasta. Campos de busca, tipo, validade e situação. Botão: Novo documento. Tabela com as colunas Documento, Tipo / pasta, Validade, Etiqueta, Arquivo e Responsável, com documentos de exemplo marcados como Vence em breve e sem arquivo."
         }
       ],
       "aba": "gedRepo",
@@ -112,7 +112,7 @@
         {
           "arquivo": "documentos-vencimentos.webp",
           "legenda": "Vencimentos: ver os documentos vencidos e os que vão vencer, de todos os módulos. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Documentos da empresa, aba Vencimentos. Campos: Ligar o aviso e Antecedência (módulos) dias. Botão: Salvar. Tabela com as colunas Validade, Documento, De quem e Módulo."
+          "alt": "Janela Documentos da empresa, aba Vencimentos. Quadro Aviso automático de vencimento (desligado na imagem), com os campos Ligar o aviso, Antecedência (módulos), Responsável padrão e Incluir os módulos, e o botão Salvar. Embaixo, o campo Próximos dias, os contadores de vencidos e vencendo e o começo da tabela com as colunas Validade, Documento, De quem e Módulo, com o botão Ir ao módulo."
         }
       ],
       "aba": "gedVenc",
@@ -156,7 +156,7 @@
         {
           "arquivo": "documentos-modelos.webp",
           "legenda": "Modelos: criar modelos de declarações, notificações e termos e gerar o PDF. Nesta tela fica o botão Novo modelo.",
-          "alt": "Janela Documentos da empresa, aba Modelos. Botão: Novo modelo. Tabela com as colunas Modelo, Tipo e Campos livres."
+          "alt": "Janela Documentos da empresa, aba Modelos. Texto que explica os campos automáticos e os campos livres. Botão: Novo modelo. Tabela com as colunas Modelo, Tipo e Campos livres, com um modelo de declaração de exemplo e os botões Gerar PDF, alterar (lápis) e arquivar."
         }
       ],
       "aba": "gedModelos",
@@ -245,8 +245,8 @@
       "imagens": [
         {
           "arquivo": "documentos-quem-acessa.webp",
-          "legenda": "Quem acessa: ver quem pode ver, gerenciar e abrir documentos confidenciais. Nesta tela fica o botão Não.",
-          "alt": "Janela Documentos da empresa, aba Quem acessa. Botão: Não. Tabela com as colunas Pessoa, Ver, Gerenciar e Confidencial."
+          "legenda": "Quem acessa: ver quem pode ver, gerenciar e abrir documentos confidenciais. Cada linha é uma pessoa; a marca Não quer dizer que ela não tem aquela permissão.",
+          "alt": "Janela Documentos da empresa, aba Quem acessa. Tabela com as colunas Pessoa, Ver, Gerenciar e Confidencial; o administrador aparece como sempre e as outras pessoas com a marca Não."
         }
       ],
       "aba": "gedAcesso",

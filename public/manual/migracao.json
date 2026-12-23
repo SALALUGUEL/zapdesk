@@ -19,7 +19,7 @@
         {
           "arquivo": "migracao-lotes.webp",
           "legenda": "Lotes: enviar cada planilha exportada do sistema antigo, simular e só depois gravar. Nesta tela fica o botão Carregar.",
-          "alt": "Janela Migração, aba Lotes. Campos: Planilha (XLSX ou CSV) e Observação. Botão: Carregar. Tabela com as colunas Entidade, Arquivo, Linhas, Situação e Resultado."
+          "alt": "Janela Migração de dados, aba Lotes. Campos: Planilha (XLSX ou CSV) e Observação. Botão: Carregar. Tabela com as colunas Entidade, Arquivo, Linhas, Situação e Resultado. Na imagem a lista está vazia: nenhum lote ainda."
         }
       ],
       "aba": "migLotes",
@@ -76,7 +76,7 @@
         {
           "arquivo": "migracao-numeracao.webp",
           "legenda": "Numeração: informar o próximo número de contrato e de fatura de cada CNPJ, para continuar a sequência do sistema antigo. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Migração, aba Numeração. Quadros: Contratos (padrão base/renovação: 3218/1, renovação 3218/2) e Faturas e recibos por CNPJ. Botão: Salvar. Tabela com as colunas Empresa (CNPJ)."
+          "alt": "Janela Migração de dados, aba Numeração. Quadro Contratos, com o campo Último nº de contrato no sistema antigo e o botão Salvar. Quadro Faturas e recibos por CNPJ, com a tabela Empresa (CNPJ), Fatura, Recibo e Informar últimos do sistema antigo, e uma empresa de exemplo."
         }
       ],
       "aba": "migNum",
@@ -119,7 +119,7 @@
         {
           "arquivo": "migracao-conferencia.webp",
           "legenda": "Conferência: comparar o total de cada planilha com o que foi gravado. A lista mostra Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas e Arquivo: soma.",
-          "alt": "Janela Migração, aba Conferência. Quadros: Por entidade, Por CNPJ (contratos, faturas, recibos e contas) e Totais da SAL hoje (para comparar com os do sistema antigo). Tabela com as colunas Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas e Arquivo: soma."
+          "alt": "Janela Migração de dados, aba Conferência. Quadros: Por entidade, Por CNPJ (contratos, faturas, recibos e contas) e Totais da SAL hoje (para comparar com os do sistema antigo). Tabela com as colunas Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas e Arquivo: soma. Na imagem não há nada simulado nem importado ainda."
         }
       ],
       "aba": "migConf",
@@ -160,7 +160,7 @@
         {
           "arquivo": "migracao-historico.webp",
           "legenda": "Histórico importado: consultar os documentos antigos guardados só como histórico. Nesta tela fica o botão Buscar.",
-          "alt": "Janela Migração, aba Histórico importado. Campo: Busca. Botão: Buscar. Tabela com as colunas Tipo, Número, Cliente, Placa e Situação."
+          "alt": "Janela Migração de dados, aba Histórico importado. Campo: Busca. Botão: Buscar. Tabela com as colunas Tipo, Número, Cliente, Placa e Situação. Na imagem a lista está vazia: nada encontrado."
         }
       ],
       "aba": "migHist",
@@ -202,7 +202,7 @@
         {
           "arquivo": "migracao-conferencia-locavia.webp",
           "legenda": "Conferência LOCAVIA: comparar cada número com o relatório do sistema antigo antes do dia do corte. A lista mostra Entidade, Lotes importados, Linhas, Importadas e Recusadas.",
-          "alt": "Janela Migração, aba Conferência LOCAVIA. Quadros: Por entidade e Numeração (continua do LOCAVIA). Tabela com as colunas Entidade, Lotes importados, Linhas, Importadas e Recusadas."
+          "alt": "Janela Migração de dados, aba Conferência LOCAVIA. Quadros: Por entidade e Numeração (continua do LOCAVIA). Tabela com as colunas Entidade, Lotes importados, Linhas, Importadas e Recusadas. Na imagem a tabela está vazia: nada foi importado ainda."
         }
       ],
       "aba": "m171Conf",
@@ -245,7 +245,7 @@
         {
           "arquivo": "migracao-dados-de-origem.webp",
           "legenda": "Dados de origem: ver a linha original de cada registro importado, com todas as colunas. Nesta tela fica o botão Buscar.",
-          "alt": "Janela Migração, aba Dados de origem. Campo: Buscar nos dados de origem. Botão: Buscar."
+          "alt": "Janela Migração de dados, aba Dados de origem. Campo: Buscar nos dados de origem. Botão: Buscar."
         }
       ],
       "aba": "m171Orig",
@@ -287,7 +287,7 @@
         {
           "arquivo": "migracao-anexos.webp",
           "legenda": "Anexos: importar de uma vez os arquivos (PDFs, fotos) dos registros já importados. Nesta tela ficam os botões Simular e Gravar.",
-          "alt": "Janela Migração, aba Anexos. Botões: Simular e Gravar."
+          "alt": "Janela Migração de dados, aba Anexos. Campo: Os arquivos são de, com Clientes (PF e PJ) escolhido. Botões: Escolher arquivos, Simular e Gravar."
         }
       ],
       "aba": "m171Anx",

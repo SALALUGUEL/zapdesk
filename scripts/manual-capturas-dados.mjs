@@ -12,8 +12,8 @@ const dia = (ts) => new Date((ts - 4 * 3600) * 1000).toISOString().slice(0, 10);
 export const CPFS = ['52998224725', '11144477735', '12345678909', '93541134780', '86288366757', '71428793860'];
 export const CNPJ_EMPRESA = '11222333000181';
 export const CNPJ_CLIENTE = '11444777000161';
-export const CNPJ_OFICINA = '45723174000110';
-export const CNPJ_FORNECEDOR = '19131243000197';
+export const CNPJ_OFICINA = '12345678000195'; // 217: sequências evidentes (dígito válido), para não coincidir com CNPJ de empresa de verdade
+export const CNPJ_FORNECEDOR = '98765432000198';
 
 /** PNG simples feito aqui mesmo (sem arquivo e sem foto de verdade): "foto" cinza com uma faixa, ou assinatura rabiscada. */
 function png(w, h, pintar) {
@@ -228,6 +228,10 @@ export async function semear(api, { dataDir } = {}) {
     }
   }
   await api.post('/api/cobranca/regua/sugerida', {}); // etapas sugeridas da régua (a régua continua desligada)
+  // 217: o texto sugerido das etapas cita o nome de verdade da empresa; na imagem entra o da empresa fictícia
+  for (const e of (await api.get('/api/cobranca/regua')).steps || []) {
+    if (/SAL Locadora/.test(e.message || '')) await api.put(`/api/cobranca/regua/etapas/${e.id}`, { message: e.message.replace(/SAL Locadora/g, 'Locadora Exemplo') });
+  }
   await api.post('/api/compras/pedidos', { title: 'Material de limpeza dos carros', items: [{ description: 'Shampoo automotivo 5 L', qty: 4, unit: '39,90' }, { description: 'Pano de microfibra', qty: 20, unit: '7,90' }] });
   D.local = (await api.post('/api/compras/locais', { name: 'Almoxarifado da matriz', unit_id: D.un1 })).id;
   for (const [code, description, category, minimo] of [['PN-17570', 'Pneu 175/70 R14', 'pneu', 8], ['FO-001', 'Filtro de óleo', 'peca', 6], ['OL-5W30', 'Óleo 5W30 (litro)', 'peca', 20], ['TR-01', 'Triângulo de sinalização', 'acessorio', 4]]) {
@@ -370,6 +374,90 @@ export async function semear(api, { dataDir } = {}) {
   if (D.colaboradores?.[1]) await api.post(`/api/rh/colaboradores/${D.colaboradores[1]}/documentos`, { type: 'cnh', number: '00000000000', expires_at: dia(agora() + 12 * DIA) });
   if (D.colaboradores?.[2]) await api.post(`/api/rh/colaboradores/${D.colaboradores[2]}/documentos`, { type: 'certificado', expires_at: dia(agora() + 20 * DIA) });
   await api.post('/api/rh/eu/solicitacoes', { kind: 'declaracao', body: 'Declaração de vínculo para abrir conta no banco (exemplo)' });
+
+  // ---------------------------------------------------------------- frente 217: telas que ainda apareciam vazias nas imagens
+  // (alçadas, governança, licitações, plano de licenciamento, marketing, riscos e LGPD, qualidade, orçamento e metas,
+  // jurídico, documentos da empresa, recorrente e acordo do financeiro, segmento e restrição do CRM, pneus, plano
+  // preventivo, recall e garantia da frota, tarifa de balcão, grupos de despesa e inventários). Tudo inventado.
+  // De propósito NÃO há licenciado de exemplo: cada licenciado cria outra empresa no banco e mudaria as outras imagens.
+  const nivel1 = await api.post('/api/alcadas/niveis', { name: 'Gerência', user_ids: [D.usuarios?.['diego.financeiro']].filter(Boolean) });
+  const nivel2 = await api.post('/api/alcadas/niveis', { name: 'Diretoria', user_ids: [eu] });
+  if (nivel1.id) await api.post('/api/alcadas/regras', { tipo: 'compra', min: '0,00', max: '5.000,00', level1_id: nivel1.id, aprovacoes: 1, notes: 'Compras do dia a dia (exemplo)' });
+  if (nivel1.id && nivel2.id) await api.post('/api/alcadas/regras', { tipo: 'compra', min: '5.000,01', max: '', level1_id: nivel1.id, level2_id: nivel2.id, aprovacoes: 2, notes: 'Compras maiores passam também pela diretoria (exemplo)' });
+  // Governança: reunião, ações do plano 5W2H e obrigação societária
+  await api.post('/api/governanca/reunioes', { title: 'Reunião mensal de diretoria', kind: 'diretoria', date: dia(agora() + 6 * DIA), time: '09:00', location: 'Sala de reuniões da matriz', pauta: 'Resultado do mês\nRenovação da frota\nMetas do próximo mês' });
+  await api.post('/api/governanca/acoes', { what: 'Renovar o seguro da frota', why: 'A apólice vence no próximo mês', where_txt: 'Matriz Cuiabá', due_date: dia(agora() + 15 * DIA), who_id: D.usuarios?.['diego.financeiro'] || eu, how: 'Pedir três cotações e levar para a diretoria', cost: '12.000,00' });
+  await api.post('/api/governanca/acoes', { what: 'Treinar a equipe do balcão na vistoria', why: 'Reduzir divergência na devolução', where_txt: 'Filial Várzea Grande', due_date: dia(agora() + 30 * DIA), who_id: D.usuarios?.['carla.frota'] || eu, how: 'Aplicar a trilha de integração' });
+  await api.post('/api/governanca/obrigacoes', { title: 'Reunião anual de sócios para aprovar as contas', category: 'outra', due_date: dia(agora() + 45 * DIA), alert_days: 30, owner_id: eu, base_info: 'Contrato social (exemplo)' });
+  // Licitações: uma licitação em andamento, um contrato público e duas certidões
+  await api.post('/api/licitacoes/licitacoes', { organ: 'Prefeitura Municipal de Exemplo', modality: 'Pregão eletrônico', number: 'PE 001/EXEMPLO', object: 'Locação de veículos sem motorista (exemplo)', platform: 'Portal de compras de exemplo', session_at: `${dia(agora() + 5 * DIA)}T09:00`, proposal_due: `${dia(agora() + 4 * DIA)}T18:00`, months: 12, estimated: '480.000,00', our: '452.000,00', vehicles: 6, owner_id: eu });
+  await api.post('/api/licitacoes/contratos', { organ: 'Secretaria Estadual de Exemplo', number: 'CT 010/EXEMPLO', object: 'Locação de quatro camionetes (exemplo)', start_date: dia(agora() - 200 * DIA), end_date: dia(agora() + 165 * DIA), total: '384.000,00', monthly: '32.000,00', vehicles: 4, inspector_name: 'Fiscal Exemplo', payment_days: 30 });
+  await api.post('/api/licitacoes/certidoes', { kind: 'federal', issuer: 'Receita Federal (exemplo)', number: 'CERT-EXEMPLO-001', issued_at: dia(agora() - 170 * DIA), valid_until: dia(agora() + 10 * DIA) });
+  await api.post('/api/licitacoes/certidoes', { kind: 'fgts', issuer: 'Caixa (exemplo)', number: 'CERT-EXEMPLO-002', issued_at: dia(agora() - 5 * DIA), valid_until: dia(agora() + 25 * DIA) });
+  await api.post('/api/licenciamento/planos', { name: 'Plano Exemplo Essencial', description: 'Plano de exemplo para o Manual', max_users: 10, max_vehicles: 50, max_units: 2 });
+  // Marketing: campanha, cupom e calendário de publicações
+  const campanha = await api.post('/api/marketing/campanhas', { name: 'Campanha de férias (exemplo)', channel: 'instagram', starts_at: dia(agora() - 10 * DIA), ends_at: dia(agora() + 20 * DIA), budget: '1.500,00' });
+  await api.post('/api/marketing/cupons', { code: 'EXEMPLO10', kind: 'pct', pct: '10', valid_from: dia(agora() - 10 * DIA), valid_until: dia(agora() + 20 * DIA), max_uses: 50, ...(campanha.id ? { campaign_id: campanha.id } : {}) });
+  await api.post('/api/marketing/calendario', { date: dia(agora() + 2 * DIA), channel: 'instagram', title: 'Dicas para a viagem de férias', status: 'agendado', owner_id: D.usuarios?.['ana.atendente'] || eu });
+  await api.post('/api/marketing/calendario', { date: dia(agora() + 5 * DIA), channel: 'site', title: 'Como funciona a proteção do carro', status: 'ideia' });
+  // Compliance: dois riscos, um incidente e um pedido de titular (LGPD)
+  await api.post('/api/compliance/riscos', { title: 'Carro entregue sem vistoria assinada', description: 'Sem a vistoria de saída assinada, a avaria não pode ser cobrada (exemplo).', category: 'operacional', probability: 3, impact: 4, owner_id: D.usuarios?.['carla.frota'] || eu, controls: 'Vistoria com fotos e assinatura na tela antes de entregar a chave.', review_months: 6 });
+  await api.post('/api/compliance/riscos', { title: 'Documento de cliente enviado para a pessoa errada', category: 'lgpd', probability: 2, impact: 5, owner_id: eu, controls: 'Conferir o número antes de enviar; documentos só pela ficha.', review_months: 12 });
+  await api.post('/api/compliance/incidentes', { title: 'E-mail com contrato enviado ao destinatário errado (exemplo)', occurred_at: dia(agora() - 3 * DIA), detected_at: dia(agora() - 2 * DIA), description: 'Um contrato de exemplo foi enviado para o endereço de outro cliente.', data_affected: 'Nome e CPF de exemplo', subjects_count: 1, severity: 'media', measures: 'Pedido de exclusão ao destinatário e reforço da conferência.' });
+  await api.post('/api/seguranca/lgpd/pedidos', { tipo: 'acesso', titular_nome: 'Cliente Exemplo Dois', titular_doc: k2.doc, canal: 'email', descricao: 'Pede cópia dos dados do cadastro (exemplo)' });
+  // Qualidade: um POP, uma não conformidade e um treinamento externo
+  const formDe = (campos) => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) if (v != null) f.append(k, String(v)); return f; };
+  await api.post('/api/qualidade/pops', formDe({ title: 'Entrega do carro ao cliente', code: 'POP-EXEMPLO-01', body: 'Passo a passo de exemplo: conferir o pedido, fazer a vistoria com fotos, colher a assinatura e entregar a chave.' }));
+  await api.post('/api/qualidade/ncs', { title: 'Carro entregue sem lavar', description: 'Cliente reclamou de carro entregue sujo (exemplo).', origin: 'reclamacao_cliente', severity: 'media', responsible_id: D.usuarios?.['carla.frota'] || eu, due_date: dia(agora() + 7 * DIA) });
+  await api.post('/api/qualidade/externos', formDe({ user_id: D.usuarios?.['carla.frota'] || eu, title: 'Direção defensiva', provider: 'Escola Exemplo', modality: 'externo', hours: '8', done_at: dia(agora() - 30 * DIA), expires_at: dia(agora() + 335 * DIA) }));
+  // Orçamento e metas: centros de custo, um orçamento aprovado (receita e duas despesas) e duas metas do mês
+  for (const [code, name] of [['ADM', 'Administrativo'], ['FROTA', 'Frota e oficina'], ['COM', 'Comercial']]) await api.post('/api/orcamento/centros', { code, name });
+  const orc = await api.post('/api/orcamento/versoes', { year: Number(hoje.slice(0, 4)), name: 'Orçamento de exemplo' });
+  const catsOrc = (await api.get('/api/orcamento/meta')).categories || [];
+  const receitaOrc = catsOrc.find((c) => c.kind === 'receita' && c.parent_id) || catsOrc.find((c) => c.kind === 'receita');
+  if (orc.id && receitaOrc) {
+    const linhas = [{ category_id: receitaOrc.id, values: Array(12).fill('60.000,00') }, ...catsOrc.filter((c) => c.kind === 'despesa' && c.parent_id).slice(0, 2).map((c, i) => ({ category_id: c.id, values: Array(12).fill(i ? '9.000,00' : '18.000,00') }))];
+    const comLinhas = await api.put(`/api/orcamento/versoes/${orc.id}/linhas`, { rows: linhas });
+    await api.post(`/api/orcamento/versoes/${orc.id}/aprovar`, { confirm_total_cents: comLinhas.total_cents });
+  }
+  await api.post('/api/bi/metas', { indicator: 'contratos', scope: 'empresa', month: hoje.slice(0, 7), target: '12' });
+  await api.post('/api/bi/metas', { indicator: 'ocupacao', scope: 'empresa', month: hoje.slice(0, 7), target: '75' });
+  // Jurídico: contrato com fornecedor, modelo de notificação, feriado local e prazo, audiência e custo do processo de exemplo
+  await api.post('/api/juridico/contratos-terceiros', { kind: 'servico', counterparty: 'Oficina Exemplo Ltda', object: 'Manutenção preventiva e corretiva da frota (exemplo)', start_date: dia(agora() - 300 * DIA), end_date: dia(agora() + 65 * DIA), value: '2.500,00', value_period: 'mensal', auto_renew: 0, notice_days: 30 });
+  await api.post('/api/juridico/modelos', { name: 'Notificação de cobrança (exemplo)', body: 'Prezado(a) {{notificado.nome}},\n\nConsta em aberto o valor de {{debito.total}}, referente a:\n{{debito.lista}}\n\nPedimos o pagamento em até {{debito.prazo_pagamento}}.' });
+  await api.post('/api/juridico/feriados', { date: `${ano + 1}-04-08`, description: 'Aniversário de Cuiabá (feriado municipal)' });
+  const processo = ((await api.get('/api/juridico/processos')).list || [])[0]?.id;
+  if (processo) {
+    await api.post(`/api/juridico/processos/${processo}/prazos`, { title: 'Contestação', due_date: dia(agora() + 9 * DIA) });
+    await api.post(`/api/juridico/processos/${processo}/audiencias`, { kind: 'conciliacao', date: dia(agora() + 21 * DIA), time: '14:00', place: 'Fórum de Exemplo — sala 2' });
+    await api.post(`/api/juridico/processos/${processo}/custos`, { kind: 'custas', direction: 'pagar', description: 'Custas iniciais (exemplo)', amount: '320,00', date: dia(agora() - 5 * DIA) });
+  }
+  // Documentos da empresa: pastas sugeridas, um modelo e três documentos com validade (dois vencendo)
+  await api.post('/api/ged/pastas/sugeridas', {});
+  await api.post('/api/ged/modelos', { name: 'Declaração de quitação (exemplo)', category: 'declaracao', body: '{{empresa.razao}} declara que {{campo.nome_do_cliente}} não possui débitos em aberto nesta data.' });
+  const pastas217 = (await api.get('/api/ged/pastas')).list || [];
+  const pasta = (n) => pastas217.find((p) => p.name === n)?.id;
+  await api.post('/api/ged/documentos', formDe({ title: 'Alvará de funcionamento da matriz (exemplo)', category: 'alvara_licenca', folder_id: pasta('Licenças e alvarás'), issued_at: dia(agora() - 340 * DIA), expires_at: dia(agora() + 25 * DIA), responsible_id: eu }));
+  await api.post('/api/ged/documentos', formDe({ title: 'Contrato do pátio de veículos (exemplo)', category: 'contrato_imovel', folder_id: pasta('Imóveis'), counterparty: 'Imobiliária Exemplo Ltda', issued_at: dia(agora() - 200 * DIA), expires_at: dia(agora() + 165 * DIA) }));
+  await api.post('/api/ged/documentos', formDe({ title: 'Apólice do seguro do prédio (exemplo)', category: 'apolice', folder_id: pasta('Seguros'), counterparty: 'Seguradora Modelo S.A.', issued_at: dia(agora() - 350 * DIA), expires_at: dia(agora() + 12 * DIA) }));
+  // Financeiro: uma conta recorrente e uma proposta de acordo (a cobrança vencida do Cliente Exemplo Três, em duas vezes)
+  await api.post('/api/financeiro/recorrentes', { audience: 'fornecedor', doc: CNPJ_OFICINA, name: 'Oficina Exemplo Ltda', description: 'Contrato mensal de manutenção (exemplo)', amount: '2.500,00', due_day: 10, start_month: hoje.slice(0, 7), auto: 0, visible: 1 });
+  const vencidas = ((await api.get(`/api/financeiro/lancamentos?status=aberto&audience=cliente&doc=${k3.doc}`)).list || []).filter((e) => !['faturamento', 'acordo'].includes(e.source));
+  if (vencidas.length) await api.post('/api/cobranca/acordos', { entry_ids: vencidas.map((e) => e.id), incluir_encargos: false, desconto: '', entrada: '', parcelas: 2, first_due: dia(agora() + 10 * DIA), notes: 'Cliente pediu para dividir em duas vezes (exemplo)' });
+  // CRM: um segmento e uma restrição aguardando decisão
+  await api.post('/api/crm/segmentos', { name: 'Clientes de Cuiabá', description: 'Clientes com cadastro em Cuiabá (exemplo)', filters: { city: 'Cuiabá' } });
+  await api.post(`/api/crm/customers/${k5.id}/restricoes`, { category: 'documentacao', reason: 'Comprovante de endereço divergente do cadastro (exemplo)' });
+  // Frota: pneus, plano de manutenção preventiva, campanha de recall e garantia de peça
+  for (const code of ['PNEU-EXEMPLO-01', 'PNEU-EXEMPLO-02']) await api.post('/api/frota/pneus', { code, brand: 'Marca Exemplo', model: '175/70 R14', size: '175/70 R14' });
+  await api.post('/api/frota/preventiva/planos', { name: 'Hatch 1.0 (exemplo)', items: [{ name: 'Troca de óleo e filtro', every_km: 10000, every_months: 12 }, { name: 'Alinhamento e balanceamento', every_km: 10000 }, { name: 'Pastilhas de freio', every_km: 30000 }] });
+  await api.post('/api/frota/recalls', { title: 'Recall do airbag do passageiro (exemplo)', brand: 'Chevrolet', model: 'Onix', description: 'Campanha de exemplo para o Manual.' });
+  await api.post('/api/frota/garantias', { vehicle_id: c5.id, description: 'Jogo de pastilhas dianteiras', kind: 'peca', months: 3, km_limit: 10000, supplier_name: 'Oficina Exemplo Ltda' });
+  // Cadastros LOCAVIA: tarifa de balcão; Patrimônio da frota: grupos de despesa; inventários do estoque e do patrimônio
+  const canais217 = await api.get('/api/locavia-186/tabelas/canal_venda');
+  await api.post('/api/locavia-187/tarifas', { name: 'Balcão', channel_id: (Array.isArray(canais217) ? canais217 : [])[0]?.id, valid_from: mes1 });
+  for (const [name, code] of [['Manutenção', 'MAN'], ['Documentação e taxas', 'DOC'], ['Combustível', 'COMB']]) await api.post('/api/frota-patrimonio/aux/grupos', { name, code, active: 1 });
+  if (D.local) await api.post('/api/compras/inventarios', { location_id: D.local });
+  await api.post('/api/patrimonio/inventarios', { title: 'Inventário geral (exemplo)' });
 
   // ---------------------------------------------------------------- frente 211: conversas de exemplo (chat do site)
   // Nenhum WhatsApp é usado: as conversas entram pelo chat do site do próprio servidor temporário. O texto de boas-vindas

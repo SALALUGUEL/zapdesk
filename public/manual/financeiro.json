@@ -85,7 +85,7 @@
         "Cobrança vencida há mais de 3 dias deixa o cliente “em débito” e bloqueia novas reservas e contratos para ele.",
         "Lançamento não é apagado: cancela-se, com o motivo.",
         "Quem é restrito a uma unidade vê só os lançamentos das suas unidades.",
-        "**Lista grande:** a tela mostra até 1.000 lançamentos por vez. Quando o filtro tem mais que isso, aparece no pé da lista o aviso **Mostrando 1.000 de …** com o link **baixe a lista completa (CSV)**, que traz todos os lançamentos do filtro. A procura por nome, CPF/CNPJ ou descrição olha **todos** os lançamentos, não só os que estão na tela."
+        "**Lista grande:** a tela mostra até 1.000 lançamentos por vez. Quando o filtro tem mais que isso, aparece acima da lista o aviso **Lista cortada**, com os botões **📊 Excel** e **📄 CSV**, que baixam todos os lançamentos do filtro. A procura por nome, CPF/CNPJ ou descrição olha **todos** os lançamentos, não só os que estão na tela."
       ],
       "duvidas": [
         [
@@ -226,7 +226,7 @@
         {
           "arquivo": "financeiro-conciliacao.webp",
           "legenda": "Conciliação bancária: comparar o extrato do banco com o que está lançado no sistema, para achar o que falta e dar baixa com segurança.",
-          "alt": "Janela Financeiro, aba Conciliação. Campo: Arquivo."
+          "alt": "Janela Financeiro, grupo Lançamentos e caixa, aba Conciliação. Campos: Conta e Situação no alto e, no quadro de importar o extrato, Conta do extrato e Arquivo, com o botão Escolher arquivo."
         }
       ],
       "aba": "cxConc",
@@ -316,7 +316,7 @@
         {
           "arquivo": "financeiro-categorias.webp",
           "legenda": "Categorias: manter a lista de categorias de receitas e despesas usada nas movimentações. Nesta tela fica o botão Adicionar.",
-          "alt": "Janela Financeiro, aba Categorias. Campos: Tipo Despesa e Nome. Botão: Adicionar."
+          "alt": "Janela Financeiro, grupo Lançamentos e caixa, aba Categorias. Campos: Tipo, Nome e Dentro de. Botão: Adicionar. Abaixo começa a tabela com as colunas Tipo, Categoria e Situação."
         }
       ],
       "aba": "cxCats",
@@ -362,7 +362,7 @@
         {
           "arquivo": "financeiro-acordos.webp",
           "legenda": "Acordos (negociação de dívida): negociar a dívida de um cliente com parcelamento, com a aprovação de quem tem a permissão. Nesta tela fica o botão Nova proposta.",
-          "alt": "Janela Financeiro, aba Acordos. Botão: Nova proposta. Tabela com as colunas Nº, Cliente, Total, Parcelas e Pago."
+          "alt": "Janela Financeiro, parte Cobrança, aba Acordos. Campo: Situação. Botão: Nova proposta. Tabela com as colunas Nº, Cliente, Total, Parcelas, Pago e Situação, com um acordo de exemplo na situação Proposta (aguardando aprovação) e os botões de ver o documento, Aprovar e Cancelar."
         }
       ],
       "aba": "cbAcordos",
@@ -420,7 +420,7 @@
         {
           "arquivo": "financeiro-regua.webp",
           "legenda": "A régua de cobrança: no alto, se ela está ligada e em que horário envia; embaixo, cada etapa (3 dias antes, no vencimento, 3 e 10 dias depois) com a mensagem que o cliente recebe.",
-          "alt": "Aba Régua de cobrança com o botão Ligar, o horário de envio e a tabela de etapas com o canal e o texto de cada mensagem."
+          "alt": "Janela Financeiro, parte Cobrança, aba Régua de cobrança. Texto que explica os campos que podem ir na mensagem. Régua desligada, botão Ligar, horário de envio com o botão Salvar horário e os botões Etapa e Ver o que seria enviado agora. Tabela com as colunas Quando, Canal, Mensagem e Ativa, com as quatro etapas de exemplo e o botão de lápis em cada uma."
         }
       ],
       "aba": "cbRegua",
@@ -521,7 +521,7 @@
         {
           "arquivo": "financeiro-recorrentes.webp",
           "legenda": "Recorrentes (contas fixas e mensalidades): cadastrar o que se repete todo mês (aluguel do pátio, internet, locação mensal de empresa) para o sistema criar a cobrança de cada mês. Nesta tela ficam os botões Novo recorrente e Gerar o mês (todos).",
-          "alt": "Janela Financeiro, aba Recorrentes. Campos: mostrar desativados e Mês. Botões: Novo recorrente e Gerar o mês (todos). Tabela com as colunas Quem, Descrição, Valor, Vence e Período."
+          "alt": "Janela Financeiro, parte Cobrança, aba Recorrentes. Campos: mostrar desativados e Mês. Botões: Novo recorrente e Gerar o mês (todos). Tabela com as colunas Quem, Descrição, Valor, Vence, Período e Próximo, com uma conta fixa de exemplo de um fornecedor (a pagar) e os botões de alterar, gerar e Desativar."
         }
       ],
       "aba": "frRec",
@@ -612,8 +612,8 @@
       "imagens": [
         {
           "arquivo": "financeiro-fluxo.webp",
-          "legenda": "Fluxo de caixa: ver quanto dinheiro vai entrar e sair nos próximos dias e qual será o saldo. Nesta tela fica o botão CSV.",
-          "alt": "Janela Financeiro, aba Fluxo de caixa. Campo: Agrupar Automático. Botão: CSV."
+          "legenda": "Fluxo de caixa: ver quanto dinheiro vai entrar e sair nos próximos dias e qual será o saldo. Escolha o prazo em Próximos; os cartões mostram o saldo de hoje, o que entra, o que sai e o saldo projetado. O botão CSV leva a projeção para a planilha.",
+          "alt": "Janela Financeiro, grupo Planejamento e controle, aba Fluxo de caixa. Campos: Próximos, Agrupar, Conta, Realizado e a caixa Contar os vencidos como se entrassem/saíssem hoje. Quadro Fluxo de caixa projetado com o período, botão CSV e os cartões Saldo atual, A receber, A pagar, Saldo projetado, Menor saldo projetado e Vencidos."
         }
       ],
       "aba": "cxFluxo",
@@ -703,7 +703,7 @@
         {
           "arquivo": "financeiro-rateio.webp",
           "legenda": "Rateio entre centros de custo: dividir uma entrada ou saída entre vários centros de custo. A lista mostra Data, Conta, Descrição, Categoria e Valor.",
-          "alt": "Janela Financeiro, aba Rateio. Campos: De, Até, Situação Todas e Procurar. Tabela com as colunas Data, Conta, Descrição, Categoria e Valor."
+          "alt": "Janela Financeiro, aba Rateio. Campos: De, Até, Situação e Procurar. Tabela com as colunas Data, Conta, Descrição, Categoria e Valor. Na imagem a lista está vazia: não há movimentação no período."
         }
       ],
       "aba": "fgRat",

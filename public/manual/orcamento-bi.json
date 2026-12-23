@@ -22,7 +22,7 @@
         {
           "arquivo": "bi-orcamento.webp",
           "legenda": "Orçamento: montar o orçamento do ano por centro de custo e categoria e aprovar. Nesta tela fica o botão Nova versão.",
-          "alt": "Janela Orçamento e BI, aba Orçamento. Campo: Ano. Botão: Nova versão."
+          "alt": "Janela Orçamento e BI, aba Orçamento. Campo: Ano. Botão: Nova versão. Tabela com as colunas Versão, Empresa, Origem, Receitas, Despesas, Resultado e Situação, com uma versão de exemplo na situação Aprovado."
         }
       ],
       "aba": "orcOrc",
@@ -70,8 +70,8 @@
       "imagens": [
         {
           "arquivo": "bi-orcado-realizado.webp",
-          "legenda": "Orçado × realizado: comparar o que foi planejado com o que aconteceu de verdade. Antes, crie uma versão do orçamento na aba Orçamento.",
-          "alt": "Janela Orçamento e BI, aba Orçado × realizado. Aviso de que ainda não há orçamento e de que a versão é criada na aba Orçamento."
+          "legenda": "Orçado × realizado: comparar o que foi planejado com o que aconteceu de verdade. Escolha a versão do orçamento, a base e o mês; os cartões mostram o realizado, o orçado e a diferença.",
+          "alt": "Janela Orçamento e BI, aba Orçado × realizado. Campos: Versão, Base, Mês de referência, Tipo e Centro de custo. Quadro com o resumo do que foi escolhido, os botões Excel e CSV e cartões que comparam o orçado com o realizado: receitas e despesas do mês, receitas e despesas no ano e resultado no ano."
         }
       ],
       "aba": "orcCmp",
@@ -117,7 +117,7 @@
         {
           "arquivo": "bi-centros-de-custo.webp",
           "legenda": "Centros de custo: cadastrar as áreas da empresa para separar receitas e despesas. Nesta tela fica o botão Novo centro de custo.",
-          "alt": "Janela Orçamento e BI, aba Centros de custo. Botão: Novo centro de custo. Tabela com as colunas Código, Nome, Unidade e Situação."
+          "alt": "Janela Orçamento e BI, aba Centros de custo. Botão: Novo centro de custo. Tabela com as colunas Código, Nome, Unidade e Situação, com três centros de exemplo (Administrativo, Comercial e Frota e oficina) e o botão de lápis para alterar cada um."
         }
       ],
       "aba": "orcCc",
@@ -274,7 +274,7 @@
         {
           "arquivo": "bi-metas.webp",
           "legenda": "Metas: definir as metas do mês e acompanhar o realizado. Nesta tela ficam os botões Nova meta e Copiar do mês anterior.",
-          "alt": "Janela Orçamento e BI, aba Metas. Campos: Mês e mostrar desativadas. Botões: Nova meta e Copiar do mês anterior."
+          "alt": "Janela Orçamento e BI, aba Metas. Campos: Mês e mostrar desativadas. Botões: Nova meta e Copiar do mês anterior. Tabela com as colunas Indicador, Escopo, Meta, Realizado, Atingido, Ritmo (fim do mês) e Situação, com duas metas de exemplo (Contratos emitidos e Ocupação da frota), marcadas como Abaixo do ritmo, e o botão Alterar em cada linha."
         }
       ],
       "aba": "biMetas",
