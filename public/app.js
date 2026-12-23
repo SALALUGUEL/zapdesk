@@ -3,9 +3,12 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const state = { me: null, filter: 'fila', chats: [], current: null, users: [], quick: [], file: null };
 
+// 212: versão lida de cada ficha (caminho → versão). Fica numa constante própria, e não pendurada na função: outras telas
+// trocam window.api por uma função que embrulha esta (filtro regional, frente 183) e a propriedade se perderia.
+const API_VERSOES = new Map();
 async function api(url, opts = {}) {
   const isForm = opts.body instanceof FormData;
-  const fichaLida = String(url).split('?')[0], versaoLida = opts.method === 'PUT' && opts.versao !== false ? api.versoes.get(fichaLida) : null; // 212
+  const fichaLida = String(url).split('?')[0], versaoLida = opts.method === 'PUT' && opts.versao !== false ? API_VERSOES.get(fichaLida) : null; // 212
   const res = await fetch(url, {
     ...opts,
     headers: { ...(isForm || !opts.body ? {} : { 'Content-Type': 'application/json' }), ...(versaoLida ? { 'X-Versao-Lida': versaoLida } : {}) },
@@ -16,13 +19,13 @@ async function api(url, opts = {}) {
   // 212: fichas críticas (cliente, carro, reserva, OS) devolvem a "versão" lida; ao salvar, a tela manda a versão de volta e
   // o servidor avisa se outra pessoa alterou no meio-tempo. O aviso sai UMA vez: salvar de novo sem reabrir grava por cima.
   const versaoNova = res.headers.get('X-Versao');
-  if (res.status === 409 && data.code === 'ALTERADO_POR_OUTRA_PESSOA') { api.versoes.delete(fichaLida); setTimeout(() => dsAlert({ titulo: 'Alterada por outra pessoa', texto: data.error, tipo: 'warn' }), 0); } else if (versaoNova) api.versoes.set(fichaLida, versaoNova);
+  if (res.status === 409 && data.code === 'ALTERADO_POR_OUTRA_PESSOA') { API_VERSOES.delete(fichaLida); setTimeout(() => dsAlert({ titulo: 'Alterada por outra pessoa', texto: data.error, tipo: 'warn' }), 0); } else if (versaoNova) API_VERSOES.set(fichaLida, versaoNova);
   if (!res.ok) throw Object.assign(new Error(data.error || 'Erro'), { data });
   const licAviso = res.headers.get('X-Licenciamento-Aviso'); if (licAviso) setTimeout(() => dsAlert({ titulo: 'Limite do plano', texto: decodeURIComponent(licAviso), tipo: 'warn' }), 0); // 126: limite do plano do licenciado (modo "só avisar")
   return data;
 }
 
-api.versoes = new Map(); // 212: versão lida de cada ficha (caminho → versão)
+api.versoes = API_VERSOES; // 212: versão lida de cada ficha (caminho → versão)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~ e links
 const fmt = (s) => esc(s)
