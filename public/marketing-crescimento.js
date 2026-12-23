@@ -66,7 +66,7 @@
         <label>Quando*<input name="send_at" type="datetime-local" required /></label>
         <label>Limite por dia<input name="daily_limit" type="number" min="1" max="${r.safe.daily_limit}" value="${r.safe.daily_limit}" /></label>
         <label>Janela do resultado (dias)<input name="window_days" type="number" min="1" max="120" value="30" /></label>
-        <label style="grid-column:1/-1">Mensagem* <small class="muted">({primeiro_nome}, {nome})</small><textarea name="bodies" rows="4" required></textarea></label>
+        <label style="grid-column:1/-1">Mensagem* <small class="muted">(Primeiro nome — {primeiro_nome} · Nome completo — {nome})</small><textarea name="bodies" rows="4" required></textarea></label>
         <div style="grid-column:1/-1" class="row wrap"><button type="button" class="btn" data-me="previa">Quantos recebem?</button> <button class="btn primary">Agendar envio</button> <span id="mePrev" class="muted"></span></div></form>`) : '<p class="muted">Só administradores agendam envios em massa.</p>'}
       ${camps.length ? '' : '<p class="muted">Cadastre uma campanha ativa na aba 📣 Campanhas.</p>'}
       <div class="table-wrap"><table class="table com-table"><tr><th>Campanha</th><th>Disparo</th><th>Enviadas / entregues / lidas</th><th>Responderam</th><th>SAIR</th><th>Pedidos / contratos</th><th>Faturado</th></tr>${rows || '<tr><td colspan="7" class="muted">Nenhum envio de campanha.</td></tr>'}</table></div>`;
@@ -117,7 +117,7 @@
         <label>Das (hora)<input name="hour_start" type="number" min="8" max="19" value="${s.hour_start}" /></label><label>Até (hora)<input name="hour_end" type="number" min="9" max="20" value="${s.hour_end}" /></label>
         <label>Limite por dia<input name="daily_limit" type="number" min="1" max="50" value="${s.daily_limit}" /></label>
         <label style="grid-column:1/-1"><input type="checkbox" name="capture_reply" value="1"${s.capture_reply ? ' checked' : ''}/> Gravar a nota respondida na conversa do WhatsApp <small class="muted">(até ${s.janela_resposta_h || 72} h depois do convite)</small></label>
-        <label style="grid-column:1/-1">Mensagem <small class="muted">({primeiro_nome}, {link} obrigatório, {contrato})</small><textarea name="message" rows="3">${esc(s.message)}</textarea></label>
+        <label style="grid-column:1/-1">Mensagem <small class="muted">(Primeiro nome — {primeiro_nome} · Endereço onde o cliente dá a nota — {link}, obrigatório · Número do contrato — {contrato})</small><textarea name="message" rows="3">${esc(s.message)}</textarea></label>
         <div><button class="btn primary">Salvar</button></div></form>`) : ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Contrato</th><th>Cliente</th><th>Convite</th><th>Quando</th><th>Nota</th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhum convite ainda.</td></tr>'}</table></div>`;
   }

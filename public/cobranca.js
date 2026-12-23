@@ -9,6 +9,8 @@
   const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '—');
   const fail = (err) => dsToast(err.message, 'danger');
+  // 211 (P-201b): nome comum ao lado da variável da mensagem (a variável não muda: é o que a pessoa copia para o texto)
+  const NOME_VAR = { '{nome}': 'Primeiro nome do cliente', '{descricao}': 'Descrição da cobrança', '{valor}': 'Valor em aberto', '{valor_atualizado}': 'Valor com multa e juros', '{data}': 'Data de vencimento', '{dias}': 'Dias de atraso', '{pix}': 'Pix copia e cola', '{link}': 'Link de pagamento' };
   const PANES = { cbAcordos: '🤝 Acordos', cbRegua: '📏 Régua de cobrança', cbAging: '⏳ Aging' };
 
   for (const [id, label] of Object.entries(PANES)) {
@@ -143,7 +145,7 @@
     try { [cfg, rules, hist] = await Promise.all([api('/api/cobranca/regua'), api('/api/cobranca/encargos'), api('/api/cobranca/regua/historico')]); } catch (err) { dsError(el, err); return; }
     const can = cb.meta.can_negotiate;
     el.innerHTML = `
-      <p class="muted small-note">Mensagens automáticas antes e depois do vencimento das cobranças de clientes em aberto. Cada etapa vai <b>uma vez</b> por cobrança. Ligada, a régua substitui os lembretes de cobrança de Ajustes › Avisos automáticos. Variáveis: ${cfg.vars.map(esc).join(' ')}.</p>
+      <p class="muted small-note">Mensagens automáticas antes e depois do vencimento das cobranças de clientes em aberto. Cada etapa vai <b>uma vez</b> por cobrança. Ligada, a régua substitui os lembretes de cobrança de Ajustes › Avisos automáticos. No texto, use (copie o que está entre chaves, como está): ${cfg.vars.map((v) => `${esc(NOME_VAR[v] || 'Campo')} — ${esc(v)}`).join(' · ')}.</p>
       <div class="row wrap" style="gap:8px;margin-bottom:8px">
         <b>${cfg.enabled ? '🟢 Régua ligada' : '⚪ Régua desligada'}</b>
         ${can ? `<button type="button" class="btn ${cfg.enabled ? '' : 'primary'}" id="cbRgToggle">${cfg.enabled ? 'Desligar' : 'Ligar'}</button>

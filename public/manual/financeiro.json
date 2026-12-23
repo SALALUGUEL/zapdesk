@@ -420,7 +420,7 @@
           "passos": [
             "Abra **💰 Financeiro**, clique no grupo **🤝 Cobrança** e na aba **📏 Régua de cobrança**.",
             "Clique em **✨ Criar régua sugerida (D-3, D0, D+3, D+10)** ou em **➕ Etapa** para criar as suas.",
-            "Em cada etapa, escreva a mensagem e clique em **Salvar etapa**.",
+            "Em cada etapa, escreva a mensagem e clique em **Salvar etapa**. No alto da aba há a lista do que pode ir no texto, com o nome comum ao lado (por exemplo, **Valor em aberto — {valor}**): copie o que está entre chaves, como está.",
             "Ajuste o horário de envio e clique em **Salvar horário**.",
             "Clique em **👀 Ver o que seria enviado agora** para conferir antes.",
             "Clique em **Ligar**."

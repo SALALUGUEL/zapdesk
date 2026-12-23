@@ -415,7 +415,7 @@
         <label>Nota mínima para convidar
           <select name="google_review_min"><option value="5">Só nota 5</option><option value="4">Nota 4 ou 5</option></select>
         </label>
-        <label>Mensagem do convite <small class="muted">({link} vira o endereço)</small>
+        <label>Mensagem do convite <small class="muted">(Endereço da avaliação — {link})</small>
           <textarea name="msg_google_review" rows="2"></textarea>
         </label>
         <button class="btn primary">Salvar</button>
@@ -451,7 +451,7 @@
           <ol class="steps-list">
             <li>Entre em <b>dropbox.com/developers/apps</b> e clique em <b>Create app</b>.</li>
             <li>Escolha <b>Scoped access</b> › <b>App folder</b>, dê o nome <b>ZapDesk Backup SAL</b> e crie.</li>
-            <li>Na aba <b>Permissions</b>, marque <b>files.metadata.read</b>, <b>files.content.read</b> e <b>files.content.write</b> e clique em <b>Submit</b> (as duas primeiras são para a pasta de documentos do portal).</li>
+            <li>Na aba <b>Permissions</b>, marque <b>ver os nomes de arquivos e pastas — files.metadata.read</b>, <b>ler os arquivos — files.content.read</b> e <b>gravar arquivos — files.content.write</b> e clique em <b>Submit</b> (as duas primeiras são para a pasta de documentos do portal).</li>
             <li>Na aba <b>Settings</b>, copie a <b>App key</b> e cole abaixo.</li>
           </ol>
           <div class="row wrap"><input id="dbxKey" placeholder="App key" autocomplete="off" /><button type="button" class="btn" id="btnDbxStart">Conectar</button></div>
@@ -603,7 +603,7 @@
         <p class="muted" style="margin:0">O sistema manda sozinho, no WhatsApp do cliente, os avisos ligados abaixo. Cada aviso vai <b>uma vez só</b> para cada caso, só no horário escolhido e com o WhatsApp conectado, com alguns segundos entre uma mensagem e outra. Quem respondeu SAIR nos disparos não recebe. A mensagem aparece na conversa do cliente, se ela já existir.</p>
         <label class="check"><input type="checkbox" name="enabled" /> <b>Ligar os avisos automáticos</b></label>
         <div class="rep-filters"><label>Enviar das <select name="hour_start"></select></label><label>até as <select name="hour_end"></select></label></div>
-        <p class="muted small-note">No texto, use: {nome} (primeiro nome), {veiculo}, {placa}, {data}, {revisao}, {protocolo}, {tipo}, {dias}, {link}. Apague o texto para voltar ao padrão.</p>
+        <p class="muted small-note">No texto, use (copie o que está entre chaves, como está): Primeiro nome do cliente — {nome} · Veículo — {veiculo} · Placa — {placa} · Data — {data} · Revisão — {revisao} · Número do contrato — {contrato} · Protocolo da solicitação — {protocolo} · Tipo da solicitação — {tipo} · Dias de espera — {dias} · Endereço para abrir — {link}. Apague o texto para voltar ao padrão.</p>
         <div id="avisosKinds"></div>
         <div><button class="btn primary">Salvar</button> <span class="muted" id="avisosMsg"></span></div>
       </form>
@@ -853,7 +853,7 @@
           <li>Mande só para <b>clientes que já conversaram</b> com a empresa (o sistema já faz isso).</li>
           <li>Deixe <b>intervalos longos</b> entre as mensagens (o padrão é de 25 a 60 segundos) e um <b>limite por dia</b>.</li>
           <li>Escreva <b>2 ou 3 versões</b> diferentes da mensagem: o sistema sorteia uma para cada cliente.</li>
-          <li>Use o <b>nome do cliente</b> ({primeiro_nome}) e deixe a opção de <b>responder SAIR</b>.</li>
+          <li>Use o <b>nome do cliente</b> (Primeiro nome — {primeiro_nome}) e deixe a opção de <b>responder SAIR</b>.</li>
           <li>Se muita gente bloquear ou denunciar, o WhatsApp pode banir o número. Comece com poucos (uma etiqueta) e aumente aos poucos.</li>
         </ul>
       </details>
@@ -1638,7 +1638,7 @@
       </select></label>
       <h4>Sem a conexão da empresa</h4>
       <label>Pasta no Dropbox do backup onde ficam as pastas dos clientes e fornecedores <input name="docs_root" maxlength="200" placeholder="/Portal SAL" /></label>
-      <p class="muted small-note">Sem a conexão acima, usa o Dropbox ligado em Ajustes › Backup. O app do Dropbox precisa das permissões files.metadata.read, files.content.read e files.content.write. <button type="button" class="btn small" id="portalDocsTest">Testar Dropbox</button> <span id="portalDocsTestMsg" class="muted"></span></p>
+      <p class="muted small-note">Sem a conexão acima, usa o Dropbox ligado em Ajustes › Backup. O app do Dropbox precisa das permissões: ver os nomes de arquivos e pastas — files.metadata.read; ler os arquivos — files.content.read; gravar arquivos — files.content.write. <button type="button" class="btn small" id="portalDocsTest">Testar Dropbox</button> <span id="portalDocsTestMsg" class="muted"></span></p>
       <h4>Importar cadastros do sistema de locação</h4>
       <p class="muted small-note">Envie a planilha .xlsx exportada do sistema (Clientes ou Fornecedores). Quem já existe só ganha os dados que faltam; nada é apagado. Telefones e e-mails genéricos (como atualizaremail@…, o telefone da própria SAL ou repetidos em muitos cadastros) são ignorados.</p>
       <div class="grid two">
