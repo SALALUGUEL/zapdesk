@@ -310,7 +310,7 @@ Detalhes: `docs/FROTA.md`, `docs/VISTORIA.md`, `docs/MANUTENCAO.md`, `docs/MULTA
 ### 4.4 Cobrança (🤝 Acordos, 📏 Régua, ⏳ Aging)
 - **🤝 Acordos**: a equipe propõe o parcelamento; quem tem "Financeiro: negociar" aprova.
 - **📏 Régua de cobrança**: etapas por dia (ex.: D-3, D0, D+3, D+10) por WhatsApp ou e-mail. **Vem desligada.**
-  **👀 O que sairia hoje** mostra a prévia sem enviar.
+  **👀 Ver o que seria enviado agora** mostra a prévia sem enviar.
 - **⏳ Aging**: quanto está vencido por faixa de dias.
 - Pendente de configuração: multa, juros e cláusula do contrato em **Régua › Encargos** e a decisão de ligar a régua
   (P-25).

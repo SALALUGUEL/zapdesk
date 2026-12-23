@@ -969,8 +969,11 @@ function savedData(r, numeric) {
 const savedSlug = (name) => norm(name).replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'relatorio';
 export function savedFile(cid, actor, id, fmt) {
   const r = runSaved(cid, actor, id);
-  const data = savedData(r, fmt === 'xlsx');
+  if (!['csv', 'xlsx', 'pdf'].includes(fmt)) throw fail('FORMATO_INVALIDO', 'Formato inválido (use csv, xlsx ou pdf)');
   audit(cid, who(actor.user), 'relatorios.exportado', 'bi_saved_report', r.saved.id, { relatorio: r.key, salvo: r.saved.name, formato: fmt, de: r.from, ate: r.to, linhas: r.rows.length });
+  // 211 (P-208n): o MESMO PDF que vai de anexo no envio agendado, para baixar na hora (rodado com as permissões de quem pede)
+  if (fmt === 'pdf') return { mime: 'application/pdf', name: `${savedSlug(r.saved.name)}_${r.from}_${r.to}.pdf`, body: reportPdf({ name: r.saved.name, company_id: cid }, r) };
+  const data = savedData(r, fmt === 'xlsx');
   return fileOut(`${savedSlug(r.saved.name)}_${r.from}_${r.to}`, fmt, data, r.saved.name.slice(0, 31));
 }
 

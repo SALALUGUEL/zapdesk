@@ -367,6 +367,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const brDate = (iso) => (iso ? String(iso).split('-').reverse().join('/') : '');
 export const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dec = (c) => (Number(c || 0) / 100).toFixed(2).replace('.', ',');
+// 211 (P-208n): no relatório IMPRESSO o valor leva ponto de milhar (55.742,86). CSV e planilha continuam sem (viram número).
+const decMilhar = (c) => dec(c).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const code = (n) => `LC-${String(n).padStart(6, '0')}`;
 export const periodOf = (iso) => String(iso).slice(0, 7);
 const validPeriod = (p) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(p || ''));
@@ -1306,8 +1308,8 @@ export function razao(cid, actor, b = {}) {
 
 // ---------- tabelas para CSV/XLSX/HTML ----------
 const sval = (c) => `${dec(Math.abs(c))}${c ? ` ${sideOf(c)}` : ''}`;
-function table(kind, r, numeric = false) {
-  const n = (c) => (numeric ? Number((c / 100).toFixed(2)) : dec(c));
+function table(kind, r, numeric = false, milhar = false) {
+  const n = (c) => (numeric ? Number((c / 100).toFixed(2)) : milhar ? decMilhar(c) : dec(c));
   if (kind === 'balancete') {
     return [['Código', 'Conta', 'Tipo', 'Saldo anterior', 'D/C', 'Débitos', 'Créditos', 'Saldo atual', 'D/C'],
       ...r.rows.map((x) => [x.code, `${'  '.repeat(x.level - 1)}${x.name}${x.analytic ? '' : ' (S)'}`, TYPES[x.type], n(Math.abs(x.saldo_anterior_cents)), sideOf(x.saldo_anterior_cents), n(x.debitos_cents), n(x.creditos_cents), n(Math.abs(x.saldo_atual_cents)), sideOf(x.saldo_atual_cents)]),
@@ -1360,7 +1362,7 @@ export function reportFile(cid, actor, kind, fmt, b = {}) {
   if (fmt === 'csv') return { mime: 'text/csv; charset=utf-8', name: `${base}.csv`, body: toCsv(table(kind, r)) };
   if (fmt === 'xlsx') return { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name: `${base}.xlsx`, body: writeXlsx(table(kind, r, true), TITLES[kind]) };
   if (fmt !== 'html') throw fail('FORMATO_INVALIDO', 'Formato inválido');
-  const t = table(kind, r);
+  const t = table(kind, r, false, true); // 211 (P-208n): impresso com ponto de milhar
   const title = `${TITLES[kind]}${kind === 'razao' ? ` — ${r.account.code} ${r.account.name}` : ''}`;
   const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
 <style>body{font:13px/1.4 system-ui,Arial,sans-serif;margin:24px;color:#111;-webkit-text-size-adjust:100%}h1{font-size:18px;margin:0 0 4px}p{margin:2px 0 12px;color:#444}

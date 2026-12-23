@@ -248,7 +248,7 @@ function resvLeg(cid, r, leg) {
   if (mode !== 'endereco') return {};
   const unit = r[`${leg}_unit_id`] && has('units') ? db.prepare('SELECT name FROM units WHERE id = ? AND company_id = ?').pluck().get(r[`${leg}_unit_id`], cid) : null;
   const place = [r[`${leg}_address`], r[`${leg}_reference`] ? `ref.: ${r[`${leg}_reference`]}` : null].filter(Boolean).join(' — ') || null;
-  const fee = leg === 'pickup' && r.delivery_fee_cents != null ? `Taxa de entrega informada: R$ ${(r.delivery_fee_cents / 100).toFixed(2).replace('.', ',')}` : null;
+  const fee = leg === 'pickup' && r.delivery_fee_cents != null ? `Taxa de entrega informada: R$ ${(r.delivery_fee_cents / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}` : null;
   const notes = [r[`${leg}_map_url`] ? `Mapa: ${r[`${leg}_map_url`]}` : null, unit ? `Unidade: ${unit}` : null, r[`${leg}_time`] ? `Horário combinado: ${r[`${leg}_time`]}` : null, fee, r.local_notes].filter(Boolean).join(' · ') || null;
   return { place, notes, map_url: r[`${leg}_map_url`] || null, unit_id: r[`${leg}_unit_id`] || null, unit_name: unit || null, agreed_time: r[`${leg}_time`] || null, local_mode: 'endereco' };
 }

@@ -422,7 +422,7 @@
             "Clique em **✨ Criar régua sugerida (D-3, D0, D+3, D+10)** ou em **➕ Etapa** para criar as suas.",
             "Em cada etapa, escreva a mensagem e clique em **Salvar etapa**.",
             "Ajuste o horário de envio e clique em **Salvar horário**.",
-            "Clique em **👀 O que sairia hoje** para conferir antes.",
+            "Clique em **👀 Ver o que seria enviado agora** para conferir antes.",
             "Clique em **Ligar**."
           ]
         },
@@ -436,6 +436,7 @@
       ],
       "regras": [
         "Cada etapa vai uma vez por cobrança.",
+        "O botão **👀 Ver o que seria enviado agora** só mostra a lista (a prévia): nenhuma mensagem é enviada por ele. Não existe botão de enviar tudo na hora: ligada, a régua envia sozinha, dentro do horário escolhido.",
         "Ligada, a régua substitui os lembretes de cobrança de **⚙️ Ajustes › 🔔 Avisos automáticos**.",
         "As mensagens só saem com o WhatsApp da empresa conectado."
       ],

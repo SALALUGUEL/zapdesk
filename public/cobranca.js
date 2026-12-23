@@ -151,7 +151,7 @@
         <button type="button" class="btn" id="cbRgHours">Salvar horário</button>
         ${cfg.steps.length ? '' : '<button type="button" class="btn" id="cbRgSug">✨ Criar régua sugerida (D-3, D0, D+3, D+10)</button>'}
         <button type="button" class="btn" id="cbRgNew">➕ Etapa</button>` : ''}
-        <button type="button" class="btn" id="cbRgPrev">👀 O que sairia hoje</button>
+        <button type="button" class="btn" id="cbRgPrev" title="Só mostra a lista: nenhuma mensagem é enviada">👀 Ver o que seria enviado agora</button>
       </div>
       <div id="cbRgForm"></div>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Quando</th><th>Canal</th><th>Mensagem</th><th>Ativa</th><th></th></tr>
@@ -182,7 +182,8 @@
     $('#cbRgPrev').onclick = async () => {
       try {
         const { list } = await api('/api/cobranca/regua/previa');
-        $('#cbRgForm').innerHTML = `<div class="ds-card fin-card">${list.map((p) => `<p><b>${esc(p.name || '')}</b> · ${esc(p.description)} · D${p.offset_days >= 0 ? '+' : ''}${p.offset_days} · ${esc(cb.meta.channels[p.channel])}<br><small style="white-space:pre-wrap">${esc(p.body)}</small></p>`).join('') || '<p class="muted">Nada a enviar hoje.</p>'}</div>`;
+        // 211 (P-208n): a prévia diz com todas as letras que é só conferência (nada é enviado por este botão)
+        $('#cbRgForm').innerHTML = `<div class="ds-card fin-card"><p><b>Prévia — nada foi enviado.</b> ${list.length ? `${list.length} mensagem(ns) que a régua enviaria agora` : 'Nenhuma mensagem para enviar agora'}${cfg.enabled ? '. A régua está ligada: o envio é automático, dentro do horário escolhido.' : '. A régua está desligada: nada é enviado até alguém ligar.'}</p>${list.map((p) => `<p><b>${esc(p.name || '')}</b> · ${esc(p.description)} · D${p.offset_days >= 0 ? '+' : ''}${p.offset_days} · ${esc(cb.meta.channels[p.channel])}<br><small style="white-space:pre-wrap">${esc(p.body)}</small></p>`).join('')}</div>`;
       } catch (err) { fail(err); }
     };
     renderAcordoFatura(); // 125 (P-53)

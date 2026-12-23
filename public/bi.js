@@ -170,7 +170,7 @@
   function showResult(r, savedId = null) {
     const LIM = 300;
     el('biSOut').innerHTML = `<h3 style="margin:8px 0 4px">${esc(r.saved?.name || r.title)} <small class="muted">${brDate(r.from)} a ${brDate(r.to)} · ${r.rows.length} de ${r.total_rows} linha(s)</small></h3>
-      ${savedId ? `<p class="row"><a class="btn small" href="/api/bi/salvos/${savedId}/exportar.xlsx">⬇️ Excel</a> <a class="btn small" href="/api/bi/salvos/${savedId}/exportar.csv">⬇️ CSV</a> <button type="button" class="btn small" data-bi="fecha-res">Fechar</button></p>` : '<p class="muted small-note">Prévia (ainda não salvo).</p>'}
+      ${savedId ? `<p class="row"><a class="btn small" href="/api/bi/salvos/${savedId}/exportar.xlsx">⬇️ Excel</a> <a class="btn small" href="/api/bi/salvos/${savedId}/exportar.csv">⬇️ CSV</a> <a class="btn small" href="/api/bi/salvos/${savedId}/exportar.pdf" title="Baixa agora o mesmo PDF que vai de anexo no envio agendado">⬇️ PDF</a> <button type="button" class="btn small" data-bi="fecha-res">Fechar</button></p>` : '<p class="muted small-note">Prévia (ainda não salvo).</p>'}
       ${r.regional ? `<p class="muted small-note">🗺️ Regional: <b>${esc(r.regional.nome)}</b>${r.regional.aplicada ? '' : ' — não aplicada (relatório sem unidade: empresa toda)'}</p>` : '' /* 195 (P-193b) */}
       ${r.note ? `<p class="muted small-note">ℹ️ ${esc(r.note)}</p>` : ''}
       <div class="table-wrap"><table class="table com-table"><tr>${r.columns.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>

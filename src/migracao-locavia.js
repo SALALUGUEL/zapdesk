@@ -341,7 +341,7 @@ M.registerEntity('tarifas_rac', {
 }, (ctx, v) => {
   const cat = categoryOf(ctx, v.categoria); if (!cat) throw new Refuse(`categoria "${v.categoria}" não existe na Tabela de preços da SAL (cadastre antes)`);
   const cur = db.prepare('SELECT id, brand, model FROM vehicle_models WHERE company_id = ? AND category_id = ?').all(ctx.cid, cat.id).find((m) => norm(m.brand) === norm(v.marca) && norm(m.model) === norm(v.modelo));
-  if (cur) { const c2 = db.prepare('SELECT id, daily_cents, brand, model FROM vehicle_models WHERE id = ?').get(cur.id); seenIn(ctx, 'vehicle_models', c2.id, `${c2.brand} ${c2.model} (diária atual R$ ${((c2.daily_cents || 0) / 100).toFixed(2).replace('.', ',')}: confira o preço na Tabela de preços; o importador não muda preço existente)`); }
+  if (cur) { const c2 = db.prepare('SELECT id, daily_cents, brand, model FROM vehicle_models WHERE id = ?').get(cur.id); seenIn(ctx, 'vehicle_models', c2.id, `${c2.brand} ${c2.model} (diária atual R$ ${((c2.daily_cents || 0) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.')}: confira o preço na Tabela de preços; o importador não muda preço existente)`); }
   const id = insertRow(ctx, 'vehicle_models', { category_id: cat.id, brand: v.marca, model: v.modelo, version: v.versao || null, year: v.ano || null, daily_cents: v.diaria, weekly_cents: v.semanal ?? null, monthly_cents: v.mensal ?? null,
     passengers: v.passageiros ?? null, market_value_cents: v.valor_mercado ?? null, units: 0, active: v.ativo ?? 1 });
   return { table: 'vehicle_models', id, stamp: stampOf('vehicle_models', id), amount: v.diaria };

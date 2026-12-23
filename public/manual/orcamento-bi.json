@@ -335,6 +335,14 @@
             "Clique em **➕ Montar relatório** e escolha o relatório e os filtros. Se a empresa tem regionais, escolha a **Regional** (ou deixe \"Todas\").",
             "Se quiser, marque os dias e os destinatários do envio. Salve."
           ]
+        },
+        {
+          "titulo": "Baixar o relatório salvo em Excel, CSV ou PDF",
+          "passos": [
+            "Abra **📊 Orçamento e BI** e clique na aba **🧩 Relatórios salvos**.",
+            "Na lista, abra o relatório salvo. O resultado aparece logo abaixo.",
+            "Clique em **⬇️ Excel**, **⬇️ CSV** ou **⬇️ PDF**. O PDF é o mesmo que vai de anexo no envio agendado."
+          ]
         }
       ],
       "regras": [
@@ -360,7 +368,8 @@
         "envio automático",
         "regional",
         "unidade",
-        "restrito"
+        "restrito",
+        "baixar pdf"
       ]
     },
     {
