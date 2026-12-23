@@ -1,5 +1,6 @@
 // Frente 210 — apoio da AUDITORIA DEFENSIVA DE ACESSO (não é teste: não termina em .test.js).
 // Usado por test/210-*.test.js e por scripts/auditoria-rotas.mjs (este último fora do `npm test` e da imagem).
+import net from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -41,8 +42,13 @@ export async function pedir(base, method, url, { cookie, body, raw, headers = {}
  *  `refs`: valor posto em toda coluna `*_id` (os registros semeados de uma empresa apontam uns para os outros). */
 export function semear(d, t, fixos, marca, refs = null) {
   const cols = d.prepare(`PRAGMA table_info("${t}")`).all();
+  // colunas com lista fechada de valores (CHECK (col IN ('a','b'))): usa o primeiro valor aceito
+  const sql = d.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").pluck().get(t) || '';
+  const fechadas = {};
+  for (const m of sql.matchAll(/CHECK\s*\(\s*"?(\w+)"?\s+IN\s*\(([^)]*)\)/gi)) { const p = /'([^']*)'|(-?\d+)/.exec(m[2]); if (p) fechadas[m[1]] = p[1] != null ? p[1] : Number(p[2]); }
   const v = {};
   for (const c of cols) {
+    if (!c.pk && !(c.name in fixos) && c.name in fechadas && !(refs != null && /_id$/.test(c.name))) { v[c.name] = fechadas[c.name]; continue; }
     if (c.pk) { if (c.name in fixos) v[c.name] = fixos[c.name]; continue; } // chave automática, salvo quando informada (id fixo; chave = company_id)
     if (refs != null && /_id$/.test(c.name) && !(c.name in fixos)) { v[c.name] = refs; continue; } // vínculos apontam para registros da MESMA empresa
     if (c.name in fixos) { v[c.name] = fixos[c.name]; continue; }
@@ -149,4 +155,20 @@ export function vinculosCruzados(d, alvo, empresaVitima) {
     }
   }
   return out;
+}
+
+/** Corta a rede DESTE processo (testes que carregam os módulos direto, sem servidor): só conexão local passa. */
+export function bloquearRede() {
+  for (const k of Object.keys(process.env)) if (/_proxy$/i.test(k)) delete process.env[k];
+  const orig = net.Socket.prototype.connect;
+  if (orig.__sem_rede_210) return;
+  const novo = function connect(...a) {
+    const o = a[0] && typeof a[0] === 'object' && !Array.isArray(a[0]) ? a[0] : { host: a[1] };
+    const h = String(o.host || 'localhost');
+    if (o.path || /^(127\.|localhost$|::1$|::ffff:127\.)/.test(h)) return orig.apply(this, a);
+    process.nextTick(() => this.destroy(Object.assign(new Error('rede bloqueada no teste 210'), { code: 'ECONNREFUSED' })));
+    return this;
+  };
+  novo.__sem_rede_210 = true;
+  net.Socket.prototype.connect = novo;
 }

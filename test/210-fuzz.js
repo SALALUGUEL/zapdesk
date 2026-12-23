@@ -6,7 +6,8 @@ const CAMPOS = ['name', 'title', 'description', 'notes', 'reason', 'text', 'q', 
   'id', 'ids', 'items', 'customer_id', 'vehicle_id', 'reservation_id', 'contract_id', 'unit_id', 'user_id', 'status', 'kind', 'type', 'key', 'month', 'year', 'password', 'username', 'code', 'token', 'file', 'body', 'message', 'justification', 'decision', 'on', 'data', 'list', 'rows', 'lines', 'payload', 'method', 'paid_at', 'km', 'category', 'model_id', 'entity', 'action'];
 const corpoGigante = Object.fromEntries(CAMPOS.map((c) => [c, G]));
 const corpoTorto = Object.fromEntries(CAMPOS.map((c, i) => [c, [{}, [], null, -1, 'x', 1e308, true, [[1]], { a: { b: 1 } }, "'; DROP TABLE users; --", '<script>alert(1)</script>', '../../etc/passwd', 0, '9999-99-99'][i % 14]]));
-const corpoSql = Object.fromEntries(CAMPOS.map((c) => [c, "x' OR '1'='1"]));
+// aspas nos VALORES e também nos NOMES dos campos (um UPDATE montado com os nomes que vêm do pedido quebraria aqui)
+const corpoSql = { ...Object.fromEntries(CAMPOS.map((c) => [c, "x' OR '1'='1"])), "x' = 1 --": 1, 'name" = 1; --': 'x', 'id = id; DROP TABLE users; --': 1, 'a, b) VALUES (1); --': 1 };
 const QS = `?q=${'%27'.repeat(40)}%22%3Cscript%3E&id=abc&page=-1&limit=999999999&per_page=1e9&from=xx&to=9999-99-99&month=13&year=abc&start=x&end=y&status[]=1&unit_id=abc&customer_id=%27&vehicle_id[a]=1&sort=id;drop&order=%27&format=xx&de=x&ate=y&mes=2026-99&data=x&periodo=x&tipo=%27&kind=%27`;
 
 /** As variações pedidas a cada rota. */
