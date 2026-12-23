@@ -38,7 +38,7 @@ async function depoisDoBackup(antes) {
 }
 
 test('sem cópia no servidor: não há o que testar (nem alerta)', async () => {
-  const r = await ensaio.testarRestauracao({ origem: 'manual', actor: { type: 'user', id: admin().user.id } });
+  const r = await ensaio.testarRestauracao({ origem: 'manual', actor: admin() });
   assert.equal(r.ok, null);
   assert.match(r.detalhe, /Ainda não existe cópia/);
 });
@@ -64,7 +64,7 @@ test('depois do backup: anota o retrato da cópia, restaura numa pasta temporár
 });
 
 test('pelo botão: registra quem pediu na auditoria e guarda o histórico', async () => {
-  const r = await ensaio.testarRestauracao({ origem: 'manual', actor: { type: 'user', id: admin().user.id }, companyId: 1 });
+  const r = await ensaio.testarRestauracao({ origem: 'manual', actor: admin(), companyId: 1 });
   assert.equal(r.ok, true, r.detalhe);
   const a = db.db.prepare("SELECT detail FROM audit_log WHERE action = 'backup.restauracao_testada' ORDER BY id DESC LIMIT 1").get();
   assert.equal(JSON.parse(a.detail).ok, true);
@@ -77,7 +77,7 @@ test('cifra ligada: o teste passa pela cifra (prova que a chave 1 abre a cópia 
   backup.arquivos.recoveryKit();
   db.db.prepare("INSERT INTO audit_log (company_id, actor_type, actor_id, action, entity, at) VALUES (1, 'user', ?, 'backup.chaves_baixadas', 'backup', ?)").run(String(admin().user.id), Math.floor(Date.now() / 1000));
   backup.definirCifraBanco(admin(), { ligar: true, confirmo: true });
-  const r = await ensaio.testarRestauracao({ origem: 'manual' });
+  const r = await ensaio.testarRestauracao({ origem: 'manual', actor: admin() });
   assert.equal(r.ok, true, r.detalhe);
   assert.equal(r.cifrado, true);
   assert.match(r.detalhe, /passando pela cifra/);
@@ -92,7 +92,7 @@ test('cópia estragada no disco: o teste FALHA, a Saúde do sistema fica em erro
   // a) um pedaço do arquivo trocado (a anotação da hora do backup continua lá, mais nova que a cópia)
   const ruim = Buffer.from(original); crypto.randomBytes(4096).copy(ruim, 8192);
   fs.writeFileSync(c.arquivo, ruim); fs.writeFileSync(`${c.arquivo}.retrato.json`, nota);
-  let r = await ensaio.testarRestauracao({ origem: 'manual' });
+  let r = await ensaio.testarRestauracao({ origem: 'manual', actor: admin() });
   assert.equal(r.ok, false);
   assert.match(r.detalhe, /mudou depois de feita/);
   assert.equal(ensaio.situacaoTeste().status, 'erro');
@@ -100,7 +100,7 @@ test('cópia estragada no disco: o teste FALHA, a Saúde do sistema fica em erro
   // b) cópia truncada e sem anotação: quem pega é a própria restauração
   fs.rmSync(`${c.arquivo}.retrato.json`);
   fs.writeFileSync(c.arquivo, original.subarray(0, Math.floor(original.length / 2)));
-  r = await ensaio.testarRestauracao({ origem: 'manual' });
+  r = await ensaio.testarRestauracao({ origem: 'manual', actor: admin() });
   assert.equal(r.ok, false);
   assert.equal(r.etapa, 'restaurar');
   assert.match(r.detalhe, /NÃO restaurou/);
@@ -108,7 +108,7 @@ test('cópia estragada no disco: o teste FALHA, a Saúde do sistema fica em erro
   assert.equal(fs.statSync(path.join(DIR, 'zapdesk.db')).size, emUso);
   // c) a cópia volta ao normal → o teste volta a passar (sem anotação: confere, mas avisa que não comparou)
   fs.writeFileSync(c.arquivo, original);
-  r = await ensaio.testarRestauracao({ origem: 'manual' });
+  r = await ensaio.testarRestauracao({ origem: 'manual', actor: admin() });
   assert.equal(r.ok, true, r.detalhe);
   assert.equal(r.comparado, false);
 });
@@ -125,7 +125,7 @@ test('anotação de um backup anterior do mesmo dia não vira falso alarme quand
   const velho = new Date(fs.statSync(c.arquivo).mtimeMs - 60000);
   fs.writeFileSync(`${c.arquivo}.retrato.json`, JSON.stringify({ sha256: 'f'.repeat(64), retrato: { tabelas: {} } }));
   fs.utimesSync(`${c.arquivo}.retrato.json`, velho, velho);
-  const r = await ensaio.testarRestauracao({ origem: 'manual' });
+  const r = await ensaio.testarRestauracao({ origem: 'manual', actor: admin() });
   assert.equal(r.ok, true, r.detalhe);
   assert.equal(r.comparado, false);
 });
@@ -260,3 +260,13 @@ test('backup completo com o Dropbox simulado: banco e arquivos chegam; falha do 
   assert.equal(t.ok, true, 'a cópia local continua boa e testada');
   D.falhar = null;
 });
+
+test('213: pelo botão, a função recusa quem não é administrador (Lion, rotina, atendente) sem rodar o teste', async () => {
+  const antes = db.getSetting('backup_teste_restauracao');
+  const recusa = (e) => e?.status === 403 && e?.code === 'SEM_PERMISSAO';
+  for (const actor of [null, { type: 'lion' }, { type: 'system' }, { type: 'user' }, { type: 'user', user: { id: 9, role: 'agent' } }]) {
+    await assert.rejects(ensaio.testarRestauracao({ origem: 'manual', actor }), recusa, JSON.stringify(actor));
+  }
+  assert.equal(db.getSetting('backup_teste_restauracao'), antes, 'nada foi gravado');
+});
+

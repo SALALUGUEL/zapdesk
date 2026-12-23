@@ -80,6 +80,8 @@ export const emAndamento = () => rodando;
  * `origem`: 'rotina' (depois do backup diário) ou 'manual' (botão; registra na auditoria com quem pediu).
  */
 export async function testarRestauracao({ origem = 'rotina', actor = null, companyId = 1, _dentro = false } = {}) {
+  // pelo botão só administrador (a rota já confere; aqui fica a segunda conferência, para quem chamar a função por outro caminho)
+  if (origem === 'manual' && !(actor?.type === 'user' && (actor.user?.role === 'admin' || actor.user?.is_superadmin))) throw Object.assign(new Error('Só o administrador pode testar a restauração do backup'), { status: 403, code: 'SEM_PERMISSAO' });
   if ((rodando && !_dentro) || backup.backupEmAndamento()) return { ok: null, etapa: 'ocupado', detalhe: 'Um backup ou outro teste de restauração está em andamento: tente de novo em instantes' };
   rodando = true;
   const t0 = Date.now();

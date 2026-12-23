@@ -91,7 +91,9 @@ test('214 (P-210d): encargos, régua e importação de contatos recusam Lion, ro
   // a lista fechada da frente 210 deixou de ter estas quatro como "grava"
   const lista = JSON.parse(fs.readFileSync(path.join(RAIZ, 'test', '210-lion-funcoes.json'), 'utf8'));
   for (const k of ['src/cobranca.js saveLateRules', 'src/cobranca.js saveDunningConfig', 'src/cobranca.js createSuggested', 'src/crm/customers.js importFromChats']) assert.ok(!(k in lista), `${k} ainda na lista`);
-  assert.deepEqual(Object.entries(lista).filter(([, v]) => v === 'grava').map(([k]) => k), ['src/crm/customers.js customerForChat']);
+  assert.deepEqual(Object.entries(lista).filter(([, v]) => v === 'grava').map(([k]) => k), [
+    'src/backup-ensaio.js testarRestauracao', // 213: como rotina (depois do backup) grava só o resultado do teste nos ajustes; pelo botão exige administrador (test/213-b)
+    'src/crm/customers.js customerForChat']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

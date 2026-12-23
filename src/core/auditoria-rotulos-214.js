@@ -16,6 +16,7 @@ export const MODULOS_214 = {
 
 /** Ações cujo nome derivado ficava truncado ou no infinitivo ("Etiqueta criar"). Só o texto depois do módulo. */
 export const ACOES_214 = {
+  'backup.restauracao_testada': 'Teste de restauração do backup feito pelo botão',
   'atendimento.etiqueta_criar': 'Etiqueta criada',
   'atendimento.motivo_criar': 'Motivo de encerramento criado',
   'atendimento.motivo_alterar': 'Motivo de encerramento alterado',
