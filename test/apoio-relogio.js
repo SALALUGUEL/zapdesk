@@ -55,11 +55,16 @@ function relogioDoBanco() {
 
 function instalar(offMs) {
   relogioDoBanco();
-  const agora = () => REAL.now() + offMs;
+  const relogio = () => REAL.now() + offMs;
+  // 211 (P-189d): teste que PARA o relógio ("Date.now = () => fixo") continua valendo com a data simulada — a troca fica
+  // guardada aqui e é desfeita quando o teste devolve o Date.now que tinha pegado antes.
+  let trocado = null;
+  const agora = () => (trocado ? trocado() : relogio());
   globalThis.Date = new Proxy(REAL, {
     construct(alvo, args, novo) { return Reflect.construct(alvo, args.length ? args : [agora()], novo === globalThis.Date ? alvo : novo); },
     apply() { return new REAL(agora()).toString(); },
-    get(alvo, chave, rec) { return chave === 'now' ? agora : Reflect.get(alvo, chave, rec); },
+    get(alvo, chave, rec) { return chave === 'now' ? (trocado || relogio) : Reflect.get(alvo, chave, rec); },
+    set(alvo, chave, valor, rec) { if (chave !== 'now') return Reflect.set(alvo, chave, valor, rec); trocado = valor === relogio ? null : valor; return true; },
   });
 }
 

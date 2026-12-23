@@ -11,13 +11,15 @@ import { datasSimuladas } from './apoio-datas.js';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const APOIO = pathToFileURL(path.join(RAIZ, 'test/apoio-relogio.js')).href;
+// o relógio de VERDADE: este arquivo também roda dentro de uma data simulada (scripts/testes-em-datas.mjs)
+const real = () => (globalThis.__zapdeskDateReal || Date).now();
 
 /** Roda um trecho num processo novo, com o relógio dos testes em `iso` (ou sem relógio, se `iso` for nulo). */
 function emProcesso(iso, codigo) {
   const env = { ...process.env };
   delete env.ZAPDESK_TESTE_RELOGIO_MS;
   env.NODE_OPTIONS = (env.NODE_OPTIONS || '').replace(/--import\s+"[^"]*apoio-relogio\.js"/g, '').trim();
-  if (iso) { env.ZAPDESK_TESTE_RELOGIO_MS = String(Date.parse(iso) - Date.now()); env.NODE_OPTIONS = `${env.NODE_OPTIONS} --import ${JSON.stringify(APOIO)}`.trim(); }
+  if (iso) { env.ZAPDESK_TESTE_RELOGIO_MS = String(Date.parse(iso) - real()); env.NODE_OPTIONS = `${env.NODE_OPTIONS} --import ${JSON.stringify(APOIO)}`.trim(); }
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', codigo], { cwd: RAIZ, env, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout.trim().split('\n').pop());
@@ -41,7 +43,7 @@ test('P-189c: com o relógio fixado, o "agora" do banco (gatilho e consulta) é 
 
 test('P-189c: sem relógio fixado nada muda — o banco usa o relógio de verdade', () => {
   const r = emProcesso(null, GATILHO);
-  const agora = Math.floor(Date.now() / 1000);
+  const agora = Math.floor(real() / 1000);
   for (const k of ['gatilho', 'direto', 'js']) assert.ok(Math.abs(r[k] - agora) < 120, `${k} é agora`);
 });
 
@@ -82,6 +84,21 @@ test('P-189c: o código do sistema só usa o relógio do banco na forma que o re
   };
   varrer(path.join(RAIZ, 'src'));
   assert.deepEqual(ruins, [], 'use o "agora" do JavaScript (ou strftime(\'%s\',\'now\') em gatilho): senão a data simulada dos testes não alcança esse trecho');
+});
+
+test('P-189d: teste que para o relógio (Date.now = () => fixo) funciona com a data simulada e devolve o relógio ao sair', () => {
+  const r = emProcesso('2029-07-15T12:00:00-04:00', `
+    const antes = Date.now; const parado = antes();
+    Date.now = () => parado;
+    const a = Date.now(), b = new Date().getTime();
+    await new Promise((ok) => setTimeout(ok, 30));
+    const c = Date.now();
+    Date.now = antes;
+    await new Promise((ok) => setTimeout(ok, 30));
+    console.log(JSON.stringify({ parado, a, b, c, depois: Date.now(), ano: new Date().getUTCFullYear() }));`);
+  assert.equal(r.a, r.parado); assert.equal(r.b, r.parado); assert.equal(r.c, r.parado, 'relógio parado');
+  assert.ok(r.depois > r.parado, 'voltou a andar');
+  assert.equal(r.ano, 2029);
 });
 
 test('P-189d: datas simuladas — uma por mês até 12/2030, as duas pontas de cada virada de ano e o 29/02/2028', () => {
