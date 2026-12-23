@@ -31,9 +31,21 @@ const toCents = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? n
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 const dateOnly = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : null);
 
+/**
+ * 208 — SÓ PARA TESTE/ENSAIO LOCAL: ZAPDESK_TESTE_ASAAS_URL aponta as chamadas do Asaas para um servidor FALSO na
+ * própria máquina (test/apoio-asaas-falso.js), para ensaiar pagamento online sem sair para a internet. Travas:
+ * só vale endereço http://127.0.0.1:porta ou http://localhost:porta (qualquer outro é ignorado) e só no ambiente
+ * SANDBOX da empresa (em "produção" a variável não tem efeito). Ausente — como no servidor de verdade — nada muda.
+ */
+export function baseDeTeste(ambiente, env = process.env) {
+  const u = String(env.ZAPDESK_TESTE_ASAAS_URL || '');
+  if (!u || ambiente === 'producao') return null;
+  return /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}(\/[\w\-./]*)?$/.test(u) ? u.replace(/\/+$/, '') : null;
+}
+
 /** Uma chamada à API do Asaas. Erro → GatewayError com a mensagem do Asaas (sem a chave). */
 export async function call(cfg, method, path, body) { // exportada: pré-autorização (src/pagamentos/preautorizacao.js)
-  const base = asaas.ambientes[cfg.ambiente] || asaas.ambientes.sandbox;
+  const base = baseDeTeste(cfg.ambiente) || asaas.ambientes[cfg.ambiente] || asaas.ambientes.sandbox;
   const f = cfg.fetch || globalThis.fetch;
   let res;
   try {

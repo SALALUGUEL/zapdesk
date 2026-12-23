@@ -443,7 +443,10 @@ function invoiceRow(cid, id, scope = null) {
 }
 const receivedOf = (invoiceId) => db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM receipts WHERE invoice_id = ? AND status = 'emitido'").get(invoiceId).s;
 function decorate(x, t = today()) {
-  const received = receivedOf(x.id);
+  // 208: fatura PAGA pela baixa no Caixa/Financeiro (o caminho de todo dia) não tem recibo; o "recebido" vinha só dos
+  // recibos e a tela/exportação mostravam a fatura paga com "recebido R$ 0,00 · saldo = total". Paga = recebida inteira.
+  const recibos = receivedOf(x.id);
+  const received = x.status === 'paga' ? Math.max(recibos, x.total_cents) : recibos;
   const overdue = x.status === 'emitida' && x.due_date < t;
   return {
     ...x, html: undefined, data_json: undefined,
