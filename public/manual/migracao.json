@@ -1,7 +1,7 @@
 {
   "id": "migracao",
   "titulo": "Migração (dados do sistema antigo)",
-  "icone": "📦",
+  "icone": "📥",
   "grupo": "sistema",
   "btn": "#btnMig",
   "dlg": "migDlg",
@@ -15,6 +15,13 @@
     {
       "id": "lotes",
       "titulo": "Lotes",
+      "imagens": [
+        {
+          "arquivo": "migracao-lotes.webp",
+          "legenda": "Lotes: enviar cada planilha exportada do sistema antigo, simular e só depois gravar. Nesta tela fica o botão Carregar.",
+          "alt": "Janela Migração, aba Lotes. Campos: Planilha (XLSX ou CSV) e Observação. Botão: Carregar. Tabela com as colunas Entidade, Arquivo, Linhas, Situação e Resultado."
+        }
+      ],
       "aba": "migLotes",
       "rotulo": "📦 Lotes",
       "acesso": {
@@ -28,7 +35,7 @@
         {
           "titulo": "Carregar um lote",
           "passos": [
-            "Abra **📦 Migração**. A aba **📦 Lotes** abre primeiro.",
+            "Abra **📥 Migração**. A aba **📦 Lotes** abre primeiro.",
             "Escolha o tipo de dado e o arquivo e clique em **Carregar**.",
             "Veja a simulação: o que entraria e o que tem erro.",
             "Com tudo certo, grave o lote."
@@ -61,6 +68,13 @@
     {
       "id": "numeracao",
       "titulo": "Numeração",
+      "imagens": [
+        {
+          "arquivo": "migracao-numeracao.webp",
+          "legenda": "Numeração: informar o próximo número de contrato e de fatura de cada CNPJ, para continuar a sequência do sistema antigo. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Migração, aba Numeração. Quadros: Contratos (padrão base/renovação: 3218/1, renovação 3218/2) e Faturas e recibos por CNPJ. Botão: Salvar. Tabela com as colunas Empresa (CNPJ)."
+        }
+      ],
       "aba": "migNum",
       "rotulo": "🔢 Numeração",
       "acesso": {
@@ -74,7 +88,7 @@
         {
           "titulo": "Ajustar",
           "passos": [
-            "Abra **📦 Migração** e clique na aba **🔢 Numeração**.",
+            "Abra **📥 Migração** e clique na aba **🔢 Numeração**.",
             "Informe o próximo número de cada CNPJ.",
             "Clique em **Salvar**."
           ]
@@ -97,6 +111,13 @@
     {
       "id": "conferencia",
       "titulo": "Conferência",
+      "imagens": [
+        {
+          "arquivo": "migracao-conferencia.webp",
+          "legenda": "Conferência: comparar o total de cada planilha com o que foi gravado. A lista mostra Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas e Arquivo: soma.",
+          "alt": "Janela Migração, aba Conferência. Quadros: Por entidade, Por CNPJ (contratos, faturas, recibos e contas) e Totais da SAL hoje (para comparar com os do sistema antigo). Tabela com as colunas Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas e Arquivo: soma."
+        }
+      ],
       "aba": "migConf",
       "rotulo": "⚖️ Conferência",
       "acesso": {
@@ -109,7 +130,7 @@
         {
           "titulo": "Conferir",
           "passos": [
-            "Abra **📦 Migração** e clique na aba **⚖️ Conferência**.",
+            "Abra **📥 Migração** e clique na aba **⚖️ Conferência**.",
             "Compare, lote a lote, as quantidades e as somas do arquivo com as do sistema.",
             "Se houver diferença, abra o lote e veja as linhas com erro."
           ]
@@ -131,6 +152,13 @@
     {
       "id": "historico",
       "titulo": "Histórico importado",
+      "imagens": [
+        {
+          "arquivo": "migracao-historico.webp",
+          "legenda": "Histórico importado: consultar os documentos antigos guardados só como histórico. Nesta tela fica o botão Buscar.",
+          "alt": "Janela Migração, aba Histórico importado. Campo: Busca. Botão: Buscar. Tabela com as colunas Tipo, Número, Cliente, Placa e Situação."
+        }
+      ],
       "aba": "migHist",
       "rotulo": "🗃️ Histórico importado",
       "acesso": {
@@ -143,7 +171,7 @@
         {
           "titulo": "Buscar",
           "passos": [
-            "Abra **📦 Migração** e clique na aba **🗃️ Histórico importado**.",
+            "Abra **📥 Migração** e clique na aba **🗃️ Histórico importado**.",
             "Digite o que procura e clique em **Buscar**.",
             "Abra o documento para consultar."
           ]
@@ -166,6 +194,13 @@
     {
       "id": "conferencia-locavia",
       "titulo": "Conferência LOCAVIA",
+      "imagens": [
+        {
+          "arquivo": "migracao-conferencia-locavia.webp",
+          "legenda": "Conferência LOCAVIA: comparar cada número com o relatório do sistema antigo antes do dia do corte. A lista mostra Entidade, Lotes importados, Linhas, Importadas e Recusadas.",
+          "alt": "Janela Migração, aba Conferência LOCAVIA. Quadros: Por entidade e Numeração (continua do LOCAVIA). Tabela com as colunas Entidade, Lotes importados, Linhas, Importadas e Recusadas."
+        }
+      ],
       "aba": "m171Conf",
       "rotulo": "🧮 Conferência LOCAVIA",
       "acesso": {
@@ -178,7 +213,7 @@
         {
           "titulo": "Conferir antes do corte",
           "passos": [
-            "Abra **📦 Migração** e clique na aba **🧮 Conferência LOCAVIA**.",
+            "Abra **📥 Migração** e clique na aba **🧮 Conferência LOCAVIA**.",
             "Compare cada número com o relatório do sistema antigo.",
             "Resolva as diferenças antes de parar de usar o sistema antigo."
           ]
@@ -201,6 +236,13 @@
     {
       "id": "dados-de-origem",
       "titulo": "Dados de origem",
+      "imagens": [
+        {
+          "arquivo": "migracao-dados-de-origem.webp",
+          "legenda": "Dados de origem: ver a linha original de cada registro importado, com todas as colunas. Nesta tela fica o botão Buscar.",
+          "alt": "Janela Migração, aba Dados de origem. Campo: Buscar nos dados de origem. Botão: Buscar."
+        }
+      ],
       "aba": "m171Orig",
       "rotulo": "🔎 Dados de origem",
       "acesso": {
@@ -213,7 +255,7 @@
         {
           "titulo": "Buscar um registro",
           "passos": [
-            "Abra **📦 Migração** e clique na aba **🔎 Dados de origem**.",
+            "Abra **📥 Migração** e clique na aba **🔎 Dados de origem**.",
             "Digite a chave (CPF/CNPJ, placa, número) e clique em **Buscar**.",
             "Leia a linha inteira, como veio do sistema antigo."
           ]
@@ -225,7 +267,7 @@
       "duvidas": [
         [
           "Onde mais vejo isso?",
-          "No botão **Dados de origem** da ficha do registro."
+          "No botão **🔎 Dados de origem** da ficha do registro."
         ]
       ],
       "chaves": [
@@ -236,6 +278,13 @@
     {
       "id": "anexos",
       "titulo": "Anexos",
+      "imagens": [
+        {
+          "arquivo": "migracao-anexos.webp",
+          "legenda": "Anexos: importar de uma vez os arquivos (PDFs, fotos) dos registros já importados. Nesta tela ficam os botões Simular e Gravar.",
+          "alt": "Janela Migração, aba Anexos. Botões: Simular e Gravar."
+        }
+      ],
       "aba": "m171Anx",
       "rotulo": "📎 Anexos",
       "acesso": {
@@ -249,7 +298,7 @@
         {
           "titulo": "Importar anexos",
           "passos": [
-            "Abra **📦 Migração** e clique na aba **📎 Anexos**.",
+            "Abra **📥 Migração** e clique na aba **📎 Anexos**.",
             "Envie o pacote ZIP com os arquivos nomeados pela chave do registro (como explica a tela).",
             "Clique em **▶️ Simular**.",
             "Com tudo certo, clique em **💾 Gravar**."

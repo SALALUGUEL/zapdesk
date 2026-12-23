@@ -132,32 +132,67 @@ export function trechosDoCapitulo(c) {
   return t.map(([peso, texto, ancora]) => [peso, semMarca(texto), ancora]);
 }
 
+// 206 — a pessoa pergunta do jeito que fala ("como dar desconto", "cliente devolveu atrasado"). Três cuidados, iguais
+// aqui e na tela (public/manual.js): (1) palavras de ligação não contam; (2) cada palavra vale pelo radical
+// ("devolveu" acha "devolver", "atrasado" acha "atraso") e casa no COMEÇO de uma palavra do texto ("dar" não acha
+// "guardar"); (3) com três palavras ou mais, um capítulo que só não tem uma delas ainda aparece, depois dos completos.
+const LIGACAO = new Set('a o as os um uma uns umas de do da dos das no na nos nas em para pra pro por pelo pela que e ou com sem se eu meu minha ao aos como onde qual quando quem esta este esse essa isso foi ser ter tem quer quero quis preciso posso pode fazer faco faz fez dar dou deu nao sim ja la aqui muito mais'.split(' '));
+const FINAIS = ['mente', 'acoes', 'acao', 'ando', 'endo', 'indo', 'aram', 'eram', 'iram', 'avam', 'ados', 'idos', 'adas', 'idas', 'ava', 'iam', 'ado', 'ido', 'ada', 'ida', 'ar', 'er', 'ir', 'ou', 'eu', 'iu', 'ei', 'ia', 'as', 'os', 'es', 'a', 'o', 'e', 's'];
+/** Radical de uma palavra já sem acento: corta a terminação mais comum, sem deixar menos de 4 letras. */
+export function radical(p) {
+  if (p.length < 5 || /\d/.test(p)) return p;
+  for (const f of FINAIS) if (p.endsWith(f) && p.length - f.length >= 4) return p.slice(0, p.length - f.length);
+  return p;
+}
+/** As palavras que contam numa pergunta: [{ palavra, re }] (re casa o radical no começo de uma palavra do texto). */
+export function palavrasDaBusca(termo) {
+  const todas = semAcento(termo).split(/[^a-z0-9]+/).filter(Boolean);
+  const uteis = todas.filter((p) => !LIGACAO.has(p));
+  const usar = (uteis.length ? uteis : todas).slice(0, 6);
+  return [...new Set(usar)].map((palavra) => { const r = radical(palavra); return { palavra, radical: r, re: new RegExp(`(?:^|[^a-z0-9])${r}`) }; });
+}
 /**
- * Busca no Manual inteiro, sem acento e sem diferenciar maiúsculas. Todas as palavras do termo têm de aparecer no
- * capítulo. Devolve [{ modulo, capitulo, titulo, trecho, ancora, peso }] do melhor para o pior.
+ * Nota de um capítulo para as palavras (menor é melhor) ou null se não serve. `trechos` = [[peso, texto sem acento]].
+ * Devolve { nota, melhor: índice do trecho a mostrar, pos: posição da palavra nele }.
+ */
+export function notaDoCapitulo(trechos, palavras, tituloModulo = '') {
+  const pesos = palavras.map(() => null);
+  let melhor = -1; let melhorQtd = 0; let melhorPeso = 99; let melhorExatas = 0; let todasPeso = null;
+  trechos.forEach(([peso, n], idx) => {
+    let qtd = 0; let exatas = 0; // o trecho mostrado é o que tem mais palavras; no empate, o que tem a palavra inteira
+    palavras.forEach((p, i) => { if (p.re.test(n)) { qtd++; if (n.includes(p.palavra)) exatas++; if (pesos[i] == null || peso < pesos[i]) pesos[i] = peso; } });
+    if (qtd === palavras.length && (todasPeso == null || peso < todasPeso)) todasPeso = peso;
+    if (qtd > melhorQtd || (qtd === melhorQtd && qtd > 0 && (exatas > melhorExatas || (exatas === melhorExatas && peso < melhorPeso)))) { melhor = idx; melhorQtd = qtd; melhorPeso = peso; melhorExatas = exatas; }
+  });
+  palavras.forEach((p, i) => { if (pesos[i] == null && p.re.test(tituloModulo)) pesos[i] = 2.5; }); // o nome do módulo também conta
+  const faltam = pesos.filter((x) => x == null).length;
+  if (faltam && (palavras.length < 3 || faltam > 1)) return null;
+  let nota = pesos.reduce((s, x) => s + (x == null ? 0 : x), 0) / (palavras.length - faltam);
+  if (todasPeso != null) nota = Math.min(nota, todasPeso - 0.5); // todas as palavras no mesmo trecho
+  if (faltam) nota += 10;
+  if (melhor < 0) return { nota, melhor: -1, pos: 0 };
+  const m = palavras.map((p) => { const t = trechos[melhor][1]; const i = t.indexOf(p.palavra); return i >= 0 ? i : t.search(p.re); }).filter((x) => x >= 0);
+  return { nota, melhor, pos: Math.min(...m) };
+}
+
+/**
+ * Busca no Manual inteiro, sem acento e sem diferenciar maiúsculas. As palavras que contam têm de aparecer no
+ * capítulo (com três ou mais, pode faltar uma). Devolve [{ modulo, capitulo, titulo, trecho, ancora, peso }] do
+ * melhor para o pior.
  */
 export function buscarManual(termo, { limite = 5, dir } = {}) {
-  const palavras = semAcento(termo).split(/\s+/).filter(Boolean).slice(0, 6);
+  const palavras = palavrasDaBusca(termo);
   if (!palavras.length) return [];
   const achados = [];
   for (const m of carregarManual(dir).modulos) {
     for (const c of m.capitulos || []) {
       const trechos = trechosDoCapitulo(c);
-      const tudo = semAcento(`${m.titulo} ${trechos.map((x) => x[1]).join(' ')}`);
-      if (!palavras.every((p) => tudo.includes(p))) continue;
-      let melhor = null;
-      for (const [peso, texto, ancora] of trechos) {
-        const n = semAcento(texto);
-        const i = n.indexOf(palavras[0]);
-        if (i < 0) continue;
-        const todas = palavras.every((p) => n.includes(p));
-        const nota = peso - (todas ? 0.5 : 0);
-        if (!melhor || nota < melhor.nota) melhor = { nota, texto, i, ancora };
-      }
-      if (!melhor) melhor = { nota: 4, texto: semMarca(c.serve || c.titulo), i: 0, ancora: '' };
-      const ini = Math.max(0, melhor.i - 40);
-      const trecho = `${ini > 0 ? '…' : ''}${melhor.texto.slice(ini, melhor.i + 90)}${melhor.texto.length > melhor.i + 90 ? '…' : ''}`;
-      achados.push({ modulo: m.id, capitulo: c.id, titulo: `${m.titulo} › ${c.titulo}`, trecho, ancora: melhor.ancora, peso: melhor.nota });
+      const r = notaDoCapitulo(trechos.map(([peso, texto]) => [peso, semAcento(texto)]), palavras, semAcento(m.titulo));
+      if (!r) continue;
+      const [, texto, ancora] = r.melhor >= 0 ? trechos[r.melhor] : [0, semMarca(c.serve || c.titulo), ''];
+      const ini = Math.max(0, r.pos - 40);
+      const trecho = `${ini > 0 ? '…' : ''}${texto.slice(ini, r.pos + 90)}${texto.length > r.pos + 90 ? '…' : ''}`;
+      achados.push({ modulo: m.id, capitulo: c.id, titulo: `${m.titulo} › ${c.titulo}`, trecho, ancora, peso: r.nota });
     }
   }
   achados.sort((a, b) => a.peso - b.peso);

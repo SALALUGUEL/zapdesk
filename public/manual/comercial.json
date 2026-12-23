@@ -96,7 +96,7 @@
             "Se aparecer o campo **Tarifa**, escolha a tarifa de balcão que vale para este atendimento. Sem escolher, vale a **Tabela padrão**.",
             "Em **🛡️ Proteção**, marque **Sem proteção**, **Bronze**, **Prata** ou **Ouro**.",
             "Em **➕ Adicionais**, marque o que o cliente quer (cadeirinha, condutor adicional, entrega, retirada, motorista).",
-            "O valor aparece ao lado, calculado pela **Tabela de preços** (ou pela tarifa escolhida)."
+            "O valor aparece ao lado, calculado pela **⚙ Tabela de preços** (ou pela tarifa escolhida)."
           ]
         },
         {
@@ -151,7 +151,12 @@
         "pedido de reserva",
         "km",
         "tarifa",
-        "tarifa de balcão"
+        "tarifa de balcão",
+        "fazer orçamento",
+        "orçamento de aluguel",
+        "quanto custa",
+        "simular aluguel",
+        "proposta"
       ],
       "links": [
         [
@@ -222,7 +227,7 @@
         {
           "titulo": "Liberar o pagamento",
           "passos": [
-            "Com o pedido aprovado, clique em **💳 Liberar pagamento** (quem tem a permissão de liberar pagamentos).",
+            "Com o pedido aprovado, clique em **💳 Liberar pagamento** (quem tem a permissão de liberar pagamentos). O botão fica apagado enquanto o administrador não liga o meio de pagamento (em **⚙ Tabela de preços**, aba **Configurações**, quadro **💳 Pagamentos**).",
             "O cliente paga pela Minha conta do site. Só a confirmação do meio de pagamento muda o pedido para **Confirmado**."
           ]
         },
@@ -238,7 +243,7 @@
           "titulo": "Anexar documentos ao pedido e mandar a reserva em PDF",
           "passos": [
             "Abra o pedido e vá ao cartão **📎 Anexos, PDF e e-mail**.",
-            "Clique em **📎 Anexar**, escolha o **Tipo**, o arquivo (foto ou PDF) e confirme em **Anexar**.",
+            "Clique em **📎 Anexar**, escolha o **Tipo**, o arquivo (foto ou PDF) e confirme em **📎 Anexar**.",
             "Para o PDF da reserva, use **🖨️ Imprimir PDF** ou **⬇️ Baixar PDF**.",
             "Clique em **✉️ Enviar ao cliente** para mandar a reserva em PDF por e-mail, com até 4 anexos junto.",
             "Para mandar a reserva em PDF pelo WhatsApp, clique em **📲 Enviar PDF pelo WhatsApp**. Se o WhatsApp da empresa não estiver conectado, a tela avisa que nada foi enviado."
@@ -332,7 +337,7 @@
           "titulo": "Emitir o contrato de um pedido",
           "passos": [
             "Abra o pedido aprovado (aba **📋 Pedidos**) e vá até o cartão **📄 Contrato**.",
-            "Clique em **Emitir**. O sistema confere o que falta: CPF/CNPJ, endereço, CNH, representante legal.",
+            "Clique em **📄 Emitir contrato** e confirme. O sistema confere o que falta: CPF/CNPJ, endereço, CNH, representante legal.",
             "Se um documento não está aprovado ou a CNH vence antes do fim da locação, o sistema pede uma justificativa.",
             "O contrato recebe o número e aparece na aba **📄 Contratos**."
           ]
@@ -340,7 +345,7 @@
         {
           "titulo": "Mandar o contrato para o cliente aceitar",
           "passos": [
-            "No contrato, clique em **📲 Enviar para aceite**. O cliente recebe o link, digita o CPF/CNPJ e marca que leu e aceita.",
+            "No contrato, clique em **📲 Enviar para aceite**. O cliente recebe o link, digita o CPF/CNPJ e marca que leu e aceita. Este botão só aparece quando o pedido nasceu de uma conversa do WhatsApp; nos outros, use o link do passo seguinte.",
             "Se preferir mandar você mesmo, clique em **🔗 Copiar link de aceite**.",
             "Para assinar no papel, clique em **👁️ Ver / imprimir**, colha a assinatura e anexe o contrato assinado."
           ]
@@ -440,6 +445,13 @@
     {
       "id": "contratos-a-vencer",
       "titulo": "Contratos › A vencer (renovação)",
+      "imagens": [
+        {
+          "arquivo": "comercial-contratos-a-vencer.webp",
+          "legenda": "Contratos › A vencer (renovação): ver os contratos que estão terminando e renovar com um clique, sem redigitar o pedido. A lista mostra Contrato, Cliente, Veículo, Fim da locação e Faltam.",
+          "alt": "Janela Comercial, aba A vencer. Tabela com as colunas Contrato, Cliente, Veículo, Fim da locação e Faltam."
+        }
+      ],
       "rotulo": "📄 Contratos",
       "dentro": "⏰ A vencer",
       "aba": "comContracts",
@@ -505,6 +517,13 @@
     {
       "id": "contratos-modelo",
       "titulo": "Contratos › Modelo do contrato",
+      "imagens": [
+        {
+          "arquivo": "comercial-contratos-modelo.webp",
+          "legenda": "Contratos › Modelo do contrato: escrever e revisar o texto do contrato de locação que o sistema emite.",
+          "alt": "Janela Comercial, aba Modelo do contrato. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "rotulo": "📄 Contratos",
       "dentro": "Modelo do contrato",
       "aba": "comContracts",
@@ -558,6 +577,13 @@
     {
       "id": "contratos-dados-empresa",
       "titulo": "Contratos › Dados da empresa e valores",
+      "imagens": [
+        {
+          "arquivo": "comercial-contratos-dados-empresa.webp",
+          "legenda": "Contratos › Dados da empresa e valores: informar os dados da locadora que saem no contrato, a numeração e os valores das regras (caução, combustível, limpeza, multas).",
+          "alt": "Janela Comercial, aba Dados da empresa e valores. Campos: Razão social, CNPJ, Endereço completo e Telefone."
+        }
+      ],
       "rotulo": "📄 Contratos",
       "dentro": "Dados da empresa e valores",
       "aba": "comContracts",
@@ -684,6 +710,13 @@
     {
       "id": "precificacao",
       "titulo": "Precificação (sugestões de preço)",
+      "imagens": [
+        {
+          "arquivo": "comercial-precificacao.webp",
+          "legenda": "Precificação (sugestões de preço): ver quanto custa cada categoria por mês, o ponto de equilíbrio, a ocupação e a diária que o sistema sugere. Nesta tela fica o botão Gerar sugestões.",
+          "alt": "Janela Comercial, aba Precificação. Botão: Gerar sugestões. Tabela com as colunas Categoria, Custo mensal/carro, Equilíbrio, Piso e Sugerida."
+        }
+      ],
       "rotulo": "💡 Precificação",
       "aba": "comPricing",
       "acesso": {
@@ -883,7 +916,11 @@
         "mapa",
         "carros livres",
         "overbooking",
-        "vaga"
+        "vaga",
+        "tem carro disponível",
+        "carro disponível",
+        "tem carro",
+        "carro livre na data"
       ]
     },
     {
@@ -988,7 +1025,11 @@
         "item avulso",
         "alçada de desconto",
         "forma de pagamento",
-        "avaria em dobro"
+        "avaria em dobro",
+        "devolveu atrasado",
+        "atraso na devolução",
+        "cliente devolveu o carro",
+        "encerrar a locação"
       ],
       "links": [
         [
@@ -1000,6 +1041,13 @@
     {
       "id": "loc-prorrogacoes",
       "titulo": "Locações › Prorrogações",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-prorrogacoes.webp",
+          "legenda": "Locações › Prorrogações: aumentar o prazo de uma locação em andamento, com a decisão de quem aprova reservas. A lista mostra Pedido, Cliente, Devolução, Valor e Pedido por.",
+          "alt": "Janela Comercial, aba Prorrogações. Tabela com as colunas Pedido, Cliente, Devolução, Valor e Pedido por."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "⏩ Prorrogações",
       "aba": "comRent",
@@ -1024,7 +1072,7 @@
           "titulo": "Decidir a prorrogação (quem aprova reservas)",
           "passos": [
             "Abra **🗓️ Locações › ⏩ Prorrogações** e clique em **Decidir** na linha do pedido (o mesmo botão aparece no cartão **🗓️ Locação** do pedido).",
-            "Escolha **Aprovar** ou **Rejeitar**, confirme e escreva a justificativa, que é obrigatória. Se o campo ficar vazio, a tela avisa “Preencha este campo para continuar” e a janela continua aberta.",
+            "Escolha **✅ Aprovar** ou **✖ Rejeitar**, confirme e escreva a justificativa, que é obrigatória. Se o campo ficar vazio, a tela avisa “Preencha este campo para continuar” e a janela continua aberta.",
             "Ao aprovar, o sistema pergunta se lança a cobrança em aberto no Financeiro e, quando o pedido já tem contrato, se emite o aditivo de prazo (para quem tem essas permissões)."
           ]
         }
@@ -1049,12 +1097,24 @@
         "prorrogação",
         "estender",
         "mais dias",
-        "aditivo de prazo"
+        "aditivo de prazo",
+        "ficar mais dias",
+        "cliente quer ficar mais",
+        "ficar com o carro mais tempo",
+        "renovar a locação",
+        "adiar a devolução"
       ]
     },
     {
       "id": "loc-trocas",
       "titulo": "Locações › Trocas de categoria",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-trocas.webp",
+          "legenda": "Locações › Trocas de categoria: trocar a categoria do carro de uma locação (para cima ou para baixo), com o cálculo da diferença e a decisão de quem aprova. A lista mostra Pedido, Cliente, Troca, Diferença e Pedido por.",
+          "alt": "Janela Comercial, aba Trocas. Tabela com as colunas Pedido, Cliente, Troca, Diferença e Pedido por."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "🔁 Trocas",
       "aba": "comRent",
@@ -1079,7 +1139,7 @@
           "titulo": "Decidir a troca (quem aprova reservas)",
           "passos": [
             "Abra **🗓️ Locações › 🔁 Trocas** e clique em **Decidir**.",
-            "Escolha **Aprovar** ou **Rejeitar** e escreva a justificativa, que é obrigatória. Se o campo ficar vazio, a tela avisa “Preencha este campo para continuar” e a janela continua aberta.",
+            "Escolha **✅ Aprovar** ou **✖ Rejeitar** e escreva a justificativa, que é obrigatória. Se o campo ficar vazio, a tela avisa “Preencha este campo para continuar” e a janela continua aberta.",
             "Ao aprovar com diferença de valor, confirme o valor decidido. O sistema pergunta se emite o aditivo de troca de veículo e se lança a cobrança em aberto no Financeiro."
           ],
           "obs": "Se o carro já está com o cliente, a troca do carro em si é registrada na **🚗 Frota**: registre a devolução do carro que volta e, na saída do carro novo, escolha o pedido no grupo **Troca de carro ou substituto (pedido que já teve saída)**, marcado com 🔁."
@@ -1106,6 +1166,13 @@
     {
       "id": "loc-espera",
       "titulo": "Locações › Lista de espera",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-espera.webp",
+          "legenda": "Locações › Lista de espera: anotar o cliente que quer um carro quando não há vaga, para avisá-lo assim que abrir. Nesta tela ficam os botões Incluir na espera, Avisado e Desistiu.",
+          "alt": "Janela Comercial, aba Lista de espera. Campos: Retirada, Devolução, Cliente e Whats. Botões: Incluir na espera, Avisado e Desistiu. Tabela com as colunas Cliente, Categoria, Período e Situação."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "⏳ Lista de espera",
       "aba": "comRent",
@@ -1155,6 +1222,13 @@
     {
       "id": "loc-bloqueios",
       "titulo": "Locações › Bloqueios de vaga",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-bloqueios.webp",
+          "legenda": "Locações › Bloqueios de vaga: tirar carros de uma categoria da conta de vagas por um período: revisão programada, evento, carro separado para um contrato. Nesta tela ficam os botões Bloquear e Remover.",
+          "alt": "Janela Comercial, aba Bloqueios. Campos: Início, Fim, Carros e Motivo. Botões: Bloquear e Remover. Tabela com as colunas Categoria, Período, Carros, Motivo e Por."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "⛔ Bloqueios",
       "aba": "comRent",
@@ -1202,6 +1276,13 @@
     {
       "id": "loc-regras",
       "titulo": "Locações › Regras de devolução",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-regras.webp",
+          "legenda": "Locações › Regras de devolução: definir os valores usados no fechamento da locação: tolerância de atraso, combustível faltante, lavagem e outras cobranças da devolução. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Comercial, aba Regras. Botão: Salvar. Tabela com as colunas Combustível por 1/8 (R$), Lavagem (R$), Lavagem especial (R$) e Tolerância de atraso (min)."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "⚙️ Regras",
       "aba": "comRent",
@@ -1245,6 +1326,13 @@
     {
       "id": "loc-opcoes",
       "titulo": "Locações › Opções",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-opcoes.webp",
+          "legenda": "Locações › Opções: ligar e desligar comportamentos da locação, como a tarifa semanal/mensal e contar a disponibilidade pela Frota (por unidade). Nesta tela fica o botão Ligar.",
+          "alt": "Janela Comercial, aba Opções. Botão: Ligar. Tabela com as colunas Opção e Situação."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "🔧 Opções",
       "aba": "comRent",
@@ -1287,6 +1375,13 @@
     {
       "id": "loc-quem-pode",
       "titulo": "Locações › Quem pode",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-quem-pode.webp",
+          "legenda": "Locações › Quem pode: mostrar ao administrador quais pessoas têm cada permissão das locações (aprovar, bloquear, fechar). Nesta tela fica o botão Não.",
+          "alt": "Janela Comercial, aba Quem pode. Botão: Não. Tabela com as colunas Pessoa, Bloqueia vagas e Fecha locações."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "👥 Quem pode",
       "aba": "comRent",
@@ -1424,6 +1519,13 @@
     {
       "id": "loc-lista-exportacao",
       "titulo": "Locações › Lista e exportação",
+      "imagens": [
+        {
+          "arquivo": "comercial-loc-lista-exportacao.webp",
+          "legenda": "Locações › Lista e exportação: ver as reservas em lista, com filtros, e baixar para planilha. Nesta tela ficam os botões RES-2026-00001 e RES-2026-00007.",
+          "alt": "Janela Comercial, aba Lista e exportação. Campos: De e Até. Botões: RES-2026-00001 e RES-2026-00007. Tabela com as colunas Código, Situação, Cliente, Retirada e Devolução."
+        }
+      ],
       "rotulo": "🗓️ Locações",
       "dentro": "📄 Lista e exportação",
       "aba": "comRent",

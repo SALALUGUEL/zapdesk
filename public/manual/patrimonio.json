@@ -16,6 +16,13 @@
     {
       "id": "bens",
       "titulo": "Bens",
+      "imagens": [
+        {
+          "arquivo": "patrimonio-bens.webp",
+          "legenda": "Bens: cadastrar cada bem com o código patrimonial, o custo, o local e o responsável. Nesta tela fica o botão Novo bem.",
+          "alt": "Janela Patrimônio, aba Bens. Botão: Novo bem. Tabela com as colunas Código, Descrição, Categoria, Unidade / local e Responsável."
+        }
+      ],
       "aba": "patBens",
       "rotulo": "🗄️ Bens",
       "acesso": {
@@ -59,6 +66,13 @@
     {
       "id": "depreciacao",
       "titulo": "Depreciação",
+      "imagens": [
+        {
+          "arquivo": "patrimonio-depreciacao.webp",
+          "legenda": "Depreciação: calcular a perda de valor dos bens mês a mês e mandar para a contabilidade. Nesta tela fica o botão Gerar lançamentos do mês.",
+          "alt": "Janela Patrimônio, aba Depreciação. Campo: Mês. Botão: Gerar lançamentos do mês. Tabela com as colunas Código, Bem, Categoria, CNPJ e Depreciação de 11/2026."
+        }
+      ],
       "aba": "patDep",
       "rotulo": "📉 Depreciação",
       "acesso": {
@@ -99,6 +113,13 @@
     {
       "id": "movimentacoes",
       "titulo": "Movimentações de bens",
+      "imagens": [
+        {
+          "arquivo": "patrimonio-movimentacoes.webp",
+          "legenda": "Movimentações de bens: ver o histórico de transferências, baixas e vendas de bens. A lista mostra Data, Bem, Tipo, De → para e Observação.",
+          "alt": "Janela Patrimônio, aba Movimentações. Tabela com as colunas Data, Bem, Tipo, De → para e Observação."
+        }
+      ],
       "aba": "patMov",
       "rotulo": "🔁 Movimentações",
       "acesso": {
@@ -136,6 +157,13 @@
     {
       "id": "inventario",
       "titulo": "Inventário de bens",
+      "imagens": [
+        {
+          "arquivo": "patrimonio-inventario.webp",
+          "legenda": "Inventário de bens: conferir, unidade por unidade, se cada bem está onde deveria. Nesta tela fica o botão Abrir inventário.",
+          "alt": "Janela Patrimônio, aba Inventário. Botão: Abrir inventário. Tabela com as colunas Inventário, Unidade, Início, Situação e Conferidos."
+        }
+      ],
       "aba": "patInv",
       "rotulo": "📋 Inventário",
       "acesso": {
@@ -174,6 +202,13 @@
     {
       "id": "relatorios",
       "titulo": "Relatórios do patrimônio",
+      "imagens": [
+        {
+          "arquivo": "patrimonio-relatorios.webp",
+          "legenda": "Relatórios do patrimônio: baixar as listas de bens, depreciação e movimentações em planilha.",
+          "alt": "Janela Patrimônio, aba Relatórios. Campo: Mês da depreciação."
+        }
+      ],
       "aba": "patRel",
       "rotulo": "⬇️ Relatórios",
       "acesso": {

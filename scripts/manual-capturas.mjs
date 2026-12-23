@@ -34,10 +34,18 @@ const filtros = args.filter((a) => !a.startsWith('--'));
 
 if (opcao('lista')) { for (const r of ROTEIRO) console.log(`${r.arquivo}.webp`); process.exit(0); }
 
+const PESO_MAX = 118 * 1024; // 206: o teste recusa imagem acima de 120 KB; a que passar perde altura (corta o rodapé) até caber
+const INFO = {};             // 206: o que cada foto mostra (MANUAL_IMG_INFO=arquivo.json grava para apoiar o texto alternativo)
 async function paraWebp(png, destino) {
   try {
     const sharp = (await import('sharp')).default;
-    await sharp(png).webp({ quality: QUALIDADE, effort: 6 }).toFile(destino);
+    let img = sharp(png); const meta = await img.metadata(); let altura = meta.height;
+    for (;;) {
+      const buf = await img.webp({ quality: QUALIDADE, effort: 6 }).toBuffer();
+      if (buf.length <= PESO_MAX || altura <= 260) { fs.writeFileSync(destino, buf); break; }
+      altura = Math.max(260, Math.floor(altura * 0.85));
+      img = sharp(png).extract({ left: 0, top: 0, width: meta.width, height: altura });
+    }
     return;
   } catch (err) { if (!/Cannot find package|ERR_MODULE_NOT_FOUND/.test(String(err?.code || err?.message))) throw err; }
   const tmp = `${destino}.png`;
@@ -63,7 +71,8 @@ try {
     const { chromium } = acharPlaywright();
     browser = await chromium.launch({ executablePath: acharChrome(), headless: true, args: ['--lang=pt-BR'], env: { ...process.env, LANG: 'pt_BR.UTF-8', LANGUAGE: 'pt_BR', LC_ALL: 'pt_BR.UTF-8' } }); // datas e horas dos campos no formato brasileiro
     const { capturar } = await import('./manual-capturas-tela.mjs');
-    const feitos = await capturar({ browser, base: servidor.base, cookies: api.cookies, dados, api, roteiro: ROTEIRO.filter((r) => !filtros.length || filtros.some((f) => r.arquivo.startsWith(f))), gravar: async (nome, png) => { fs.mkdirSync(DESTINO, { recursive: true }); await paraWebp(png, path.join(DESTINO, `${nome}.webp`)); }, UA });
+    const feitos = await capturar({ browser, base: servidor.base, cookies: api.cookies, dados, api, roteiro: ROTEIRO.filter((r) => !filtros.length || filtros.some((f) => r.arquivo.startsWith(f))), gravar: async (nome, png, info) => { fs.mkdirSync(DESTINO, { recursive: true }); await paraWebp(png, path.join(DESTINO, `${nome}.webp`)); if (info) INFO[nome] = info; }, UA });
+    if (process.env.MANUAL_IMG_INFO) fs.writeFileSync(process.env.MANUAL_IMG_INFO, JSON.stringify(INFO, null, 1));
     let total = 0; let maior = ['', 0];
     for (const n of fs.readdirSync(DESTINO)) { const t = fs.statSync(path.join(DESTINO, n)).size; total += t; if (t > maior[1]) maior = [n, t]; }
     console.log(`\n${feitos.ok.length} imagem(ns) gravada(s) em public/manual/img/. Pasta: ${(total / 1024 / 1024).toFixed(2)} MB; maior arquivo: ${maior[0]} (${Math.round(maior[1] / 1024)} KB).`);

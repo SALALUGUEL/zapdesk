@@ -11,6 +11,7 @@
     {
       "id": "conversar",
       "titulo": "Conversar com colegas e criar grupos",
+      "imagens": [{ "arquivo": "equipe-conversar.webp", "legenda": "O chat da equipe abre no lugar da lista de conversas: em cima fica o grupo Geral (toda a equipe) e, embaixo, cada colega. O botão Novo grupo cria um grupo; Conversas volta para os clientes.", "alt": "Tela inicial com a lista Equipe à esquerda: o grupo Geral, os colegas e os botões Conversas e Novo grupo." }],
       "acesso": { "todos": true },
       "serve": "Falar com um colega ou com um grupo de colegas dentro do sistema, sem usar o WhatsApp pessoal.",
       "tarefas": [

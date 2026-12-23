@@ -144,4 +144,58 @@ export const ROTEIRO = [
   { arquivo: 'ajustes-usuarios', ir: tela('#btnAdmin', 'paneUsers') },
   { arquivo: 'ajustes-usuarios-permissoes', ir: async (A) => { await tela('#btnAdmin', 'paneUsers')(A); await A.page.evaluate(() => { const t = document.querySelector('#adminDlg table'); for (let p = t; p && p.id !== 'adminDlg'; p = p.parentElement) if (p.scrollWidth > p.clientWidth + 4) { p.scrollLeft = 520; break; } }); await A.pausa(400); } },
   { arquivo: 'ajustes-empresas', ir: tela('#btnAdmin', 'paneEmpresas') },
+  // 206: o chat da equipe abre num painel (não é janela de módulo): a foto é da tela inteira
+  { arquivo: 'equipe-conversar', inteira: true, ir: async (A) => { await A.fechar(); await A.page.evaluate(() => document.querySelector('#btnTeam').click()); await A.pausa(1200); } },
 ];
+
+// ---------------------------------------------------------------------------------------------------------------
+// 206 — a tela de cada capítulo: a foto é tirada pelo caminho do próprio Manual (abre o capítulo e clica em
+// "Abrir esta tela"), então o módulo, a aba e a sub-aba vêm do capítulo e a imagem prova que o caminho funciona.
+// Recorte: o alto da janela do módulo (abas, filtros, botões e as primeiras linhas).
+// Lista: módulo do Manual → capítulos. O arquivo sai como <prefixo do módulo>-<capítulo>.webp; quando esse nome já
+// é de outra imagem, o item vem como [capítulo, nome do arquivo].
+// ---------------------------------------------------------------------------------------------------------------
+const PREFIXO = { 'cadastros-locavia': 'locavia', 'patrimonio-frota': 'patfrota', 'orcamento-bi': 'bi', 'primeiros-passos': 'inicio' };
+export const TELAS_DOS_CAPITULOS = {
+  "primeiros-passos": ["trocar-senha"],
+  "conversas": ["nova-conversa"],
+  "solicitacoes": ["atender-solicitacao", "fornecedores", "acessos", "ajustes-do-portal"],
+  "email": ["caixa", "escrever", "minhas-contas", "contas-da-equipe"],
+  "comercial": ["contratos-a-vencer", "contratos-modelo", "contratos-dados-empresa", "precificacao", "loc-prorrogacoes", "loc-trocas", "loc-espera", "loc-bloqueios", "loc-regras", "loc-opcoes", "loc-quem-pode", "loc-lista-exportacao"],
+  "clientes": ["lembretes", "segmentos", "relacionamento"],
+  "marketing": ["campanhas", "cupons", "origem", "relatorio", "consentimento", "envios", "indicacoes", "nps", "calendario"],
+  "disparos": ["novo-disparo"],
+  "licitacoes": ["pendencias", "licitacoes", "contratos-publicos", "certidoes", "agenda", "pncp"],
+  "fleet": ["medicoes", "tarifas", "configuracao"],
+  "frota": ["pendencias", "agenda", "sinistros", "combustivel", "entregas", "preventiva", "documentos-chaves", "revisao-lote", "renovacao-venda", "pneus", "recall", "garantias", "rentabilidade", "importar"],
+  "compras": ["movimentacoes", "inventario", "reposicao", "estoque-avancado"],
+  "patrimonio": ["bens", "depreciacao", "movimentacoes", "inventario", "relatorios"],
+  "patrimonio-frota": ["venda", "nf-entrada", "cadastros"],
+  "cadastros-locavia": ["frota", "compras", "multa-anexos-cartas", "taxas-equipamentos", "requisicoes", "vendedores", "ordens-de-servico", "comparativo-medicoes", "tarifas-balcao"],
+  "financeiro": ["importar", "conciliacao", "regras-conciliacao", "categorias", "acordos", "recorrentes", "reajustes", "fluxo", "cenarios", "rateio", "cartoes"],
+  "faturamento": ["recibos", "numeracao", "rascunhos", "parametros"],
+  "despesas": ["minhas", "aprovar", "todas", "cartoes"],
+  "contabilidade": ["lancamentos", "gerar", "plano", "balancete", "dre", "fechamento"],
+  "fiscal": ["apuracao", "guias", "tabelas", "reforma", "obrigacoes", "retencoes"],
+  "orcamento-bi": ["orcamento", "orcado-realizado", "centros-de-custo", "metas", "relatorios-salvos", "lion"],
+  "rh": ["colaboradores", "documentos", "ferias", "ponto", "solicitacoes", "admissao-desligamento", "cargos", "contabilidade", "avaliacoes", "escalas", "ferias-coletivas", "aso", "fechamento", "minha-area"],
+  "qualidade": ["materiais", "trilhas", "registros", "pops", "nao-conformidades", "indicadores"],
+  "tarefas": ["usar"],
+  "diretoria": ["painel"],
+  "alcadas": ["fila", "historico", "regras", "niveis"],
+  "governanca": ["minhas-decisoes", "plano-de-acao", "reunioes", "obrigacoes", "sla", "canal-de-etica", "avisos", "permissoes"],
+  "juridico": ["processos", "prazos", "custos", "modelos", "contratos", "notificacoes", "carteira"],
+  "compliance": ["riscos", "retencao", "incidentes", "seguranca-equipe", "sessoes", "perfis", "integridade", "lgpd", "sistema"],
+  "integracoes": ["lista", "logs"],
+  "licenciados": ["lista", "planos", "territorios", "indicadores", "regras"],
+  "documentos": ["repositorio", "busca", "vencimentos", "modelos", "retencao", "quem-acessa"],
+  "migracao": ["lotes", "numeracao", "conferencia", "historico", "conferencia-locavia", "dados-de-origem", "anexos"],
+  "ajustes": ["whatsapp", "canal-oficial", "chat-do-site", "lion", "respostas-rapidas", "setores-robo", "sla-filas", "avisos", "fiscalizacao", "relatorios", "acessos", "ia-geral", "backup", "lgpd", "webhooks", "sistema", "minha-senha"],
+};
+for (const [mod, caps] of Object.entries(TELAS_DOS_CAPITULOS)) {
+  for (const item of caps) {
+    const [cap, arquivo] = Array.isArray(item) ? item : [item, `${PREFIXO[mod] || mod}-${item}`];
+    ROTEIRO.push({ arquivo, capitulo: `${mod}/${cap}`, alturaMax: 540, espera: 600, ir: (A) => A.capitulo(mod, cap) });
+  }
+}
+

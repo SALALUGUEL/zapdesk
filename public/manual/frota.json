@@ -227,7 +227,7 @@
           "passos": [
             "Abra a ficha do carro e clique em **📸 Fazer vistoria** (no alto da ficha ou na aba **📸 Vistorias**).",
             "Confira o **Tipo** (Saída, Devolução ou Vistoria avulsa) e informe o **Km**, o **Combustível** e o **Cliente que acompanhou**. O sistema sugere **Devolução** quando o carro está com o cliente e **Saída** quando está na locadora: troque o tipo se a sugestão não for a que você quer.",
-            "No **Checklist**, marque cada item como **OK**, **Avaria** ou **Falta**. Em avaria ou falta, escreva onde e como. **marcar tudo OK** preenche os itens que ficaram em branco.",
+            "No **📋 Checklist**, marque cada item como **OK**, **Avaria** ou **Falta**. Em avaria ou falta, escreva onde e como. **marcar tudo OK** preenche os itens que ficaram em branco.",
             "Em **Fotos**, toque em cada posição (frente, traseira, laterais, painel, interior, pneus…). No celular, abre a câmera.",
             "Escreva as **Observações** e clique em **Salvar vistoria**."
           ],
@@ -308,7 +308,7 @@
         "O sistema **nunca sugere valor** de avaria e nada é cobrado sozinho: uma pessoa gera o rascunho e outra, com a permissão de emitir faturas, informa os valores e confirma.",
         "Um rascunho por vistoria. Rascunho descartado libera gerar outro.",
         "**Locação com reserva:** as avarias já entram no fechamento da locação (**🦁 Comercial › 🗓️ Locações › 🧾 Fechamento**). Nesse caso o botão de rascunho não aparece e a tela aponta para o fechamento, para não cobrar em dobro.",
-        "**Carro de contrato Fleet:** a avaria é cobrada por um caminho só. Se o contratinho já foi encerrado com avaria (**📑 Fleet › Encerrar contrato**), a vistoria não gera nem confirma rascunho e diz qual é o contratinho. Se a vistoria já tem rascunho ou cobrança, o encerramento do Fleet recusa a avaria e diz onde ela está.",
+        "**Carro de contrato Fleet:** a avaria é cobrada por um caminho só. Se o contratinho já foi encerrado com avaria (**🚚 Fleet / CaaS › Encerrar contrato**), a vistoria não gera nem confirma rascunho e diz qual é o contratinho. Se a vistoria já tem rascunho ou cobrança, o encerramento do Fleet recusa a avaria e diz onde ela está.",
         "**📲 Enviar PDF pelo WhatsApp** só envia quando a empresa tem o WhatsApp dela conectado (em **⚙️ Ajustes**). Sem isso, a tela avisa “O WhatsApp não está conectado” e nada é enviado: baixe o PDF e envie pelo seu canal.",
         "O km do carro é atualizado pela vistoria quando o km informado é maior que o atual.",
         "São até 30 fotos por vistoria. Só pessoas registram assinatura, recusa, observação e cobrança; o Lion não.",
@@ -411,7 +411,9 @@
         "disponibilidade",
         "carros livres",
         "ocupação",
-        "quadro"
+        "quadro",
+        "tem carro disponível",
+        "carro disponível"
       ]
     },
     {
@@ -462,6 +464,13 @@
     {
       "id": "pendencias",
       "titulo": "Pendências da frota",
+      "imagens": [
+        {
+          "arquivo": "frota-pendencias.webp",
+          "legenda": "Pendências da frota: ver os carros que precisam de atenção: revisão, documentos vencendo e devoluções atrasadas.",
+          "alt": "Janela Frota, aba Pendências. Aviso: “Nenhuma pendência na frota”."
+        }
+      ],
       "aba": "frPend",
       "rotulo": "⚠️ Pendências",
       "acesso": {
@@ -501,6 +510,13 @@
     {
       "id": "agenda",
       "titulo": "Agenda da frota",
+      "imagens": [
+        {
+          "arquivo": "frota-agenda.webp",
+          "legenda": "Agenda da frota: ver em ordem de data as saídas, devoluções e manutenções dos próximos 30 dias. A lista mostra Data, O quê, Veículo e Quem / onde.",
+          "alt": "Janela Frota, aba Agenda. Campo: A partir de. Tabela com as colunas Data, O quê, Veículo e Quem / onde."
+        }
+      ],
       "aba": "frAgenda",
       "rotulo": "📅 Agenda",
       "acesso": {
@@ -606,7 +622,13 @@
         "detran",
         "recurso",
         "anexo da multa",
-        "carta de multa"
+        "carta de multa",
+        "multa chegou",
+        "chegou multa",
+        "notificação de multa",
+        "quem dirigia",
+        "quem estava com o carro",
+        "motorista da multa"
       ],
       "links": [
         [
@@ -698,7 +720,13 @@
         "orçamento",
         "revisão",
         "reabrir OS",
-        "etapas do orçamento"
+        "etapas do orçamento",
+        "mandar carro para oficina",
+        "levar para a oficina",
+        "conserto",
+        "consertar",
+        "mecânico",
+        "troca de óleo"
       ],
       "links": [
         [
@@ -771,7 +799,12 @@
         "chamado",
         "carro reserva",
         "cliente do cadastro",
-        "ligar chamado ao cliente"
+        "ligar chamado ao cliente",
+        "carro quebrou",
+        "quebrou na estrada",
+        "carro parou",
+        "pneu furou",
+        "bateria"
       ],
       "imagens": [
         {
@@ -784,6 +817,13 @@
     {
       "id": "sinistros",
       "titulo": "Sinistros e seguros",
+      "imagens": [
+        {
+          "arquivo": "frota-sinistros.webp",
+          "legenda": "Sinistros e seguros: registrar acidentes, roubos e avarias, acompanhar a seguradora e guardar as apólices de seguro. Nesta tela ficam os botões Sinistros, Apólices de seguro e Registrar sinistro.",
+          "alt": "Janela Frota, aba Sinistros e seguros. Campo: Procurar. Botões: Sinistros, Apólices de seguro e Registrar sinistro. Tabela com as colunas Nº, Veículo, Tipo, Data e Cliente / condutor."
+        }
+      ],
       "aba": "frSin",
       "rotulo": "🛡️ Sinistros e seguros",
       "acesso": {
@@ -839,12 +879,24 @@
         "apólice",
         "franquia",
         "seguradora",
-        "boletim"
+        "boletim",
+        "bateu o carro",
+        "batida",
+        "colisão",
+        "furto",
+        "perda total"
       ]
     },
     {
       "id": "combustivel",
       "titulo": "Combustível e pedágio",
+      "imagens": [
+        {
+          "arquivo": "frota-combustivel.webp",
+          "legenda": "Combustível e pedágio: registrar os abastecimentos e os pedágios de cada carro e acompanhar o consumo. Nesta tela ficam os botões Abastecimentos, Pedágios e Importar arquivo.",
+          "alt": "Janela Frota, aba Combustível e pedágio. Campos: Data, Hora, Km no painel e Litros. Botões: Abastecimentos, Pedágios e Importar arquivo. Tabela com as colunas Data, Placa, Km, Litros e Valor."
+        }
+      ],
       "aba": "frComb",
       "rotulo": "⛽ Combustível e pedágio",
       "acesso": {
@@ -894,6 +946,13 @@
     {
       "id": "entregas",
       "titulo": "Entregas e retiradas (logística)",
+      "imagens": [
+        {
+          "arquivo": "frota-entregas.webp",
+          "legenda": "Entregas e retiradas (logística): organizar quem leva o carro até o cliente e quem busca, com endereço e horário. Nesta tela fica o botão Agendar.",
+          "alt": "Janela Frota, aba Entregas e retiradas. Quadro: Sugestões sem agendamento. Campos: Data, Hora, Local / endereço e Cliente. Botão: Agendar. Tabela com as colunas Data, Tipo, Origem e Cliente."
+        }
+      ],
       "aba": "frLog",
       "rotulo": "🚚 Entregas e retiradas",
       "acesso": {
@@ -935,6 +994,13 @@
     {
       "id": "preventiva",
       "titulo": "Manutenção preventiva",
+      "imagens": [
+        {
+          "arquivo": "frota-preventiva.webp",
+          "legenda": "Manutenção preventiva: cadastrar o plano de manutenção de cada modelo (o que trocar e de quanto em quanto) para o sistema avisar antes de vencer. Nesta tela fica o botão Novo plano; cada placa da lista abre a ficha do carro.",
+          "alt": "Janela Frota, aba Preventiva. Quadro: Planos de manutenção por modelo. Botão: Novo plano. Lista de carros com a placa de cada um."
+        }
+      ],
       "aba": "frPrev",
       "rotulo": "🗓️ Preventiva",
       "acesso": {
@@ -981,6 +1047,13 @@
     {
       "id": "documentos-chaves",
       "titulo": "Documentos e chaves",
+      "imagens": [
+        {
+          "arquivo": "frota-documentos-chaves.webp",
+          "legenda": "Documentos e chaves: controlar os documentos de cada carro (seguro, licenciamento) e onde está cada chave. A tela traz os quadros Seguro: documentos duplicados com apólice, Parcelas do prêmio lançadas no Financeiro com a placa e Documentos vencendo (60 dias) ou vencidos.",
+          "alt": "Janela Frota, aba Documentos e chaves. Quadros: Seguro: documentos duplicados com apólice, Parcelas do prêmio lançadas no Financeiro com a placa e Documentos vencendo (60 dias) ou vencidos."
+        }
+      ],
       "aba": "frDocs",
       "rotulo": "📄 Documentos e chaves",
       "acesso": {
@@ -1022,6 +1095,13 @@
     {
       "id": "revisao-lote",
       "titulo": "Revisão em lote",
+      "imagens": [
+        {
+          "arquivo": "frota-revisao-lote.webp",
+          "legenda": "Revisão em lote: passar, numa fila só, por todos os avisos de conferência da frota (custo fixo, seguros repetidos, parcelas de prêmio).",
+          "alt": "Janela Frota, aba Revisão em lote. Aviso: “Nada para revisar”."
+        }
+      ],
       "aba": "frRevLote",
       "rotulo": "✅ Revisão em lote",
       "acesso": {
@@ -1059,6 +1139,13 @@
     {
       "id": "renovacao-venda",
       "titulo": "Renovação e venda de veículos",
+      "imagens": [
+        {
+          "arquivo": "frota-renovacao-venda.webp",
+          "legenda": "Renovação e venda de veículos: decidir a hora de trocar cada carro e conduzir a venda ou a baixa (desmobilização). Nesta tela fica o botão Iniciar; cada placa da lista abre a ficha do carro.",
+          "alt": "Janela Frota, aba Renovação e venda. Quadros: Desmobilização e venda em andamento e Renovação da frota. Campos: Preço pedido (R$) e Por que sai da frota. Botão: Iniciar. Tabela com as colunas Carro, Idade, Km, Custo/mês (vida) e Custo/mês (90 dias)."
+        }
+      ],
       "aba": "frVenda",
       "rotulo": "🏷️ Renovação e venda",
       "acesso": {
@@ -1107,6 +1194,13 @@
     {
       "id": "pneus",
       "titulo": "Pneus",
+      "imagens": [
+        {
+          "arquivo": "frota-pneus.webp",
+          "legenda": "Pneus: controlar cada pneu: em que carro está, quanto rodou, o sulco e o custo por km. Nesta tela fica o botão Cadastrar pneu.",
+          "alt": "Janela Frota, aba Pneus. Quadros: Custo por km por marca e modelo. Campo: Procurar. Botão: Cadastrar pneu."
+        }
+      ],
       "aba": "frPneus",
       "rotulo": "🛞 Pneus",
       "acesso": {
@@ -1147,6 +1241,13 @@
     {
       "id": "recall",
       "titulo": "Recall",
+      "imagens": [
+        {
+          "arquivo": "frota-recall.webp",
+          "legenda": "Recall: registrar as campanhas de recall dos fabricantes e saber quais carros da frota ainda precisam ser levados. Nesta tela fica o botão Cadastrar campanha.",
+          "alt": "Janela Frota, aba Recall. Quadro: Campanhas. Botão: Cadastrar campanha."
+        }
+      ],
       "aba": "frRecall",
       "rotulo": "📢 Recall",
       "acesso": {
@@ -1186,6 +1287,13 @@
     {
       "id": "garantias",
       "titulo": "Garantias de serviços",
+      "imagens": [
+        {
+          "arquivo": "frota-garantias.webp",
+          "legenda": "Garantias de serviços: não pagar duas vezes pelo mesmo conserto: o sistema avisa quando um defeito volta dentro da garantia.",
+          "alt": "Janela Frota, aba Garantias. Campo: Mostrar Vigentes."
+        }
+      ],
       "aba": "frGarantia",
       "rotulo": "🔰 Garantias",
       "acesso": {
@@ -1317,6 +1425,13 @@
     {
       "id": "rentabilidade",
       "titulo": "Rentabilidade por veículo",
+      "imagens": [
+        {
+          "arquivo": "frota-rentabilidade.webp",
+          "legenda": "Rentabilidade por veículo: ver quanto cada carro rendeu e quanto custou no período. A lista mostra Carro, Ocupação, Receita, Manutenção e Outros custos.",
+          "alt": "Janela Frota, aba Rentabilidade. Tabela com as colunas Carro, Ocupação, Receita, Manutenção e Outros custos."
+        }
+      ],
       "aba": "frRent",
       "rotulo": "📈 Rentabilidade",
       "acesso": {
@@ -1372,6 +1487,13 @@
     {
       "id": "importar",
       "titulo": "Importar planilha de veículos",
+      "imagens": [
+        {
+          "arquivo": "frota-importar.webp",
+          "legenda": "Importar planilha de veículos: trazer de uma vez a lista de veículos exportada do sistema de locação antigo. Nesta tela ficam os botões Conferir antes e Importar.",
+          "alt": "Janela Frota, aba Importar planilha. Campo: Planilha. Botões: Conferir antes e Importar."
+        }
+      ],
       "aba": "frImport",
       "rotulo": "📤 Importar planilha",
       "acesso": {

@@ -13,6 +13,13 @@
     {
       "id": "minhas",
       "titulo": "Minhas solicitações: reembolso e adiantamento",
+      "imagens": [
+        {
+          "arquivo": "despesas-minhas.webp",
+          "legenda": "Minhas solicitações: reembolso e adiantamento: pedir de volta um gasto feito pela empresa ou pedir dinheiro antes de gastar. Nesta tela ficam os botões Pedir reembolso e Pedir adiantamento.",
+          "alt": "Janela Despesas da equipe, aba Minhas solicitações. Botões: Pedir reembolso e Pedir adiantamento. Tabela com as colunas Nº, Tipo, Finalidade, Valor e Situação."
+        }
+      ],
       "aba": "dpMinhas",
       "rotulo": "🙋 Minhas solicitações",
       "acesso": {
@@ -59,6 +66,13 @@
     {
       "id": "aprovar",
       "titulo": "Para aprovar",
+      "imagens": [
+        {
+          "arquivo": "despesas-aprovar.webp",
+          "legenda": "Para aprovar: aprovar ou recusar os pedidos de reembolso, de adiantamento e as prestações de contas da equipe. A lista mostra Nº, Pessoa, O quê, Valor e Alçada.",
+          "alt": "Janela Despesas da equipe, aba Para aprovar. Tabela com as colunas Nº, Pessoa, O quê, Valor e Alçada."
+        }
+      ],
       "aba": "dpAprovar",
       "rotulo": "✅ Para aprovar",
       "acesso": {
@@ -95,6 +109,13 @@
     {
       "id": "todas",
       "titulo": "Todas / pagar",
+      "imagens": [
+        {
+          "arquivo": "despesas-todas.webp",
+          "legenda": "Todas / pagar: ver todos os pedidos da empresa e pagar os aprovados. A lista mostra Nº, Pessoa, Tipo, Finalidade e Valor.",
+          "alt": "Janela Despesas da equipe, aba Todas / pagar. Tabela com as colunas Nº, Pessoa, Tipo, Finalidade e Valor."
+        }
+      ],
       "aba": "dpTodas",
       "rotulo": "💸 Todas / pagar",
       "acesso": {
@@ -132,6 +153,13 @@
     {
       "id": "cartoes",
       "titulo": "Meus cartões",
+      "imagens": [
+        {
+          "arquivo": "despesas-cartoes.webp",
+          "legenda": "Meus cartões: ver os cartões corporativos que estão em seu nome e as despesas deles. A lista mostra Cartão, Limite, Usado e A conferir.",
+          "alt": "Janela Despesas da equipe, aba Meus cartões. Tabela com as colunas Cartão, Limite, Usado e A conferir."
+        }
+      ],
       "aba": "dpCartoes",
       "rotulo": "💳 Meus cartões",
       "acesso": {

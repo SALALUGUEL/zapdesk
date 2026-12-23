@@ -1,7 +1,7 @@
 {
   "id": "tarefas",
   "titulo": "Tarefas",
-  "icone": "✅",
+  "icone": "📋",
   "grupo": "gestao",
   "btn": "#btnTask",
   "dlg": "tkDlg",
@@ -13,6 +13,13 @@
     {
       "id": "usar",
       "titulo": "Criar e acompanhar tarefas",
+      "imagens": [
+        {
+          "arquivo": "tarefas-usar.webp",
+          "legenda": "Criar e acompanhar tarefas: não deixar nada esquecido: cada tarefa tem responsável, prazo e histórico. Nesta tela ficam os botões 0 Minhas em aberto, 0 Minhas para hoje e 0 Minhas atrasadas.",
+          "alt": "Janela Tarefas. Campo: Procurar. Botões: 0 Minhas em aberto, 0 Minhas para hoje e 0 Minhas atrasadas. Aviso: “Nenhuma tarefa aqui”."
+        }
+      ],
       "botao": "#btnTask",
       "acesso": {
         "todos": true
@@ -22,10 +29,10 @@
         {
           "titulo": "Criar uma tarefa",
           "passos": [
-            "Abra **✅ Tarefas**.",
+            "Abra **📋 Tarefas**.",
             "Clique em **➕ Nova tarefa**.",
-            "Escreva o título, escolha o responsável ou o setor, o prazo e a prioridade.",
-            "Se quiser, ligue a tarefa a um cliente, veículo ou pedido. Salve."
+            "Em **O que precisa ser feito**, escreva a tarefa. Escolha o **Responsável** ou o **Setor**, o **Prazo** e a **Prioridade**.",
+            "Se quiser, em **Ligada a**, ligue a tarefa a um cliente, placa, contrato ou reserva. Clique em **💾 Criar tarefa**."
           ]
         },
         {

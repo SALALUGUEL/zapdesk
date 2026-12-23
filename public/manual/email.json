@@ -11,6 +11,7 @@
     {
       "id": "caixa",
       "titulo": "Caixa de entrada",
+      "imagens": [{ "arquivo": "email-caixa.webp", "legenda": "Caixa de entrada: ler os e-mails que chegaram na sua caixa (e nas caixas compartilhadas em que o administrador colocou você) e responder. Nesta tela fica o botão Cadastrar minha conta.", "alt": "Janela E-mail, aba Caixa. Botão: Cadastrar minha conta. Aviso: “Sua caixa de e-mail ainda não está ligada”." }],
       "rotulo": "📥 Caixa",
       "aba": "emailBox",
       "acesso": { "perms": ["email.usar"] },
@@ -43,6 +44,7 @@
     {
       "id": "escrever",
       "titulo": "Escrever um e-mail",
+      "imagens": [{ "arquivo": "email-escrever.webp", "legenda": "Escrever um e-mail: enviar um e-mail novo pela sua caixa, com anexos.", "alt": "Janela E-mail, aba Escrever. A foto mostra o alto da tela, com as abas do módulo." }],
       "rotulo": "✏️ Escrever",
       "aba": "emailNew",
       "acesso": { "perms": ["email.usar"] },
@@ -66,6 +68,7 @@
     {
       "id": "minhas-contas",
       "titulo": "Minhas contas (cadastrar a caixa)",
+      "imagens": [{ "arquivo": "email-minhas-contas.webp", "legenda": "Minhas contas (cadastrar a caixa): ligar a sua caixa de e-mail à plataforma. Nesta tela fica o botão Cadastrar a minha caixa de e-mail.", "alt": "Janela E-mail, aba Minhas contas. Quadro: Cadastrar a minha caixa. Campos: Seu e-mail, Nome que aparece no \"De\", Servidor de entrada (IMAP) e Servidor de saída (SMTP). Botão: Cadastrar a minha caixa de e-mail." }],
       "rotulo": "⚙️ Minhas contas",
       "aba": "emailAcc",
       "acesso": { "perms": ["email.usar"] },
@@ -99,6 +102,7 @@
     {
       "id": "contas-da-equipe",
       "titulo": "Contas da equipe e caixas compartilhadas",
+      "imagens": [{ "arquivo": "email-contas-da-equipe.webp", "legenda": "Contas da equipe e caixas compartilhadas: ver se as caixas da equipe estão funcionando e criar caixas compartilhadas (por exemplo, contato@) que várias pessoas leem e respondem. Nesta tela fica o botão Cadastrar caixa compartilhada.", "alt": "Janela E-mail, aba Contas da equipe. Quadro: Caixas compartilhadas. Botão: Cadastrar caixa compartilhada." }],
       "rotulo": "👥 Contas da equipe",
       "aba": "emailTeam",
       "acesso": { "admin": true },

@@ -58,6 +58,7 @@
           "passos": [
             "Ache o lançamento pela busca ou pelos filtros de situação e tipo.",
             "Clique em **✅ Recebido** (cliente) ou **✅ Pago** (fornecedor).",
+            "Na janela da baixa, confira a **Data do recebimento** (ou do pagamento), escolha a **Conta (entra no caixa)** em que o dinheiro entrou ou de que saiu e, se quiser, a **Categoria**. Clique em **Confirmar**.",
             "Se entrou só uma parte, clique em **💵 Parcial**: o saldo vira uma cobrança nova."
           ]
         },
@@ -95,12 +96,23 @@
         "pago",
         "cobrança",
         "boleto",
-        "parcial"
+        "parcial",
+        "segunda via",
+        "2ª via do boleto",
+        "reenviar cobrança",
+        "cliente pagou"
       ]
     },
     {
       "id": "importar",
       "titulo": "Importar planilha de lançamentos",
+      "imagens": [
+        {
+          "arquivo": "financeiro-importar.webp",
+          "legenda": "Importar planilha de lançamentos: trazer de uma vez vários lançamentos de uma planilha. Nesta tela ficam os botões Conferir e Importar.",
+          "alt": "Janela Financeiro, aba Importar planilha. Campo: Planilha (.xlsx). Botões: Conferir e Importar."
+        }
+      ],
       "aba": "finImport",
       "rotulo": "📥 Importar planilha",
       "acesso": {
@@ -114,7 +126,7 @@
         {
           "titulo": "Importar",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **📥 Importar planilha**.",
+            "Abra **💰 Financeiro**, clique no grupo **📒 Lançamentos e caixa** e na aba **📥 Importar planilha**.",
             "Escolha o arquivo.",
             "Clique em **🔎 Conferir** para ver o que vai entrar e os erros.",
             "Clique em **📥 Importar**."
@@ -158,7 +170,7 @@
         {
           "titulo": "Cadastrar uma conta",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🏦 Contas e caixa**.",
+            "Abra **💰 Financeiro**, clique no grupo **📒 Lançamentos e caixa** e na aba **🏦 Contas e caixa**.",
             "Clique em **➕ Nova conta**.",
             "Informe o nome, o tipo (banco, caixa, aplicação) e o saldo inicial. Salve."
           ]
@@ -193,6 +205,13 @@
     {
       "id": "conciliacao",
       "titulo": "Conciliação bancária",
+      "imagens": [
+        {
+          "arquivo": "financeiro-conciliacao.webp",
+          "legenda": "Conciliação bancária: comparar o extrato do banco com o que está lançado no sistema, para achar o que falta e dar baixa com segurança.",
+          "alt": "Janela Financeiro, aba Conciliação. Campo: Arquivo."
+        }
+      ],
       "aba": "cxConc",
       "rotulo": "🔄 Conciliação",
       "acesso": {
@@ -206,7 +225,7 @@
         {
           "titulo": "Conciliar um extrato",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🔄 Conciliação**.",
+            "Abra **💰 Financeiro**, clique no grupo **📒 Lançamentos e caixa** e na aba **🔄 Conciliação**.",
             "Escolha a conta e envie o arquivo do extrato baixado do banco (OFX ou CSV).",
             "Para cada linha do extrato, o sistema sugere o lançamento que combina.",
             "Confirme linha por linha (ou marque várias). Só o que você confirma vira baixa."
@@ -233,6 +252,13 @@
     {
       "id": "regras-conciliacao",
       "titulo": "Regras de conciliação",
+      "imagens": [
+        {
+          "arquivo": "financeiro-regras-conciliacao.webp",
+          "legenda": "Regras de conciliação: ensinar o sistema a sugerir a categoria e o centro de custo das linhas do extrato que se repetem todo mês. Nesta tela fica o botão Nova regra.",
+          "alt": "Janela Financeiro, aba Regras de conciliação. Botão: Nova regra. Tabela com as colunas Regra, Texto, Sentido / conta / valor, Sugere e Tolerância."
+        }
+      ],
       "aba": "fgReg",
       "acesso": {
         "perms": [
@@ -245,7 +271,7 @@
         {
           "titulo": "Criar uma regra",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🤖 Regras de conciliação**.",
+            "Abra **💰 Financeiro**, clique no grupo **📒 Lançamentos e caixa** e na aba **🤖 Regras de conciliação**.",
             "Clique em **➕ Nova regra**.",
             "Informe o texto que aparece no extrato e o que sugerir: categoria, centro de custo, contraparte e descrição. Salve.",
             "Nas linhas sugeridas, marque e clique em **✅ Confirmar as marcadas**."
@@ -269,6 +295,13 @@
     {
       "id": "categorias",
       "titulo": "Categorias",
+      "imagens": [
+        {
+          "arquivo": "financeiro-categorias.webp",
+          "legenda": "Categorias: manter a lista de categorias de receitas e despesas usada nas movimentações. Nesta tela fica o botão Adicionar.",
+          "alt": "Janela Financeiro, aba Categorias. Campos: Tipo Despesa e Nome. Botão: Adicionar."
+        }
+      ],
       "aba": "cxCats",
       "rotulo": "🏷️ Categorias",
       "acesso": {
@@ -282,7 +315,7 @@
         {
           "titulo": "Ajustar as categorias",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📒 Lançamentos e caixa** e na aba **🏷️ Categorias**.",
+            "Abra **💰 Financeiro**, clique no grupo **📒 Lançamentos e caixa** e na aba **🏷️ Categorias**.",
             "Clique em **➕ Adicionar** para criar.",
             "Use **✏️ Renomear** ou **Desativar** nas existentes."
           ]
@@ -308,6 +341,13 @@
     {
       "id": "acordos",
       "titulo": "Acordos (negociação de dívida)",
+      "imagens": [
+        {
+          "arquivo": "financeiro-acordos.webp",
+          "legenda": "Acordos (negociação de dívida): negociar a dívida de um cliente com parcelamento, com a aprovação de quem tem a permissão. Nesta tela fica o botão Nova proposta.",
+          "alt": "Janela Financeiro, aba Acordos. Botão: Nova proposta. Tabela com as colunas Nº, Cliente, Total, Parcelas e Pago."
+        }
+      ],
       "aba": "cbAcordos",
       "acesso": {
         "perms": [
@@ -320,7 +360,7 @@
         {
           "titulo": "Montar uma proposta de acordo",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **🤝 Acordos**.",
+            "Abra **💰 Financeiro**, clique no grupo **🤝 Cobrança** e na aba **🤝 Acordos**.",
             "Clique em **➕ Nova proposta**.",
             "Clique em **🔎 Buscar cobranças em aberto** do cliente e marque as que entram.",
             "Informe a entrada, o número de parcelas e o desconto e clique em **🧮 Simular**.",
@@ -378,7 +418,7 @@
         {
           "titulo": "Montar e ligar a régua",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **📏 Régua de cobrança**.",
+            "Abra **💰 Financeiro**, clique no grupo **🤝 Cobrança** e na aba **📏 Régua de cobrança**.",
             "Clique em **✨ Criar régua sugerida (D-3, D0, D+3, D+10)** ou em **➕ Etapa** para criar as suas.",
             "Em cada etapa, escreva a mensagem e clique em **Salvar etapa**.",
             "Ajuste o horário de envio e clique em **Salvar horário**.",
@@ -434,7 +474,7 @@
         {
           "titulo": "Consultar o aging",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **⏳ Aging**.",
+            "Abra **💰 Financeiro**, clique no grupo **🤝 Cobrança** e na aba **⏳ Aging**.",
             "Leia as faixas de atraso por cliente.",
             "Clique em **⬇️ CSV** para baixar a planilha."
           ]
@@ -459,6 +499,13 @@
     {
       "id": "recorrentes",
       "titulo": "Recorrentes (contas fixas e mensalidades)",
+      "imagens": [
+        {
+          "arquivo": "financeiro-recorrentes.webp",
+          "legenda": "Recorrentes (contas fixas e mensalidades): cadastrar o que se repete todo mês (aluguel do pátio, internet, locação mensal de empresa) para o sistema criar a cobrança de cada mês. Nesta tela ficam os botões Novo recorrente e Gerar o mês (todos).",
+          "alt": "Janela Financeiro, aba Recorrentes. Campos: mostrar desativados e Mês. Botões: Novo recorrente e Gerar o mês (todos). Tabela com as colunas Quem, Descrição, Valor, Vence e Período."
+        }
+      ],
       "aba": "frRec",
       "acesso": {
         "perms": [
@@ -471,7 +518,7 @@
         {
           "titulo": "Cadastrar um recorrente",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **🔁 Recorrentes**.",
+            "Abra **💰 Financeiro**, clique no grupo **🤝 Cobrança** e na aba **🔁 Recorrentes**.",
             "Clique em **➕ Novo recorrente**.",
             "Informe quem, a descrição, o valor, o dia do vencimento e até quando vale. Salve.",
             "Para criar já as cobranças do mês, clique em **⚙️ Gerar o mês (todos)**."
@@ -497,6 +544,13 @@
     {
       "id": "reajustes",
       "titulo": "Reajustes",
+      "imagens": [
+        {
+          "arquivo": "financeiro-reajustes.webp",
+          "legenda": "Reajustes: aplicar o reajuste anual dos recorrentes e contratos por índice (IPCA, IGP-M, INPC ou outro).",
+          "alt": "Janela Financeiro, aba Reajustes. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "frRj",
       "acesso": {
         "perms": [
@@ -509,7 +563,7 @@
         {
           "titulo": "Aplicar um reajuste",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **🤝 Cobrança** e na aba **📈 Reajustes**.",
+            "Abra **💰 Financeiro**, clique no grupo **🤝 Cobrança** e na aba **📈 Reajustes**.",
             "Escolha o recorrente ou o contrato.",
             "Informe o percentual do índice e a fonte de onde ele foi tirado.",
             "Envie para aprovação. O novo valor só vale depois de aprovado."
@@ -537,6 +591,13 @@
     {
       "id": "fluxo",
       "titulo": "Fluxo de caixa",
+      "imagens": [
+        {
+          "arquivo": "financeiro-fluxo.webp",
+          "legenda": "Fluxo de caixa: ver quanto dinheiro vai entrar e sair nos próximos dias e qual será o saldo. Nesta tela fica o botão CSV.",
+          "alt": "Janela Financeiro, aba Fluxo de caixa. Campo: Agrupar Automático. Botão: CSV."
+        }
+      ],
       "aba": "cxFluxo",
       "rotulo": "📈 Fluxo de caixa",
       "acesso": {
@@ -549,7 +610,7 @@
         {
           "titulo": "Consultar o fluxo de caixa",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **📈 Fluxo de caixa**.",
+            "Abra **💰 Financeiro**, clique no grupo **📈 Planejamento e controle** e na aba **📈 Fluxo de caixa**.",
             "Escolha o período.",
             "Leia o que está vencido e os vencimentos do período, dia a dia.",
             "Clique em **⬇️ CSV** para baixar."
@@ -574,6 +635,13 @@
     {
       "id": "cenarios",
       "titulo": "Cenários",
+      "imagens": [
+        {
+          "arquivo": "financeiro-cenarios.webp",
+          "legenda": "Cenários: simular o caixa em cenários diferentes (base, otimista, pessimista), com as premissas da empresa. Nesta tela fica o botão Sugerir o cenário base pelo histórico.",
+          "alt": "Janela Financeiro, aba Cenários. Botão: Sugerir o cenário base pelo histórico. Tabela com as colunas Cenário, Inadimplência (% dos a vencer), Atraso médio (dias), Recuperação dos vencidos (%) e Ajuste dos pagamentos (%)."
+        }
+      ],
       "aba": "fgCen",
       "acesso": {
         "perms": [
@@ -586,7 +654,7 @@
         {
           "titulo": "Simular um cenário",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **🎯 Cenários**.",
+            "Abra **💰 Financeiro**, clique no grupo **📈 Planejamento e controle** e na aba **🎯 Cenários**.",
             "Clique em **📊 Sugerir o cenário base pelo histórico** ou informe as suas premissas.",
             "Clique em **🔎 Simular sem gravar** para ver o resultado.",
             "Se quiser guardar, clique em **💾 Gravar premissas**."
@@ -613,6 +681,13 @@
     {
       "id": "rateio",
       "titulo": "Rateio entre centros de custo",
+      "imagens": [
+        {
+          "arquivo": "financeiro-rateio.webp",
+          "legenda": "Rateio entre centros de custo: dividir uma entrada ou saída entre vários centros de custo. A lista mostra Data, Conta, Descrição, Categoria e Valor.",
+          "alt": "Janela Financeiro, aba Rateio. Campos: De, Até, Situação Todas e Procurar. Tabela com as colunas Data, Conta, Descrição, Categoria e Valor."
+        }
+      ],
       "aba": "fgRat",
       "acesso": {
         "perms": [
@@ -625,7 +700,7 @@
         {
           "titulo": "Ratear uma movimentação",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **✂️ Rateio**.",
+            "Abra **💰 Financeiro**, clique no grupo **📈 Planejamento e controle** e na aba **✂️ Rateio**.",
             "Escolha a movimentação.",
             "Divida por percentual ou por valor entre os centros de custo. O sistema confere a soma.",
             "Salve."
@@ -651,6 +726,13 @@
     {
       "id": "cartoes",
       "titulo": "Cartões corporativos",
+      "imagens": [
+        {
+          "arquivo": "financeiro-cartoes.webp",
+          "legenda": "Cartões corporativos: controlar os cartões de crédito da empresa: limite, portador, despesas da fatura e conferência. Nesta tela fica o botão Novo cartão.",
+          "alt": "Janela Financeiro, aba Cartões corporativos. Botão: Novo cartão. Tabela com as colunas Cartão, Portador, Limite, Usado e Fecha / vence."
+        }
+      ],
       "aba": "fgCart",
       "acesso": {
         "perms": [
@@ -663,7 +745,7 @@
         {
           "titulo": "Cadastrar um cartão e lançar a fatura",
           "passos": [
-            "Abra **💰 Financeiro**, clique em o grupo **📈 Planejamento e controle** e na aba **💳 Cartões corporativos**.",
+            "Abra **💰 Financeiro**, clique no grupo **📈 Planejamento e controle** e na aba **💳 Cartões corporativos**.",
             "Clique em **➕ Novo cartão** e informe o limite e o portador.",
             "Lance as despesas da fatura (ou importe o arquivo do banco), cada uma com o comprovante.",
             "Outra pessoa confere as despesas. O fechamento gera a conta a pagar da fatura."

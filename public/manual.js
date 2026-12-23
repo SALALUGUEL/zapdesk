@@ -21,6 +21,41 @@
   const semMarca = (t) => String(t ?? '').replace(/\*\*/g, '');
   const celular = () => window.matchMedia('(max-width: 800px)').matches;
   const MIN = 2;
+  // 206 — pergunta em linguagem comum: palavras de ligação não contam, cada palavra vale pelo radical e casa no começo
+  // de uma palavra do texto, e com três palavras ou mais pode faltar uma. É a mesma conta de buscarManual (src/manual.js).
+  const LIGACAO = new Set('a o as os um uma uns umas de do da dos das no na nos nas em para pra pro por pelo pela que e ou com sem se eu meu minha ao aos como onde qual quando quem esta este esse essa isso foi ser ter tem quer quero quis preciso posso pode fazer faco faz fez dar dou deu nao sim ja la aqui muito mais'.split(' '));
+  const FINAIS = ['mente', 'acoes', 'acao', 'ando', 'endo', 'indo', 'aram', 'eram', 'iram', 'avam', 'ados', 'idos', 'adas', 'idas', 'ava', 'iam', 'ado', 'ido', 'ada', 'ida', 'ar', 'er', 'ir', 'ou', 'eu', 'iu', 'ei', 'ia', 'as', 'os', 'es', 'a', 'o', 'e', 's'];
+  function radical(p) {
+    if (p.length < 5 || /\d/.test(p)) return p;
+    for (const f of FINAIS) if (p.endsWith(f) && p.length - f.length >= 4) return p.slice(0, p.length - f.length);
+    return p;
+  }
+  function palavrasDaBusca(termo) {
+    const todas = norm(termo).split(/[^a-z0-9]+/).filter(Boolean);
+    const uteis = todas.filter((p) => !LIGACAO.has(p));
+    const usar = (uteis.length ? uteis : todas).slice(0, 6);
+    return [...new Set(usar)].map((palavra) => { const r = radical(palavra); return { palavra, radical: r, re: new RegExp(`(?:^|[^a-z0-9])${r}`) }; });
+  }
+  /** Nota do capítulo (menor é melhor) ou null. `trechos` = [{ peso, n }]. Devolve { nota, melhor (índice), pos }. */
+  function notaDoCapitulo(trechos, palavras, tituloModulo) {
+    const pesos = palavras.map(() => null);
+    let melhor = -1; let melhorQtd = 0; let melhorPeso = 99; let melhorExatas = 0; let todasPeso = null;
+    trechos.forEach(({ peso, n }, idx) => {
+      let qtd = 0; let exatas = 0;
+      palavras.forEach((p, i) => { if (p.re.test(n)) { qtd++; if (n.includes(p.palavra)) exatas++; if (pesos[i] == null || peso < pesos[i]) pesos[i] = peso; } });
+      if (qtd === palavras.length && (todasPeso == null || peso < todasPeso)) todasPeso = peso;
+      if (qtd > melhorQtd || (qtd === melhorQtd && qtd > 0 && (exatas > melhorExatas || (exatas === melhorExatas && peso < melhorPeso)))) { melhor = idx; melhorQtd = qtd; melhorPeso = peso; melhorExatas = exatas; }
+    });
+    palavras.forEach((p, i) => { if (pesos[i] == null && p.re.test(tituloModulo)) pesos[i] = 2.5; });
+    const faltam = pesos.filter((x) => x == null).length;
+    if (faltam && (palavras.length < 3 || faltam > 1)) return null;
+    let nota = pesos.reduce((s, x) => s + (x == null ? 0 : x), 0) / (palavras.length - faltam);
+    if (todasPeso != null) nota = Math.min(nota, todasPeso - 0.5);
+    if (faltam) nota += 10;
+    if (melhor < 0) return { nota, melhor: -1, pos: 0 };
+    const m = palavras.map((p) => { const t = trechos[melhor].n; const i = t.indexOf(p.palavra); return i >= 0 ? i : t.search(p.re); }).filter((x) => x >= 0);
+    return { nota, melhor, pos: Math.min(...m) };
+  }
   const SEM_ACESSO = '🔒 Sem acesso — você ainda não tem acesso a esta função. Para usar, peça ao seu superior ou ao administrador.';
   const ABA_ATTR = /pane$|^dp$|tab$|sub$|^ct$/i; // data-fpane, data-cpane, data-dp, data-p170tab, data-rsub, data-ct…
 
@@ -67,7 +102,7 @@
           figuras(c.imagens, '');
           (c.tarefas || []).forEach((x, i) => figuras(x.imagens, `t${i}`));
           const trechos = t.map(([peso, texto, ancora]) => { const limpo = semMarca(texto); return { peso, texto: limpo, n: norm(limpo), ancora }; });
-          lista.push({ mod: mi, cap: c, trechos, tudo: norm(`${mi.titulo} `) + trechos.map((x) => x.n).join(' ') });
+          lista.push({ mod: mi, cap: c, trechos, modN: norm(mi.titulo) });
         }
       }
       E.busca = lista;
@@ -332,7 +367,7 @@
     return h + esc(texto.slice(pos));
   }
   function realcar(raiz, termo) {
-    const palavras = norm(termo).split(/\s+/).filter((p) => p.length >= MIN);
+    const palavras = palavrasDaBusca(termo).map((p) => p.radical).filter((p) => p.length >= MIN);
     if (!palavras.length || !raiz) return;
     const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
     const nos = [];
@@ -355,21 +390,17 @@
     let lista;
     try { lista = await carregarTudo(); } catch (err) { pagina().innerHTML = `<div class="ds-alert danger">${esc(err.message)}</div>`; return; }
     if (termo !== E.termo) return;
-    const palavras = norm(termo).split(/\s+/).filter(Boolean);
+    const pal = palavrasDaBusca(termo);
+    const palavras = pal.map((p) => p.radical); // o realce marca o radical ("devol" em "devolução" e em "devolver")
     const achados = [];
     for (const x of lista) {
-      if (!palavras.every((p) => x.tudo.includes(p))) continue;
-      let melhor = null;
-      for (const t of x.trechos) {
-        const i = t.n.indexOf(palavras[0]);
-        if (i < 0) continue;
-        const nota = t.peso - (palavras.every((p) => t.n.includes(p)) ? 0.5 : 0);
-        if (!melhor || nota < melhor.nota) melhor = { nota, t, i };
-      }
-      if (!melhor) melhor = { nota: 4, t: x.trechos[0], i: 0 };
-      const ini = Math.max(0, melhor.i - 50);
-      const fim = Math.min(melhor.t.texto.length, melhor.i + 130);
-      achados.push({ x, nota: melhor.nota, ancora: melhor.t.ancora, trecho: `${ini > 0 ? '…' : ''}${partes(melhor.t.texto.slice(ini, fim), palavras)}${fim < melhor.t.texto.length ? '…' : ''}` });
+      const r = notaDoCapitulo(x.trechos, pal, x.modN);
+      if (!r) continue;
+      const t = x.trechos[r.melhor >= 0 ? r.melhor : 0];
+      const pos = r.melhor >= 0 ? r.pos : 0;
+      const ini = Math.max(0, pos - 50);
+      const fim = Math.min(t.texto.length, pos + 130);
+      achados.push({ x, nota: r.nota, ancora: t.ancora, trecho: `${ini > 0 ? '…' : ''}${partes(t.texto.slice(ini, fim), palavras)}${fim < t.texto.length ? '…' : ''}` });
     }
     achados.sort((a, b) => a.nota - b.nota);
     let h = `<h1 class="ds-h1">Pesquisa no Manual</h1><p class="ds-sub" role="status">${achados.length ? `${achados.length} ${achados.length === 1 ? 'resultado' : 'resultados'} para “${esc(termo)}”` : `Nada encontrado para “${esc(termo)}”`}</p>`;
@@ -419,7 +450,11 @@
   window.manualAbrir = abrir;
 
   // ------------------------------------------------------------------ "Abrir esta tela" (só clica no botão do módulo)
-  const achaAba = (id) => [...document.querySelectorAll('dialog[open]:not(#manualDlg) button')].find((b) => b.getClientRects().length && Object.entries(b.dataset).some(([k, v]) => v === id && ABA_ATTR.test(k)));
+  // 206: a aba pode estar recolhida dentro de um GRUPO de abas que não é o aberto (Financeiro: "🤝 Cobrança",
+  // "📈 Planejamento e controle" — classe fin-grp-off). Ela existe e a pessoa tem acesso: clicar nela abre o grupo.
+  // Aba escondida por falta de permissão (classe hidden) continua fora.
+  const abaAlcancavel = (b) => b.getClientRects().length > 0 || (b.classList.contains('fin-grp-off') && !b.classList.contains('hidden'));
+  const achaAba = (id) => [...document.querySelectorAll('dialog[open]:not(#manualDlg) button')].find((b) => abaAlcancavel(b) && Object.entries(b.dataset).some(([k, v]) => v === id && ABA_ATTR.test(k)));
   async function esperar(fn, ms = 3000) { const fim = Date.now() + ms; let el = fn(); while (!el && Date.now() < fim) { await new Promise((r) => setTimeout(r, 90)); el = fn(); } return el; }
   async function abrirTela() {
     const mi = E.indice?.modulos.find((m) => m.id === E.rota.mod);

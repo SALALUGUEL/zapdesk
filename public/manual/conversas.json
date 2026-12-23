@@ -93,6 +93,7 @@
     {
       "id": "nova-conversa",
       "titulo": "Iniciar uma conversa nova",
+      "imagens": [{ "arquivo": "conversas-nova-conversa.webp", "legenda": "Iniciar uma conversa nova: começar a conversa com um cliente que ainda não escreveu para a empresa, informando o número dele. Nesta tela fica o botão Abrir conversa.", "alt": "Janela Conversas. Botão: Abrir conversa." }],
       "botao": "#btnNew",
       "acesso": { "todos": true },
       "serve": "Começar a conversa com um cliente que ainda não escreveu para a empresa, informando o número dele.",

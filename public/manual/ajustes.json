@@ -14,8 +14,15 @@
     {
       "id": "whatsapp",
       "titulo": "Conectar o WhatsApp",
+      "imagens": [
+        {
+          "arquivo": "ajustes-whatsapp.webp",
+          "legenda": "Conectar o WhatsApp: ligar o número de WhatsApp da empresa ao sistema, para receber e responder as conversas.",
+          "alt": "Janela Ajustes, aba WhatsApp. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "paneWa",
-      "rotulo": "WhatsApp",
+      "rotulo": "📱 WhatsApp",
       "acesso": {
         "admin": true
       },
@@ -24,7 +31,7 @@
         {
           "titulo": "Conectar pelo QR Code",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **WhatsApp**.",
+            "Abra **⚙️ Ajustes** e clique na aba **📱 WhatsApp**.",
             "No celular da empresa, abra o WhatsApp › **Dispositivos conectados** › **Conectar dispositivo**.",
             "Aponte a câmera para o QR Code da tela."
           ]
@@ -57,8 +64,15 @@
     {
       "id": "canal-oficial",
       "titulo": "Canal oficial do WhatsApp",
+      "imagens": [
+        {
+          "arquivo": "ajustes-canal-oficial.webp",
+          "legenda": "Canal oficial do WhatsApp: ligar o WhatsApp pelo canal oficial (API) e gerenciar as chaves de acesso do assistente externo. Nesta tela fica o botão Verificar credenciais.",
+          "alt": "Janela Ajustes, aba Canal oficial. Botão: Verificar credenciais."
+        }
+      ],
       "aba": "paneCanal",
-      "rotulo": "Canal oficial",
+      "rotulo": "✅ Canal oficial",
       "acesso": {
         "admin": true
       },
@@ -67,7 +81,7 @@
         {
           "titulo": "Verificar o canal oficial",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Canal oficial**.",
+            "Abra **⚙️ Ajustes** e clique na aba **✅ Canal oficial**.",
             "Veja a situação: desligado, faltando configuração ou verificado.",
             "Clique em **🔄 Verificar credenciais**."
           ]
@@ -92,8 +106,15 @@
     {
       "id": "chat-do-site",
       "titulo": "Chat do site",
+      "imagens": [
+        {
+          "arquivo": "ajustes-chat-do-site.webp",
+          "legenda": "Chat do site: colocar um botão de chat no site da empresa.",
+          "alt": "Janela Ajustes, aba Chat do site. Campos: Ligar o chat do site, Título da janela, Mensagem de boas-vindas e Cor."
+        }
+      ],
       "aba": "paneWebchat",
-      "rotulo": "Chat do site",
+      "rotulo": "🌐 Chat do site",
       "acesso": {
         "admin": true
       },
@@ -102,7 +123,7 @@
         {
           "titulo": "Ligar o chat do site",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Chat do site**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🌐 Chat do site**.",
             "Ajuste o texto e as cores e clique em **Salvar**.",
             "Em **Como colocar no site**, clique em **📋 Copiar código** e mande para quem cuida do site.",
             "Clique em **🔗 Abrir para testar**."
@@ -127,6 +148,13 @@
     {
       "id": "lion",
       "titulo": "Lion (atendimento automático)",
+      "imagens": [
+        {
+          "arquivo": "ajustes-lion.webp",
+          "legenda": "Lion (atendimento automático): definir o que o Lion responde aos clientes e para qual setor ele manda cada assunto. A lista mostra Assunto, Setor que recebe e Vai para agora.",
+          "alt": "Janela Ajustes, aba Lion. Quadro: Setor de cada assunto. Campos: Setor para Financeiro, Setor para Comercial e Setor para Jurídico. Tabela com as colunas Assunto, Setor que recebe e Vai para agora."
+        }
+      ],
       "aba": "paneLion",
       "rotulo": "🦁 Lion",
       "acesso": {
@@ -173,8 +201,15 @@
     {
       "id": "respostas-rapidas",
       "titulo": "Respostas rápidas",
+      "imagens": [
+        {
+          "arquivo": "ajustes-respostas-rapidas.webp",
+          "legenda": "Respostas rápidas: cadastrar textos prontos que o atendente usa com um atalho. Nesta tela fica o botão Adicionar.",
+          "alt": "Janela Ajustes, aba Respostas rápidas. Botão: Adicionar."
+        }
+      ],
       "aba": "paneQuick",
-      "rotulo": "Respostas rápidas",
+      "rotulo": "⚡ Respostas rápidas",
       "acesso": {
         "admin": true
       },
@@ -183,7 +218,7 @@
         {
           "titulo": "Cadastrar uma resposta rápida",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Respostas rápidas**.",
+            "Abra **⚙️ Ajustes** e clique na aba **⚡ Respostas rápidas**.",
             "Informe o atalho e o texto.",
             "Clique em **Adicionar**."
           ]
@@ -207,8 +242,15 @@
     {
       "id": "setores-robo",
       "titulo": "Setores e robô",
+      "imagens": [
+        {
+          "arquivo": "ajustes-setores-robo.webp",
+          "legenda": "Setores e robô: montar o menu que o cliente recebe ao chamar (os setores), o horário de atendimento e as mensagens automáticas. A tela traz o quadro Menu de setores.",
+          "alt": "Janela Ajustes, aba Setores e robô. Quadro: Menu de setores. Campo: ativo."
+        }
+      ],
       "aba": "paneBot",
-      "rotulo": "Setores e robô",
+      "rotulo": "🤖 Setores e robô",
       "acesso": {
         "admin": true
       },
@@ -217,7 +259,7 @@
         {
           "titulo": "Montar o menu de setores",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Setores e robô**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🤖 Setores e robô**.",
             "Em **Menu de setores**, clique em **Adicionar setor** e informe o número e o nome.",
             "Escolha os atendentes de cada setor.",
             "Clique em **Salvar**."
@@ -254,6 +296,13 @@
     {
       "id": "sla-filas",
       "titulo": "SLA, filas e motivos",
+      "imagens": [
+        {
+          "arquivo": "ajustes-sla-filas.webp",
+          "legenda": "SLA, filas e motivos: definir o prazo de resposta de cada setor, a distribuição automática das conversas e os motivos de encerramento. Nesta tela fica o botão Atualizar.",
+          "alt": "Janela Ajustes, aba SLA, filas e motivos. Quadros: Relatório de atendimento e Prazos (SLA) e distribuição por fila. Campos: De e Até. Botão: Atualizar. Tabela com as colunas Canal, Abertos, Finalizados, 1ª resposta e Duração."
+        }
+      ],
       "aba": "paneAtend",
       "rotulo": "⏱️ SLA, filas e motivos",
       "acesso": {
@@ -291,6 +340,13 @@
     {
       "id": "avisos",
       "titulo": "Avisos automáticos",
+      "imagens": [
+        {
+          "arquivo": "ajustes-avisos.webp",
+          "legenda": "Avisos automáticos: ligar os avisos que o sistema manda sozinho ao cliente pelo WhatsApp (lembrete de devolução, de vencimento e outros). A tela traz o quadro Avisos automáticos por WhatsApp.",
+          "alt": "Janela Ajustes, aba Avisos automáticos. Quadro: Avisos automáticos por WhatsApp. Campos: Ligar os avisos automáticos e Devolução chegando."
+        }
+      ],
       "aba": "paneAvisos",
       "rotulo": "🔔 Avisos automáticos",
       "acesso": {
@@ -328,8 +384,15 @@
     {
       "id": "fiscalizacao",
       "titulo": "Fiscalização do atendimento",
+      "imagens": [
+        {
+          "arquivo": "ajustes-fiscalizacao.webp",
+          "legenda": "Fiscalização do atendimento: receber a nota que a IA dá a cada atendimento e ser avisado dos atendimentos ruins. Nesta tela fica o botão Enviar mensagem de teste.",
+          "alt": "Janela Ajustes, aba Fiscalização. Campo: Meu Whats. Botão: Enviar mensagem de teste."
+        }
+      ],
       "aba": "paneSup",
-      "rotulo": "Fiscalização",
+      "rotulo": "🕵 Fiscalização",
       "acesso": {
         "admin": true
       },
@@ -338,7 +401,7 @@
         {
           "titulo": "Ligar a fiscalização",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Fiscalização**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🕵 Fiscalização**.",
             "Informe o WhatsApp que recebe os alertas e clique em **Enviar mensagem de teste**.",
             "Ajuste os limites e clique em **Salvar**.",
             "Veja as notas em **Atendimentos avaliados**."
@@ -347,7 +410,7 @@
       ],
       "regras": [
         "Ao finalizar cada atendimento, a IA dá uma nota de 0 a 10 e aponta o que melhorar.",
-        "Depende de a IA estar ligada em **IA e geral**."
+        "Depende de a IA estar ligada em **🧠 IA e geral**."
       ],
       "duvidas": [
         [
@@ -364,8 +427,15 @@
     {
       "id": "relatorios",
       "titulo": "Relatórios de atendimento",
+      "imagens": [
+        {
+          "arquivo": "ajustes-relatorios.webp",
+          "legenda": "Relatórios de atendimento: ver quantos atendimentos houve, o tempo de resposta e as notas, por atendente e por setor. Nesta tela ficam os botões Atualizar, Imprimir e Planilha (Excel).",
+          "alt": "Janela Ajustes, aba Relatórios. Quadro: Por atendente. Botões: Atualizar, Imprimir e Planilha (Excel)."
+        }
+      ],
       "aba": "paneReports",
-      "rotulo": "Relatórios",
+      "rotulo": "📊 Relatórios",
       "acesso": {
         "admin": true
       },
@@ -374,7 +444,7 @@
         {
           "titulo": "Consultar",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Relatórios**.",
+            "Abra **⚙️ Ajustes** e clique na aba **📊 Relatórios**.",
             "Escolha o período e clique em **Atualizar**.",
             "Use **🖨️ Imprimir** ou **📊 Planilha (Excel)**."
           ]
@@ -407,7 +477,7 @@
         }
       ],
       "aba": "paneUsers",
-      "rotulo": "Usuários",
+      "rotulo": "👤 Usuários",
       "acesso": {
         "admin": true
       },
@@ -416,7 +486,7 @@
         {
           "titulo": "Criar um usuário",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Usuários**.",
+            "Abra **⚙️ Ajustes** e clique na aba **👤 Usuários**.",
             "Preencha **Nome (aparece na assinatura)**, **Usuário de login**, **Senha** e o **Celular/WhatsApp com DDD**.",
             "Escolha **Atendente** ou **Administrador** e os setores.",
             "Clique em **Adicionar usuário**."
@@ -449,7 +519,7 @@
           "passos": [
             "Na linha da pessoa, clique em **Senha**.",
             "Digite a nova senha e clique em **Salvar**.",
-            "Avise a pessoa. Depois, ela mesma troca em **Minha senha**."
+            "Avise a pessoa. Depois, ela mesma troca em **🔒 Minha senha**."
           ]
         }
       ],
@@ -462,7 +532,7 @@
       "duvidas": [
         [
           "A pessoa esqueceu a senha.",
-          "O administrador clica em **Senha** na linha da pessoa e define uma nova. Depois, a pessoa troca em **Minha senha**."
+          "O administrador clica em **Senha** na linha da pessoa e define uma nova. Depois, a pessoa troca em **🔒 Minha senha**."
         ],
         [
           "A pessoa está com “Sem acesso” no Manual.",
@@ -470,7 +540,7 @@
         ],
         [
           "Como troco a minha própria senha?",
-          "Em **⚙️ Ajustes**, aba **Minha senha**. O sistema pede a senha atual."
+          "Em **⚙️ Ajustes**, aba **🔒 Minha senha**. O sistema pede a senha atual."
         ],
         [
           "Na linha do administrador aparece “sempre”.",
@@ -489,8 +559,15 @@
     {
       "id": "acessos",
       "titulo": "Acessos (entradas no sistema)",
+      "imagens": [
+        {
+          "arquivo": "ajustes-acessos.webp",
+          "legenda": "Acessos (entradas no sistema): ver quem entrou no sistema e quando, e as tentativas com senha errada. A lista mostra Quando, Usuário, Resultado, Aparelho e IP.",
+          "alt": "Janela Ajustes, aba Acessos. Tabela com as colunas Quando, Usuário, Resultado, Aparelho e IP."
+        }
+      ],
       "aba": "paneLogins",
-      "rotulo": "Acessos",
+      "rotulo": "🔑 Acessos",
       "acesso": {
         "admin": true
       },
@@ -499,7 +576,7 @@
         {
           "titulo": "Consultar",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Acessos**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🔑 Acessos**.",
             "Leia a lista das últimas entradas.",
             "Se vir um acesso estranho, troque a senha da pessoa e encerre as sessões em **🛡️ Compliance › 🖥️ Sessões e senhas**."
           ]
@@ -576,8 +653,15 @@
     {
       "id": "ia-geral",
       "titulo": "IA e geral",
+      "imagens": [
+        {
+          "arquivo": "ajustes-ia-geral.webp",
+          "legenda": "IA e geral: ligar a inteligência artificial e ajustar as opções gerais do sistema.",
+          "alt": "Janela Ajustes, aba IA e geral. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "paneSettings",
-      "rotulo": "IA e geral",
+      "rotulo": "🧠 IA e geral",
       "acesso": {
         "admin": true
       },
@@ -586,7 +670,7 @@
         {
           "titulo": "Ajustar",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **IA e geral**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🧠 IA e geral**.",
             "Altere as opções.",
             "Clique em **Salvar**."
           ]
@@ -610,8 +694,15 @@
     {
       "id": "backup",
       "titulo": "Backup",
+      "imagens": [
+        {
+          "arquivo": "ajustes-backup.webp",
+          "legenda": "Backup: guardar cópias de segurança dos dados. Nesta tela fica o botão Fazer backup agora.",
+          "alt": "Janela Ajustes, aba Backup. Quadros: Backup automático e Cópia no Dropbox. Botão: Fazer backup agora."
+        }
+      ],
       "aba": "paneBackup",
-      "rotulo": "Backup",
+      "rotulo": "💾 Backup",
       "acesso": {
         "admin": true
       },
@@ -620,7 +711,7 @@
         {
           "titulo": "Fazer e baixar um backup",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Backup**.",
+            "Abra **⚙️ Ajustes** e clique na aba **💾 Backup**.",
             "Clique em **Fazer backup agora**.",
             "Clique em **Baixar cópia agora** para guardar o arquivo fora do servidor."
           ]
@@ -651,8 +742,15 @@
     {
       "id": "lgpd",
       "titulo": "LGPD (guarda dos dados dos clientes)",
+      "imagens": [
+        {
+          "arquivo": "ajustes-lgpd.webp",
+          "legenda": "LGPD (guarda dos dados dos clientes): definir por quanto tempo os dados de clientes sem movimento são guardados e gerar o relatório de um titular. Nesta tela ficam os botões Simular (não apaga nada) e Salvar.",
+          "alt": "Janela Ajustes, aba LGPD. Quadro: Prazo de guarda dos dados dos clientes. Campo: Prazo (meses sem atividade). Botões: Simular (não apaga nada) e Salvar."
+        }
+      ],
       "aba": "paneLgpd",
-      "rotulo": "LGPD",
+      "rotulo": "🧾 LGPD",
       "acesso": {
         "admin": true
       },
@@ -661,7 +759,7 @@
         {
           "titulo": "Definir o prazo",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **LGPD**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🧾 LGPD**.",
             "Informe o prazo de guarda.",
             "Clique em **🔍 Simular (não apaga nada)** para ver quem seria anonimizado.",
             "Clique em **Salvar**."
@@ -688,6 +786,13 @@
     {
       "id": "webhooks",
       "titulo": "Webhooks de saída",
+      "imagens": [
+        {
+          "arquivo": "ajustes-webhooks.webp",
+          "legenda": "Webhooks de saída: avisar outro sistema, automaticamente, quando algo acontece aqui. A tela traz os quadros Destinos e Novo destino.",
+          "alt": "Janela Ajustes, aba Webhooks de saída. Quadros: Destinos e Novo destino."
+        }
+      ],
       "aba": "paneWebhooks",
       "rotulo": "🔗 Webhooks de saída",
       "acesso": {
@@ -724,8 +829,15 @@
     {
       "id": "sistema",
       "titulo": "Sistema (saúde)",
+      "imagens": [
+        {
+          "arquivo": "ajustes-sistema.webp",
+          "legenda": "Sistema (saúde): ver se está tudo funcionando: servidor, WhatsApp, backup, espaço em disco e erros. Nesta tela fica o botão Conferir de novo.",
+          "alt": "Janela Ajustes, aba Sistema. Botão: Conferir de novo."
+        }
+      ],
       "aba": "paneSystem",
-      "rotulo": "Sistema",
+      "rotulo": "🩺 Sistema",
       "acesso": {
         "admin": true
       },
@@ -734,7 +846,7 @@
         {
           "titulo": "Conferir",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Sistema**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🩺 Sistema**.",
             "Leia a situação: 🟢 tudo certo, 🟡 pontos de atenção ou 🔴 problema.",
             "Clique em **🔄 Conferir de novo**."
           ]
@@ -746,7 +858,7 @@
       "duvidas": [
         [
           "Aparece WhatsApp “Desconectado”.",
-          "Conecte de novo na aba **WhatsApp**."
+          "Conecte de novo na aba **📱 WhatsApp**."
         ]
       ],
       "chaves": [
@@ -759,8 +871,15 @@
     {
       "id": "minha-senha",
       "titulo": "Minha senha",
+      "imagens": [
+        {
+          "arquivo": "ajustes-minha-senha.webp",
+          "legenda": "Minha senha: trocar a sua própria senha. Nesta tela fica o botão Trocar senha.",
+          "alt": "Janela Ajustes, aba Minha senha. Botão: Trocar senha."
+        }
+      ],
       "aba": "panePass",
-      "rotulo": "Minha senha",
+      "rotulo": "🔒 Minha senha",
       "acesso": {
         "todos": true
       },
@@ -769,7 +888,7 @@
         {
           "titulo": "Trocar a senha",
           "passos": [
-            "Abra **⚙️ Ajustes** e clique na aba **Minha senha**.",
+            "Abra **⚙️ Ajustes** e clique na aba **🔒 Minha senha**.",
             "Digite a senha atual e a nova.",
             "Clique em **Trocar senha**."
           ]

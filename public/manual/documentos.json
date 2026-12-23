@@ -1,7 +1,7 @@
 {
   "id": "documentos",
   "titulo": "Documentos da empresa",
-  "icone": "📁",
+  "icone": "🗂️",
   "grupo": "sistema",
   "btn": "#btnGed",
   "dlg": "gedDlg",
@@ -16,6 +16,13 @@
     {
       "id": "repositorio",
       "titulo": "Repositório",
+      "imagens": [
+        {
+          "arquivo": "documentos-repositorio.webp",
+          "legenda": "Repositório: guardar os documentos da empresa que não moram em outro módulo: contratos com fornecedores, imóveis, licenças, laudos, políticas. Nesta tela ficam os botões Todas, Sem pasta e Pasta.",
+          "alt": "Janela Documentos da empresa, aba Repositório. Botões: Todas, Sem pasta e Pasta. Tabela com as colunas Documento, Tipo / pasta, Validade, Etiqueta e Arquivo."
+        }
+      ],
       "aba": "gedRepo",
       "rotulo": "📁 Repositório",
       "acesso": {
@@ -30,7 +37,7 @@
         {
           "titulo": "Guardar um documento",
           "passos": [
-            "Abra **📁 Documentos**. A aba **📁 Repositório** abre primeiro.",
+            "Abra **🗂️ Documentos**. A aba **📁 Repositório** abre primeiro.",
             "Crie as pastas com **➕ Pasta** (ou **💡 Criar pastas sugeridas**).",
             "Clique em **➕ Novo documento**, escolha o arquivo, a pasta, a validade e a etiqueta. Salve."
           ]
@@ -58,6 +65,13 @@
     {
       "id": "busca",
       "titulo": "Busca única de documentos",
+      "imagens": [
+        {
+          "arquivo": "documentos-busca.webp",
+          "legenda": "Busca única de documentos: procurar um documento em todos os módulos de uma vez. Nesta tela fica o botão Buscar.",
+          "alt": "Janela Documentos da empresa, aba Busca única. Botão: Buscar."
+        }
+      ],
       "aba": "gedBusca",
       "rotulo": "🔎 Busca única",
       "acesso": {
@@ -71,7 +85,7 @@
         {
           "titulo": "Buscar",
           "passos": [
-            "Abra **📁 Documentos** e clique na aba **🔎 Busca única**.",
+            "Abra **🗂️ Documentos** e clique na aba **🔎 Busca única**.",
             "Digite o que procura e clique em **🔎 Buscar**.",
             "Clique no resultado: o arquivo abre pelo módulo de origem."
           ]
@@ -94,6 +108,13 @@
     {
       "id": "vencimentos",
       "titulo": "Vencimentos",
+      "imagens": [
+        {
+          "arquivo": "documentos-vencimentos.webp",
+          "legenda": "Vencimentos: ver os documentos vencidos e os que vão vencer, de todos os módulos. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Documentos da empresa, aba Vencimentos. Campos: Ligar o aviso e Antecedência (módulos) dias. Botão: Salvar. Tabela com as colunas Validade, Documento, De quem e Módulo."
+        }
+      ],
       "aba": "gedVenc",
       "rotulo": "⏰ Vencimentos",
       "acesso": {
@@ -107,7 +128,7 @@
         {
           "titulo": "Conferir",
           "passos": [
-            "Abra **📁 Documentos** e clique na aba **⏰ Vencimentos**.",
+            "Abra **🗂️ Documentos** e clique na aba **⏰ Vencimentos**.",
             "Ajuste a antecedência e clique em **Salvar**.",
             "Abra o documento e providencie a renovação."
           ]
@@ -131,6 +152,13 @@
     {
       "id": "modelos",
       "titulo": "Modelos",
+      "imagens": [
+        {
+          "arquivo": "documentos-modelos.webp",
+          "legenda": "Modelos: criar modelos de declarações, notificações e termos e gerar o PDF. Nesta tela fica o botão Novo modelo.",
+          "alt": "Janela Documentos da empresa, aba Modelos. Botão: Novo modelo. Tabela com as colunas Modelo, Tipo e Campos livres."
+        }
+      ],
       "aba": "gedModelos",
       "rotulo": "📝 Modelos",
       "acesso": {
@@ -145,7 +173,7 @@
         {
           "titulo": "Criar um modelo e gerar o documento",
           "passos": [
-            "Abra **📁 Documentos** e clique na aba **📝 Modelos**.",
+            "Abra **🗂️ Documentos** e clique na aba **📝 Modelos**.",
             "Clique em **➕ Novo modelo** e escreva o texto.",
             "Gere o documento: o PDF fica guardado no repositório, com número."
           ]
@@ -170,6 +198,13 @@
     {
       "id": "retencao",
       "titulo": "Retenção de documentos",
+      "imagens": [
+        {
+          "arquivo": "documentos-retencao.webp",
+          "legenda": "Retenção de documentos: ver os documentos que já passaram do prazo de guarda.",
+          "alt": "Janela Documentos da empresa, aba Retenção. A foto mostra o alto da tela, com as abas do módulo."
+        }
+      ],
       "aba": "gedRet",
       "rotulo": "🗄️ Retenção",
       "acesso": {
@@ -183,7 +218,7 @@
         {
           "titulo": "Consultar",
           "passos": [
-            "Abra **📁 Documentos** e clique na aba **🗄️ Retenção**.",
+            "Abra **🗂️ Documentos** e clique na aba **🗄️ Retenção**.",
             "Leia a lista.",
             "Decida com a direção o que fazer com cada um."
           ]
@@ -207,6 +242,13 @@
     {
       "id": "quem-acessa",
       "titulo": "Quem acessa",
+      "imagens": [
+        {
+          "arquivo": "documentos-quem-acessa.webp",
+          "legenda": "Quem acessa: ver quem pode ver, gerenciar e abrir documentos confidenciais. Nesta tela fica o botão Não.",
+          "alt": "Janela Documentos da empresa, aba Quem acessa. Botão: Não. Tabela com as colunas Pessoa, Ver, Gerenciar e Confidencial."
+        }
+      ],
       "aba": "gedAcesso",
       "rotulo": "👥 Quem acessa",
       "acesso": {
@@ -220,9 +262,9 @@
         {
           "titulo": "Conferir",
           "passos": [
-            "Abra **📁 Documentos** e clique na aba **👥 Quem acessa**.",
+            "Abra **🗂️ Documentos** e clique na aba **👥 Quem acessa**.",
             "Leia a lista de pessoas por tipo de acesso.",
-            "Para mudar, o administrador usa **⚙️ Ajustes › Usuários**."
+            "Para mudar, o administrador usa **⚙️ Ajustes › 👤 Usuários**."
           ]
         }
       ],

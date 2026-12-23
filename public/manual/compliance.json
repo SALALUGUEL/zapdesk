@@ -17,6 +17,13 @@
     {
       "id": "riscos",
       "titulo": "Riscos",
+      "imagens": [
+        {
+          "arquivo": "compliance-riscos.webp",
+          "legenda": "Riscos: mapear os riscos da empresa e o que é feito para reduzir cada um. Nesta tela fica o botão Novo risco.",
+          "alt": "Janela Compliance e segurança, aba Riscos. Campo: Nível Todos. Botão: Novo risco."
+        }
+      ],
       "aba": "cmpRiscos",
       "rotulo": "⚠️ Riscos",
       "acesso": {
@@ -55,6 +62,13 @@
     {
       "id": "retencao",
       "titulo": "Retenção (guarda de dados)",
+      "imagens": [
+        {
+          "arquivo": "compliance-retencao.webp",
+          "legenda": "Retenção (guarda de dados): definir por quanto tempo cada tipo de dado é guardado. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Compliance e segurança, aba Retenção. Botão: Salvar. Tabela com as colunas Categoria de dado, Prazo, Base legal, Ao vencer e Confirmado por."
+        }
+      ],
       "aba": "cmpRet",
       "rotulo": "🗄️ Retenção",
       "acesso": {
@@ -93,6 +107,13 @@
     {
       "id": "incidentes",
       "titulo": "Incidentes",
+      "imagens": [
+        {
+          "arquivo": "compliance-incidentes.webp",
+          "legenda": "Incidentes: registrar incidentes de segurança e de dados pessoais. Nesta tela fica o botão Registrar incidente.",
+          "alt": "Janela Compliance e segurança, aba Incidentes. Botão: Registrar incidente."
+        }
+      ],
       "aba": "cmpInc",
       "rotulo": "🚨 Incidentes",
       "acesso": {
@@ -132,6 +153,13 @@
     {
       "id": "seguranca-equipe",
       "titulo": "Segurança da equipe",
+      "imagens": [
+        {
+          "arquivo": "compliance-seguranca-equipe.webp",
+          "legenda": "Segurança da equipe: ver quantas pessoas ligaram a verificação em duas etapas e definir a política. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Compliance e segurança, aba Segurança da equipe. Botão: Salvar. Tabela com as colunas Pessoa, Usuário, Perfil, 2 etapas e Desde."
+        }
+      ],
       "aba": "cmpSeg",
       "rotulo": "🔐 Segurança da equipe",
       "acesso": {
@@ -153,7 +181,7 @@
       ],
       "regras": [
         "Cada pessoa liga a verificação para si, no próprio nome (canto de cima) › **🔐 Segurança**.",
-        "Para receber o código pelo WhatsApp, o celular da pessoa precisa estar no cadastro dela, em **⚙️ Ajustes › Usuários**."
+        "Para receber o código pelo WhatsApp, o celular da pessoa precisa estar no cadastro dela, em **⚙️ Ajustes › 👤 Usuários**."
       ],
       "duvidas": [
         [
@@ -170,6 +198,13 @@
     {
       "id": "sessoes",
       "titulo": "Sessões e senhas",
+      "imagens": [
+        {
+          "arquivo": "compliance-sessoes.webp",
+          "legenda": "Sessões e senhas: ver quem está conectado, encerrar sessões e definir a política de senha. Nesta tela fica o botão Salvar.",
+          "alt": "Janela Compliance e segurança, aba Sessões e senhas. Quadros: Política de senha e sessão e Bloqueados agora por tentativas. Campos: Tamanho mínimo da senha e Minutos de bloqueio. Botão: Salvar."
+        }
+      ],
       "aba": "cmpSess",
       "rotulo": "🖥️ Sessões e senhas",
       "acesso": {
@@ -215,6 +250,13 @@
     {
       "id": "perfis",
       "titulo": "Perfis e acessos",
+      "imagens": [
+        {
+          "arquivo": "compliance-perfis.webp",
+          "legenda": "Perfis e acessos: ver as permissões de cada pessoa e aplicar um perfil pronto (atendente, comercial, financeiro, frota, gerente, diretoria). Nesta tela fica o botão Copiar como perfil da empresa.",
+          "alt": "Janela Compliance e segurança, aba Perfis e acessos. Quadro: Perfis de permissão. Botão: Copiar como perfil da empresa."
+        }
+      ],
       "aba": "cmpAcessos",
       "rotulo": "👥 Perfis e acessos",
       "acesso": {
@@ -320,6 +362,13 @@
     {
       "id": "integridade",
       "titulo": "Integridade (conferência entre módulos)",
+      "imagens": [
+        {
+          "arquivo": "compliance-integridade.webp",
+          "legenda": "Integridade (conferência entre módulos): conferir se os módulos estão coerentes entre si (fatura × cobrança, carro × saída, fechamento × conta a receber). Nesta tela ficam os botões Exportar CSV e ↻ Conferir de novo.",
+          "alt": "Janela Compliance e segurança, aba Integridade. Botões: Exportar CSV e ↻ Conferir de novo."
+        }
+      ],
       "aba": "cmpInteg",
       "rotulo": "🧪 Integridade",
       "acesso": {
@@ -357,6 +406,13 @@
     {
       "id": "lgpd",
       "titulo": "Pedidos LGPD",
+      "imagens": [
+        {
+          "arquivo": "compliance-lgpd.webp",
+          "legenda": "Pedidos LGPD: atender o cliente que pede acesso, correção ou exclusão dos próprios dados. Nesta tela fica o botão Registrar pedido.",
+          "alt": "Janela Compliance e segurança, aba Pedidos LGPD. Campo: Buscar. Botão: Registrar pedido."
+        }
+      ],
       "aba": "cmpLgpd",
       "rotulo": "🧾 Pedidos LGPD",
       "acesso": {
@@ -396,6 +452,13 @@
     {
       "id": "sistema",
       "titulo": "Sistema (regras de senha e regionais)",
+      "imagens": [
+        {
+          "arquivo": "compliance-sistema.webp",
+          "legenda": "Sistema (regras de senha e regionais): definir as regras de senha (repetição e validade) e cadastrar as regionais. A tela traz os quadros Regras de senha e A senha nova precisa ter.",
+          "alt": "Janela Compliance e segurança, aba Sistema. Quadros: Regras de senha e A senha nova precisa ter. Campos: Pelo menos uma letra, Pelo menos um número e Senha expira a cada (dias)."
+        }
+      ],
       "aba": "cmp176",
       "rotulo": "⚙️ Sistema",
       "acesso": {
