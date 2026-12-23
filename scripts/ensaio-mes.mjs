@@ -4,14 +4,14 @@
 //
 // Como rodar (fora do `npm test` e da imagem — é ferramenta de quem desenvolve):
 //     TMPDIR=/algum/lugar node scripts/ensaio-mes.mjs [--manter] [--ate=AAAA-MM-DD] [--relatorio=arquivo.md]
-//                                                     [--parte2] [--base=pasta] [--pdfs=pasta]
+//                                                     [--parte2] [--base=pasta] [--pdfs=pasta] [--so=online,virada,rotinas,perfis]
 // --manter deixa a pasta do banco no lugar (para abrir depois); sem ele a pasta é apagada no fim. Com --manter o
 //   roteiro grava também `ensaio-x.json` (os ids e valores esperados de dezembro) dentro da pasta.
 // --parte2 (frente 208, docs/ENSAIO-GERAL-208.md): depois de dezembro, roda JANEIRO/2027 em cima — virada de mês e de
-//   ano, pagamento online com o gateway SIMULADO LOCAL (test/apoio-asaas-falso.js), parcelamento, régua de cobrança com
-//   e-mail e WhatsApp simulados, PDFs, perfis prontos. Nada sai para a internet.
+//   ano, pagamento online com o gateway SIMULADO LOCAL (test/apoio-asaas-falso.js), fatura parcelada, multa, carro
+//   substituto do Fleet, alçada de desconto, documentos impressos e os perfis prontos. Nada sai para a internet.
 // --base=pasta: pula dezembro e roda só a 2ª parte sobre uma CÓPIA de um banco mantido antes (--manter).
-// --pdfs=pasta: guarda os PDFs conferidos na 2ª parte.
+// --pdfs=pasta: guarda os documentos conferidos na 2ª parte.   --so=...: roda só os módulos citados da 2ª parte.
 // O servidor é sempre encerrado pelo PID que este roteiro subiu.
 import fs from 'node:fs';
 import os from 'node:os';

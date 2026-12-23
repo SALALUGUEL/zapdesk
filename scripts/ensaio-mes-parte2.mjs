@@ -1,6 +1,7 @@
 // Frente 208 — ENSAIO GERAL, 2ª PARTE: janeiro/2027 em cima de dezembro (docs/ENSAIO-GERAL-208.md).
 // Cobre o que a 1ª parte (frente 207) não conseguiu simular: pagamento online (gateway simulado local), virada de mês
-// e de ano, parcelamento, régua de cobrança com e-mail/WhatsApp simulados, PDFs conferidos pelo texto e os perfis prontos.
+// e de ano, fatura parcelada, multa, carro substituto do Fleet, alçada de desconto, documentos conferidos pelo texto e
+// os perfis prontos de acesso (matriz tarefa → quem consegue).
 // Chamado por scripts/ensaio-mes.mjs (--parte2 ou --base=pasta). Nada sai para a internet; dados 100% fictícios.
 import { agenda } from './ensaio-mes-apoio.mjs';
 import { subirAsaasFalso } from '../test/apoio-asaas-falso.js';

@@ -67,6 +67,7 @@
       "regras": [
         "Cliente inadimplente fica **bloqueado** para novo contrato ou novo ciclo. Só o administrador desbloqueia (**Desbloquear (administrador)**), com motivo.",
         "Desconto acima do limite segue a alçada de desconto.",
+        "Em **Substituir veículo**, informe o km do carro que sai e o do carro que entra: o km que o carro que saiu já rodou no mês **continua contando** na medição (a franquia e o km excedente valem para os dois carros somados).",
         "**Avaria não é cobrada duas vezes.** Em **Encerrar contrato**, se a vistoria de devolução daquele carro — ou de um carro que foi **substituído** neste contratinho — já tem rascunho ou cobrança de avaria (**🚗 Frota › 📋 Checklist**), o sistema recusa a avaria no encerramento (já no **Simular**) e diz o número do rascunho e onde ele está. Encerre sem a avaria, ou descarte o rascunho (ou cancele as cobranças avulsas no Faturamento) antes de lançar a avaria no encerramento.",
         "Nada é apagado sem registro: as exclusões ficam no histórico do contrato."
       ],
@@ -125,6 +126,7 @@
         "**Calcular** monta os valores: locação proporcional aos dias, descontos, km excedente pela franquia, serviços e encerramento.",
         "**Faturar gera só o rascunho.** A fatura só existe quando uma pessoa com a permissão de aprovar aprova em **🧾 Rascunhos e faturas**.",
         "**Reabrir** desfaz o fechamento para corrigir.",
+        "Ao **Fechar**, o hodômetro informado na medição passa a ser o km do carro no cadastro da **🚗 Frota** (só aumenta, nunca volta) — a revisão por km do carro alugado para empresa passa a avisar na hora certa.",
         "**Fatura cancelada reabre o ciclo.** Quando a fatura de um ciclo é cancelada no Faturamento, o ciclo volta para “a faturar” e o adiantamento abatido é devolvido. Nenhuma fatura nova é gerada sozinha: uma pessoa fatura de novo. Substituir a fatura ou cancelar por acordo de dívida não reabre o ciclo."
       ],
       "duvidas": [
