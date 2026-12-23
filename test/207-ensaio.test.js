@@ -16,7 +16,8 @@ let S, adm, equipe, fin, ana;
 const X = {};
 const hoje = isoDay(nowS());
 const ini = `${hoje.slice(0, 7)}-01`;
-const fimMes = `${hoje.slice(0, 7)}-31`;
+// último dia do mês de verdade (frente 211: com "-31" fixo o teste quebrava em fevereiro, abril, junho, setembro e novembro)
+const fimMes = `${hoje.slice(0, 7)}-${String(new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
 const faturado = async () => ok(await S.get('/api/faturamento/faturas', fin)).list.filter((f) => !['cancelada', 'substituida'].includes(f.status)).reduce((s, f) => s + f.total_cents, 0);
 const cobrancas = async () => ok(await S.get('/api/financeiro/lancamentos?status=&audience=cliente', fin)).list.filter((x) => x.source === 'faturamento' && x.status !== 'cancelado');
 const saldo = async (code) => (ok(await S.get(`/api/contabil/balancete?from=${ini}&to=${fimMes}`, adm)).rows.find((r) => r.code === code)?.saldo_atual_cents ?? 0);
