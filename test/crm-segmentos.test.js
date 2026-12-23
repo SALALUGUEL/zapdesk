@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ate } from './apoio-espera.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-crmseg-'));
 delete process.env.DOCS_ENCRYPTION_KEY;
@@ -172,7 +173,8 @@ test('Segmentos no Disparo: só administrador, conta sem quem saiu e não envia 
   assert.equal(db.prepare('SELECT COUNT(*) FROM broadcast_recipients WHERE broadcast_id = ?').pluck().get(id), 0, 'nada congelado antes da hora');
   // na hora marcada o motor monta a lista (sem quem saiu) e só envia com o WhatsApp conectado
   db.prepare('UPDATE broadcasts SET send_at = ? WHERE id = ?').run(T - 60, id);
-  await new Promise((r) => setTimeout(r, 6500));
+  // 211 (P-189b): espera o motor montar a lista (era uma espera fixa de 6,5 s)
+  await ate(() => db.prepare('SELECT COUNT(*) FROM broadcast_recipients WHERE broadcast_id = ?').pluck().get(id) >= 2, 'o motor de disparos montar a lista de destinatários');
   const rec = db.prepare('SELECT chat_id FROM broadcast_recipients WHERE broadcast_id = ? ORDER BY chat_id').pluck().all(id);
   assert.deepEqual(rec, ['5565999990011@s.whatsapp.net', '5565999990033@s.whatsapp.net']);
   assert.equal(db.prepare("SELECT COUNT(*) FROM broadcast_recipients WHERE broadcast_id = ? AND status != 'pendente'").pluck().get(id), 0, 'WhatsApp desconectado: nada saiu');

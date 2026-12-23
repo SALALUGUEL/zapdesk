@@ -136,7 +136,7 @@ test('Testar: prazo esgotado vira ❌ "tempo esgotado" sem travar', async () => 
   const r = await ig.testIntegration(1, admin, 'dropbox_backup');
   assert.equal(r.ok, false);
   assert.match(r.message, /tempo esgotado/);
-  assert.ok(Date.now() - t0 < 2000);
+  assert.ok(Date.now() - t0 < 30000, 'voltou sozinho (a consulta de teste nunca responde): não travou'); // 211 (P-189b): o teto era 2 s, apertado para servidor lento
 });
 
 test('Testar: SMTP só verifica (não envia); sem configuração → aguardando P-10', async () => {

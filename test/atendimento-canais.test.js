@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ate } from './apoio-espera.js';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-atd-canais-'));
 
@@ -144,7 +145,8 @@ test('ponta a ponta no chat do site: com a regra do canal, o robô manda a mensa
   wc._resetLimits();
   const { token } = wc.startSession({ name: 'Visitante Noturno', consent: true, ip: '10.8.0.1', page: 'https://www.aluguenasal.com.br/' });
   wc.visitorSend(token, 'oi');
-  await sleep(300);
+  // 211 (P-189b): espera o aviso de fechado chegar (era espera fixa de 0,3 s); a segunda espera é NEGATIVA (não pode repetir)
+  await ate(() => wc.visitorMessages(token).messages.some((m) => !m.mine && /^Chat do site fechado agora/.test(m.body)), 'o robô avisar que o chat do site está fechado');
   wc.visitorSend(token, 'alguém?');
   await sleep(300);
   const msgs = wc.visitorMessages(token).messages.filter((m) => !m.mine).map((m) => m.body);

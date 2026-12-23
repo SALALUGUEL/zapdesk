@@ -18,14 +18,43 @@
 // antes de tudo (NODE_OPTIONS --import), que então aplica o deslocamento. Só existe na pasta test/ — a imagem de
 // produção apaga essa pasta depois de rodar os testes.
 //
-// Limite conhecido: o relógio do SQLite (strftime('now') em gatilho) não é trocado. Hoje só o gatilho da data da última
-// troca de senha (migração 176) usa; arquivos que testam expiração de senha NÃO devem fixar o relógio.
+// 211 (P-189c) — o relógio do BANCO acompanha: os gatilhos que gravam "agora" pelo SQLite (strftime('%s','now') — a data
+// da última troca de senha da migração 176 e o histórico de situação da 187) usavam o relógio de verdade, e por isso os
+// testes de troca/expiração de senha não podiam ser validados em datas simuladas. Com o relógio fixado, toda conexão
+// better-sqlite3 deste processo (e dos filhos) ganha a função zapdesk_teste_agora() — o "agora" do relógio dos testes —
+// e o texto strftime('%s','now') é trocado por ela ao preparar/executar o SQL (inclusive ao criar o gatilho). Só existe
+// na pasta test/; em produção nada muda. Limite: date('now')/datetime('now') escritos em SQL não são trocados (o código
+// de src/ não usa; o teste test/211-g-relogio-ano-todo.test.js cobra isso).
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const REAL = globalThis.__zapdeskDateReal || Date;
 globalThis.__zapdeskDateReal = REAL;
 
+const AGORA_SQL = /strftime\(\s*'%s'\s*,\s*'now'\s*\)/gi;
+let bancoLigado = false;
+/** 211 (P-189c): liga o relógio dos testes ao SQLite (uma vez por processo). Ver o comentário do alto. */
+function relogioDoBanco() {
+  if (bancoLigado) return;
+  bancoLigado = true;
+  let Database;
+  try { Database = createRequire(import.meta.url)('better-sqlite3'); } catch { return; } // processo sem o banco: nada a fazer
+  const comFuncao = new WeakSet();
+  const registrar = (db) => {
+    if (comFuncao.has(db)) return;
+    try { db.function('zapdesk_teste_agora', { deterministic: false }, () => Math.floor(globalThis.Date.now() / 1000)); comFuncao.add(db); } catch { /* conexão ocupada ou fechada: tenta na próxima */ }
+  };
+  for (const metodo of ['prepare', 'exec']) {
+    const original = Database.prototype[metodo];
+    Database.prototype[metodo] = function relogioDosTestes(sql, ...resto) {
+      registrar(this);
+      return original.call(this, typeof sql === 'string' ? sql.replace(AGORA_SQL, 'zapdesk_teste_agora()') : sql, ...resto);
+    };
+  }
+}
+
 function instalar(offMs) {
+  relogioDoBanco();
   const agora = () => REAL.now() + offMs;
   globalThis.Date = new Proxy(REAL, {
     construct(alvo, args, novo) { return Reflect.construct(alvo, args.length ? args : [agora()], novo === globalThis.Date ? alvo : novo); },
