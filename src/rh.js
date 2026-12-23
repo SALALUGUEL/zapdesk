@@ -42,6 +42,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { isoDate, isCpf, digits, isEmail, normPhone, ValidationError } from './core/validate.js';
@@ -470,14 +471,15 @@ export function listEmployees(cid, actor, { q = '', status = 'ativo', department
     else { where.push('(e.name LIKE ? OR e.registration LIKE ? OR e.role_title LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${s}%`); }
   }
   const day = today();
-  return db.prepare(`${EMP_SELECT} WHERE ${where.join(' AND ')} ORDER BY e.status, e.name LIMIT 2000`).all(...args).map((e) => {
+  const rows219 = comTeto(`${EMP_SELECT} WHERE ${where.join(' AND ')} ORDER BY e.status, e.name`, args, 2000); // 219 (P-215a)
+  return levarTeto(rows219, rows219.map((e) => {
     const x = shape(e, actor);
     if (can(actor, 'rh.gerenciar')) {
       const docs = db.prepare('SELECT expires_at FROM hr_documents WHERE employee_id = ? AND archived_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?').all(e.id, addDays(day, EXPIRING_DAYS));
       x.docs_alert = docs.length; x.docs_expired = docs.filter((d2) => d2.expires_at < day).length;
     }
     return x;
-  });
+  }));
 }
 
 export function createEmployee(cid, actor, b = {}) {
@@ -1077,9 +1079,10 @@ export function listLeaves(cid, actor, { kind = '', status = '', from = '', to =
   if (f) { where.push('l.end_date >= ?'); args.push(f); }
   if (t) { where.push('l.start_date <= ?'); args.push(t); }
   if (employee_id) { where.push('l.employee_id = ?'); args.push(Number(employee_id)); }
-  return db.prepare(`SELECT l.*, e.name AS employee_name, e.role_title, ua.name AS approved_by_name FROM hr_leaves l JOIN hr_employees e ON e.id = l.employee_id
+  const rows = comTeto(`SELECT l.*, e.name AS employee_name, e.role_title, ua.name AS approved_by_name FROM hr_leaves l JOIN hr_employees e ON e.id = l.employee_id
     LEFT JOIN users ua ON ua.id = l.approved_by WHERE ${where.join(' AND ')}
-    ORDER BY CASE l.status WHEN 'solicitada' THEN 0 ELSE 1 END, l.start_date DESC, l.id DESC LIMIT 1000`).all(...args).map((l) => leaveShape(l, actor));
+    ORDER BY CASE l.status WHEN 'solicitada' THEN 0 ELSE 1 END, l.start_date DESC, l.id DESC`, args, 1000); // 219 (P-215a)
+  return levarTeto(rows, rows.map((l) => leaveShape(l, actor)));
 }
 
 /** Períodos de férias vencendo ou vencidos dos colaboradores ativos (sem checar permissão: uso interno). */
@@ -1799,7 +1802,7 @@ export function rhRouter({ auth }) {
   };
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
-  r.get('/colaboradores', auth, wrap((req) => ({ list: listEmployees(cid(req), actor(req), qs(req)) })));
+  r.get('/colaboradores', auth, wrap((req) => comLista(listEmployees(cid(req), actor(req), qs(req))))); // 219: { list, total, limite, cortada }
   r.post('/colaboradores', auth, wrap((req) => createEmployee(cid(req), actor(req), b(req))));
   r.get('/colaboradores/:id', auth, wrap((req) => { const d = employeeDetail(cid(req), actor(req), req.params.id); if (can(actor(req), 'rh.gerenciar')) registrarAcesso(cid(req), req.user, 'hr_employee', d.id, 'dados sensíveis do colaborador'); return d; }));
   r.put('/colaboradores/:id', auth, wrap((req) => updateEmployee(cid(req), actor(req), req.params.id, b(req))));
@@ -1814,7 +1817,7 @@ export function rhRouter({ auth }) {
   r.put('/documentos/:docId', auth, upload.single('file'), wrap((req) => updateDocument(cid(req), actor(req), req.params.docId, b(req), req.file)));
   r.post('/documentos/:docId/arquivar', auth, wrap((req) => archiveDocument(cid(req), actor(req), req.params.docId, b(req))));
   r.get('/documentos/:docId/arquivo', auth, send((req) => readDocumentFile(cid(req), actor(req), req.params.docId)));
-  r.get('/ferias', auth, wrap((req) => ({ list: listLeaves(cid(req), actor(req), qs(req)), alerts: (viewer(actor(req)), vacationAlerts(cid(req), scopeOf(actor(req), cid(req)))) })));
+  r.get('/ferias', auth, wrap((req) => comLista(listLeaves(cid(req), actor(req), qs(req)), { alerts: (viewer(actor(req)), vacationAlerts(cid(req), scopeOf(actor(req), cid(req)))) }))); // 219: + total, limite, cortada
   r.post('/afastamentos/:id/aprovar', auth, wrap((req) => approveVacation(cid(req), actor(req), req.params.id, b(req))));
   r.post('/afastamentos/:id/recusar', auth, wrap((req) => rejectVacation(cid(req), actor(req), req.params.id, b(req))));
   r.post('/afastamentos/:id/cancelar', auth, wrap((req) => cancelLeave(cid(req), actor(req), req.params.id, b(req))));

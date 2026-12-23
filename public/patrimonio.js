@@ -69,6 +69,7 @@
       </div>
       ${!m.categories.length && manage() ? card('Ainda não há categorias. Cadastre em <b>📉 Depreciação › Categorias</b> (há categorias sugeridas, com as taxas da Receita só como referência).') : ''}
       <div id="patForm"></div><div id="patDetail"></div>
+      ${window.avisoTetoHtml?.(r, 'bens', 'Aparecem os de número mais alto. Para achar os demais, escolha a situação, a categoria ou a unidade, ou procure pela descrição, código, série ou local — a procura olha todos.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Código</th><th>Descrição</th><th>Categoria</th><th>Unidade / local</th><th>Responsável</th><th>Situação</th><th>Aquisição</th><th>Valor contábil</th></tr>
       ${rows || '<tr><td colspan="8" class="muted">Nenhum bem encontrado.</td></tr>'}</table></div>
       <p class="muted">${r.list.length} bem(ns)${total ? ` · valor contábil dos ativos listados: <b>${brl(total)}</b>` : ''}</p>`;
@@ -262,6 +263,7 @@
         <select id="patMovK">${opt(px.meta.mov_kinds, px.movFilter.kind, 'Todos os tipos')}</select>
         <a class="btn" href="/api/patrimonio/relatorios/movimentacoes.csv">⬇️ CSV</a>
       </div>
+      ${window.avisoTetoHtml?.(r, 'movimentações', 'Aparecem as mais recentes. Para achar as demais, escolha o tipo ou procure pelo bem, responsável ou observação — a procura olha todas.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Data</th><th>Bem</th><th>Tipo</th><th>De → para</th><th>Observação</th><th>Por</th><th></th></tr>${rows || '<tr><td colspan="7" class="muted">Nenhuma movimentação.</td></tr>'}</table></div>`;
     $('#patMovQ').onchange = () => { px.movFilter.q = $('#patMovQ').value; renderMov(); };
     $('#patMovK').onchange = () => { px.movFilter.kind = $('#patMovK').value; renderMov(); };

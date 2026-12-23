@@ -23,6 +23,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, isoDate } from './core/validate.js';
@@ -528,9 +529,9 @@ export function listMeetings(cid, actor, { status = '', ano = '' } = {}) {
   const where = ['company_id = ?']; const args = [cid];
   if (status) { where.push('status = ?'); args.push(String(status)); }
   if (/^\d{4}$/.test(String(ano))) { where.push("substr(date, 1, 4) = ?"); args.push(String(ano)); }
-  let rows = db.prepare(`SELECT * FROM gov_meetings WHERE ${where.join(' AND ')} ORDER BY date DESC, id DESC LIMIT 500`).all(...args);
-  if (!canSee(actor)) rows = rows.filter((m) => isParticipant(m, u));
-  return rows.map((m) => meetingOut(cid, m, actor));
+  const brutas = comTeto(`SELECT * FROM gov_meetings WHERE ${where.join(' AND ')} ORDER BY date DESC, id DESC`, args, 500); // 219 (P-215a)
+  const rows = canSee(actor) ? brutas : brutas.filter((m) => isParticipant(m, u));
+  return levarTeto(brutas, rows.map((m) => meetingOut(cid, m, actor)));
 }
 export function meetingDetail(cid, actor, id) {
   human(actor);
@@ -715,7 +716,8 @@ export function listActions(cid, actor, { status = 'abertas', origem = '', minha
   else if (status === 'atrasadas') { where.push("status IN ('aberta','andamento') AND due_date < ?"); args.push(hoje()); }
   else if (A_STATUS[status]) { where.push('status = ?'); args.push(status); }
   if (ORIGENS[origem]) { where.push('origin = ?'); args.push(origem); }
-  return db.prepare(`SELECT * FROM gov_actions WHERE ${where.join(' AND ')} ORDER BY CASE WHEN status IN ('aberta','andamento') THEN 0 ELSE 1 END, due_date, id LIMIT 1000`).all(...args).map((a) => actionOut(cid, a, actor));
+  const rows = comTeto(`SELECT * FROM gov_actions WHERE ${where.join(' AND ')} ORDER BY CASE WHEN status IN ('aberta','andamento') THEN 0 ELSE 1 END, due_date, id`, args, 1000); // 219 (P-215a)
+  return levarTeto(rows, rows.map((a) => actionOut(cid, a, actor)));
 }
 function responsibleOrManager(actor, a) {
   const u = human(actor);
@@ -898,7 +900,8 @@ export function listObligations(cid, actor, { status = 'pendentes', from = '', t
   const de = isoDate(from); const ate = isoDate(to);
   if (de) { where.push('due_date >= ?'); args.push(de); }
   if (ate) { where.push('due_date <= ?'); args.push(ate); }
-  const list = db.prepare(`SELECT * FROM gov_obligations WHERE ${where.join(' AND ')} ORDER BY due_date, id LIMIT 1000`).all(...args).map((o) => oblOut(cid, o, actor));
+  const brutas219 = comTeto(`SELECT * FROM gov_obligations WHERE ${where.join(' AND ')} ORDER BY due_date, id`, args, 1000); // 219 (P-215a)
+  const list = levarTeto(brutas219, brutas219.map((o) => oblOut(cid, o, actor)));
   const cadastro = [];
   if ((canSee(actor) || can(actor, 'empresas.gerenciar')) && status !== 'cumprida' && status !== 'cancelada') {
     const day = hoje();
@@ -915,7 +918,7 @@ export function listObligations(cid, actor, { status = 'pendentes', from = '', t
       cadastro.push({ fonte: 'empresas', ref: `socio:${p.id}`, title: `Fim do prazo de ${p.role}: ${p.name}`, entity_name: p.ent, entity_id: p.entity_id, due_date: p.until, situacao: sit(p.until), onde: '🏢 Empresas › Quadro societário' });
     }
   }
-  return { list, cadastro };
+  return { list, cadastro, ...tetoDe(list) }; // 219: total, limite, cortada das obrigações cadastradas
 }
 export function obligationDetail(cid, actor, id) {
   const u = human(actor);
@@ -998,7 +1001,7 @@ export function governancaRouter({ auth }) {
   r.get('/decisoes', auth, wrap((req) => ({ list: minhasDecisoes(cid(req), actor(req), q(req)) })));
   r.get('/sla', auth, wrap((req) => slaIndicadores(cid(req), actor(req), q(req))));
   r.put('/sla', auth, wrap((req) => salvarSla(cid(req), actor(req), b(req))));
-  r.get('/reunioes', auth, wrap((req) => ({ list: listMeetings(cid(req), actor(req), q(req)) })));
+  r.get('/reunioes', auth, wrap((req) => comLista(listMeetings(cid(req), actor(req), q(req))))); // 219: { list, total, limite, cortada }
   r.post('/reunioes', auth, wrap((req) => createMeeting(cid(req), actor(req), b(req))));
   r.get('/reunioes/:id', auth, wrap((req) => meetingDetail(cid(req), actor(req), req.params.id)));
   r.put('/reunioes/:id', auth, wrap((req) => updateMeeting(cid(req), actor(req), req.params.id, b(req))));
@@ -1007,7 +1010,7 @@ export function governancaRouter({ auth }) {
   r.post('/reunioes/:id/cancelar', auth, wrap((req) => cancelMeeting(cid(req), actor(req), req.params.id, b(req))));
   r.post('/reunioes/:id/ciencia', auth, wrap((req) => ackMeeting(cid(req), actor(req), req.params.id)));
   r.post('/reunioes/:id/deliberacoes', auth, wrap((req) => createAction(cid(req), actor(req), { ...b(req), meeting_id: req.params.id, risk_id: null })));
-  r.get('/acoes', auth, wrap((req) => ({ list: listActions(cid(req), actor(req), q(req)) })));
+  r.get('/acoes', auth, wrap((req) => comLista(listActions(cid(req), actor(req), q(req))))); // 219
   r.post('/acoes', auth, wrap((req) => createAction(cid(req), actor(req), b(req))));
   r.get('/acoes/:id', auth, wrap((req) => actionDetail(cid(req), actor(req), req.params.id)));
   r.put('/acoes/:id', auth, wrap((req) => updateAction(cid(req), actor(req), req.params.id, b(req))));

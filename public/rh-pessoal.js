@@ -125,6 +125,7 @@
     try {
       const r = await api(`/api/rh/solicitacoes?status=${encodeURIComponent(st)}`);
       box.innerHTML = `<div class="rep-filters ds-toolbar"><label>Situação <select id="dpSolSt"><option value="">Todas</option>${opt(r.status, st)}</select></label></div>
+        ${window.avisoTetoHtml?.(r, 'solicitações', 'As pendentes vêm primeiro, depois as mais recentes. Para ver as demais, escolha a situação.') || ''}
         ${r.list.length ? `<table class="table com-table ds-table"><tr><th>Nº</th><th>Colaborador</th><th>Tipo</th><th>Pedido</th><th>Enviada</th><th>Situação</th><th></th></tr>${r.list.map((x) => `<tr>
           <td>${x.id}</td><td>${esc(x.employee_name)}</td><td>${esc(x.kind_label)}</td><td>${reqWhat(x)}</td><td>${brDT(x.created_at)}</td>
           <td>${tag(x.status, x.status_label)}${x.decided_by_name ? `<br><small class="muted">${esc(x.decided_by_name)} · ${brDT(x.decided_at)}</small>` : ''}${x.reply ? `<br><small>${esc(x.reply)}</small>` : ''}</td>

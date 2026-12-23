@@ -4,6 +4,7 @@ import express from 'express';
 import multer from 'multer';
 import { companyOf } from '../core/tenancy.js';
 import * as S from './store.js';
+import { comLista } from '../core/lista-teto.js'; // 219 (P-215a)
 import { masterLinkOfInvoice } from './substituicao-175.js'; // 175: fatura substituída herda o vínculo
 
 export function fleetMasterRouter({ auth }) {
@@ -38,7 +39,7 @@ export function fleetMasterRouter({ auth }) {
   r.post('/desbloqueios/:id/encerrar', auth, wrap((req) => S.revokeUnblock(cid(req), actor(req), req.params.id, b(req))));
 
   // contrato master
-  r.get('/masters', auth, wrap((req) => ({ list: S.listMasters(cid(req), actor(req), q(req)) })));
+  r.get('/masters', auth, wrap((req) => comLista(S.listMasters(cid(req), actor(req), q(req))))); // 219: { list, total, limite, cortada }
   r.post('/masters', auth, wrap((req) => S.createMaster(cid(req), actor(req), b(req))));
   r.get('/masters/:id', auth, wrap((req) => S.masterDetail(cid(req), actor(req), req.params.id)));
   r.put('/masters/:id', auth, wrap((req) => S.updateMaster(cid(req), actor(req), req.params.id, b(req))));
@@ -64,7 +65,7 @@ export function fleetMasterRouter({ auth }) {
   r.delete('/filhos/:kind/item/:id', auth, wrap((req) => S.removeChild(cid(req), actor(req), req.params.kind, req.params.id)));
 
   // contratinhos
-  r.get('/contratos', auth, wrap((req) => ({ list: S.listContracts(cid(req), actor(req), q(req)) })));
+  r.get('/contratos', auth, wrap((req) => comLista(S.listContracts(cid(req), actor(req), q(req))))); // 219
   r.get('/contratos.csv', auth, csv('contratos-master.csv', (req) => S.exportContractsCsv(cid(req), actor(req), q(req))));
   r.get('/contratos/:id', auth, wrap((req) => S.contractDetail(cid(req), actor(req), req.params.id)));
   r.put('/contratos/:id', auth, wrap((req) => S.updateContract(cid(req), actor(req), req.params.id, b(req))));
@@ -85,7 +86,7 @@ export function fleetMasterRouter({ auth }) {
   r.post('/reabrir', auth, wrap((req) => S.closeCycle(cid(req), actor(req), b(req), true)));
   r.post('/faturar', auth, wrap((req) => S.createDrafts(cid(req), actor(req), b(req))));
   r.post('/faturar-antecipado', auth, wrap((req) => S.createAdvanceDrafts(cid(req), actor(req), b(req))));
-  r.get('/faturas', auth, wrap((req) => ({ list: S.listBillings(cid(req), actor(req), q(req)) })));
+  r.get('/faturas', auth, wrap((req) => comLista(S.listBillings(cid(req), actor(req), q(req))))); // 219
   r.get('/faturas/:id', auth, wrap((req) => S.billingDetail(cid(req), actor(req), req.params.id)));
   r.get('/faturas/:id/documento', auth, html((req) => S.billingDocPage(cid(req), actor(req), req.params.id)));
   r.post('/faturas/:id/aprovar', auth, wrap((req) => S.approveDraft(cid(req), actor(req), req.params.id, b(req))));
@@ -94,7 +95,7 @@ export function fleetMasterRouter({ auth }) {
   r.post('/faturas/:id/descartar', auth, wrap((req) => S.discardDraft(cid(req), actor(req), req.params.id, b(req))));
 
   // medição
-  r.get('/medicoes', auth, wrap((req) => ({ list: S.listMeasurements(cid(req), actor(req), q(req)) })));
+  r.get('/medicoes', auth, wrap((req) => comLista(S.listMeasurements(cid(req), actor(req), q(req))))); // 219
   r.post('/medicoes', auth, wrap((req) => S.generateMeasurement(cid(req), actor(req), b(req))));
   r.get('/medicoes/:id', auth, wrap((req) => S.measurementDetail(cid(req), actor(req), req.params.id)));
   r.get('/medicoes/:id/pdf', auth, async (req, res) => {

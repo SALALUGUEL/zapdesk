@@ -93,7 +93,8 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
   async function loadList() {
     const q = new URLSearchParams({ q: $('#jurQ').value, status: $('#jurSt').value, kind: $('#jurKind').value });
     try {
-      const [{ list: rows }] = await Promise.all([api(`/api/juridico/processos?${q}`), cards($('#jurCards'))]);
+      const [resp219] = await Promise.all([api(`/api/juridico/processos?${q}`), cards($('#jurCards'))]); const { list: rows } = resp219;
+      window.avisoTeto?.('#jurTable', resp219, 'processos', 'Os ativos vêm primeiro, depois os de número mais alto. Para achar os demais, escolha a situação ou o tipo, ou procure pelo objeto, parte, número ou comarca — a procura olha todos.'); // 219 (P-215a)
       showEmpty($('#jurTable'), rows.length ? null : { icone: '⚖️', titulo: 'Nenhum processo', texto: $('#jurQ').value || $('#jurKind').value ? 'Nada encontrado com essa busca ou filtro.' : (jr.meta.can_manage ? 'Cadastre o primeiro processo para acompanhar prazos, audiências e custos.' : 'Ainda não há processos cadastrados.'), acao: jr.meta.can_manage ? { rotulo: '➕ Novo processo', onClick: () => $('#jurDlg [data-jur="novo"]')?.click() } : null });
       $('#jurTable').innerHTML = rows.length ? `<tr><th>Processo</th><th>Tipo / polo</th><th>Objeto</th><th>Partes</th><th>Comarca / vara</th><th>Próximo prazo</th><th>Situação</th></tr>${rows.map((c) => `
         <tr class="fr-row" data-jur-case="${c.id}"><td><b>${esc(c.code)}</b><br><small>${esc(c.display_number || '—')}</small></td>
@@ -366,6 +367,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       try {
         const r = await api(`/api/juridico/custos?status=${$('#jurCSt').value}`);
         $('#jurCBox').innerHTML = `<p>A pagar: <b>${brl(r.totals.pagar_cents)}</b> · a receber: <b>${brl(r.totals.receber_cents)}</b></p>
+          ${window.avisoTetoHtml?.(r, 'custos', 'Aparecem os de data mais recente, e os totais acima somam só os que aparecem.') || ''}
           ${r.list.length ? `<table class="table com-table ds-table"><tr><th>Data</th><th>Processo</th><th>Tipo</th><th>Direção</th><th>Valor</th><th>Financeiro</th></tr>${r.list.map((x) => `<tr class="fr-row${x.status === 'cancelado' ? ' inactive' : ''}" data-jur-case="${x.case_id}">
             <td>${brDate(x.date)}</td><td><b>${esc(x.case_code)}</b><br><small class="muted">${esc(x.subject)}</small></td><td>${esc(x.kind_label)}${x.description ? `<br><small class="muted">${esc(x.description)}</small>` : ''}</td>
             <td>${x.direction === 'pagar' ? 'a pagar' : 'a receber'}</td><td>${brl(x.amount_cents)}</td><td>${x.fin_entry_id ? `nº ${x.fin_entry_id} (${esc(x.fin_status || '')})` : '—'}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum custo.</p>'}`;

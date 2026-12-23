@@ -131,8 +131,8 @@
     const el = pane('fmMasters');
     dsLoading(el);
     const f = fm.filtroMaster || {};
-    let list;
-    try { ({ list } = await api(`/api/fleet-master/masters?${new URLSearchParams(f)}`)); } catch (e) { return dsError(el, e, renderMasters); }
+    let list; let resp219;
+    try { resp219 = await api(`/api/fleet-master/masters?${new URLSearchParams(f)}`); ({ list } = resp219); } catch (e) { return dsError(el, e, renderMasters); }
     el.innerHTML = `<form class="ds-toolbar fm-filtros" id="fmMF">
         <label>Busca <input name="q" value="${esc(f.q || '')}" placeholder="nº, cliente, CPF/CNPJ"></label>
         <label>Situação <select name="status"><option value="">Todas</option>${Object.entries(fm.meta.master_status).map(([k, l]) => `<option value="${k}"${f.status === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
@@ -142,6 +142,7 @@
       ${list.map((m) => `<tr><td class="ds-num">${m.number}</td><td><b>${esc(m.description)}</b><br><small class="muted">${esc(m.customer_name)} · ${esc(fmtDoc(m.customer_doc))}</small></td><td>${m.kind === 'caas' ? 'CaaS' : 'Fleet'}</td>
         <td>${esc(m.entity_name || '—')}</td><td>${brDt(m.start_date)} a ${brDt(m.end_date)}</td><td>${esc(m.renewal_label || '')}</td><td class="ds-num">${m.open_contracts}</td><td>${badge(m.status, m.status_label)}</td>
         <td><button class="btn small" type="button" data-open="${m.id}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
+    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'contratos master', 'Aparecem os de número mais alto. Para achar os demais, escolha a situação ou o tipo, ou procure pelo número, cliente ou CPF/CNPJ — a procura olha todos.'); // 219 (P-215a)
     if (!list.length) dsEmpty(el.querySelector('.ds-table-wrap'), { icone: '📑', titulo: 'Nenhum contrato master', texto: 'Cadastre o primeiro contrato master (ou importe os do LOCAVIA pela Migração quando o importador existir).' });
     el.querySelector('#fmMF').onsubmit = (e) => { e.preventDefault(); fm.filtroMaster = Object.fromEntries(new FormData(e.target)); renderMasters(); };
     el.querySelectorAll('[data-open]').forEach((b) => (b.onclick = () => { fm.master = Number(b.dataset.open); renderMaster(fm.master); }));
@@ -444,8 +445,8 @@
     const el = pane('fmFaturar');
     const f = fm.filtroFat || { pending: '1' };
     dsLoading(el);
-    let list;
-    try { ({ list } = await api(`/api/fleet-master/contratos?${new URLSearchParams(f)}`)); } catch (e) { return dsError(el, e, renderFaturar); }
+    let list; let resp219;
+    try { resp219 = await api(`/api/fleet-master/contratos?${new URLSearchParams(f)}`); ({ list } = resp219); } catch (e) { return dsError(el, e, renderFaturar); }
     fm.sel = new Set([...fm.sel].filter((id) => list.some((c) => c.id === id)));
     const can = fm.meta.can;
     el.innerHTML = `<form class="ds-toolbar fm-filtros" id="fmFF">
@@ -463,6 +464,7 @@
         <span class="muted" data-cnt>${fm.sel.size} marcado(s)</span></div>
       ${contractsTable(list, { select: can.faturar })}
       <p class="ds-hint">Calcular monta os valores (locação com pró-rata, descontos, km excedente pela franquia, serviços e o encerramento). Fechar trava o cálculo. Faturar gera RASCUNHO: a fatura só existe quando uma pessoa com a permissão "Contrato Master Fleet: aprovar o rascunho" aprova em "Rascunhos e faturas"; aí o ciclo seguinte abre sozinho.</p>`;
+    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'contratos', 'Aparecem os dos contratos master de número mais alto. Para achar os demais, filtre por contrato master, cliente, placa, término, empresa ou situação — os filtros olham todos. A exportação leva todos os contratos do filtro.'); // 219 (P-215a)
     el.querySelector('#fmFF').onsubmit = (e) => { e.preventDefault(); fm.filtroFat = Object.fromEntries(new FormData(e.target)); if (!fm.filtroFat.pending) fm.filtroFat.pending = ''; renderFaturar(); };
     const cnt = () => { el.querySelector('[data-cnt]').textContent = `${fm.sel.size} marcado(s)`; };
     el.querySelectorAll('[data-sel]').forEach((cb) => (cb.onchange = () => { const id = Number(cb.dataset.sel); if (cb.checked) fm.sel.add(id); else fm.sel.delete(id); cnt(); }));
@@ -488,11 +490,12 @@
     const el = pane('fmRascunhos');
     const st = fm.filtroBill ?? 'rascunho';
     dsLoading(el);
-    let list;
-    try { ({ list } = await api(`/api/fleet-master/faturas?status=${encodeURIComponent(st)}`)); } catch (e) { return dsError(el, e, renderBillings); }
+    let list; let resp219;
+    try { resp219 = await api(`/api/fleet-master/faturas?status=${encodeURIComponent(st)}`); ({ list } = resp219); } catch (e) { return dsError(el, e, renderBillings); }
     el.innerHTML = `<div class="ds-toolbar"><label>Situação <select id="fmBS"><option value="rascunho"${st === 'rascunho' ? ' selected' : ''}>Rascunhos (aguardando aprovação)</option><option value="emitida"${st === 'emitida' ? ' selected' : ''}>Emitidas</option><option value="descartada"${st === 'descartada' ? ' selected' : ''}>Descartadas</option><option value=""${st === '' ? ' selected' : ''}>Todas</option></select></label></div>
       <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Nº</th><th>Master</th><th>Cliente</th><th>Tipo</th><th>Documento</th><th>Vencimento</th><th>Total</th><th>Situação</th><th></th></tr></thead><tbody>
       ${list.map((x) => `<tr><td class="ds-num">${x.number}</td><td class="ds-num">${x.master_number}</td><td>${esc(x.customer_name)}</td><td>${esc(x.kind_label)}${x.group_kind !== 'locacao' ? ` (${esc(x.group_kind)})` : ''}</td><td>${esc(x.doc_label)}${x.doc_number ? ` nº ${x.doc_number}` : ''}</td><td>${brDt(x.due_date)}</td><td class="ds-num">${money(x.total_cents)}</td><td>${badge(x.status, x.status)}</td><td><button type="button" class="btn small" data-b="${x.id}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
+    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'faturas do Fleet', 'Aparecem as mais recentes desta situação.'); // 219 (P-215a)
     if (!list.length) dsEmpty(el.querySelector('.ds-table-wrap'), { icone: '🧾', titulo: 'Nada aqui', texto: 'Os rascunhos aparecem quando alguém usa "Faturar" na aba Faturar contrato master.' });
     el.querySelector('#fmBS').onchange = (e) => { fm.filtroBill = e.target.value; renderBillings(); };
     el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => openBilling(Number(b.dataset.b))));
@@ -526,11 +529,12 @@
   async function renderMeasurements() {
     const el = pane('fmMedicoes');
     dsLoading(el);
-    let list;
-    try { ({ list } = await api('/api/fleet-master/medicoes')); } catch (e) { return dsError(el, e, renderMeasurements); }
+    let list; let resp219;
+    try { resp219 = await api('/api/fleet-master/medicoes'); ({ list } = resp219); } catch (e) { return dsError(el, e, renderMeasurements); }
     el.innerHTML = `<p class="ds-hint">Medição: documento prévio para o cliente privado conferir os valores do ciclo. Gere pela aba "Faturar contrato master" (marque os contratinhos já calculados). Quando o master exige medição, só fatura com ela aprovada.</p>
       <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Nº</th><th>Master</th><th>Cliente</th><th>Período</th><th>Total</th><th>Situação</th><th>Enviada</th><th></th></tr></thead><tbody>
       ${list.map((x) => `<tr><td class="ds-num">${x.number}</td><td class="ds-num">${x.master_number}</td><td>${esc(x.customer_name)}</td><td>${brDt(x.period_from)} a ${brDt(x.period_to)}</td><td class="ds-num">${money(x.total_cents)}</td><td>${badge(x.status, x.status_label)}</td><td>${ts(x.sent_at)}</td><td><button type="button" class="btn small" data-me="${x.id}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
+    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'medições', 'Aparecem as mais recentes.'); // 219 (P-215a)
     if (!list.length) dsEmpty(el.querySelector('.ds-table-wrap'), { icone: '📏', titulo: 'Nenhuma medição' });
     el.querySelectorAll('[data-me]').forEach((b) => (b.onclick = () => openMeasurement(Number(b.dataset.me))));
   }

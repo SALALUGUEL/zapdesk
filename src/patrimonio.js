@@ -40,6 +40,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
@@ -542,7 +543,8 @@ export function listAssets(cid, actor, { q = '', status = 'ativos', category_id 
     args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`, Number.isInteger(n) && n > 0 ? n : -1);
   }
   const lion = actor?.type === 'lion';
-  return db.prepare(`SELECT * FROM pat_assets WHERE ${where.join(' AND ')} ORDER BY number DESC LIMIT 1000`).all(...args).map((a) => assetShape(a, { lion }));
+  const rows = comTeto(`SELECT * FROM pat_assets WHERE ${where.join(' AND ')} ORDER BY number DESC`, args, 1000); // 219 (P-215a)
+  return levarTeto(rows, rows.map((a) => assetShape(a, { lion })));
 }
 export function assetDetail(cid, actor, id) {
   viewer(actor);
@@ -781,9 +783,9 @@ export function listMovements(cid, actor, { kind = '', unit_id = '', q = '' } = 
   if (s) { where.push('(a.description LIKE ? OR m.to_responsible LIKE ? OR m.from_responsible LIKE ? OR m.note LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`); }
   const sc = scopeSql(assetScope(cid, actor), 'a.unit_id');
   if (sc.sql) { where.push(sc.sql.replace(/^ AND /, '')); args.push(...sc.args); }
-  return db.prepare(`SELECT m.*, a.number, a.description, us.name AS user_name FROM pat_movements m JOIN pat_assets a ON a.id = m.asset_id AND a.company_id = m.company_id LEFT JOIN users us ON us.id = m.user_id
-    WHERE ${where.join(' AND ')} ORDER BY m.date DESC, m.id DESC LIMIT 500`).all(...args)
-    .map((m) => ({ ...m, code: assetCode(m.number), kind_label: MOV_KINDS[m.kind] || m.kind, from_unit_name: unitName(m.from_unit_id), to_unit_name: unitName(m.to_unit_id), from_status_label: STATUS[m.from_status] || null, to_status_label: STATUS[m.to_status] || null }));
+  const rows219 = comTeto(`SELECT m.*, a.number, a.description, us.name AS user_name FROM pat_movements m JOIN pat_assets a ON a.id = m.asset_id AND a.company_id = m.company_id LEFT JOIN users us ON us.id = m.user_id
+    WHERE ${where.join(' AND ')} ORDER BY m.date DESC, m.id DESC`, args, 500); // 219 (P-215a)
+  return levarTeto(rows219, rows219.map((m) => ({ ...m, code: assetCode(m.number), kind_label: MOV_KINDS[m.kind] || m.kind, from_unit_name: unitName(m.from_unit_id), to_unit_name: unitName(m.to_unit_id), from_status_label: STATUS[m.from_status] || null, to_status_label: STATUS[m.to_status] || null })));
 }
 
 // ========================================================================== DEPRECIAÇÃO DO MÊS e LANÇAMENTOS
@@ -1127,7 +1129,7 @@ export function patrimonioRouter({ auth }) {
   r.post('/categorias/sugeridas', auth, wrap((req) => seedSuggestedCategories(cid(req), actor(req))));
   r.put('/categorias/:id', auth, wrap((req) => updateCategory(cid(req), actor(req), req.params.id, b(req))));
   // bens
-  r.get('/bens', auth, wrap((req) => ({ list: listAssets(cid(req), actor(req), qs(req)) })));
+  r.get('/bens', auth, wrap((req) => comLista(listAssets(cid(req), actor(req), qs(req))))); // 219: { list, total, limite, cortada }
   r.post('/bens', auth, wrap((req) => createAsset(cid(req), actor(req), b(req))));
   r.get('/bens/:id', auth, wrap((req) => assetDetail(cid(req), actor(req), req.params.id)));
   r.put('/bens/:id', auth, wrap((req) => updateAsset(cid(req), actor(req), req.params.id, b(req))));
@@ -1141,7 +1143,7 @@ export function patrimonioRouter({ auth }) {
   r.get('/etiquetas', auth, doc((req) => labels(cid(req), actor(req), { unit_id: String(req.query.unit_id || '') })));
   r.get('/arquivos/:id', auth, send((req) => readFile(cid(req), actor(req), req.params.id)));
   r.post('/arquivos/:id/arquivar', auth, wrap((req) => archiveFile(cid(req), actor(req), req.params.id)));
-  r.get('/movimentacoes', auth, wrap((req) => ({ list: listMovements(cid(req), actor(req), qs(req)) })));
+  r.get('/movimentacoes', auth, wrap((req) => comLista(listMovements(cid(req), actor(req), qs(req))))); // 219
   // depreciação
   r.get('/depreciacao', auth, wrap((req) => depreciationReport(cid(req), actor(req), qs(req))));
   r.post('/depreciacao/gerar', auth, wrap((req) => generateEntries(cid(req), actor(req), b(req))));

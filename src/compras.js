@@ -39,6 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { isoDate, ValidationError } from './core/validate.js';
@@ -439,9 +440,10 @@ export function listItems(cid, actor, { q = '', category = '', location_id = '',
   if (location_id) { where.push('EXISTS (SELECT 1 FROM stock_balances b WHERE b.item_id = i.id AND b.location_id = ? AND b.qty_milli <> 0)'); args.push(Number(location_id)); }
   const s = txt(q, 80);
   if (s) { where.push('(i.code LIKE ? OR i.description LIKE ?)'); args.push(`%${s}%`, `%${s}%`); }
-  let list = db.prepare(`${itemSelect(scope)} WHERE ${where.join(' AND ')} ORDER BY i.description LIMIT 2000`).all(...args).map(decorateItem);
+  const rows = comTeto(`${itemSelect(scope)} WHERE ${where.join(' AND ')} ORDER BY i.description`, args, 2000); // 219 (P-215a)
+  let list = rows.map(decorateItem);
   if (truthy(alerta)) list = list.filter((i) => i.below_min);
-  return list;
+  return levarTeto(rows, list);
 }
 
 function itemData(cid, b, cur = {}, scope = null) {
@@ -761,7 +763,8 @@ export function listMovements(cid, actor, { item_id = '', kind = '', from = '', 
   const f = isoDate(from); const t = isoDate(to);
   if (f) { where.push('m.date >= ?'); args.push(f); }
   if (t) { where.push('m.date <= ?'); args.push(t); }
-  return db.prepare(`${MOV_SELECT} WHERE ${where.join(' AND ')} ORDER BY m.id DESC LIMIT ?`).all(...args, Math.min(2000, Number(limit) || 500)).map(decorateMov);
+  const rows = comTeto(`${MOV_SELECT} WHERE ${where.join(' AND ')} ORDER BY m.id DESC`, args, Math.min(2000, Math.max(1, Math.floor(Number(limit)) || 500))); // 219 (P-215a)
+  return levarTeto(rows, rows.map(decorateMov));
 }
 
 /** Itens abaixo do mínimo (sem checar permissão: uso interno do painel e do resumo). */
@@ -825,9 +828,9 @@ export function listPurchases(cid, actor, { status = 'abertas', q = '' } = {}) {
     where.push('(p.title LIKE ? OR p.supplier_name LIKE ? OR p.number = ? OR p.po_number = ?)');
     args.push(`%${s}%`, `%${s}%`, n || -1, n || -1);
   }
-  return db.prepare(`${P_SELECT} WHERE ${where.join(' AND ')}
-    ORDER BY CASE p.status WHEN 'aguardando_aprovacao' THEN 0 WHEN 'aprovada' THEN 1 WHEN 'pedido' THEN 2 WHEN 'parcial' THEN 3 WHEN 'aberta' THEN 4 ELSE 5 END, p.number DESC LIMIT 500`)
-    .all(...args).map(decorateP);
+  const rows219 = comTeto(`${P_SELECT} WHERE ${where.join(' AND ')}
+    ORDER BY CASE p.status WHEN 'aguardando_aprovacao' THEN 0 WHEN 'aprovada' THEN 1 WHEN 'pedido' THEN 2 WHEN 'parcial' THEN 3 WHEN 'aberta' THEN 4 ELSE 5 END, p.number DESC`, args, 500); // 219 (P-215a)
+  return levarTeto(rows219, rows219.map(decorateP));
 }
 
 export function purchaseDetail(cid, actor, id) {
@@ -1519,13 +1522,13 @@ export function comprasRouter({ auth }) {
   r.put('/locais/:id', auth, wrap((req) => updateLocation(cid(req), actor(req), req.params.id, b(req))));
   r.post('/locais/:id/desativar', auth, wrap((req) => archiveLocation(cid(req), actor(req), req.params.id, true)));
   r.post('/locais/:id/reativar', auth, wrap((req) => archiveLocation(cid(req), actor(req), req.params.id, false)));
-  r.get('/itens', auth, wrap((req) => ({ list: listItems(cid(req), actor(req), qs(req)) })));
+  r.get('/itens', auth, wrap((req) => comLista(listItems(cid(req), actor(req), qs(req))))); // 219: { list, total, limite, cortada }
   r.post('/itens', auth, wrap((req) => createItem(cid(req), actor(req), b(req))));
   r.get('/itens/:id', auth, wrap((req) => itemDetail(cid(req), actor(req), req.params.id)));
   r.put('/itens/:id', auth, wrap((req) => updateItem(cid(req), actor(req), req.params.id, b(req))));
   r.post('/itens/:id/arquivar', auth, wrap((req) => archiveItem(cid(req), actor(req), req.params.id, true)));
   r.post('/itens/:id/reativar', auth, wrap((req) => archiveItem(cid(req), actor(req), req.params.id, false)));
-  r.get('/movimentos', auth, wrap((req) => ({ list: listMovements(cid(req), actor(req), qs(req)) })));
+  r.get('/movimentos', auth, wrap((req) => comLista(listMovements(cid(req), actor(req), qs(req))))); // 219
   r.post('/movimentos/entrada', auth, wrap((req) => entry(cid(req), actor(req), b(req))));
   r.post('/movimentos/saida', auth, wrap((req) => exit(cid(req), actor(req), b(req))));
   r.post('/movimentos/devolucao', auth, wrap((req) => giveBack(cid(req), actor(req), b(req))));
@@ -1535,7 +1538,7 @@ export function comprasRouter({ auth }) {
   r.get('/os/:id/pecas', auth, wrap((req) => workOrderParts(cid(req), actor(req), req.params.id)));
   r.post('/os/:id/pecas', auth, wrap((req) => exit(cid(req), actor(req), { ...b(req), work_order_id: req.params.id })));
   // compras
-  r.get('/pedidos', auth, wrap((req) => ({ list: listPurchases(cid(req), actor(req), { status: String(req.query.status ?? 'abertas'), q: String(req.query.q || '') }) })));
+  r.get('/pedidos', auth, wrap((req) => comLista(listPurchases(cid(req), actor(req), { status: String(req.query.status ?? 'abertas'), q: String(req.query.q || '') })))); // 219
   r.post('/pedidos', auth, wrap((req) => createPurchase(cid(req), actor(req), b(req))));
   r.get('/pedidos/:id', auth, wrap((req) => purchaseDetail(cid(req), actor(req), req.params.id)));
   r.put('/pedidos/:id', auth, wrap((req) => updatePurchase(cid(req), actor(req), req.params.id, b(req))));
