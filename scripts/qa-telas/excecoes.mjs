@@ -16,6 +16,8 @@ export const EXCECOES = [
   // ---- frente 205
   { tipo: 'codigo-interno', texto: /^utm_(source|medium|campaign|content|term)$/, motivo: 'parâmetros UTM dos links de campanha: nomes padrão que vão no endereço do anúncio' },
   { tipo: 'texto-cortado', dentro: '.r2-ev', motivo: 'barra do calendário da frota: a largura da barra é a duração do evento; o texto inteiro está na dica e na ficha que abre ao tocar' },
+  // ---- frente 206 (apareceu quando a data da simulação deixou a reserva com barra de um dia só)
+  { tipo: 'texto-cortado', dentro: '.f174-bar', motivo: 'barra do mapa de reservas: a largura da barra é a duração da reserva; o texto inteiro está na dica e na ficha que abre ao tocar' },
 ];
 
 /** Mensagens do console do navegador que não são defeito da tela. */
