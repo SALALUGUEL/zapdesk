@@ -232,3 +232,13 @@ test('212: a tela guarda a versão lida de cada ficha e a devolve ao salvar (pub
   respostas.push({ status: 200 }); await api(`${u}?x=1`, { method: 'POST', body: {} });
   assert.equal(pedidos[5].headers['X-Versao-Lida'], undefined, 'só o PUT da ficha leva a versão');
 });
+
+test('212: a versão lida não se perde quando outra tela troca a função api por uma que a embrulha (filtro regional)', async () => {
+  const src = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const ini = src.indexOf('async function api(url, opts = {}) {'), fim = src.indexOf('\nconst esc =', ini);
+  const fetchFalso = async () => ({ status: 200, ok: true, headers: { get: (h) => (h === 'X-Versao' ? 'v1' : null) }, json: async () => ({}) });
+  // como a frente 183 faz com window.api: a função original continua sendo chamada, mas o nome "api" passa a ser outra função
+  const original = new Function('fetch', 'showLogin', 'dsAlert', 'FormData', `${src.slice(ini, fim)}\nconst original = api; api = function embrulho() {}; return original;`)(fetchFalso, () => {}, () => {}, class {});
+  await original('/api/crm/customers/7'); // antes: "Cannot read properties of undefined (reading 'set')" e a ficha não abria
+});
+

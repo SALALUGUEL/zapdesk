@@ -3,9 +3,6 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 const state = { me: null, filter: 'fila', chats: [], current: null, users: [], quick: [], file: null };
 
-// 212: versão lida de cada ficha (caminho → versão). Fica numa constante própria, e não pendurada na função: outras telas
-// trocam window.api por uma função que embrulha esta (filtro regional, frente 183) e a propriedade se perderia.
-const API_VERSOES = new Map();
 async function api(url, opts = {}) {
   const isForm = opts.body instanceof FormData;
   const fichaLida = String(url).split('?')[0], versaoLida = opts.method === 'PUT' && opts.versao !== false ? API_VERSOES.get(fichaLida) : null; // 212
@@ -25,7 +22,10 @@ async function api(url, opts = {}) {
   return data;
 }
 
-api.versoes = API_VERSOES; // 212: versão lida de cada ficha (caminho → versão)
+// 212: versão lida de cada ficha (caminho → versão). Fica numa constante própria, e não pendurada na função: outras telas
+// trocam window.api por uma função que embrulha esta (filtro regional, frente 183) e a propriedade se perderia.
+const API_VERSOES = new Map();
+api.versoes = API_VERSOES;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Formatação do WhatsApp: *negrito*, _itálico_, ~riscado~ e links
 const fmt = (s) => esc(s)
