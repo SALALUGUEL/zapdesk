@@ -558,7 +558,10 @@ function itemsOf(cid, entityId, period, basis) {
   const rows = db.prepare(`SELECT i.id AS invoice_id, i.number, i.customer_name, i.issue_date, i.paid_at, i.competence, i.subtotal_cents, i.discount_cents, i.total_cents AS invoice_total,
       it.id AS item_id, it.position, it.description, it.total_cents, COALESCE(it.fiscal_revenue_type, 'locacao') AS revenue_type, it.fiscal_revenue_type
     FROM invoices i JOIN invoice_items it ON it.invoice_id = i.id
-    WHERE i.company_id = @cid AND i.entity_id = @ent AND ${where} ORDER BY i.number, it.position`).all({ cid, ent: entityId, p: period });
+    WHERE i.company_id = @cid AND i.entity_id = @ent AND ${where} ORDER BY +i.number, it.position`).all({ cid, ent: entityId, p: period });
+  // 216 (P-212e): "+i.number" ordena exatamente como "i.number" (o "+" não muda valor nem regra de ordenação); só impede o
+  // banco de escolher o índice único (CNPJ, número) "porque já vem em ordem" e ler TODAS as faturas do CNPJ a cada mês.
+  // Com os índices idx216_invoices_competencia / idx216_invoices_pago_mes ele lê só as faturas do mês pedido.
   const byInv = new Map();
   for (const r of rows) { if (!byInv.has(r.invoice_id)) byInv.set(r.invoice_id, []); byInv.get(r.invoice_id).push(r); }
   for (const list of byInv.values()) {

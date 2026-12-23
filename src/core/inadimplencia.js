@@ -20,8 +20,27 @@ import { companySetting, setCompanySetting } from './tenancy.js';
 export const TOLERANCIA_PADRAO = 3;
 export const TOLERANCIA_KEY = 'inadimplencia_tolerancia_dias';
 
-const tableExists = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
-const hasCol = (t, c) => tableExists(t) && db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
+// 216 (P-212e): a lista de inadimplentes confere 500 clientes um a um; cada conferência preparava de novo as mesmas
+// consultas e perguntava ao banco 6 vezes "esta tabela existe?" e 2 vezes "esta coluna existe?" (15 mil idas ao banco
+// por tela). As consultas preparadas ficam guardadas (o texto é o mesmo; o RESULTADO é lido do banco a cada chamada), e
+// só a resposta "existe" de tabela/coluna é lembrada: as migrações só acrescentam, então o que existe não deixa de
+// existir; o que ainda não existe é perguntado de novo a cada vez.
+const preparadas = new Map();
+const stmt = (sql) => { let s = preparadas.get(sql); if (!s) { s = db.prepare(sql); preparadas.set(sql, s); } return s; };
+const existe = new Set();
+const tableExists = (t) => {
+  if (existe.has(t)) return true;
+  const ok = !!stmt("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+  if (ok) existe.add(t);
+  return ok;
+};
+const hasCol = (t, c) => {
+  const k = `${t}.${c}`;
+  if (existe.has(k)) return true;
+  const ok = tableExists(t) && db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c);
+  if (ok) existe.add(k);
+  return ok;
+};
 const onlyDigits = (v) => String(v ?? '').replace(/\D/g, '');
 /** Hoje em Cuiabá (UTC−4), AAAA-MM-DD. */
 export const hojeCuiaba = () => new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
@@ -48,9 +67,27 @@ export function vencidosAlemTolerancia(cid, doc, { customerId = null, tolerance 
   if ((!d && !customerId) || !tableExists('fin_entries')) return empty;
   const rec = hasCol('fin_entries', 'received_cents') ? ' - COALESCE(received_cents, 0)' : '';
   const limit = minusDays(hojeCuiaba(), days);
-  const r = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(MAX(0, amount_cents${rec})), 0) AS s, MIN(due_date) AS oldest FROM fin_entries
-    WHERE company_id = ? AND audience = 'cliente' AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ? AND (amount_cents${rec}) > 0
-      AND ((? <> '' AND doc = ?) OR (? IS NOT NULL AND customer_id = ?))`).get(Number(cid), limit, d, d, customerId, customerId);
+  // 216 (P-212e): a regra é a de sempre — cobrança de cliente, em aberto, vencida antes do limite, com saldo, DO DOCUMENTO
+  // ou DO CADASTRO. Antes era uma consulta só, com "(documento = ? OU cadastro = ?)": para ela o banco entrava pelo índice
+  // (empresa, situação, vencimento) e percorria TODAS as cobranças vencidas da empresa para achar as de um cliente — e a
+  // lista de inadimplentes faz isso 500 vezes. Agora a consulta parte das cobranças do próprio cliente:
+  //   - só documento → pelo índice do documento (idx_fin_doc); só cadastro → pelo do cadastro (idx216_fin_customer);
+  //   - os dois → as cobranças do documento UNIDAS às do cadastro (UNION não repete a mesma cobrança).
+  // O "+" na frente de uma coluna não muda o valor comparado; só impede o banco de escolher o índice ruim. Mesmas
+  // linhas, mesma contagem, mesma soma (test/216-a compara com a consulta antiga).
+  const base = `SELECT COUNT(*) AS n, COALESCE(SUM(MAX(0, amount_cents${rec})), 0) AS s, MIN(due_date) AS oldest FROM fin_entries WHERE`;
+  const resto = `AND +status = 'aberto' AND +due_date IS NOT NULL AND +due_date < ? AND (amount_cents${rec}) > 0`;
+  const temCadastro = customerId !== null && customerId !== undefined;
+  let r;
+  if (d && temCadastro) {
+    r = stmt(`${base} id IN (SELECT id FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND doc = ?
+        UNION SELECT id FROM fin_entries WHERE company_id = ? AND customer_id = ?)
+      AND +company_id = ? AND +audience = 'cliente' ${resto}`).get(Number(cid), d, Number(cid), customerId, Number(cid), limit);
+  } else if (d) {
+    r = stmt(`${base} company_id = ? AND audience = 'cliente' AND doc = ? ${resto}`).get(Number(cid), d, limit);
+  } else {
+    r = stmt(`${base} company_id = ? AND +audience = 'cliente' AND customer_id = ? ${resto}`).get(Number(cid), customerId, limit);
+  }
   return { count: r.n, cents: r.s, oldest_due: r.oldest || null, tolerance_days: days };
 }
 
@@ -61,11 +98,11 @@ export function desbloqueioAtivo(cid, doc) {
   const today = hojeCuiaba();
   const out = [];
   if (tableExists('billing_customer_releases')) {
-    const r = db.prepare('SELECT r.*, u.name AS released_by_name FROM billing_customer_releases r LEFT JOIN users u ON u.id = r.released_by WHERE r.company_id = ? AND r.doc = ? AND r.revoked_at IS NULL AND r.valid_until >= ? ORDER BY r.id DESC LIMIT 1').get(Number(cid), d, today);
+    const r = stmt('SELECT r.*, u.name AS released_by_name FROM billing_customer_releases r LEFT JOIN users u ON u.id = r.released_by WHERE r.company_id = ? AND r.doc = ? AND r.revoked_at IS NULL AND r.valid_until >= ? ORDER BY r.id DESC LIMIT 1').get(Number(cid), d, today);
     if (r) out.push({ origem: 'faturamento', id: r.id, ate: r.valid_until, motivo: r.reason, por: r.released_by_name || null, at: r.released_at, row: r });
   }
   if (tableExists('fm_unblocks')) {
-    const r = db.prepare('SELECT u.*, us.name AS created_by_name FROM fm_unblocks u LEFT JOIN users us ON us.id = u.created_by WHERE u.company_id = ? AND u.customer_doc = ? AND u.revoked_at IS NULL AND (u.until IS NULL OR u.until >= ?) ORDER BY u.id DESC LIMIT 1').get(Number(cid), d, today);
+    const r = stmt('SELECT u.*, us.name AS created_by_name FROM fm_unblocks u LEFT JOIN users us ON us.id = u.created_by WHERE u.company_id = ? AND u.customer_doc = ? AND u.revoked_at IS NULL AND (u.until IS NULL OR u.until >= ?) ORDER BY u.id DESC LIMIT 1').get(Number(cid), d, today);
     if (r) out.push({ origem: 'fleet', id: r.id, ate: r.until, motivo: r.reason, por: r.created_by_name || null, at: r.created_at, row: r });
   }
   return out.sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null;
@@ -77,8 +114,8 @@ function crmDe(cid, doc, customerId) {
   const d = onlyDigits(doc);
   const cols = `id, name, situation, block_reason_id${hasCol('customers', 'debt_days') ? ', debt_days' : ', NULL AS debt_days'}`;
   const c = customerId
-    ? db.prepare(`SELECT ${cols} FROM customers WHERE id = ? AND company_id = ?`).get(Number(customerId), Number(cid))
-    : d ? db.prepare(`SELECT ${cols} FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL`).get(Number(cid), d) : null;
+    ? stmt(`SELECT ${cols} FROM customers WHERE id = ? AND company_id = ?`).get(Number(customerId), Number(cid))
+    : d ? stmt(`SELECT ${cols} FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL`).get(Number(cid), d) : null;
   if (!c) return null;
   const modo = companySetting(Number(cid), 'crm_bloqueio_modo', 'bloqueio') === 'aviso' ? 'aviso' : 'bloqueio';
   return { customer_id: c.id, situation: c.situation || null, modo, debt_days: c.debt_days ?? null };

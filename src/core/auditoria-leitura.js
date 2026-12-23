@@ -262,9 +262,15 @@ const VALORES = {
 for (const [v, nome] of Object.entries(VALORES_214)) if (!VALORES[v]) VALORES[v] = nome; // 214
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const BOOL = new Set(['active', 'ativo', 'enabled', 'ligado', 'ligada', 'weekend_friday', 'plate_optional', 'cobranca', 'rascunho', 'repetir', 'obrigatorio', 'obrigatoria']);
-const dinheiro = (c) => (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const numero = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
-const dataHora = (d) => d.toLocaleString('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+// 216 (P-212e): os formatadores são criados UMA vez. `valor.toLocaleString('pt-BR', opções)` monta um formatador novo a
+// cada chamada (era 80% do tempo da exportação da Auditoria: 10 mil linhas, 1,9 s); `formatador.format(valor)` devolve
+// exatamente o mesmo texto (é a definição de toLocaleString com as mesmas opções).
+const FMT_DINHEIRO = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const FMT_NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+const FMT_DATA_HORA = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dinheiro = (c) => FMT_DINHEIRO.format(Number(c) / 100);
+const numero = (n) => FMT_NUMERO.format(Number(n));
+const dataHora = (d) => FMT_DATA_HORA.format(d).replace(',', '');
 /** Momento gravado em segundos → "dd/mm/aaaa hh:mm" no horário de Cuiabá. */
 export const quandoLegivel = (seg) => (seg ? dataHora(new Date(Number(seg) * 1000)) : '');
 
