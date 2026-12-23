@@ -1098,7 +1098,7 @@
       "imagens": [
         {
           "arquivo": "frota-revisao-lote.webp",
-          "legenda": "Revisão em lote: passar, numa fila só, por todos os avisos de conferência da frota (custo fixo, seguros repetidos, parcelas de prêmio).",
+          "legenda": "Revisão em lote: passar, numa fila só, por todos os avisos de conferência da frota (custo fixo, seguros repetidos, parcelas de prêmio). No exemplo não há nada para revisar.",
           "alt": "Janela Frota, aba Revisão em lote. Aviso: “Nada para revisar”."
         }
       ],

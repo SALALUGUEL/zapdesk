@@ -201,8 +201,8 @@
       "imagens": [
         {
           "arquivo": "documentos-retencao.webp",
-          "legenda": "Retenção de documentos: ver os documentos que já passaram do prazo de guarda.",
-          "alt": "Janela Documentos da empresa, aba Retenção. A foto mostra o alto da tela, com as abas do módulo."
+          "legenda": "Retenção de documentos: ver os documentos que já passaram do prazo de guarda. No exemplo não há documento com categoria de retenção.",
+          "alt": "Janela Documentos da empresa, aba Retenção. Aviso: “Nenhum documento com categoria de retenção”."
         }
       ],
       "aba": "gedRet",

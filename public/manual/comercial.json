@@ -522,7 +522,7 @@
         {
           "arquivo": "comercial-contratos-modelo.webp",
           "legenda": "Contratos › Modelo do contrato: escrever e revisar o texto do contrato de locação que o sistema emite.",
-          "alt": "Janela Comercial, aba Modelo do contrato. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela Comercial, aba Contratos, parte Modelo do contrato. À esquerda, a caixa com o texto do modelo e os campos entre chaves (dados da empresa e do cliente); à direita, o espaço da pré-visualização."
         }
       ],
       "rotulo": "📄 Contratos",

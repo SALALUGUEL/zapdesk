@@ -10,7 +10,7 @@
   "capitulos": [
     {
       "id": "pendencias", "titulo": "Pendências",
-        "imagens": [{ "arquivo": "licitacoes-pendencias.webp", "legenda": "Pendências: ver de uma vez tudo o que está perto de vencer nas licitações e nos contratos públicos.", "alt": "Janela Licitações e contratos públicos, aba Pendências. A foto mostra o alto da tela, com as abas do módulo." }],
+        "imagens": [{ "arquivo": "licitacoes-pendencias.webp", "legenda": "Pendências: ver de uma vez tudo o que está perto de vencer nas licitações e nos contratos públicos.", "alt": "Janela Licitações e contratos públicos, aba Pendências. Cartões: Licitações em andamento, Sessões nos próximos 7 dias, Contratos vigentes, Receita mensal dos contratos, Veículos em contrato, A receber, Pagamento atrasado e Certidões vencendo, todos zerados. Aviso: “Nada vencendo”." }],
         "rotulo": "⚠️ Pendências", "aba": "lcPend",
       "acesso": { "perms": ["licitacoes.ver"] },
       "serve": "Ver de uma vez tudo o que está perto de vencer nas licitações e nos contratos públicos.",
@@ -91,7 +91,7 @@
     },
     {
       "id": "agenda", "titulo": "Agenda de licitações",
-        "imagens": [{ "arquivo": "licitacoes-agenda.webp", "legenda": "Agenda de licitações: ver em ordem de data todas as sessões e todos os prazos das licitações, dos contratos, das notas e das certidões.", "alt": "Janela Licitações e contratos públicos, aba Agenda. A foto mostra o alto da tela, com as abas do módulo." }],
+        "imagens": [{ "arquivo": "licitacoes-agenda.webp", "legenda": "Agenda de licitações: ver em ordem de data todas as sessões e todos os prazos das licitações, dos contratos, das notas e das certidões. O botão Baixar agenda (.ics) leva os prazos para o seu calendário.", "alt": "Janela Licitações e contratos públicos, aba Agenda. Campo: Período (próximos 60 dias). Botão: Baixar agenda (.ics). Aviso: “Nada na agenda neste período”." }],
         "rotulo": "📅 Agenda", "aba": "lcAgenda",
       "acesso": { "perms": ["licitacoes.ver"] },
       "serve": "Ver em ordem de data todas as sessões e todos os prazos das licitações, dos contratos, das notas e das certidões.",

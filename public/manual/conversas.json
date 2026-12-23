@@ -10,6 +10,7 @@
     {
       "id": "atender",
       "titulo": "Atender uma conversa",
+      "imagens": [{ "arquivo": "conversas-atender.webp", "legenda": "Uma conversa aberta: à esquerda, as listas Fila, Minhas e Todas; à direita, as mensagens, os botões do alto (Transferir, Ficha, Cotar, Solicitação, Resumir, Finalizar) e o campo para escrever. O balão tracejado é uma nota interna, que o cliente não recebe.", "alt": "Tela de conversas com a lista Minhas à esquerda e uma conversa de exemplo do chat do site aberta: mensagens do visitante, resposta da equipe, aviso de quem assumiu, uma nota interna e, embaixo, respostas rápidas, Sugerir resposta, Agendar, Nota interna, o campo Digite a mensagem e o botão Enviar." }],
       "acesso": { "todos": true },
       "serve": "Responder o cliente que escreveu no WhatsApp da empresa ou no chat do site, do começo ao fim do atendimento.",
       "tarefas": [
@@ -67,6 +68,7 @@
     {
       "id": "listas",
       "titulo": "Fila, Minhas, Todas, Fechadas e busca de conversas",
+      "imagens": [{ "arquivo": "conversas-listas.webp", "legenda": "As listas de conversas ficam à esquerda da tela inicial: Fila, Minhas, Todas, Web e Fechadas, com o número de conversas em cada uma. Embaixo, o campo de busca, o filtro por etiqueta e as conversas com o nome, a última mensagem e o setor.", "alt": "Tela inicial com a lista Todas em aberto à esquerda: botões Fila, Minhas, Todas, Web e Fechadas, campo Buscar nome, número ou mensagem, filtro Todas as etiquetas e três conversas de exemplo. À direita, o painel de boas-vindas com os indicadores do dia." }],
       "acesso": { "todos": true },
       "serve": "Encontrar as conversas: as que esperam atendimento, as suas, todas as abertas e as já finalizadas.",
       "tarefas": [
@@ -118,6 +120,7 @@
     {
       "id": "ficha-e-atalhos",
       "titulo": "Ficha do cliente, cotação e solicitação a partir da conversa",
+      "imagens": [{ "arquivo": "conversas-ficha.webp", "legenda": "A Ficha do cliente abre por cima da conversa: os dados de quem está conversando, as observações e as etiquetas (toque para marcar). No fim da janela ficam os botões para abrir o cadastro no CRM e ver os arquivos da conversa.", "alt": "Janela Ficha do cliente com os campos Nome, CPF / CNPJ, Nº do contrato, Empresa / Órgão, E-mail e Observações, as etiquetas Cotação, Empresa, Inadimplente, Licitação, Prefeitura / Órgão público e VIP, o campo Nova etiqueta com o botão Criar e o botão Abrir cadastro no CRM." }],
       "acesso": { "todos": true },
       "serve": "Guardar os dados de quem está conversando, colocar etiquetas e abrir cotação ou solicitação sem sair da conversa.",
       "tarefas": [
@@ -157,6 +160,7 @@
     {
       "id": "ia-na-conversa",
       "titulo": "Sugerir resposta e resumir com IA",
+      "imagens": [{ "arquivo": "conversas-ia.webp", "legenda": "A orientação para a IA é escrita no campo ao lado do botão Sugerir resposta, acima do campo da mensagem. O rascunho aparece no campo da mensagem: leia e corrija antes de clicar em Enviar.", "alt": "Parte de baixo de uma conversa: lista Respostas rápidas, campo de orientação para a IA preenchido com um exemplo, botões Sugerir resposta, Agendar e Nota interna e, na linha de baixo, emoji, anexo, contato, o campo Digite a mensagem e o botão Enviar." }],
       "acesso": { "todos": true, "nota": "Os botões só funcionam quando a inteligência artificial está ligada pelo administrador." },
       "serve": "Pedir à inteligência artificial um rascunho de resposta ou um resumo da conversa. Você sempre lê e decide antes de enviar.",
       "tarefas": [

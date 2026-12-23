@@ -13,6 +13,7 @@
     {
       "id": "minhas-trilhas",
       "titulo": "Minhas trilhas (meus treinamentos)",
+      "imagens": [{ "arquivo": "qualidade-minhas-trilhas.webp", "legenda": "A aba Minhas trilhas mostra os treinamentos definidos para você: o nome da trilha, se é obrigatória, quanto já foi feito, o prazo e cada material com o botão Abrir.", "alt": "Janela Qualidade e treinamento, aba Minhas trilhas: linha com o cadastro no RH, uma trilha obrigatória de exemplo ainda não iniciada, com a barra de andamento, o prazo e dois materiais, cada um com o botão Abrir." }],
       "aba": "qualMine",
       "rotulo": "🧭 Minhas trilhas",
       "acesso": {
@@ -54,7 +55,7 @@
         {
           "arquivo": "qualidade-materiais.webp",
           "legenda": "Materiais: consultar os materiais de treinamento (texto, link, arquivo ou questionário). Nesta tela fica o botão Novo material.",
-          "alt": "Janela Qualidade e treinamento, aba Materiais. Campos: Buscar e Mostrar Ativos. Botão: Novo material."
+          "alt": "Janela Qualidade e treinamento, aba Materiais. Campos: Buscar e Mostrar Ativos. Botão: Novo material. Tabela com as colunas Material, Tipo, Setor / cargo, Versão e Revisão, com dois materiais de exemplo; em cada linha, os botões Abrir, Editar e Arquivar."
         }
       ],
       "aba": "qualMat",
@@ -97,8 +98,8 @@
       "imagens": [
         {
           "arquivo": "qualidade-trilhas.webp",
-          "legenda": "Trilhas: montar a sequência de materiais que cada setor ou cargo precisa fazer. Nesta tela fica o botão Nova trilha.",
-          "alt": "Janela Qualidade e treinamento, aba Trilhas. Botão: Nova trilha."
+          "legenda": "Trilhas: montar a sequência de materiais que cada setor ou cargo precisa fazer. Nesta tela fica o botão Nova trilha; cada trilha mostra os materiais em ordem e quantas pessoas já concluíram.",
+          "alt": "Janela Qualidade e treinamento, aba Trilhas. Botão: Nova trilha. Uma trilha de exemplo, Integração de quem chega, marcada como obrigatória, com os materiais em ordem, o andamento das pessoas e a lista Pessoas recolhida."
         }
       ],
       "aba": "qualTrl",

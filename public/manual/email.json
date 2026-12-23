@@ -44,7 +44,7 @@
     {
       "id": "escrever",
       "titulo": "Escrever um e-mail",
-      "imagens": [{ "arquivo": "email-escrever.webp", "legenda": "Escrever um e-mail: enviar um e-mail novo pela sua caixa, com anexos.", "alt": "Janela E-mail, aba Escrever. A foto mostra o alto da tela, com as abas do módulo." }],
+      "imagens": [{ "arquivo": "email-escrever.webp", "legenda": "Escrever um e-mail: enviar um e-mail novo pela sua caixa, com anexos. Antes, cadastre a sua caixa na aba Minhas contas.", "alt": "Janela E-mail, aba Escrever. Aviso para cadastrar a sua caixa em Minhas contas antes de escrever." }],
       "rotulo": "✏️ Escrever",
       "aba": "emailNew",
       "acesso": { "perms": ["email.usar"] },

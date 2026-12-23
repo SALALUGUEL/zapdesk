@@ -19,8 +19,8 @@
       "imagens": [
         {
           "arquivo": "alcadas-fila.webp",
-          "legenda": "Aguardando minha aprovação: ver o que está esperando a sua aprovação pelas regras de alçada.",
-          "alt": "Janela Alçadas de aprovação, aba Aguardando minha aprovação. A foto mostra o alto da tela, com as abas do módulo."
+          "legenda": "Aguardando minha aprovação: ver o que está esperando a sua aprovação pelas regras de alçada. No exemplo não há nada esperando.",
+          "alt": "Janela Alçadas de aprovação, aba Aguardando minha aprovação, com as abas Histórico, Regras e Níveis ao lado. Aviso: “Nada aguardando a sua aprovação”."
         }
       ],
       "aba": "alcFila",
@@ -106,7 +106,7 @@
         {
           "arquivo": "alcadas-regras.webp",
           "legenda": "Regras de alçada: definir, por tipo de operação e faixa de valor, quais etapas de aprovação são exigidas.",
-          "alt": "Janela Alçadas de aprovação, aba Regras. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela Alçadas de aprovação, aba Regras. Texto que explica a segregação de funções, o aviso de que nenhuma regra foi cadastrada e a orientação de cadastrar primeiro os níveis, na aba Níveis."
         }
       ],
       "aba": "alcRegras",

@@ -312,5 +312,95 @@ export async function semear(api, { dataDir } = {}) {
   await api.post('/api/combustivel/abastecimentos', { plate: c3.plate, date: dia(agora() - 2 * DIA), time: '17:15', km: '41020', liters: '42,0', amount: '252,00', fuel: 'gasolina', station: 'Posto Exemplo Rodovia', payment: 'cartao' });
   await api.post('/api/patrimonio/bens', { description: 'Elevador automotivo da oficina', acquired_at: dia(agora() - 400 * DIA), acquisition_value: '18.500,00', useful_life_months: 120, location: 'Oficina da matriz' });
   await api.post('/api/patrimonio/bens', { description: 'Computador do balcão de atendimento', acquired_at: dia(agora() - 200 * DIA), acquisition_value: '4.200,00', useful_life_months: 60, location: 'Recepção' });
+
+  // ---------------------------------------------------------------- frente 211: mais telas que apareciam vazias
+  // (tarefas do próprio administrador, RH, Jurídico, plano de contas, despesas e cartão, recibo, obrigação fiscal,
+  // regra de conciliação, tarifa de assinatura do Fleet, treinamento da Qualidade e uma regional)
+  const eu = D.usuarios?.admin || 1;
+  for (const [title, priority, dias] of [['Conferir as reservas de amanhã', 'alta', 0], ['Responder o cliente da cotação de sexta', 'normal', 1], ['Renovar o seguro da frota', 'urgente', -1]]) {
+    await api.post('/api/tarefas', { title, description: '', assignee_id: String(eu), department_id: '', due_date: dia(agora() + dias * DIA), priority, recurrence: '', link_type: '', link_ref: '' });
+  }
+  // RH: três colaboradores (o primeiro é o próprio administrador — é o que faz aparecer "Minha área" e "Minhas trilhas")
+  const pessoas211 = [['Administrador Exemplo', CPFS[3], 'Gerente administrativo', 600, eu], ['Ana Atendente', CPFS[4], 'Atendente', 420, D.usuarios?.['ana.atendente']], ['Carla Frota', CPFS[5], 'Auxiliar de frota', 250, D.usuarios?.['carla.frota']]];
+  D.colaboradores = [];
+  for (const [name, cpf, role_title, ha, user_id] of pessoas211) D.colaboradores.push((await api.post('/api/rh/colaboradores', { name, cpf, role_title, admission_date: dia(agora() - ha * DIA), ...(user_id ? { user_id } : {}) })).id);
+  // Jurídico, Contabilidade (plano de contas sugerido), Fiscal e Financeiro
+  await api.post('/api/juridico/processos', { kind: 'civel', subject: 'Cobrança de avarias de locação (exemplo)' });
+  await api.post('/api/contabil/contas/sugerido', {});
+  await api.post('/api/fiscal/obrigacoes', { regime: 'simples', name: 'Guia mensal do Simples Nacional', periodicity: 'mensal', due_day: 20 });
+  await api.post('/api/financas/regras', { name: 'Tarifa bancária', pattern: 'TARIFA', description: 'Tarifa bancária do mês' });
+  await api.post('/api/faturamento/recibos', { amount: '350,00', payer_name: k1.name, description: 'Sinal da locação de exemplo' });
+  await api.post('/api/faturamento/recibos', { amount: '120,00', payer_name: k3.name, description: 'Diária extra de exemplo' });
+  // Despesas: cartão da empresa em nome do administrador e um pedido de reembolso com comprovante, já enviado para aprovação
+  await api.post('/api/financas/cartoes', { name: 'Cartão Exemplo — Comercial', closing_day: 25, due_day: 5, holder_user_id: eu, last4: '0000', limit: '5.000,00' });
+  const reemb = await api.post('/api/financas/despesas', { kind: 'reembolso', purpose: 'Viagem para entrega de veículo — exemplo' });
+  if (reemb.id) {
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ description: 'Combustível — Posto Exemplo', amount: '180,00', date: dia(agora() - 2 * DIA) })) f.append(k, v);
+    f.append('file', new Blob([fotoExemplo(2)], { type: 'image/png' }), 'comprovante-exemplo.png');
+    await api.post(`/api/financas/despesas/${reemb.id}/itens`, f);
+    await api.post(`/api/financas/despesas/${reemb.id}/enviar`, {});
+  }
+  // Fleet: tarifa de carro por assinatura
+  await api.post('/api/fleet-master/tarifas', { model_name: 'Hatch 1.0', term_months: 12, description: 'Assinatura 12 meses — Hatch', period_description: 'Mensal', caas_description: 'Carro por assinatura com manutenção e seguro inclusos (exemplo).', period_cents: 189000, franchise_km: 1500, km_cents: 90 });
+  await api.post('/api/fleet-master/tarifas', { model_name: 'Sedan 1.6', term_months: 24, description: 'Assinatura 24 meses — Sedan', period_description: 'Mensal', caas_description: 'Carro por assinatura com manutenção e seguro inclusos (exemplo).', period_cents: 249000, franchise_km: 2000, km_cents: 110 });
+  // Qualidade: um material e uma trilha obrigatória para todos (aparece em "Minhas trilhas")
+  const mat = await api.post('/api/qualidade/materiais', { title: 'Como fazer a vistoria de entrega', kind: 'texto', body: 'Passo a passo de exemplo: confira o nível de combustível, fotografe os quatro lados do carro e peça a assinatura do cliente.', hours: '1' });
+  const mat2 = await api.post('/api/qualidade/materiais', { title: 'Atendimento ao cliente no balcão', kind: 'texto', body: 'Exemplo: cumprimente, confira o pedido de reserva e explique a proteção escolhida antes de entregar a chave.', hours: '1' });
+  await api.post('/api/qualidade/trilhas', { name: 'Integração de quem chega', description: 'Primeiros treinamentos de quem entra na empresa.', items: [mat.id, mat2.id].filter(Boolean), mandatory: 1, deadline_days: 30 });
+  // Regional (para o filtro "Regional" da tela inicial, do Financeiro e da Frota)
+  await api.post('/api/sistema-176/regionais', { nome: 'Cuiabá e região', descricao: 'Matriz e cidades vizinhas (exemplo)', unidade_ids: [D.un1].filter(Boolean) });
+  await api.post('/api/sistema-176/regionais', { nome: 'Várzea Grande', descricao: 'Filial de Várzea Grande (exemplo)', unidade_ids: [D.un2].filter(Boolean) });
+
+  // ---------------------------------------------------------------- frente 211: conversas de exemplo (chat do site)
+  // Nenhum WhatsApp é usado: as conversas entram pelo chat do site do próprio servidor temporário. O texto de boas-vindas
+  // do robô e o endereço do site são trocados pelos da empresa fictícia antes (nada real na imagem).
+  await api.put('/api/settings', { menu_text: 'Olá! Bem-vindo(a) à Locadora Exemplo. Para agilizar seu atendimento, digite o número do setor:', hours_enabled: false });
+  await api.put('/api/webchat/settings', { enabled: true, origins: ['https://www.locadora-exemplo.example'] });
+  D.conversas = await conversasDeExemplo(api);
   return D;
+}
+
+/** 211: três visitantes fictícios escrevem pelo chat do site; a primeira conversa é assumida e respondida. */
+async function conversasDeExemplo(api) {
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  const pub = async (url, corpo, token) => {
+    const r = await fetch(api.base + url, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { 'x-webchat-token': token } : {}) }, body: JSON.stringify(corpo) });
+    if (!r.ok) api.falhas.push(`POST ${url} → ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return r.ok ? r.json() : {};
+  };
+  // [nome, celular, o que escreve, setor para onde a equipe encaminha (nulo: a conversa é assumida pelo administrador)]
+  const visitantes = [
+    ['Visitante Exemplo Um', '65999990111', 'Olá! Quero alugar um carro para o fim de semana.', null],
+    ['Visitante Exemplo Dois', '65999990112', 'Boa tarde, preciso da segunda via do boleto.', /financ/i],
+    ['Visitante Exemplo Três', '65999990113', 'O carro alugado está com um barulho no freio.', /frota/i],
+  ];
+  const tokens = [];
+  for (const [name, phone, texto] of visitantes) {
+    const s = await pub('/webchat/api/start', { name, phone, consent: true, page: 'https://www.locadora-exemplo.example/' });
+    tokens.push(s.token);
+    if (!s.token) continue;
+    await pub('/webchat/api/send', { text: texto }, s.token);
+    await espera(1500); // o robô responde com o menu de setores
+  }
+  // o visitante não escolhe o setor pelo menu: é a equipe que encaminha (o roteiro não depende das respostas do robô)
+  const todas = (await api.get('/api/chats?filter=todas')).chats || [];
+  const setores = await api.get('/api/departments');
+  const fila = [];
+  for (const [name, , , setor] of visitantes) {
+    const c = todas.find((x) => (x.name || '') === name);
+    const d = setor && (Array.isArray(setores) ? setores : []).find((x) => setor.test(x.name || ''));
+    if (c && d) { await api.post(`/api/chats/${encodeURIComponent(c.id)}/assign`, { department_id: d.id }); fila.push(c.id); }
+  }
+  const um = todas.find((c) => (c.name || '') === visitantes[0][0]);
+  if (!um) { api.falhas.push('conversas de exemplo: a conversa do Visitante Exemplo Um não foi criada'); return {}; }
+  const id = encodeURIComponent(um.id);
+  await api.post(`/api/chats/${id}/assign`, {});
+  await api.post(`/api/chats/${id}/messages`, { text: 'Olá! Aqui é da Locadora Exemplo. Temos hatch e sedan para este fim de semana. Qual prefere?' });
+  if (tokens[0]) { await pub('/webchat/api/send', { text: 'Pode ser o hatch, de sexta a segunda.' }, tokens[0]); await espera(600); }
+  await api.post(`/api/chats/${id}/notes`, { text: 'Cliente novo: conferir a habilitação na retirada.' });
+  await api.chamar('PATCH', `/api/chats/${id}/profile`, { name: 'Visitante Exemplo Um', company: 'Empresa Exemplo', notes: 'Prefere contato pela manhã.' });
+  const etiqueta = await api.post('/api/tags', { name: 'Cotação', color: '#2563eb' });
+  if (etiqueta.id) await api.put(`/api/chats/${id}/tags`, { ids: [etiqueta.id] });
+  return { minha: um.id, fila };
 }

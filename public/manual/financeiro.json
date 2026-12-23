@@ -256,7 +256,7 @@
         {
           "arquivo": "financeiro-regras-conciliacao.webp",
           "legenda": "Regras de conciliação: ensinar o sistema a sugerir a categoria e o centro de custo das linhas do extrato que se repetem todo mês. Nesta tela fica o botão Nova regra.",
-          "alt": "Janela Financeiro, aba Regras de conciliação. Botão: Nova regra. Tabela com as colunas Regra, Texto, Sentido / conta / valor, Sugere e Tolerância."
+          "alt": "Janela Financeiro, aba Regras de conciliação. Botão: Nova regra. Tabela com as colunas Regra, Texto, Sentido / conta / valor, Sugere e Tolerância, com uma regra de exemplo para a tarifa bancária."
         }
       ],
       "aba": "fgReg",
@@ -549,7 +549,7 @@
         {
           "arquivo": "financeiro-reajustes.webp",
           "legenda": "Reajustes: aplicar o reajuste anual dos recorrentes e contratos por índice (IPCA, IGP-M, INPC ou outro).",
-          "alt": "Janela Financeiro, aba Reajustes. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela Financeiro, grupo Cobrança, aba Reajustes. Caixa de marcar Usar reajuste por índice nesta empresa, desmarcada, e a frase “Desligado nesta empresa (padrão)”."
         }
       ],
       "aba": "frRj",
@@ -731,7 +731,7 @@
         {
           "arquivo": "financeiro-cartoes.webp",
           "legenda": "Cartões corporativos: controlar os cartões de crédito da empresa: limite, portador, despesas da fatura e conferência. Nesta tela fica o botão Novo cartão.",
-          "alt": "Janela Financeiro, aba Cartões corporativos. Botão: Novo cartão. Tabela com as colunas Cartão, Portador, Limite, Usado e Fecha / vence."
+          "alt": "Janela Financeiro, aba Cartões corporativos. Botão: Novo cartão. Tabela com as colunas Cartão, Portador, Limite, Usado e Fecha / vence, com um cartão de exemplo e o botão Faturas."
         }
       ],
       "aba": "fgCart",

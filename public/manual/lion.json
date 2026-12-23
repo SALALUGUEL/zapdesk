@@ -11,6 +11,7 @@
     {
       "id": "assistente",
       "titulo": "Usar o Lion dentro do sistema",
+      "imagens": [{ "arquivo": "lion-assistente.webp", "legenda": "A janela do Lion abre por cima de qualquer tela, com as abas Conversa, Avisos e Histórico. Escreva a pergunta no campo de baixo ou clique numa das sugestões. A faixa do alto avisa quando a IA ainda não foi configurada pela empresa.", "alt": "Janela Lion, assistente da equipe, na aba Conversa: aviso de que a IA não está configurada, mensagem de boas-vindas, três sugestões de pergunta, o campo Pergunte ao Lion, o botão Enviar e o lembrete de que o Lion só orienta e consulta." }],
       "onde": {
         "pc": "clique em **🦁 Lion**, na barra de cima ou no cabeçalho de qualquer módulo.",
         "cel": "abra qualquer módulo e toque em **🦁 Lion**, no cabeçalho."
@@ -62,6 +63,7 @@
     {
       "id": "atendimento",
       "titulo": "O Lion no atendimento aos clientes",
+      "imagens": [{ "arquivo": "lion-atendimento.webp", "legenda": "Uma conversa que chegou pelo chat do site: a resposta automática (marcada com o robô) dá as boas-vindas e mostra os setores; depois a conversa fica na fila do setor até uma pessoa clicar em Assumir.", "alt": "Conversa de exemplo do chat do site, na fila do setor Financeiro: balão Automático com as boas-vindas e a lista de setores numerados, aviso de conversa iniciada pelo chat do site, a mensagem do visitante e o aviso de transferência para o setor. No alto, os botões Assumir, Transferir, Ficha, Cotar, Solicitação, Resumir e Finalizar." }],
       "onde": {
         "pc": "o Lion atende sozinho no WhatsApp e no chat do site. As conversas aparecem na lista de conversas, na tela inicial.",
         "cel": "o Lion atende sozinho. As conversas aparecem na lista de conversas."

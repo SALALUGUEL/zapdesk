@@ -218,9 +218,11 @@ export function impliedRate({ principal, n, pmt, balloons = [], residual = 0 }) 
  * Chave de acesso da NF-e/NFC-e: 44 dígitos = cUF(2) AAMM(4) CNPJ/CPF do emitente(14) modelo(2) série(3) número(9)
  * forma de emissão(1) código numérico(8) DV(1). DV: módulo 11 com pesos 2 a 9 da direita para a esquerda sobre os 43
  * primeiros dígitos; resto 0 ou 1 → DV 0; senão DV = 11 − resto.
- * Fonte: Manual de Orientação do Contribuinte da NF-e (MOC), Anexo I, "Chave de Acesso" — portal oficial
- * https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=ndIjl+iEFdE= (o portal estava fora do ar em
- * 21/12/2026, quando esta regra foi escrita; conferência pendente em sal/PENDENCIAS.md, P-170-07).
+ * Fonte: Manual de Orientação do Contribuinte da NF-e (MOC 7.0), "Visão Geral", item 2.2.6.2 "Cálculo do Dígito
+ * Verificador da Chave de Acesso da NF-e" — portal oficial
+ * https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=ndIjl+iEFdE=
+ * Conferido no portal oficial em 23/12/2026 (frente 211, P-170-07): a regra é esta, e o exemplo do próprio manual
+ * (soma das ponderações 644, resto 6, DV 5) está em test/211-h-chave-nfe.test.js.
  */
 export function nfeKeyDv(first43) {
   let sum = 0; let w = 2;

@@ -91,7 +91,7 @@
         {
           "arquivo": "faturamento-recibos.webp",
           "legenda": "Recibos: emitir o recibo que comprova um pagamento recebido. Nesta tela fica o botão Recibo avulso.",
-          "alt": "Janela Faturamento, aba Recibos. Campo: Procurar. Botão: Recibo avulso. Tabela com as colunas Nº, Empresa, Pagador, Referente a e Data."
+          "alt": "Janela Faturamento, aba Recibos. Campo: Procurar. Botão: Recibo avulso. Tabela com as colunas Nº, Empresa, Pagador, Referente a e Data, com dois recibos de exemplo e o botão Cancelar em cada linha."
         }
       ],
       "aba": "ftRec",

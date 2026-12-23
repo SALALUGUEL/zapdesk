@@ -142,7 +142,17 @@ alto da janela (540 px: abas, filtros, botões e as primeiras linhas). O arquivo
 - `MANUAL_IMG_INFO=/caminho/info.json node scripts/manual-capturas.mjs …` grava, para cada foto, o que aparece no
   recorte (aba ativa, botões, colunas, quadros, campos, aviso de lista vazia). Serve de apoio para escrever o texto
   alternativo: descreva o que a imagem mostra, não o que a tela faz.
-- Tela que aparece vazia na foto: cadastre o dado fictício em `scripts/manual-capturas-dados.mjs` (bloco "frente 206").
+- Tela que aparece vazia na foto: cadastre o dado fictício em `scripts/manual-capturas-dados.mjs` (blocos "frente 206" e "frente 211").
+- (frente 211) Conversas de exemplo: `conversasDeExemplo(api)` (em `manual-capturas-dados.mjs`) abre três conversas
+  pelo chat do site com visitantes fictícios — é o que alimenta as fotos de Conversas e do Lion no atendimento. O
+  texto do robô e o site autorizado do chat também são trocados por fictícios ali.
+- (frente 211) Item do roteiro que muda algo para a foto (um filtro, a aparência) pode ter `depois: async (A, D) => {…}`,
+  que roda logo depois da foto e desfaz a mudança, para não vazar para a foto seguinte.
+- (frente 211) Legenda e alt citam **nomes** (cartões, botões, colunas), nunca números que mudam com o dado de exemplo
+  ("0 Processos ativos") nem datas ("ter 22/12"). Lista vazia na foto: o texto diz que está vazia.
+- (frente 211) Seguem sem imagem só os dois capítulos do Site (`site/minha-conta` e `site/area-do-fornecedor`): as
+  páginas ficam fora do painel (`site-aluguenasal/`), com a marca e o telefone de verdade e chamando o servidor de
+  produção — fora do alcance da captura com dados fictícios.
 - `test/206-manual.test.js` cobra **pelo menos 200 capítulos com imagem** e legenda/alt que não se repetem.
 
 Mudou uma tela? Rode o script para as imagens daquele módulo e confira o resultado antes de enviar. Tirou uma

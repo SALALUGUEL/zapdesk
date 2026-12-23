@@ -92,6 +92,7 @@
     {
       "id": "verificacao-whatsapp",
       "titulo": "Código pelo WhatsApp (verificação em duas etapas)",
+      "imagens": [{ "arquivo": "inicio-verificacao-whatsapp.webp", "legenda": "A janela Segurança da sua conta abre pelo seu nome, no canto de cima. Ela mostra se a verificação em duas etapas está ligada e pede o celular com DDD e a senha para mandar o código pelo WhatsApp.", "alt": "Janela Segurança da sua conta: aviso de que a empresa exige a verificação em duas etapas, a situação desligada, a pergunta Como você quer receber o código e, em Receber código pelo WhatsApp (recomendado), os campos Seu celular com DDD e Sua senha e o botão Mandar código pelo WhatsApp." }],
       "acesso": {
         "todos": true,
         "info": true
@@ -389,6 +390,7 @@
     {
       "id": "filtro-regional",
       "titulo": "Filtrar por regional",
+      "imagens": [{ "arquivo": "inicio-filtro-regional.webp", "legenda": "Na tela inicial, o campo Regional fica no alto, ao lado de Unidade. Com uma regional escolhida, aparece uma faixa dizendo o que passou a ser filtrado e o que continua sendo da empresa toda.", "alt": "Alto da tela inicial com os campos Unidade (Todas as unidades) e Regional (uma regional de exemplo escolhida), os botões Personalizar e Atualizar, a faixa que explica o filtro por regional, o campo de busca e o começo dos indicadores." }],
       "acesso": {
         "todos": true,
         "info": true
@@ -465,6 +467,7 @@
     {
       "id": "aparencia-avisos",
       "titulo": "Aparência, modo escuro e notificações",
+      "imagens": [{ "arquivo": "inicio-aparencia.webp", "legenda": "A janela Fundo e cores abre pelo seu nome. Em Modo da tela você escolhe claro, escuro ou automático; embaixo, o fundo das conversas e a cor do balão das mensagens enviadas. Vale só para você, neste aparelho.", "alt": "Janela Fundo e cores: botões Claro, Escuro e Automático em Modo da tela, oito opções de fundo das conversas, o botão Usar uma foto minha e as opções de Cor do balão das mensagens enviadas." }],
       "acesso": {
         "todos": true,
         "info": true

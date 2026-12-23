@@ -245,8 +245,8 @@
       "imagens": [
         {
           "arquivo": "fleet-tarifas.webp",
-          "legenda": "Tarifas CaaS: cadastrar a tabela de preços do Fleet por modelo e prazo. Nesta tela ficam os botões Pesquisar e + Nova tarifa.",
-          "alt": "Janela Fleet, aba Tarifas CaaS. Campos: Busca, Prazo (meses), Ativa Todas e Importar planilha. Botões: Pesquisar e + Nova tarifa. Aviso: “Nenhuma tarifa Caa”."
+          "legenda": "Tarifas CaaS: cadastrar a tabela de preços do Fleet por modelo e prazo. Cada linha é uma tarifa, com os botões Alterar e Excluir no fim; Nova tarifa cadastra outra e Importar planilha traz várias de uma vez.",
+          "alt": "Janela Fleet, aba Tarifas CaaS. Campos: Busca, Prazo (meses) e Ativa. Botões: Pesquisar, Nova tarifa, Exportar planilha e Importar planilha. Tabela com as colunas Descrição, Modelo, Prazo, Período, Valor período, Franquia, Km excedente e Ativa, com duas assinaturas de exemplo, de 12 e de 24 meses."
         }
       ],
       "aba": "fmTarifas",

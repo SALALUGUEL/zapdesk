@@ -17,8 +17,8 @@
       "imagens": [
         {
           "arquivo": "ajustes-whatsapp.webp",
-          "legenda": "Conectar o WhatsApp: ligar o número de WhatsApp da empresa ao sistema, para receber e responder as conversas.",
-          "alt": "Janela Ajustes, aba WhatsApp. A foto mostra o alto da tela, com as abas do módulo."
+          "legenda": "Conectar o WhatsApp: ligar o número de WhatsApp da empresa ao sistema, para receber e responder as conversas. Aponte a câmera do celular para o QR Code ou use o botão Gerar código.",
+          "alt": "Janela Ajustes, aba WhatsApp. Linha de situação pedindo para ler o QR Code, o QR Code no meio e, embaixo, o campo do número do WhatsApp com DDD e o botão Gerar código."
         }
       ],
       "aba": "paneWa",
@@ -658,7 +658,7 @@
         {
           "arquivo": "ajustes-ia-geral.webp",
           "legenda": "IA e geral: ligar a inteligência artificial e ajustar as opções gerais do sistema.",
-          "alt": "Janela Ajustes, aba IA e geral. A foto mostra o alto da tela, com as abas do módulo."
+          "alt": "Janela Ajustes, aba IA e geral. Campos: Chave da API, Modelo de IA e Informações da empresa para a IA."
         }
       ],
       "aba": "paneSettings",
