@@ -37,6 +37,7 @@ import { _rh, today, addDays, addYears, addMonths, daysBetween, startBlockReason
 import './rh-pessoal.js'; // hr_positions (089) e aso_months (104_rh_cargos_aso)
 import { closeMonth, reopenMonth, listClosings, monthStatus } from './rh-fechamento.js';
 import { roleChangeAsoAlerts } from './rh-mudanca-funcao.js'; // 112: ASO de mudança de função pela data da troca de cargo
+import { nomeDaEmpresa } from './core/email-empresa-203.js'; // 205 (P-204b)
 
 const { human, viewer, manager, approver, empRow, sc, fail, txt, longTxt, dateOr, truthy, log, who, brDate, now, leavesOf, periodsOf, holidayLookup } = _rh;
 
@@ -876,7 +877,7 @@ export function cancelCollective(cid, actor, id, b = {}) {
 export function collectiveNotice(cid, actor, id) {
   viewer(actor);
   const c = collShape(cid, actor, collRow(cid, id));
-  const co = db.prepare('SELECT name FROM companies WHERE id = ?').pluck().get(cid) || '';
+  const co = nomeDaEmpresa(cid); // 205 (P-204b): nome fantasia do CNPJ, nunca o nome técnico do cadastro
   const ent = c.entity_id ? db.prepare('SELECT razao, cnpj FROM legal_entities WHERE id = ?').get(c.entity_id) : null;
   const units = c.unit_ids.length ? db.prepare(`SELECT name FROM units WHERE id IN (${c.unit_ids.map(() => '?').join(',')})`).pluck().all(...c.unit_ids) : [];
   const deps = c.department_ids.length ? db.prepare(`SELECT name FROM departments WHERE id IN (${c.department_ids.map(() => '?').join(',')})`).pluck().all(...c.department_ids) : [];

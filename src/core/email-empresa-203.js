@@ -30,6 +30,22 @@ export function nomeDaEmpresa(companyId) {
   return nome || empresaDoEmail(id).nome;
 }
 
+/** Nome técnico com que o cadastro de empresas do sistema nasce (src/core/tenancy.js). Nunca é texto de tela nem de documento. */
+export const NOME_TECNICO = 'Empresa principal';
+
+/**
+ * Frente 205 (P-204b): nome da empresa para a TELA (painel principal, Lion, seletor de empresa ativa). Se a empresa
+ * ganhou um nome próprio no cadastro de empresas do sistema, vale esse nome (é como a equipe a chama); se continua
+ * com o nome técnico de nascença, ou sem nome, vale o de `nomeDaEmpresa` (nome fantasia do CNPJ padrão).
+ */
+export function nomeDeTela(companyId, nomeCadastrado) {
+  const id = Number(companyId) > 0 ? Number(companyId) : 1;
+  let nome = nomeCadastrado;
+  if (nome === undefined) { try { nome = db.prepare('SELECT name FROM companies WHERE id = ?').pluck().get(id); } catch { nome = null; } }
+  nome = String(nome || '').trim();
+  return nome && nome !== NOME_TECNICO ? nome : nomeDaEmpresa(id);
+}
+
 /** Troca o nome da SAL pelo da empresa conhecida (só fora da empresa 1). Texto da SAL e texto sem contexto ficam iguais. */
 export function textoDaEmpresa(companyId, texto) {
   const e = empresaDoEmail(companyId);

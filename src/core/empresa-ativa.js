@@ -3,6 +3,7 @@ import { db } from '../db.js';
 import { migration, hasColumn } from './migrate.js';
 import { audit, companyOf } from './tenancy.js';
 import { can, PermissionError } from './permissions.js';
+import { nomeDeTela } from './email-empresa-203.js'; // 205 (P-204b)
 
 // ---------------------------------------------------------------------------
 // Empresa ativa (multi-CNPJ) e login do licenciado — migração 111 (SAL CORE multiempresa, rodada 2).
@@ -94,10 +95,10 @@ function accessRow(userId, companyId) {
 export function empresasDo(user) {
   const home = homeOf(user);
   const h = companyRow(home);
-  const out = [{ id: home, name: h?.name || `Empresa ${home}`, role: db.prepare('SELECT role FROM users WHERE id = ?').get(user.id)?.role === 'admin' ? 'admin' : 'agent', origem: true }];
+  const out = [{ id: home, name: h ? nomeDeTela(home, h.name) : `Empresa ${home}`, role: db.prepare('SELECT role FROM users WHERE id = ?').get(user.id)?.role === 'admin' ? 'admin' : 'agent', origem: true }];
   for (const r of db.prepare(`SELECT c.id, c.name, a.role FROM user_companies a JOIN companies c ON c.id = a.company_id
     WHERE a.user_id = ? AND a.revoked_at IS NULL AND c.active = 1 AND c.id <> ? ORDER BY c.name`).all(user.id, home)) {
-    out.push({ id: r.id, name: r.name, role: r.role === 'admin' ? 'admin' : 'agent', origem: false });
+    out.push({ id: r.id, name: nomeDeTela(r.id, r.name), role: r.role === 'admin' ? 'admin' : 'agent', origem: false });
   }
   return out;
 }
@@ -152,11 +153,12 @@ export function listarAcessos(actor) {
     FROM user_companies a JOIN users u ON u.id = a.user_id JOIN companies c ON c.id = a.company_id
     LEFT JOIN companies co ON co.id = u.company_id LEFT JOIN users g ON g.id = a.granted_by
     ORDER BY a.revoked_at IS NOT NULL, c.name, u.name`).all();
+  // 205 (P-204b): o nome técnico de nascença ("Empresa principal") não aparece; vale o nome fantasia do CNPJ
   return {
-    acessos,
-    empresas: db.prepare('SELECT id, name FROM companies WHERE active = 1 ORDER BY id = 1 DESC, name').all(),
+    acessos: acessos.map((a) => ({ ...a, origem_nome: a.origem_id ? nomeDeTela(a.origem_id, a.origem_nome) : a.origem_nome, empresa_nome: nomeDeTela(a.company_id, a.empresa_nome) })),
+    empresas: db.prepare('SELECT id, name FROM companies WHERE active = 1 ORDER BY id = 1 DESC, name').all().map((e) => ({ ...e, name: nomeDeTela(e.id, e.name) })),
     usuarios: db.prepare(`SELECT u.id, u.name, u.username, u.company_id, c.name AS empresa FROM users u LEFT JOIN companies c ON c.id = u.company_id
-      WHERE u.active = 1 ORDER BY u.name`).all(),
+      WHERE u.active = 1 ORDER BY u.name`).all().map((x) => ({ ...x, empresa: x.company_id ? nomeDeTela(x.company_id, x.empresa) : x.empresa })),
   };
 }
 

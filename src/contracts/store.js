@@ -97,6 +97,12 @@ export const fmtPhone = (p) => { let x = digits(p); if (!x) return ''; if (x.len
 export const maskDoc = (d) => { const x = digits(d); if (!x) return ''; return x.length === 11 ? `***.${x.slice(3, 6)}.***-${x.slice(9)}` : `**.${x.slice(2, 5)}.***/${x.slice(8, 12)}-**`; };
 
 // 010: dados da SAL (empresa 1) informados pela empresa em 06/12/2026. Só preenche campos vazios.
+/** 205: empresa fictícia do banco de demonstração (CNPJ de teste, domínio reservado .example, telefone que não existe). */
+export const EMPRESA_DEMO = {
+  contract_razao: 'LOCADORA EXEMPLO LTDA', contract_cnpj: '11222333000181', contract_telefone: '(65) 99999-0000',
+  contract_endereco: 'Avenida das Flores, 100, Centro, Cuiabá/MT, CEP 78000-000',
+  contract_email: 'contato@locadoraexemplo.example', contract_site: 'www.locadoraexemplo.example', contract_foro: 'Cuiabá/MT',
+};
 migration('010_sal_dados_contrato', (d) => {
   const SAL = {
     contract_razao: 'SAL ALUGUEL DE CARROS LTDA', contract_cnpj: '19226325000115', contract_telefone: '(65) 3626-1030',
@@ -104,7 +110,10 @@ migration('010_sal_dados_contrato', (d) => {
     contract_email: 'juridico@aluguenasal.com.br', contract_site: 'www.aluguenasal.com.br', contract_foro: 'Cuiabá/MT',
   };
   if (!d.prepare('SELECT 1 FROM companies WHERE id = 1').get()) return;
-  for (const [key, value] of Object.entries(SAL)) {
+  // 205 (P-198c): ZAPDESK_DEMO=1 faz o banco NOVO nascer com uma empresa fictícia (demonstração, capturas do Manual e QA
+  // de telas). Sem a variável nada muda. Banco que já existe não é tocado: a migração roda uma vez só.
+  const dados = process.env.ZAPDESK_DEMO === '1' ? EMPRESA_DEMO : SAL;
+  for (const [key, value] of Object.entries(dados)) {
     d.prepare("INSERT INTO company_settings (company_id, key, value) VALUES (1, ?, ?) ON CONFLICT(company_id, key) DO UPDATE SET value = excluded.value WHERE company_settings.value IS NULL OR company_settings.value = ''")
       .run(key, value);
   }
