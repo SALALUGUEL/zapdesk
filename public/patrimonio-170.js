@@ -445,6 +445,6 @@
     } catch { btn.classList.add('hidden'); }
   }
   btn.onclick = () => open();
-  setTimeout(refresh, 7600);
+  setTimeout(refresh, 4750); // 211 (P-206c): era 7600 ms — espera só para escalonar as consultas da abertura; encurtada
   window.openPatrimonio170 = open;
 })();

@@ -172,6 +172,20 @@ reservas (`public/frente174.js`). Tela nova com sub-aba
 segue a mesma regra: guarde o elemento em que vai desenhar antes do `await` e confira se ele ainda está na tela
 (`el.isConnected`) ou se o número do desenho ainda é o último, antes de escrever.
 
+### Módulo e abas que chegam depois (frente 211, P-206c)
+
+Vários módulos só mostram o botão alguns segundos depois de a página carregar (cada um pergunta ao servidor se a pessoa
+pode vê-lo, com um `setTimeout` para escalonar as consultas da abertura), e alguns só abrem a janela depois de outra
+consulta (Qualidade, Cadastros LOCAVIA). Por isso o **Abrir esta tela**:
+
+- enquanto a página é nova (até 12 s, `ESPERA_MODULOS_MS` em `public/manual.js`), **espera o botão do módulo aparecer**
+  (o botão do Manual mostra "Abrindo…"); depois disso, botão escondido é falta de acesso e o aviso sai na hora;
+- conta a espera da **aba** (3 s) a partir de a **janela do módulo estar aberta**, não do clique.
+
+As esperas de escalonamento dos módulos que apareciam mais tarde foram encurtadas: nenhuma passa de 5,5 s (o Cadastros
+LOCAVIA aparecia aos 7,8 s; agora aos 4,8 s). Módulo novo: use uma espera de até 5,5 s — `test/211-c-manual-abrir.test.js`
+cobra.
+
 ## Passo a passo: acrescentei uma aba (ou um módulo). E agora?
 
 1. Rode `node --test test/185-manual.test.js`. Ele diz qual aba ficou sem capítulo e em que arquivo ela foi achada.

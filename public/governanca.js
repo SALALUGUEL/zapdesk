@@ -420,7 +420,7 @@
   }
   const btn = $('#btnGov');
   if (btn) btn.onclick = () => open();
-  setTimeout(refreshBadge, 8000);
+  setTimeout(refreshBadge, 4900); // 211 (P-206c): era 8000 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 300000);
   window.openGovernanca = open;
   window.refreshGovernancaBadge = refreshBadge;

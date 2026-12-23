@@ -431,7 +431,7 @@
     } catch { $('#btnPat').classList.add('hidden'); } // sem permissão: esconde o botão
   }
   $('#btnPat').onclick = () => open();
-  setTimeout(refreshBadge, 7000);
+  setTimeout(refreshBadge, 4550); // 211 (P-206c): era 7000 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 600000);
   window.openPatrimonio = open;
 })();

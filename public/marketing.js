@@ -311,7 +311,7 @@
     } catch { $('#btnMkt').classList.add('hidden'); } // sem permissão: esconde o botão
   }
   $('#btnMkt').onclick = () => open();
-  setTimeout(refreshBadge, 7000);
+  setTimeout(refreshBadge, 4500); // 211 (P-206c): era 7000 ms — espera só para escalonar as consultas da abertura; encurtada
   setInterval(refreshBadge, 600000);
   window.openMarketing = open;
   // 114: marcar/corrigir a origem (canal, campanha, cupom, detalhe e UTM) fora da tela do Marketing — no cartão do pedido

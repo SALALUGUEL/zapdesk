@@ -231,6 +231,6 @@
     try { if (!state.me) return; await api('/api/migracao/meta'); btn.classList.remove('hidden'); } catch { btn.classList.add('hidden'); } // sem permissão: esconde o botão
   }
   btn.onclick = () => open();
-  setTimeout(refresh, 7500);
+  setTimeout(refresh, 4650); // 211 (P-206c): era 7500 ms — espera só para escalonar as consultas da abertura; encurtada
   window.openMigracao = open;
 })();

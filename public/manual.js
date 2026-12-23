@@ -455,6 +455,7 @@
   // Aba escondida por falta de permissão (classe hidden) continua fora.
   const abaAlcancavel = (b) => b.getClientRects().length > 0 || (b.classList.contains('fin-grp-off') && !b.classList.contains('hidden'));
   const achaAba = (id) => [...document.querySelectorAll('dialog[open]:not(#manualDlg) button')].find((b) => abaAlcancavel(b) && Object.entries(b.dataset).some(([k, v]) => v === id && ABA_ATTR.test(k)));
+  const ESPERA_MODULOS_MS = 12000; // 211: até quando, depois de a página carregar, um botão de módulo ainda pode aparecer
   async function esperar(fn, ms = 3000) { const fim = Date.now() + ms; let el = fn(); while (!el && Date.now() < fim) { await new Promise((r) => setTimeout(r, 90)); el = fn(); } return el; }
   async function abrirTela() {
     const mi = E.indice?.modulos.find((m) => m.id === E.rota.mod);
@@ -462,11 +463,27 @@
     const cap = (E.mods.get(mi.id)?.capitulos || []).find((c) => c.id === E.rota.cap) || null;
     const sel = cap?.botao || mi.btn;
     const btn = sel && $(sel);
-    const cartao = sel && $(`${celular() ? '#modDlg' : '#emptyState'} .mod-item[data-btn="${sel}"]`); // mesma visibilidade do menu de módulos
-    const fora = !btn || btn.classList.contains('hidden') || (btn.classList.contains('admin-only') && !document.body.classList.contains('is-admin')) || (cartao && cartao.classList.contains('hidden'));
-    if (fora) { window.dsToast?.('Esta tela não aparece para você nesta empresa. Fale com o administrador.', 'warn'); return; }
+    const estaFora = () => {
+      const cartao = sel && $(`${celular() ? '#modDlg' : '#emptyState'} .mod-item[data-btn="${sel}"]`); // mesma visibilidade do menu de módulos
+      return !btn || btn.classList.contains('hidden') || (btn.classList.contains('admin-only') && !document.body.classList.contains('is-admin')) || (cartao && cartao.classList.contains('hidden'));
+    };
+    // 211 (P-206c): o botão de vários módulos só aparece alguns segundos DEPOIS de a página carregar (cada módulo pergunta
+    // ao servidor, em fila, se a pessoa pode vê-lo). Clicar em "Abrir esta tela" nesse intervalo dizia "não aparece para
+    // você" a quem tem acesso. Enquanto a página é nova (até ESPERA_MODULOS_MS), o Manual espera o botão aparecer; passado
+    // isso, botão escondido é falta de acesso mesmo e o aviso sai na hora, como antes.
+    if (estaFora() && btn && performance.now() < ESPERA_MODULOS_MS) {
+      const alvoBtn = dlg.querySelector('[data-mn-abrir]');
+      if (alvoBtn) { alvoBtn.disabled = true; alvoBtn.textContent = 'Abrindo…'; }
+      await esperar(() => !estaFora(), Math.max(0, ESPERA_MODULOS_MS - performance.now()));
+      if (alvoBtn) { alvoBtn.disabled = false; alvoBtn.textContent = 'Abrir esta tela'; }
+    }
+    if (estaFora()) { window.dsToast?.('Esta tela não aparece para você nesta empresa. Fale com o administrador.', 'warn'); return; }
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     btn.click();
+    // 211 (P-206c): a janela de alguns módulos só abre depois de uma consulta ao servidor (Qualidade, Cadastros LOCAVIA…) e
+    // é só então que as abas aparecem. A espera da ABA (3 s) passa a contar a partir de a janela do módulo estar aberta —
+    // antes contava do clique, e na primeira abertura (consulta mais lenta) dizia "esta aba não está disponível".
+    if (cap?.aba || cap?.sub) await esperar(() => (mi.dlg && !cap.botao && document.getElementById(mi.dlg) ? document.getElementById(mi.dlg).open : document.querySelector('dialog[open]:not(#manualDlg)')), 10000);
     for (const id of [cap?.aba, cap?.sub]) {
       if (!id) continue;
       const el = await esperar(() => achaAba(id));

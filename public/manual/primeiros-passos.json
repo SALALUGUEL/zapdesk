@@ -580,7 +580,7 @@
           ],
           "passos": [
             "Abra o capítulo da tela que você quer usar.",
-            "Se aparecer **✅ Você tem acesso**, clique em **Abrir esta tela**: o sistema abre o módulo e a aba certos.",
+            "Se aparecer **✅ Você tem acesso**, clique em **Abrir esta tela**: o sistema abre o módulo e a aba certos. Logo depois de entrar no sistema, o botão pode mostrar **Abrindo…** por alguns segundos, enquanto os módulos terminam de carregar.",
             "Se aparecer **🔒 Sem acesso**, a tela existe, mas ainda não está liberada para você. Peça ao seu superior ou ao administrador."
           ]
         },
