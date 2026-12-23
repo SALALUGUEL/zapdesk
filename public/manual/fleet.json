@@ -96,7 +96,7 @@
         {
           "arquivo": "fleet-faturar.webp",
           "legenda": "Faturar contrato master: marque os contratos do período e use os botões Calcular, Fechar e Faturar (gera rascunho). A fatura só existe depois que alguém aprova o rascunho.",
-          "alt": "Aba Faturar contrato master com os filtros, dois contratos marcados e os botões Calcular, Fechar, Reabrir e Faturar."
+          "alt": "Aba Faturar contrato master com os filtros, um contrato marcado e os botões Calcular, Fechar, Reabrir e Faturar."
         }
       ],
       "aba": "fmFaturar",
@@ -189,8 +189,8 @@
       "imagens": [
         {
           "arquivo": "fleet-rascunhos.webp",
-          "legenda": "Os rascunhos de fatura ficam aqui até alguém conferir e aprovar. Sem rascunho, a tela diz de onde eles vêm.",
-          "alt": "Aba Rascunhos e faturas do Fleet com o filtro de situação e o aviso de que ainda não há rascunhos."
+          "legenda": "Os rascunhos de fatura ficam aqui até alguém conferir e aprovar. Na linha de cada um, o botão Abrir mostra os itens para conferir.",
+          "alt": "Aba Rascunhos e faturas do Fleet com o filtro de situação e um rascunho de fatura na lista, com cliente, valor e o botão Abrir."
         }
       ]
     },

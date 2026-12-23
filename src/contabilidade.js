@@ -1355,7 +1355,7 @@ ${marcaRelatorio(cid, r.entity)}
 ${kind === 'balancete' && !r.totals.ok ? '<p class="warn">Atenção: débitos e créditos não fecham.</p>' : ''}
 <div class="rolar"><table><thead><tr>${t[0].map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
 ${t.slice(1).map((row, i, all) => `<tr class="${i === all.length - 1 ? 'tot' : ''}">${row.map((c) => `<td class="${/^-?[\d.]+,\d{2}$/.test(String(c)) ? 'n' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('\n')}
-</tbody></table></div><p style="margin-top:16px">Emitido em ${esc(new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }))} por ${esc(u.name || u.username || '')}.</p></body></html>`;
+</tbody></table></div><p style="margin-top:16px">Emitido em ${esc(new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' }))} por ${esc(u.name || u.username || '')}.</p></body></html>`;
   return { mime: 'text/html; charset=utf-8', name: `${base}.html`, body: html };
 }
 

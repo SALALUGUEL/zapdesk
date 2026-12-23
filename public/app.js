@@ -1694,7 +1694,7 @@ function printReport() {
     table{width:100%;border-collapse:collapse} th,td{border-bottom:1px solid #ddd;padding:3px 5px;text-align:left;vertical-align:top}
     th{background:#f3f3f3} .num{text-align:right} small{color:#666} tr{break-inside:avoid} .muted{color:#777}
   </style></head><body><header><img class="sal" src="${location.origin}/marca/sal-logo.svg" alt="SAL Aluguel de Carros"><img src="${location.origin}/icons/logo-pantanal.png" alt="Pantanal Locadora">
-  <div class="t"><b>Relatório de atendimentos</b><br>${esc(repFilterText())}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>
+  <div class="t"><b>Relatório de atendimentos</b><br>${esc(repFilterText())}<br>Impresso em ${dsDateTime(Date.now())}</div></header>
   <h2>Resumo do período</h2><div class="k">${tb.totals.map(([v, l]) => `<div><b>${esc(String(v))}</b>${esc(l)}</div>`).join('')}</div>
   <h2>Por atendente</h2><table>${tb.users}</table>
   <h2>Por setor</h2><table>${tb.depts}</table>
@@ -1907,7 +1907,7 @@ function renderEncaminhamento(e) {
         ${s.grupo_nome ? `<span class="muted small-note">Grupo: ${esc(s.grupo_nome)}</span>` : ''}
       </div></li>`).join('');
   $('#encCaixa').innerHTML = e.itens.length ? e.itens.map((i) => `
-    <li><div class="muted small-note">${new Date(i.criado_em * 1000).toLocaleString('pt-BR')} · ${esc(i.setor || 'sem setor')} · ${i.protocolo ? `<b>${esc(i.protocolo)}</b>` : 'sem protocolo'}</div>
+    <li><div class="muted small-note">${dsDateTime(i.criado_em * 1000)} · ${esc(i.setor || 'sem setor')} · ${i.protocolo ? `<b>${esc(i.protocolo)}</b>` : 'sem protocolo'}</div>
       <div>${esc(i.texto.slice(0, 200))}</div>
       <div class="small-note">${esc(rotuloCaixa(i, e.conectado))}${i.tentativas ? ` · tentativas: ${i.tentativas}` : ''}</div>
       ${i.status === 'falhou' ? `<button type="button" class="btn small" data-enc-reenviar="${i.id}">Reenviar</button>` : ''}</li>`).join('')
@@ -1945,7 +1945,7 @@ async function renderBackup() {
   const s = await api('/api/backup');
   const l = s.last;
   $('#backupStatus').innerHTML = l
-    ? `Último backup: <b>${new Date(l.at).toLocaleString('pt-BR')}</b> · ${l.local ? 'cópia no servidor ✅' : 'cópia no servidor ❌'}${l.dropbox ? ` · Dropbox ${l.dropbox === 'ok' ? '✅' : '❌'}` : ''}${l.error ? `<br><span class="error">${esc(l.error)}</span>` : ''}${l.dropbox === 'ok' && l.dropbox_cifrado ? ' · banco cifrado 🔒' : ''}`
+    ? `Último backup: <b>${dsDateTime(l.at)}</b> · ${l.local ? 'cópia no servidor ✅' : 'cópia no servidor ❌'}${l.dropbox ? ` · Dropbox ${l.dropbox === 'ok' ? '✅' : '❌'}` : ''}${l.error ? `<br><span class="error">${esc(l.error)}</span>` : ''}${l.dropbox === 'ok' && l.dropbox_cifrado ? ' · banco cifrado 🔒' : ''}`
     : 'Nenhum backup feito ainda. O primeiro acontece hoje a partir das 3h, ou clique em "Fazer backup agora".';
   if (s.cifra_banco?.aviso) $('#backupStatus').insertAdjacentHTML('beforeend', `<span class="ds-alert warn" style="display:block;margin-top:6px">⚠️ ${esc(s.cifra_banco.aviso)}</span>`); // 159
   renderBackupCifra(s.cifra_banco);
@@ -1958,7 +1958,7 @@ async function renderBackup() {
     const mb = (b) => `${(b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
     const l = f.last;
     $('#bkFilesStatus').innerHTML = (f.running ? '⏳ Enviando arquivos agora… ' : '')
-      + (l ? `Último envio: <b>${new Date(l.finished_at || l.started_at).toLocaleString('pt-BR')}</b> · ${l.sent} arquivo(s), ${mb(l.bytes)}${l.ok ? ' ✅' : ` · <span class="error">${l.errors} erro(s): ${esc(l.last_error || '')}</span>`}${l.remaining ? ` · faltaram ${l.remaining} (vão na próxima rodada)` : ''}`
+      + (l ? `Último envio: <b>${dsDateTime(l.finished_at || l.started_at)}</b> · ${l.sent} arquivo(s), ${mb(l.bytes)}${l.ok ? ' ✅' : ` · <span class="error">${l.errors} erro(s): ${esc(l.last_error || '')}</span>`}${l.remaining ? ` · faltaram ${l.remaining} (vão na próxima rodada)` : ''}`
         : 'Nenhum arquivo enviado ainda: o primeiro envio acontece logo depois do próximo backup, ou clique em "Enviar arquivos agora".')
       + `<br><small class="muted">${f.sent} arquivo(s) já no Dropbox · ${f.pending} esperando envio (${mb(f.pending_bytes)})</small>`;
     $('#bkFilesTable').innerHTML = `<tr><th>Pasta</th><th>Arquivos</th><th>Tamanho</th><th>Falta enviar</th></tr>${f.folders.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.files}</td><td>${mb(x.bytes)}</td><td>${x.pending ? x.pending : '✅'}</td></tr>`).join('')}`;
@@ -1967,12 +1967,12 @@ async function renderBackup() {
 // 159: cifra da cópia do banco (baixar chaves → guardar → confirmar). O servidor confere de novo (só administrador).
 function renderBackupCifra(c) {
   if (!c) return;
-  const quem = c.alterada ? ` por ${esc(c.alterada.nome || 'administrador')} em ${new Date(c.alterada.at).toLocaleString('pt-BR')}` : '';
+  const quem = c.alterada ? ` por ${esc(c.alterada.nome || 'administrador')} em ${dsDateTime(c.alterada.at)}` : '';
   $('#bkCifraStatus').innerHTML = c.ligada && !c.chave
     ? `<p class="ds-alert warn" style="margin:0">Ligada${quem}, mas o servidor está sem a chave: a cópia do banco sobe sem cifra. Avise o desenvolvimento.</p>`
     : c.ligada
     ? `<p class="ds-alert ok" style="margin:0">🔒 Ligada${quem}: a cópia do banco sobe cifrada (zapdesk-dia-DD.db.zde).</p>`
-    : `<p class="ds-alert warn" style="margin:0">Desligada: a cópia do banco sobe sem cifra.${c.chaves_baixadas_em ? ` Chaves baixadas pela última vez em ${new Date(c.chaves_baixadas_em * 1000).toLocaleString('pt-BR')}.` : ' As chaves ainda não foram baixadas.'}</p>`;
+    : `<p class="ds-alert warn" style="margin:0">Desligada: a cópia do banco sobe sem cifra.${c.chaves_baixadas_em ? ` Chaves baixadas pela última vez em ${dsDateTime(c.chaves_baixadas_em * 1000)}.` : ' As chaves ainda não foram baixadas.'}</p>`;
   $('#bkCifraConfRow').classList.toggle('hidden', !!c.ligada);
   $('#btnBkCifraOn').classList.toggle('hidden', !!c.ligada);
   $('#btnBkCifraOff').classList.toggle('hidden', !c.ligada);
@@ -2987,7 +2987,7 @@ async function printConversation() {
     .m.out{margin-left:auto;background:#f5f5f5} .h{font-size:10px;color:#555;margin-bottom:2px}
     .m img{max-width:220px;max-height:220px;display:block;margin:3px 0} .sys{text-align:center;font-size:10px;color:#777;margin:6px 0}
   </style></head><body><header><img class="sal" src="${location.origin}/marca/sal-logo.svg" alt="SAL Aluguel de Carros"><img src="${location.origin}/icons/logo-pantanal.png" alt="Pantanal Locadora">
-  <div class="t"><b>${esc(c.name || '')}</b><br>${esc(fmtTel(c.phone))}<br>Impresso em ${new Date().toLocaleString('pt-BR')}</div></header>${rows}</body></html>`);
+  <div class="t"><b>${esc(c.name || '')}</b><br>${esc(fmtTel(c.phone))}<br>Impresso em ${dsDateTime(Date.now())}</div></header>${rows}</body></html>`);
 }
 $('#btnPrint').addEventListener('click', printConversation);
 

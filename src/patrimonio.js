@@ -976,7 +976,7 @@ ${fromResp ? `<tr><th>Responsável anterior</th><td>${esc(fromResp)}</td></tr>` 
 </table>
 <p>Declaro que recebi o bem acima descrito, em perfeito estado de conservação e funcionamento, e assumo a responsabilidade por sua guarda e uso adequado, comprometendo-me a comunicar imediatamente qualquer dano, perda, furto ou necessidade de manutenção, e a devolvê-lo quando solicitado ou no desligamento.</p>
 <div class="sig"><div>${esc(resp)}<br><small>Responsável</small></div><div>${esc(u.name || '')}<br><small>Pela empresa</small></div></div>
-<p style="margin-top:24px;color:#555">Emitido em ${esc(new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }))}. Depois de assinado, anexe o termo ao bem (tipo "Termo assinado").</p>`;
+<p style="margin-top:24px;color:#555">Emitido em ${esc(new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' }))}. Depois de assinado, anexe o termo ao bem (tipo "Termo assinado").</p>`;
   return { mime: 'text/html; charset=utf-8', name: `termo-${assetCode(a.number)}.html`, body: page(`Termo ${assetCode(a.number)}`, body) };
 }
 /** Etiquetas com o código em texto grande e QR Code (conteúdo do QR: o código patrimonial). */

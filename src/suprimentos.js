@@ -454,7 +454,7 @@ table{border-collapse:collapse;width:100%;margin:6px 0}th,td{border:1px solid #b
 const page = (title, body, sal = false) => `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}${sal ? MARCA_CSS : ''}</style></head><body>
 ${botaoImprimir('🖨️ Imprimir / salvar em PDF')}${sal === true ? marcaHtml({ faixa: true }) : sal || ''}${body}</body></html>`; // 176: `sal` também aceita o HTML do logo próprio
 const qtyBr = (q) => String(q).replace('.', ',');
-const stamp = () => new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' });
+const stamp = () => new Date().toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' });
 
 export function mapHtml(cid, actor, pid) {
   const m = comparativeMap(cid, actor, pid);
@@ -478,7 +478,7 @@ ${m.alerts.map((a) => `<div class="alert">⚠️ ${esc(a)}</div>`).join('')}
 ${m.quotes.length ? `<table><tr><th>Item</th><th class="n">Qtd</th>${head}</tr>${rows}${foot}</table>` : '<p>Nenhuma cotação lançada.</p>'}
 <p><small>Em verde, o menor preço de cada item. O sistema não escolhe: a escolha e a aprovação são de pessoas.</small></p>
 <h2>Justificativa da escolha</h2><p>${esc(p.choice_reason || '—')}</p>
-${p.approved_at ? `<p>Aprovada por ${esc(p.approved_by_name || '?')} em ${esc(new Date(p.approved_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }))}.</p>` : ''}
+${p.approved_at ? `<p>Aprovada por ${esc(p.approved_by_name || '?')} em ${esc(new Date(p.approved_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' }))}.</p>` : ''}
 <p style="margin-top:16px;color:#555">Emitido em ${esc(stamp())}.</p>`;
   return { mime: 'text/html; charset=utf-8', name: `mapa-${p.code}.html`, body: page(`Mapa ${p.code}`, body) };
 }
@@ -517,7 +517,7 @@ ${p.items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.description)}</td><t
 <tr><th>Local de entrega</th><td>${esc(loc ? [loc.name, loc.endereco, loc.cidade, loc.uf].filter(Boolean).join(' · ') : '—')}</td></tr>
 <tr><th>Nota fiscal</th><td>Emitir em nome do comprador acima, citando o número ${esc(p.po_code)}.</td></tr></table>
 ${p.notes ? `<p><b>Observações:</b> ${esc(p.notes)}</p>` : ''}
-<p>Aprovado por ${esc(p.approved_by_name || '—')}${p.approved_at ? ` em ${esc(new Date(p.approved_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }))}` : ''} · valor aprovado ${esc(brl(p.approved_total_cents))}.</p>
+<p>Aprovado por ${esc(p.approved_by_name || '—')}${p.approved_at ? ` em ${esc(new Date(p.approved_at * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba', dateStyle: 'short', timeStyle: 'short' }))}` : ''} · valor aprovado ${esc(brl(p.approved_total_cents))}.</p>
 <div class="sig"><div>${esc(userName(p.po_issued_by) || '')}<br><small>Comprador</small></div><div><br><small>Fornecedor (de acordo)</small></div></div>
 <p style="margin-top:16px;color:#555">Emitido em ${esc(stamp())}.</p>`;
   return { mime: 'text/html; charset=utf-8', name: `pedido-${p.po_code}.html`, body: page(`Pedido ${p.po_code}`, body, ehMarcaSal(cid, ent?.razao, ent?.fantasia) || marcaOuLogo(cid, [ent?.razao, ent?.fantasia])) };
