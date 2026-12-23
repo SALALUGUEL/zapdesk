@@ -271,7 +271,7 @@
         ],
         [
           "Aparece que o cliente está em débito ou bloqueado.",
-          "Há cobrança vencida em nome dele. O financeiro resolve a cobrança e o administrador desbloqueia o cadastro no CRM."
+          "Há cobrança vencida em nome dele. O financeiro resolve a cobrança e o administrador desbloqueia o cadastro no CRM. Se o cliente ainda vai pagar, o administrador pode liberar por um prazo em Faturamento › Parâmetros › Clientes inadimplentes (com motivo e validade): enquanto a liberação vale, a reserva pode ser aprovada e o contrato emitido."
         ],
         [
           "O pedido ficou “expirado”.",

@@ -36,7 +36,7 @@ import { cleanHooks, writeGuards, driverHooks, CUSTOMER_REFS, createCustomer, ge
 import { conferirCarteira, clienteDoVinculo } from './carteira-196.js'; // 196: restrição por carteira (desligada por padrão)
 import { carteiraDe, exigirVer, sqlCarteira, visivelPara } from './carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { anonymizeHooks } from './hooks.js';
-import { toleranciaDias, setToleranciaDias } from '../core/inadimplencia.js'; // 171
+import { toleranciaDias, setToleranciaDias, desbloqueioAtivo } from '../core/inadimplencia.js'; // 171; 207: desbloqueio do administrador
 
 export const SITUATIONS = { em_curso: 'Em curso (cadastro em análise)', aprovado: 'Aprovado', em_debito: 'Em débito', bloqueado: 'Bloqueado' };
 export const GENDERS = { nao_definido: 'Não definido', feminino: 'Feminino', masculino: 'Masculino', outro: 'Outro' };
@@ -439,19 +439,26 @@ registerCustomerAlert('crm_situacao_169', (companyId, ref) => {
   const msg = situationMessage(companyId, c);
   return msg ? [{ id: c.id, category: c.situation, category_label: SITUATIONS[c.situation], since: null, message: msg }] : [];
 });
+// 207: o DESBLOQUEIO DO ADMINISTRADOR em vigor (🧾 Faturamento › Parâmetros › inadimplentes, ou Fleet master) libera o
+// "em débito" também aqui — é o conceito único da 171 (src/core/inadimplencia.js), que o Faturamento e o Fleet já
+// seguiam. Antes o administrador desbloqueava lá e a reserva continuava recusada; e tirar o "em débito" pela ficha do
+// CRM não adiantava com a cobrança ainda vencida (a conferência antes de aprovar marcava de novo na mesma hora).
+// "Bloqueado" manual (com motivo) continua saindo só pelo CRM.
+const liberadoPeloAdministrador = (companyId, c) => !!c && c.situation === 'em_debito' && !!c.doc && !!desbloqueioAtivo(companyId, c.doc);
+const ONDE_DESBLOQUEAR = 'Só o administrador desbloqueia: em Faturamento › Parâmetros › Clientes inadimplentes (com motivo e validade), ou recebendo a cobrança vencida e mudando a situação na ficha do CRM';
 // Modo "bloqueio" (padrão): cliente bloqueado ou inadimplente não tem a reserva APROVADA...
 approveGuards.push((companyId, r) => {
   if (blockMode(companyId) !== 'bloqueio') return;
   const c = fresh(companyId, customerByRef(companyId, { customerId: r.customer_id, doc: r.customer_doc }));
-  if (c && INADIMPLENTE.includes(c.situation)) throw fail('CLIENTE_BLOQUEADO', `${situationMessage(companyId, c)}. Reserva não pode ser aprovada: só o administrador desbloqueia o cliente (CRM › ficha › Situação).`, 409);
+  if (c && INADIMPLENTE.includes(c.situation) && !liberadoPeloAdministrador(companyId, c)) throw fail('CLIENTE_BLOQUEADO', `${situationMessage(companyId, c)}. Reserva não pode ser aprovada. ${c.situation === 'em_debito' ? ONDE_DESBLOQUEAR : 'Só o administrador desbloqueia o cliente (CRM › ficha › Situação)'}.`, 409);
 });
 // ...e nenhum contrato é emitido (também "Em curso", como no LOCAVIA).
 precheckHooks.push((companyId, { customer }) => {
   if (blockMode(companyId) !== 'bloqueio') return {};
   const c = fresh(companyId, customer);
   const msg = situationMessage(companyId, c);
-  if (!msg) return {};
-  return { blockers: [`${msg}. ${c.situation === 'em_curso' ? 'Aprove o cadastro no CRM (quem tem "análise de crédito") antes de emitir' : 'Só o administrador desbloqueia o cliente (CRM › ficha › Situação)'}`] };
+  if (!msg || liberadoPeloAdministrador(companyId, c)) return {}; // 207: desbloqueio do administrador em vigor
+  return { blockers: [`${msg}. ${c.situation === 'em_curso' ? 'Aprove o cadastro no CRM (quem tem "análise de crédito") antes de emitir' : c.situation === 'em_debito' ? ONDE_DESBLOQUEAR : 'Só o administrador desbloqueia o cliente (CRM › ficha › Situação)'}`] };
 });
 
 // --------------------------------------------------------------- em débito automático

@@ -254,8 +254,12 @@ export function checkRoom(companyId, r) {
 /** Aprovação vencida: o pedido vira "expirada", libera a vaga e cancela cobranças em aberto. Idempotente. */
 export function sweepExpired() {
   const t = now();
+  // 207: pedido cujo carro JÁ SAIU (locação ou substituto na Frota) não expira — a validade de 48 h é o prazo para o
+  // cliente confirmar, e não pode derrubar uma locação em andamento (ela deixava de ocupar a vaga e não fechava mais)
+  const saiu = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fleet_uses'").get()
+    ? "AND NOT EXISTS (SELECT 1 FROM fleet_uses u WHERE u.reservation_id = reservation_requests.id AND u.kind IN ('locacao','substituto'))" : '';
   const due = db.prepare(`SELECT id, company_id FROM reservation_requests
-    WHERE status IN ('aprovada','aguardando_pagamento') AND approval_expires_at IS NOT NULL AND approval_expires_at < ?`).all(t);
+    WHERE status IN ('aprovada','aguardando_pagamento') AND approval_expires_at IS NOT NULL AND approval_expires_at < ? ${saiu}`).all(t);
   for (const row of due) {
     db.transaction(() => {
       const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ?').get(row.id);

@@ -267,7 +267,7 @@
       "regras": [
         "Regras da empresa: taxa administrativa padrão de 20% (multas, encerramento e repasses de custo), que pode ser alterada aqui e por cliente.",
         "Desconto acima de 10% exige a alçada superior.",
-        "Cliente inadimplente fica bloqueado; só o administrador desbloqueia."
+        "Cliente inadimplente fica bloqueado; só o administrador desbloqueia. O desbloqueio feito aqui (com motivo e validade) vale também para aprovar reserva e emitir contrato no Comercial."
       ],
       "duvidas": [
         [

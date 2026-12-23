@@ -137,7 +137,12 @@ const VERIFICACOES = [
       AND u.kind IN ('locacao','substituto') AND v.status = 'disponivel'` },
   { key: 'fechamento_sem_cobranca', label: 'Locação fechada com valor a cobrar sem conta a receber ativa', onde: 'Locações › Fechamentos (cancelar e refazer o fechamento) / Financeiro',
     tabelas: ['rent_closings', 'fin_entries'], sql: `SELECT c.id FROM rent_closings c LEFT JOIN fin_entries f ON f.id = c.fin_entry_id WHERE c.company_id = ? AND c.status = 'fechado'
-      AND c.net_cents > 0 AND (f.id IS NULL OR f.status = 'cancelado')` },
+      AND c.net_cents > 0 AND (f.id IS NULL OR f.status = 'cancelado')`,
+    // 207: cobrança do fechamento SUBSTITUÍDA pela fatura de encerramento do RAC (🧾 Faturamento › A faturar › RAC) não é
+    // problema — a conta a receber ativa é a da fatura. Antes toda locação faturada com cobrança no fechamento aparecia aqui,
+    // com a orientação de "cancelar e refazer o fechamento". Se a fatura for cancelada, a cobrança volta (restored_at).
+    exceto: { tabelas: ['invoice_substitutions', 'invoices'], sql: `AND NOT EXISTS (SELECT 1 FROM invoice_substitutions s JOIN invoices i ON i.id = s.invoice_id
+      WHERE s.fin_entry_id = c.fin_entry_id AND s.restored_at IS NULL AND i.status != 'cancelada')` } },
   { key: 'contrato_ativo_reserva_encerrada', label: 'Contrato ativo de um pedido cancelado, recusado ou expirado', onde: 'Contratos › cancelar o contrato (com motivo)',
     tabelas: ['contracts', 'reservation_requests'], sql: `SELECT k.id FROM contracts k JOIN reservation_requests r ON r.id = k.reservation_id WHERE k.company_id = ? AND k.status != 'cancelado'
       AND r.status IN ('cancelada','recusada','expirada')` },
@@ -161,7 +166,8 @@ export function verificarIntegridade(companyId, actor) {
   for (const v of VERIFICACOES) {
     if (v.tabelas.some((t) => !hasTable(t))) continue;
     let ids;
-    try { ids = db.prepare(v.sql).pluck().all(companyId); } catch (e) { itens.push({ key: v.key, label: v.label, erro: e.message }); continue; }
+    const sql = v.exceto && v.exceto.tabelas.every((t) => hasTable(t)) ? `${v.sql} ${v.exceto.sql}` : v.sql;
+    try { ids = db.prepare(sql).pluck().all(companyId); } catch (e) { itens.push({ key: v.key, label: v.label, erro: e.message }); continue; }
     itens.push({ key: v.key, label: v.label, onde: v.onde, total: ids.length, exemplos: ids.slice(0, LIMITE) });
   }
   return { ok: itens.every((x) => !x.total && !x.erro), problemas: itens.reduce((s, x) => s + (x.total || 0), 0), itens, conferido_em: Math.floor(Date.now() / 1000) };

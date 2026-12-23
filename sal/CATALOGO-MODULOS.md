@@ -1179,3 +1179,14 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Telas | Data e hora sem segundos nas telas e nos relatórios impressos | ✅ | test/205-b-telas.test.js |
 | Cadastros LOCAVIA | Relatório de pessoas com a situação em texto comum | ✅ | src/locavia-186.js |
 
+## Frente 207 — ensaio geral de um mês de operação (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Ensaio geral | Simula um mês de locadora (26 locações, 2 contratos do Fleet, multas, OS, compras, sinistro, fechamento) com perfis reais e confere 51 invariantes entre módulos | ✅ | scripts/ensaio-mes.mjs; docs/ENSAIO-GERAL-207.md; test/207-ensaio.test.js |
+| Locações | Pedido com saída registrada não expira pela validade da aprovação | ✅ | src/lion/reservations.js; test/207-a-defeitos.test.js |
+| Faturamento / RAC | Taxa administrativa do encerramento cobrada uma vez; desbloqueio do inadimplente pelo administrador vale para aprovar reserva e emitir contrato | ✅ | src/faturamento-completo.js; src/crm/pessoas-locavia.js |
+| Contabilidade | Recibo parcial de fatura vira rascunho contábil quando o saldo é baixado no Caixa | ✅ | src/contabilidade.js |
+| Fleet | A fatura mensal herda a unidade do contrato master | ✅ | src/fleet-master/store.js |
+| Integridade | Cobrança de fechamento substituída por fatura não é acusada como problema | ✅ | src/core/integridade.js |
+

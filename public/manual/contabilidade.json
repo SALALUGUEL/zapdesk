@@ -90,7 +90,8 @@
       ],
       "regras": [
         "Sem regra, o item fica pendente (não é gerado).",
-        "O que é gerado é **rascunho para conferir com o contador**."
+        "O que é gerado é **rascunho para conferir com o contador**.",
+        "**Recibo parcial de fatura**: quando o saldo da fatura é baixado no Caixa, o valor do recibo parcial também vira um rascunho (na conta da “baixa sem conta bancária”, na data da baixa do saldo), para a conta de Clientes fechar."
       ],
       "duvidas": [
         [

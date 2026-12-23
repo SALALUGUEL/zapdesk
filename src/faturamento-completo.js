@@ -872,8 +872,12 @@ export function racComposition(cid, reservationId) {
       else items.push(item('cobranca', closingCategory(l.key, l.label), `Encerramento: ${l.label}${l.qty ? ` (${l.qty})` : ''}`, l.amount_cents, { origin_type: 'rac', origin_id: r.id }));
     }
     consider(closing.fin_entry_id, 'fechamento da locação');
-    // repasse de custo no encerramento (combustível e avarias) leva a taxa administrativa (dono 21/12/2026)
-    const pass = items.filter((i) => i.kind === 'cobranca' && ['combustivel', 'avarias'].includes(i.category)).reduce((s, i) => s + i.total_cents, 0);
+    // repasse de custo no encerramento (combustível e avarias) leva a taxa administrativa (dono 21/12/2026) — UMA vez.
+    // 207: o fechamento do RAC (169) já traz a linha "Taxa administrativa" sobre as cobranças dele; quando ela veio com
+    // valor, a fatura não soma outra (antes combustível e avaria saíam com 20% + 20% = 40%). Sem essa linha (taxa do
+    // fechamento desligada/zerada ou fechamento antigo), vale a taxa de repasse daqui, como sempre.
+    const jaCobrada = parseJson(closing.lines_json, []).some((l) => l.key === 'taxa_administrativa' && l.kind !== 'credito' && l.amount_cents > 0);
+    const pass = jaCobrada ? 0 : items.filter((i) => i.kind === 'cobranca' && ['combustivel', 'avarias'].includes(i.category)).reduce((s, i) => s + i.total_cents, 0);
     const fi = feeItem(cid, (() => { try { return customerDoc(cid, r); } catch { return null; } })(), pass, 'repasse', 'combustível/avarias do encerramento', { origin_type: 'rac', origin_id: r.id });
     if (fi) items.push(fi);
   }

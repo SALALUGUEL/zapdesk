@@ -170,6 +170,13 @@ export function startLinkedUse(companyId, actor, vehicleId, b = {}) {
     useId = db.prepare('SELECT MAX(id) FROM fleet_uses WHERE vehicle_id = ? AND company_id = ?').pluck().get(v.id, companyId);
     const justSaved = !reservation && just ? just : null;
     db.prepare('UPDATE fleet_uses SET reservation_id = ?, contract_id = ?, link_justification = ? WHERE id = ?').run(reservation?.id || null, contract?.id || null, justSaved, useId);
+    // 207: o carro saiu — a aprovação deixa de ter validade (48 h para o cliente confirmar). Sem isto a locação em
+    // andamento parava de ocupar a vaga depois de 2 dias e virava "expirada" na primeira varredura (não fechava mais).
+    if (reservation && kind !== 'reserva') {
+      const mudou = db.prepare("UPDATE reservation_requests SET approval_expires_at = NULL, updated_at = ? WHERE id = ? AND company_id = ? AND status IN ('aprovada','aguardando_pagamento') AND approval_expires_at IS NOT NULL").run(now(), reservation.id, companyId).changes;
+      if (mudou) db.prepare(`INSERT INTO reservation_events (request_id, company_id, actor_type, actor_id, actor_name, action, from_status, to_status, version, justification, at)
+        VALUES (?, ?, 'user', ?, ?, 'retirada_registrada', ?, ?, ?, ?, ?)`).run(reservation.id, companyId, String(actor.user.id), actor.user.name || null, reservation.status, reservation.status, reservation.version ?? null, 'Carro retirado: a aprovação deixa de ter prazo de validade', now());
+    }
     if (reservation || justSaved) {
       audit(companyId, { type: 'user', id: actor.user.id }, reservation ? 'frota.saida_reserva' : 'frota.saida_sem_reserva', 'fleet_use', useId,
         reservation ? { reserva: reservation.code, contrato: contract?.number || null } : { justificativa: justSaved });

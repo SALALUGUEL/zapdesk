@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 96 |
-| Abertas — dependem de terceiros | 32 |
-| Abertas — desenvolvimento | 12 |
+| Abertas — dependem do dono | 107 |
+| Abertas — dependem de terceiros | 33 |
+| Abertas — desenvolvimento | 13 |
 | Resolvidas | 124 |
-| **Total de pendências** | **264** |
+| **Total de pendências** | **277** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 44 |
+| Decisões do dono | 55 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 12 |
@@ -173,6 +173,17 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-203a** | A equipe deve poder recuperar a própria senha sozinha ("esqueci minha senha")? Por qual canal: WhatsApp ou e-mail? | Não existe: quem esquece pede ao administrador, que troca a senha na Equipe. |
 | **P-203d** | Mostrar o "adiantamento de clientes" em alguma tela do painel de indicadores? | O cálculo por unidade está pronto; aparece só na Diretoria. |
 | **P-204c** | No pedido de cotação enviado ao fornecedor por e-mail, mostrar ou esconder o "Total estimado" (o preço que a empresa estimou)? | O PDF do fornecedor já sai sem as cotações dos concorrentes e sem as assinaturas internas, mas ainda mostra o total estimado. |
+| **P-207a** | Reserva feita com antecedência e sem pagamento online: a aprovação vale 48 horas. Qual deve ser a validade de quem reserva para daqui a 2 ou 3 semanas? | No ensaio, um pedido feito em 02/12 para retirar em 20/12 estava vencido na retirada e a equipe teve de refazer pedido, aprovação e contrato. |
+| **P-207b** | Atraso na devolução além da tolerância: cobrar por hora (hora extra) ou a diária inteira? No Fleet o atraso já é cobrado por hora extra (decisão de 22/12); na locação diária não existe preço por hora. | Cobra uma diária inteira mais pacote de km e proteção (no ensaio, 5 h de atraso custaram R$ 451,80 num contrato de R$ 1.147,50). |
+| **P-207c** | A taxa administrativa de 20% no fechamento deve incidir sobre todas as cobranças ou só sobre repasses (multa, combustível, avaria)? | Incide sobre todas, inclusive diária extra, km excedente, lavagem e taxa de entrega (R$ 80,00 de entrega viram R$ 96,00). |
+| **P-207d** | A receita do Fleet deve entrar na rentabilidade por carro? E a receita deve contar pela data de emissão ou de vencimento? | A fatura mensal do Fleet não tem placa e fica fora (no ensaio, R$ 13.380,00); a receita conta pelo vencimento. Os carros do Fleet aparecem com receita zero e ocupação de 100%. |
+| **P-207f** | O recibo parcial de fatura deve escolher a conta do Caixa em que o dinheiro entrou? | O valor consta como recebido, mas não entra em nenhuma conta do Caixa; a conciliação só fecha descontando esse valor. |
+| **P-207g** | A caução em dinheiro deve movimentar o Caixa (entrada ao reter, saída ao devolver)? | É só um registro: o caixa físico fica diferente do sistema enquanto a caução está retida. |
+| **P-207h** | Quando o pedido vence ou o cliente não aparece, o contrato deve ser cancelado junto, automaticamente? | O contrato continua ativo e a conferência de integridade pede o cancelamento manual. |
+| **P-207i** | Pedido com entrega no endereço do cliente: tornar obrigatória a unidade responsável? | O pedido e o contrato ficam sem unidade e fora dos relatórios por unidade. |
+| **P-207j** | "Inadimplência" aparece com contas diferentes no painel de indicadores e na Diretoria. Qual conta vale? | No ensaio, os mesmos R$ 1.654,49 vencidos deram 4,76% numa tela e 9% na outra. |
+| **P-207k** | Revisar os perfis prontos de acesso: o Balcão fecha locação mas não registra a saída do carro; o Gerente comercial não fecha locação; compras, ordem de serviço, Fleet e franquia de sinistro só passaram com o administrador. | Quem recebe um perfil pronto pode não conseguir fazer o trabalho do dia e depender do administrador. |
+| **P-207l** | A ocupação da frota deve contar o dia da retirada e o da devolução como dias locados? | Conta os dois: no ensaio foram cobradas 95 diárias e a ocupação mostrou 119 carro-dias. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -262,6 +273,7 @@ Roteiro sugerido para a reunião: P-18 → P-66 → P-40 → P-11 → P-52/P-53 
 | **P-170-06** | Nota de venda do carro e transferência no Detran (com o despachante). | A venda é registrada no sistema; a nota e a transferência são feitas fora. |
 | **P-186f** | Formato do "Excel Contábil" das notas de entrada. | Não foi construído. |
 | **P-42** | Com o médico do trabalho: de quanto em quanto tempo cada cargo faz o exame (ASO); descanso mínimo nas escalas; a Agilize confirma a conta das férias coletivas. | Os alertas de exame são limitados e as férias coletivas são estimativa. |
+| **P-207e** | Combustível e peças do estoque usadas nas ordens de serviço não chegam à Contabilidade (no ensaio, a DRE mostrou R$ 2.130,00 de custos e a rentabilidade R$ 3.352,70). Definir com o contador como lançar. | Os custos da DRE ficam menores que os da rentabilidade por carro. |
 
 ### Jurídico (advogado) e encarregado de dados (DPO)
 
@@ -306,6 +318,7 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
 | **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
+| **P-207m** | Ampliar o ensaio do mês para conferir os PDFs, o parcelamento de fatura e o pagamento online. | O ensaio confere telas, CSV e Excel; pagamento online não foi exercitado (gateway desligado no ambiente de teste). |
 
 ## Resolvidas
 
@@ -788,3 +801,20 @@ Resolvidas: P-204d (roteiro de QA em `scripts/qa-telas/`), P-204a (links de text
 Continua aberta, com situação atualizada: P-198b (três imagens refeitas com dados; faltam os demais capítulos).
 - P-205a (dono, teste): repetir num celular de verdade a conferência das fichas (a parte do P-204d que o navegador automatizado não cobre).
 - P-205b (dev, baixa): corrigir na origem as duas regras de estilo contornadas em `public/css/205.css` (caixa de marcar em RH e Jurídico; largura da janela do Financeiro).
+
+### Frente 207 — ensaio geral de um mês de operação (23/12/2026)
+Seis defeitos corrigidos (207-01 a 207-06; ver docs/ENSAIO-GERAL-207.md). Dúvidas de regra, sem alteração:
+- P-207a (dono): validade de 48 h da aprovação derruba reserva feita com antecedência quando não há pagamento online.
+- P-207b (dono): atraso além da tolerância cobra diária inteira + km + proteção; não há hora extra no RAC.
+- P-207c (dono): base da taxa administrativa de 20% no fechamento.
+- P-207d (dono): receita do Fleet fora da rentabilidade por carro; critério de receita por vencimento.
+- P-207e (dono/contador): combustível e peças do estoque não chegam à Contabilidade.
+- P-207f (dono): recibo parcial de fatura não escolhe conta do Caixa.
+- P-207g (dono): caução em dinheiro não movimenta o Caixa.
+- P-207h (dono): contrato continua ativo quando o pedido vence ou é no-show.
+- P-207i (dono): pedido com entrega no endereço fica sem unidade.
+- P-207j (dono): BI e Diretoria mostram "inadimplência" com contas diferentes.
+- P-207k (dono): revisar os perfis prontos.
+- P-207l (dono): ocupação conta o dia de retirada e o de devolução.
+- P-207m (dev, baixa): o ensaio não confere PDF nem parcelamento, e não exercita pagamento online.
+

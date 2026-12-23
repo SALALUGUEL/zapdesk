@@ -1632,6 +1632,11 @@ export async function approveDraft(cid, actor, id, b = {}) {
           internal_notes: `Contrato master ${m.number} — rascunho nº ${x.number} (${BILLING_KIND[x.kind]}) aprovado por ${u.name || u.id}`,
         });
         invoiceId = inv.id;
+        // 207: a fatura do Fleet herda a UNIDADE do contrato master. A fatura mensal junta vários carros e sai sem placa;
+        // sem unidade ela ficava fora de todo relatório filtrado por unidade (matriz + filial não somava o total da empresa).
+        if (m.unit_id != null && inv.unit_id == null && db.prepare('SELECT unit_id FROM invoices WHERE id = ?').pluck().get(inv.id) == null) {
+          db.prepare('UPDATE invoices SET unit_id = ? WHERE id = ? AND company_id = ?').run(m.unit_id, inv.id, cid);
+        }
       } else {
         docNumber = takeDocNumber(cid, x.entity_id, x.doc_type);
         const entry = fin.createEntry(cid, actor, { audience: 'cliente', doc: x.customer_doc, name: x.customer_name, description: `${DOC_TYPES[x.doc_type]} nº ${docNumber} — contrato master ${m.number}`,

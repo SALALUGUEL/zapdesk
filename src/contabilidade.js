@@ -258,6 +258,7 @@ export const STATUS = { rascunho: 'Rascunho', lancado: 'Lançado', descartado: '
 export const SOURCE_TYPES = {
   fatura: 'Fatura emitida (M06)', fin_lancamento: 'Cobrança/pagamento do Financeiro', fin_baixa: 'Baixa sem conta bancária', caixa_mov: 'Movimentação de caixa (M08)',
   acordo: 'Acordo de dívida aprovado (Cobrança)',
+  recibo: 'Recibo parcial de fatura (recebido sem conta bancária)', // 207
 };
 const SOURCE_ORIGIN = { fatura: 'faturamento', fin_lancamento: 'financeiro', fin_baixa: 'financeiro', caixa_mov: 'caixa', acordo: 'financeiro' };
 /** Cobranças criadas pelos acordos (parcelas e saldo da quebra): a dívida já estava em Clientes; não é receita nova. */
@@ -1069,6 +1070,20 @@ function proposals(cid, from, to, entityFilter) {
       push({ ...p, split }, sp[0]);
     } else push(p, m.amount_cents > 0 ? [bank, cp] : [cp, bank]);
   }
+  // 4b) 207: RECIBO PARCIAL de fatura cujo SALDO foi baixado no Caixa. A movimentação do Caixa (4) credita em Clientes só o
+  // saldo (valor − recibo parcial); o recibo parcial, dado no Faturamento sem conta bancária, não tinha lançamento nenhum e
+  // "Clientes" ficava para sempre com esse resto. Entra aqui como a baixa sem conta (3): D baixa sem conta / C clientes, na
+  // data da baixa do saldo. Quando a fatura é quitada SEM conta, a baixa (3) já leva o valor todo e nada entra aqui.
+  if (tableExists('receipts')) {
+    for (const r of db.prepare(`SELECT r.id, r.number, r.amount_cents, r.payer_name, i.number AS inv_number, i.entity_id AS inv_entity, f.unit_id,
+        (SELECT MAX(m.date) FROM fin_movements m WHERE m.company_id = f.company_id AND m.fin_entry_id = f.id AND m.kind <> 'estorno' AND m.reversed_at IS NULL) AS baixa
+      FROM receipts r JOIN invoices i ON i.id = r.invoice_id AND i.company_id = r.company_id JOIN fin_entries f ON f.id = i.fin_entry_id AND f.company_id = i.company_id
+      WHERE r.company_id = ? AND r.status = 'emitido' AND i.status <> 'cancelada' AND f.status = 'pago' AND f.audience = 'cliente' AND r.id IS NOT COALESCE(i.paid_receipt_id, 0) ORDER BY r.id`).all(cid)) {
+      if (!r.baixa || r.baixa < from || r.baixa > to || r.amount_cents <= 0 || seenOrLinked('recibo', r.id)) continue;
+      push({ source_type: 'recibo', source_id: r.id, entity_id: r.inv_entity || defEnt, unit_id: r.unit_id ?? null, date: r.baixa, amount: r.amount_cents, history: `Recibo parcial nº ${r.number} da Fatura nº ${r.inv_number} — ${r.payer_name}`.slice(0, 300), doc_ref: `Recibo ${r.number}` },
+        [['baixa_sem_conta', map.get('baixa_sem_conta')], ['clientes', map.get('clientes')]]);
+    }
+  }
   // 5) ACORDOS de dívida aprovados (Cobrança, 088): as cobranças originais já estão em Clientes e as parcelas não
   //    são receita nova; só a DIFERENÇA do acordo (total − original = encargos − desconto) vira lançamento, na data
   //    da aprovação. Encargos: D Clientes / C encargos. Desconto: D descontos / C Clientes. CNPJ: o da fatura das
@@ -1119,6 +1134,12 @@ function divergences(cid, entityFilter) {
       if (!f || f.status !== 'pago') why = 'A baixa foi desfeita no Financeiro';
       // 152: a baixa sem conta já contabilizada ganhou movimentação no Caixa depois (o dinheiro entraria duas vezes)
       else if (db.prepare("SELECT 1 FROM fin_movements WHERE company_id = ? AND fin_entry_id = ? AND kind <> 'estorno' AND reversed_at IS NULL").get(cid, e.source_id)) why = 'A baixa sem conta ganhou movimentação no Caixa depois (o dinheiro entraria duas vezes)';
+    }
+    if (e.source_type === 'recibo') { // 207: recibo cancelado, ou a baixa do saldo no Caixa foi estornada
+      const r = tableExists('receipts') ? db.prepare(`SELECT r.status, (SELECT 1 FROM fin_movements m WHERE m.company_id = r.company_id AND m.fin_entry_id = i.fin_entry_id AND m.kind <> 'estorno' AND m.reversed_at IS NULL) AS baixa
+        FROM receipts r JOIN invoices i ON i.id = r.invoice_id WHERE r.id = ? AND r.company_id = ?`).get(e.source_id, cid) : null;
+      if (!r || r.status !== 'emitido') why = 'O recibo parcial foi cancelado';
+      else if (!r.baixa) why = 'A baixa do saldo da fatura no Caixa foi estornada';
     }
     let action = e.status === 'rascunho' ? 'Descarte o rascunho' : 'Estorne o lançamento';
     // 152: valor da cobrança/pagamento alterado depois de contabilizado (o saldo de baixa parcial conta junto)
