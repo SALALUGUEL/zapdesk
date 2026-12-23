@@ -97,6 +97,10 @@ O capítulo e cada tarefa aceitam o campo opcional `imagens` (lista; se existir,
 1. **Só dado fictício.** As imagens saem de um banco vazio com dados de exemplo: "Locadora Exemplo", clientes
    "Cliente Exemplo …", placas `EXE1A01`…, CPF/CNPJ de teste, telefones `(65) 99999-01xx`. Nunca fotografe a
    produção nem um banco com dado real, token, senha ou telefone de verdade.
+   CNPJ de exemplo: use os de teste já declarados em `scripts/manual-capturas-dados.mjs` (sequências evidentes,
+   com dígito válido); não invente um número "qualquer", que pode ser o de uma empresa de verdade. Texto pronto
+   do sistema que cita a empresa (a mensagem sugerida da régua de cobrança) é trocado pelo da empresa fictícia no
+   próprio roteiro de dados. A conferência imagem por imagem da frente 217 está em `docs/MANUAL-IMAGENS-217.md`.
 2. Navegador em **1366×768, tema claro, escala 1**, recortando a área útil (a janela do módulo).
 3. Formato leve: **WebP qualidade 70**.
 
@@ -296,8 +300,19 @@ node scripts/manual-fluxos.mjs --lista                # lista os fluxos
   negrito** do capítulo. O relatório "capítulo → nomes não encontrados" classifica cada nome: `ok` (está na tela do
   capítulo), `quase` (está, mas escrito diferente — o relatório mostra como a tela escreve), `trecho` (aparece dentro
   de um texto maior), `outra` (é de outra tela do sistema), `codigo` (só aparece no código das telas: botão que
-  depende de dado ou de situação) e `falta` (não foi achado em lugar nenhum). `quase` e `falta` são para olhar à mão:
-  ou o Manual está errado, ou é destaque de texto (regra em negrito), ou a tela mudou.
+  depende de dado ou de situação), `site` (não está no sistema, mas está no site público de `site-aluguenasal/`),
+  `manual` (é o título de um módulo ou capítulo do próprio Manual), `regra` (ênfase de regra, não é nome de tela —
+  veja abaixo) e `falta` (não foi achado em lugar nenhum). `quase` e `falta` são para olhar à mão: ou o Manual está
+  errado, ou a tela mudou.
+- **Negrito que não é nome de tela (frente 217, P-214b).** O Manual também usa negrito para destacar uma regra
+  ("**Quem pediu não aprova a própria requisição.**"), uma ação na nota de acesso ou uma orientação. O conferidor
+  não adivinha: essas frases ficam em `scripts/manual-conferir-enfase.json`, por capítulo (`"modulo/capitulo":
+  { "frase como está entre os asteriscos": "motivo" }`), e saem no relatório como `regra`, sem alarme. A lista é
+  conferida à mão: só entra frase que de fato não é botão, aba, campo nem aviso; nome de tela que mudou se corrige
+  no Manual. Escreveu uma regra nova com negrito e o relatório acusou `NÃO ACHADO`? Confira se não é mesmo um nome
+  de tela e acrescente a frase à lista. O teste `test/217-manual-imagens.test.js` acusa frase da lista que saiu do
+  Manual. Aviso da tela com um pedaço que muda (o número do pedido, o nome da pessoa) se escreve com reticências —
+  "**Este cliente é da carteira de …**" — e o conferidor aceita qualquer trecho curto no lugar do `…`.
 - **`manual-fluxos.mjs`** executa, clicando de verdade, os fluxos de `scripts/manual-fluxos-roteiro.mjs` (cotar →
   aprovar → contrato → saída → vistoria → devolução → fechamento → faturar → receber; cliente; multa; OS; compras;
   Fleet; cobrança; relatórios; usuários e permissões…). Cada fluxo aponta o capítulo que ele segue (`manual`) e cada
