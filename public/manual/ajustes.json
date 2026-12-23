@@ -743,6 +743,7 @@
         "Todo dia, a partir das 3h, o sistema guarda uma cópia sozinho. Ficam as dos últimos 14 dias.",
         "Guarde também uma cópia fora do servidor.",
         "Depois de cada backup o sistema testa sozinho a restauração: restaura a cópia numa pasta de teste, confere todas as tabelas e apaga a pasta. Nada do sistema em uso é tocado.",
+        "Com a cifra da cópia ligada, o teste passa pela mesma cifra da cópia que sobe ao Dropbox, seja qual for o tamanho do banco. Se algum dia ele não puder passar pela cifra, a linha do teste diz **a etapa da CIFRA foi pulada** e a aba **🩺 Sistema** mostra um aviso.",
         "Numa perda do servidor, volta-se ao último backup: o que foi lançado depois dele (até 24 horas) precisa ser relançado.",
         "Restaurar de verdade é serviço de um técnico autorizado pelo dono, seguindo o roteiro docs/RESTAURACAO.md. Só administrador vê esta aba."
       ],

@@ -734,12 +734,18 @@ function cleanLines(cid, list) {
 
 function insertEntry(cid, uid, { entity_id, date, history, doc_ref = null, origin = 'manual', source_type = null, source_id = null, lines, total, status = 'rascunho', reversal_of = null, unit_id = null }) {
   const t = now();
-  const number = (db.prepare('SELECT MAX(number) FROM acc_entries WHERE company_id = ?').pluck().get(cid) || 0) + 1;
-  const id = Number(db.prepare(`INSERT INTO acc_entries (company_id, entity_id, number, date, history, doc_ref, origin, source_type, source_id, source_key, status, total_cents, posted_at, posted_by, reversal_of, created_by, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(cid, entity_id, number, date, history, doc_ref, origin, source_type, source_id, source_type ? `${source_type}:${source_id}` : null,
+  // 216 (P-212e): as três instruções são preparadas uma vez (o "Gerar do Financeiro" de um mês grava milhares de
+  // lançamentos e preparava as mesmas instruções de novo a cada um). Só o texto da instrução fica guardado, nenhum dado.
+  const q = (insertEntry.q ||= {
+    numero: db.prepare('SELECT MAX(number) FROM acc_entries WHERE company_id = ?').pluck(),
+    entrada: db.prepare(`INSERT INTO acc_entries (company_id, entity_id, number, date, history, doc_ref, origin, source_type, source_id, source_key, status, total_cents, posted_at, posted_by, reversal_of, created_by, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    linha: db.prepare('INSERT INTO acc_lines (company_id, entry_id, position, account_id, debit_cents, credit_cents, memo) VALUES (?, ?, ?, ?, ?, ?, ?)'),
+  });
+  const number = (q.numero.get(cid) || 0) + 1;
+  const id = Number(q.entrada.run(cid, entity_id, number, date, history, doc_ref, origin, source_type, source_id, source_type ? `${source_type}:${source_id}` : null,
     status, total, status === 'lancado' ? t : null, status === 'lancado' ? uid : null, reversal_of, uid, t, t).lastInsertRowid);
-  const ins = db.prepare('INSERT INTO acc_lines (company_id, entry_id, position, account_id, debit_cents, credit_cents, memo) VALUES (?, ?, ?, ?, ?, ?, ?)');
-  lines.forEach((l, i) => ins.run(cid, id, i + 1, l.account_id, l.debit_cents, l.credit_cents, l.memo ?? null));
+  lines.forEach((l, i) => q.linha.run(cid, id, i + 1, l.account_id, l.debit_cents, l.credit_cents, l.memo ?? null));
   if (unit_id != null) db.prepare('UPDATE acc_entries SET unit_id = ? WHERE id = ?').run(Number(unit_id), id); // 108
   return id;
 }
