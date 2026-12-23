@@ -59,7 +59,8 @@
       "regras": [
         "Os dados do RH são reservados: só vê quem tem a permissão.",
         "Colaborador não é apagado: no desligamento, fica inativo.",
-        "Ligar o usuário ao colaborador libera a **🙋 Minha área** para a pessoa."
+        "Ligar o usuário ao colaborador libera a **🙋 Minha área** para a pessoa.",
+        "**Lista grande:** a aba mostra até 2.000 colaboradores, em ordem alfabética. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por nome, matrícula ou cargo olha **todos**."
       ],
       "duvidas": [
         [
@@ -153,7 +154,8 @@
       ],
       "regras": [
         "As férias só valem depois da aprovação.",
-        "O Lion nunca aprova férias."
+        "O Lion nunca aprova férias.",
+        "**Lista grande:** a lista mostra até 1.000 férias e afastamentos. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver os demais, escolha a situação, o tipo ou o período."
       ],
       "duvidas": [
         [
@@ -245,7 +247,8 @@
       ],
       "regras": [
         "Aprovar atestado lança o afastamento com o anexo.",
-        "Aprovar ajuste de ponto troca as marcações do dia (as anteriores ficam guardadas)."
+        "Aprovar ajuste de ponto troca as marcações do dia (as anteriores ficam guardadas).",
+        "**Lista grande:** a aba mostra até 500 solicitações, as pendentes primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação."
       ],
       "duvidas": [
         [

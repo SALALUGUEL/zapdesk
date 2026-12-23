@@ -169,7 +169,8 @@
         }
       ],
       "regras": [
-        "As tentativas reprovadas de questionário também ficam registradas."
+        "As tentativas reprovadas de questionário também ficam registradas.",
+        "**Lista grande:** a lista de conclusões mostra as 300 mais recentes e a de treinamentos externos, até 1.000. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a pessoa, o material ou o período."
       ],
       "duvidas": [
         [
@@ -261,7 +262,8 @@
       ],
       "regras": [
         "Só se encerra pela verificação de eficácia. Se a ação não funcionou, volta para tratamento.",
-        "Nada é apagado."
+        "Nada é apagado.",
+        "**Lista grande:** a aba mostra até 1.000 não conformidades, as de prazo mais próximo. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação, a origem, a gravidade ou o setor."
       ],
       "duvidas": [
         [

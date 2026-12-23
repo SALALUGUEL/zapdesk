@@ -52,7 +52,8 @@
       ],
       "regras": [
         "Não há integração com tribunais: andamentos, audiências e prazos são lançados à mão.",
-        "Os dados do Jurídico são reservados a quem tem a permissão."
+        "Os dados do Jurídico são reservados a quem tem a permissão.",
+        "**Lista grande:** a aba mostra até 2.000 processos, os ativos primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por objeto, parte, número ou comarca olha **todos**."
       ],
       "duvidas": [
         [
@@ -142,7 +143,8 @@
         }
       ],
       "regras": [
-        "O custo lançado aqui não paga nada: o pagamento é feito no Financeiro."
+        "O custo lançado aqui não paga nada: o pagamento é feito no Financeiro.",
+        "**Lista grande:** a aba mostra até 2.000 custos, os de data mais recente. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Nesse caso os totais do alto somam só o que está na tela."
       ],
       "duvidas": [
         [
@@ -233,7 +235,8 @@
       ],
       "regras": [
         "Alertas: fim em 60 dias, último dia do aviso prévio, reajuste em 30 dias e contrato vencido ainda vigente.",
-        "Os dados vêm do contrato assinado: confira lá."
+        "Os dados vêm do contrato assinado: confira lá.",
+        "**Lista grande:** a aba mostra até 2.000 contratos, os vigentes primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca pela outra parte, objeto, CPF/CNPJ ou código olha **todos**."
       ],
       "duvidas": [
         [
@@ -281,7 +284,8 @@
       "regras": [
         "A notificação parte das contas de clientes vencidas e em aberto no Financeiro.",
         "O texto vem de um modelo da aba **📝 Modelos**.",
-        "O sistema gera o documento; o envio formal (cartório, correio) é feito por uma pessoa."
+        "O sistema gera o documento; o envio formal (cartório, correio) é feito por uma pessoa.",
+        "**Lista grande:** a lista mostra as 1.000 notificações mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação."
       ],
       "duvidas": [
         [
