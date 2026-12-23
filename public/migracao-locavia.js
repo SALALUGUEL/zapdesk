@@ -46,7 +46,7 @@
       <h4 class="dash-h">Numeração (continua do LOCAVIA)</h4>
       ${table(['Sequência', 'Último importado', 'Próximo na SAL', 'Onde ajustar'], c.numeracao.map((n) => `<tr><td>${esc(n.sequencia)}</td><td class="ds-num">${esc(n.ultimo_importado ?? '—')}</td><td class="ds-num">${esc(n.proximo_sal ?? '—')}${n.confere ? '' : ' ⚠️'}</td><td>${esc(n.onde)}</td></tr>`))}
       <h4 class="dash-h">Em aberto por cliente (contas a receber importadas)</h4>
-      <p>Total: <b>${money(c.abertos_total_cents)}</b> · a pagar importado: <b>${money(c.a_pagar_aberto.soma_cents)}</b> (${c.a_pagar_aberto.titulos} título(s))</p>
+      <p>Total: <b>${money(c.abertos_total_cents)}</b> em ${c.abertos_titulos ?? '—'} título(s) de ${c.abertos_clientes ?? '—'} cliente(s)${c.abertos_clientes > c.abertos_listados ? ` — a lista abaixo mostra os ${c.abertos_listados} maiores saldos; o total é de todos` : ''} · a pagar importado: <b>${money(c.a_pagar_aberto.soma_cents)}</b> (${c.a_pagar_aberto.titulos} título(s))</p>
       ${table(['Cliente', 'CPF/CNPJ', 'Títulos', 'Valor', 'Vencimento mais antigo'], c.abertos_por_cliente.map((x) => `<tr><td>${esc(x.nome || '—')}</td><td>${esc(fmtDoc(x.doc))}</td><td class="ds-num">${x.titulos}</td><td class="ds-num">${money(x.soma_cents)}</td><td>${brDate(x.vencimento_mais_antigo)}</td></tr>`))}
       <h4 class="dash-h">Relatório de conferência por lote</h4>
       ${table(['Lote', 'Entidade', 'Situação', ''], lotes.filter((b) => b.status !== 'carregado').map((b) => `<tr><td>#${b.id}</td><td>${esc(b.entity_label || b.entity)}</td><td>${esc(b.status)}</td><td><button type="button" class="btn small" data-m171-rel="${b.id}">Ver relatório</button></td></tr>`))}

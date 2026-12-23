@@ -8,21 +8,21 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 121 |
+| Abertas — dependem do dono | 128 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 18 |
-| Resolvidas | 126 |
-| **Total de pendências** | **298** |
+| Abertas — desenvolvimento | 19 |
+| Resolvidas | 127 |
+| **Total de pendências** | **307** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 69 |
+| Decisões do dono | 75 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
-| Tarefas da equipe | 12 |
+| Tarefas da equipe | 13 |
 | Testes com aparelho ou conta real | 9 |
 
 Como ler: **"não confirmado"** quer dizer que não deu para provar no código nem nos testes (por exemplo, o que só existe no servidor, no Dropbox ou numa conta de terceiro); nesses casos a pendência continua aberta. Regra de sempre: nenhuma senha ou chave vai no WhatsApp, no e-mail ou na conversa — é digitada pelo dono na tela do painel.
@@ -198,6 +198,12 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-208k** | Reajuste anual aprovado depois de gerar a fatura do mês: refazer o mês corrente? | O mês já gerado fica no valor antigo (R$ 3.500,00); só o seguinte sai reajustado (R$ 3.657,50). |
 | **P-208l** | Confirmar: a sobra de centavos do parcelamento vai toda na primeira parcela. | R$ 100,00 em 7 vezes = R$ 14,32 + 6 × R$ 14,28. |
 | **P-208m** | A simulação do fechamento da locação deve ficar restrita a quem fecha locação? | Quem só vê reservas também abre a simulação; ela não grava nada. |
+| **P-209a** | Migração: quais palavras de situação do cliente o LOCAVIA usa e quais devem bloquear o cliente? (Depende também do arquivo real, P-23.) | A situação escrita "Inadimplente" entra livre, só com aviso; "em débito" e "bloqueado" entram bloqueados. |
+| **P-209b** | Migração: carro que vem como "Disponível" mas tem contrato aberto deve virar "Locado" sozinho? | A prévia avisa e não muda a situação do carro. |
+| **P-209c** | Contrato que veio aberto na migração e é faturado com a placa conta em dobro na rentabilidade do carro (no ensaio, R$ 450,00 viraram R$ 900,00). Qual das duas receitas deve valer? | Conta nas duas. Contorno: não preencher a placa na fatura desse contrato. |
+| **P-209d** | Títulos em aberto migrados com placa devem contar como receita do carro no mês do vencimento? | Contam: no ensaio, janeiro começou com R$ 12.609,13 de receita vinda de títulos migrados. |
+| **P-209f** | Migração: cliente com e-mail, telefone ou UF inválidos deve entrar sem o campo, com aviso? | O cliente inteiro é recusado e, com ele, seus contratos e títulos (99 clientes e 29 registros no ensaio). |
+| **P-209g** | Migração: como tratar caução, saldo a favor do cliente e saldo de banco no dia da virada? | O importador não traz esses três; teriam de ser lançados à mão. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -236,6 +242,7 @@ Para cada uma: o dono contrata ou obtém o acesso, entrega ao desenvolvimento a 
 | **P-177d** | No dia do corte: conferir a numeração dos contratos novos e religar o faturamento automático (roteiro em docs/ENSAIO-MIGRACAO-177.md). | Vale para o dia da migração. |
 | **P-15** | Revisar o nome de 129 pastas de clientes no Dropbox. | Essas pastas ficam sem vínculo com o cliente. |
 | **P-62** | Comercial: reenviar como arquivo as fotos de modelo marcadas "foto por endereço" na Tabela de preços. | Impacto baixo (segurança); as fotos continuam aparecendo. |
+| **P-209h** | Depois da migração: completar a CNH do cliente na primeira locação (o cadastro migrado não traz a CNH). Tela: Clientes › ficha do cliente. | O contrato é recusado até a CNH ser preenchida. |
 
 ### 6. Testes com aparelho ou conta real (o dono ou a equipe)
 
@@ -326,7 +333,6 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-201b** | Pôr um nome comum ao lado dos identificadores de integração que ainda aparecem na tela (avisos automáticos, variáveis de modelos, pastas do Dropbox). | Aparecem como nomes técnicos, porque são usados assim na integração. |
 | **P-205b** | Corrigir na origem duas regras de estilo que a frente 205 só contornou no celular: a caixa de marcar com largura total nas janelas de RH e Jurídico (`public/css/pessoas.css`) e a largura de 97% da janela do Financeiro (`public/css/financeiro.css`). | As telas estão certas no celular pela folha `public/css/205.css`; as regras antigas continuam nos arquivos de origem. |
-| **P-179c** | Refinar a trava de "desfazer lote" da migração, que compara o horário com precisão de 1 segundo. | Faturas em aberto já têm trava própria. |
 | **P-189b** | Trocar as esperas fixas curtas de alguns testes automáticos. | Passam hoje; podem falhar num servidor muito mais lento. |
 | **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
 | **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
@@ -338,6 +344,8 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-206g** | Levar para o repositório a conferência do selo "Sem acesso" do Manual com a atendente padrão. | Foi feita por roteiro avulso na frente 206: 278 capítulos, nenhuma divergência. |
 | **P-208j** | Criar alerta de integridade para multa repassada ao cliente sem a conta a pagar ao órgão lançada. | A multa entra como receita do carro sem o custo até lançar a conta a pagar, que exige o CNPJ do órgão. |
 | **P-208n** | Régua de cobrança sem "enviar agora" nem modo simulado; relatório de indicadores sem PDF para baixar (só como anexo do e-mail agendado); DRE impressa sem ponto de milhar. | A régua foi conferida só pela prévia. |
+| **P-209e** | Lista de clientes com paginação e exportação completa; avisar quando o Financeiro corta a lista em 1.000 títulos. Os outros leitores de CSV (RH, combustível, contabilidade, orçamento, Fleet) escolhem o separador pela primeira linha, como o da migração fazia. | A lista de clientes mostra 200 e informa o total; a busca acha qualquer cliente. |
+| **P-209i** | A inadimplência do painel de indicadores deve considerar os títulos migrados. | Só olha as faturas emitidas na plataforma (no ensaio, R$ 622 mil migrados não apareciam). |
 
 ## Resolvidas
 
@@ -471,6 +479,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-198c** | 23/12/2026, frente 205 (variável `ZAPDESK_DEMO=1`: banco novo nasce com empresa fictícia; sem ela nada muda) | `src/contracts/store.js` (`EMPRESA_DEMO`), `test/205-a-empresa.test.js`, `docs/QA-TELAS.md` |
 | **P-198b** | 23/12/2026, frente 206 (imagem em 267 de 278 capítulos do Manual, todas refeitas com dados fictícios; os 11 capítulos restantes seguem em P-206d) | `public/manual/img/` (290 imagens), `scripts/manual-capturas-roteiro.mjs`, `test/206-manual.test.js` |
 | **P-207m** | 23/12/2026, frente 208 (segunda parte do ensaio: pagamento online com gateway simulado local, parcelamento de fatura e números dos PDFs conferidos) | `scripts/ensaio-mes-parte2.mjs`, `test/208-ensaio.test.js`, `docs/ENSAIO-GERAL-208.md` |
+| **P-179c** | 23/12/2026, frente 209 (a trava do "desfazer lote" da migração passa a enxergar alteração feita no mesmo segundo da importação) | `src/migracao.js`, `test/209-migracao.test.js` |
 
 ## Histórico por frente
 
@@ -855,4 +864,11 @@ Cinco defeitos corrigidos (208-01 a 208-05; ver docs/ENSAIO-GERAL-208.md). Resol
 - P-208j (dev): alerta para multa repassada sem conta a pagar ao órgão.
 - P-208n (dev, baixa): régua sem "enviar agora", indicadores sem PDF para baixar, DRE impressa sem ponto de milhar.
 - Pagamento online entra como receita na data do pagamento, sem usar a conta de adiantamentos: segue com o contador (P-54).
+
+### Frente 209 — ensaio da migração com base grande (23/12/2026)
+Seis defeitos corrigidos (ver docs/ENSAIO-MIGRACAO-209.md). Resolvida: P-179c.
+- P-209a, P-209b, P-209c, P-209d, P-209f, P-209g (dono): dúvidas de regra da migração; nada alterado.
+- P-209h (equipe): completar a CNH na primeira locação do cliente migrado.
+- P-209e, P-209i (dev): lista de clientes e Financeiro com muitos registros; inadimplência do painel com títulos migrados.
+- O layout real do LOCAVIA continua não confirmado (P-23, P-04): a lista do que conferir quando o arquivo chegar está na seção 9 do documento.
 

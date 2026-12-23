@@ -1213,3 +1213,16 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Rentabilidade | Fatura de encerramento de reserva paga online conta como receita do carro | ✅ | src/frota/rentabilidade.js |
 | Perfis de acesso | Tabela "tarefa → perfil que consegue" (52 tarefas, 10 perfis) e proposta de ajuste | 🟡 | docs/ENSAIO-GERAL-208.md; P-207k (decisão do dono) |
 
+## Frente 209 — ensaio da migração com base grande (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Migração | Ensaio com base grande (3.000 clientes, 10.293 linhas): invariantes com a conta, importação interrompida, operação sobre a base migrada, roteiro do dia | ✅ | scripts/ensaio-migracao.mjs; docs/ENSAIO-MIGRACAO-209.md |
+| Migração | Trava do desfazer enxerga alteração feita no mesmo segundo da importação | ✅ | src/migracao.js; test/209-migracao.test.js |
+| Migração | Conferência LOCAVIA: total em aberto de todos os clientes (lista limitada aos 500 maiores) | ✅ | src/migracao-locavia.js |
+| Migração | Aviso na prévia para contrato aberto de carro que não está "Locado" | ✅ | src/migracao-locavia.js |
+| Migração | CSV com linha de cabeçalho de relatório contendo vírgula; andamento na tela ao carregar, importar e desfazer | ✅ | src/caixa.js; public/migracao.js |
+| CRM | Busca de clientes sem diferenciar maiúsculas e acentos; a lista informa o total | ✅ | src/crm/customers.js |
+| Migração | Caução, saldo a favor do cliente e saldos bancários | ⬜ | sem entidade no importador (P-209g) |
+| Migração | Layout real do LOCAVIA | 🟡 | ensaio com o formato aceito hoje; falta o arquivo (P-23, P-04) |
+

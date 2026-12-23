@@ -47,7 +47,7 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   const docVisivel = (req) => { const d = db.prepare('SELECT customer_id FROM customer_documents WHERE id = ? AND company_id = ?').get(Number(req.params.id), cid(req)); if (d) exigirVer(cid(req), actor(req), d.customer_id); };
 
   r.get('/meta', auth, ver, wrap(() => ({ stages: crm.STAGES, opp_stages: crm.OPP_STAGES })));
-  r.get('/customers', auth, ver, wrap((req) => ({ list: crm.listCustomers(cid(req), { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || ''), carteira: carteiraDe(cid(req), actor(req)) }) })));
+  r.get('/customers', auth, ver, wrap((req) => { const f = { q: String(req.query.q || ''), stage: String(req.query.stage || ''), type: String(req.query.type || ''), carteira: carteiraDe(cid(req), actor(req)) }; return { list: crm.listCustomers(cid(req), f), total: crm.countCustomers(cid(req), f) }; }));
   // 143: o consentimento de marketing marcado/desmarcado no formulário passa pela MESMA função da aba Consentimento do
   // Marketing (setConsent: histórico em mkt_consents com a evidência, nota LGPD e auditoria). Conceder exige evidência.
   const sim = (v) => v === true || v === 1 || v === '1' || v === 'true' || v === 'on' || v === 'sim';

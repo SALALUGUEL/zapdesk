@@ -620,8 +620,23 @@ M.registerEntity('contratinhos', {
     const r = findMasterItem(m.id, { ref: v.item, modelo: v.modelo, periodo: v.valor_periodo });
     warn = r.item ? linkPlateToItem(ctx, m, { seq, plate: veh.plate, vehicle_id: veh.id, driver_name: v.condutor || null, driver_doc: v.cpf_condutor || null, delivered_at: null }, r.item) : `sem item do master (${r.why}): entra sem item — serviço adicional não é cobrado`;
   }
+  if (status === 'aberto') warn = [warn, avisoCarroNaRua(veh, { soDisponivel: true })].filter(Boolean).join(' · ') || null; // 209
   return { table: 'fm_contracts', id, stamp: stampOf('fm_contracts', id), amount: v.valor_periodo, warn };
 }, { refCols: ['contract_id'], children: ['fleet_uses', 'fm_item_vehicles', 'fm_history'], amountCol: 'period_cents', undo: { blockers: linkBlockers, before(cid, b) { unlinkByBatch(cid, b.id); } } });
+
+/**
+ * 209: contrato ABERTO de carro que o cadastro NÃO mostra como locado (o arquivo de veículos e o de contratos se
+ * contradizem). A importação não muda a situação do carro (ela vem só do arquivo de veículos — docs/MIGRACAO.md), mas
+ * antes entrava calada: o carro ficava "Disponível" na Frota com uma locação aberta. Agora a linha sai com AVISO na
+ * prévia, para a pessoa corrigir o arquivo de veículos (ou a situação do carro) antes do dia da virada.
+ */
+function avisoCarroNaRua(veh, { soDisponivel = false } = {}) {
+  const status = veh ? db.prepare('SELECT status FROM fleet_vehicles WHERE id = ?').pluck().get(veh.id) : null;
+  if (!status || status === 'locado') return null;
+  if (soDisponivel && status !== 'disponivel') return null; // contratinho do Fleet: carro na oficina com contrato aberto é situação normal
+  const nome = { disponivel: 'Disponível', manutencao: 'Em manutenção', reservado: 'Reservado', uso_interno: 'Uso interno', vendido: 'Vendido', inativo: 'Inativo' }[status] || status;
+  return `o carro ${veh.plate} está "${nome}" no cadastro, mas tem contrato ABERTO: a importação não muda a situação do carro — confira e ajuste para "Locado" na Frota (ou no arquivo de veículos)`;
+}
 
 M.registerEntity('rac_abertos', {
   label: 'Contratos RAC (diária) ABERTOS — carro na rua: uso aberto na Frota + histórico', target: 'fleet_uses', amount: 'valor_previsto', key: (v) => String(v.numero),
@@ -644,7 +659,7 @@ M.registerEntity('rac_abertos', {
   const base = (() => { const m = /^\D*0*(\d{1,12})/.exec(String(v.numero)); return m ? Number(m[1]) : null; })();
   insertRow(ctx, 'migr_legacy_docs', { kind: 'contrato', number: v.numero, base_number: base, entity_id: entityId, customer_id: c.id, customer_doc: c.doc, customer_name: c.name, vehicle_id: veh.id, plate: veh.plate, status: 'aberto',
     date1: v.retirada, date2: v.devolucao_prevista || null, amount_cents: v.valor_previsto ?? null, notes: 'Contrato RAC aberto (operacional na Frota: uso aberto)' });
-  return { table: 'fleet_uses', id, stamp: stampOf('fleet_uses', id), amount: v.valor_previsto ?? null, entity_id: entityId };
+  return { table: 'fleet_uses', id, stamp: stampOf('fleet_uses', id), amount: v.valor_previsto ?? null, entity_id: entityId, warn: avisoCarroNaRua(veh) };
 }, { refCols: ['use_id'], children: ['migr_legacy_docs'], amountCol: 'amount_cents' });
 
 // ============================================================================ 4. FINANCEIRO EM ABERTO
@@ -900,8 +915,12 @@ export function locaviaConference(cid, actor) {
     for (const c of s.relatorio?.colunas_sem_par || []) e.colunas_sem_par[c.coluna] = (e.colunas_sem_par[c.coluna] || 0) + c.preenchidas;
   }
   const rec = hasColumn('fin_entries', 'received_cents') ? ' - COALESCE(received_cents, 0)' : '';
+  const ondeAbertos = "company_id = ? AND audience = 'cliente' AND status = 'aberto' AND migr_batch_id IN (SELECT id FROM migr_batches WHERE company_id = ? AND status = 'importado')";
   const abertos = db.prepare(`SELECT doc, MAX(name) AS nome, COUNT(*) AS titulos, SUM(amount_cents${rec}) AS soma_cents, MIN(due_date) AS vencimento_mais_antigo FROM fin_entries
-    WHERE company_id = ? AND audience = 'cliente' AND status = 'aberto' AND migr_batch_id IN (SELECT id FROM migr_batches WHERE company_id = ? AND status = 'importado') GROUP BY doc ORDER BY soma_cents DESC LIMIT 500`).all(cid, cid);
+    WHERE ${ondeAbertos} GROUP BY doc ORDER BY soma_cents DESC LIMIT 500`).all(cid, cid);
+  // 209: o TOTAL é o de todos os clientes — antes era a soma só dos 500 listados, e com mais de 500 devedores a tela
+  // mostrava um total menor que o contas a receber (a conferência com o relatório do sistema antigo "não fechava").
+  const abertosTotal = db.prepare(`SELECT COALESCE(SUM(amount_cents${rec}), 0) AS s, COUNT(DISTINCT COALESCE(doc, '')) AS clientes, COUNT(*) AS titulos FROM fin_entries WHERE ${ondeAbertos}`).get(cid, cid);
   const pagar = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS s FROM fin_entries WHERE company_id = ? AND audience = 'fornecedor' AND status = 'aberto' AND migr_batch_id IN (SELECT id FROM migr_batches WHERE company_id = ? AND status = 'importado')`).get(cid, cid);
   const maxNum = (table) => db.prepare(`SELECT MAX(number) FROM ${table} WHERE company_id = ?`).pluck().get(cid) || 0;
   const maxImp = (table) => db.prepare(`SELECT MAX(number) FROM ${table} WHERE company_id = ? AND migr_batch_id IS NOT NULL`).pluck().get(cid) || null;
@@ -918,7 +937,7 @@ export function locaviaConference(cid, actor) {
     nota: 'Compare cada número com o relatório do LOCAVIA antes do corte. Colunas sem par não se perdem (ficam nos Dados de origem de cada registro). Faturas por CNPJ: aba Numeração.',
     por_entidade: Object.values(ents).map((e) => ({ ...e, colunas_sem_par: Object.entries(e.colunas_sem_par).map(([coluna, n]) => ({ coluna, preenchidas: n })) })),
     entidades_sem_lote: pend,
-    abertos_por_cliente: abertos, abertos_total_cents: abertos.reduce((s, x) => s + (x.soma_cents || 0), 0), a_pagar_aberto: { titulos: pagar.n, soma_cents: pagar.s },
+    abertos_por_cliente: abertos, abertos_total_cents: abertosTotal.s, abertos_clientes: abertosTotal.clientes, abertos_titulos: abertosTotal.titulos, abertos_listados: abertos.length, a_pagar_aberto: { titulos: pagar.n, soma_cents: pagar.s },
     numeracao,
     ordem: 'Ordem recomendada (LOCAVIA): clientes → condutores/endereços/contatos/crédito → veículos → tarifas (RAC, acordo, CaaS) e taxas → contratos master → itens do master → serviços adicionais do item → contratinhos → contratos RAC abertos → faturas em aberto → contas a receber/pagar → alienações → parcelas de alienação → OS → itens de OS → sinistros → desmobilizações → NF de entrada → multas → histórico (contratos/faturas/recibos) → anexos.',
   };

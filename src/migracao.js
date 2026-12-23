@@ -1063,6 +1063,33 @@ export function simulate(cid, actor, id) {
   return { ...getBatch(cid, actor, b.id), summary };
 }
 
+/**
+ * 209 (P-179c): a trava do "desfazer lote" reconhece o registro alterado depois da importação comparando o horário da
+ * última alteração (updated_at, em SEGUNDOS) com o carimbo gravado na importação. Quem editava o registro no MESMO segundo
+ * em que a importação terminou deixava o horário igual ao carimbo: a trava não via a edição e o desfazer apagava o
+ * registro com o que a pessoa tinha acabado de digitar. Aqui, ainda dentro da transação da importação, o que foi
+ * carimbado no segundo em que ela termina recua 1 segundo (o horário do registro e o carimbo, juntos). Ninguém altera o
+ * registro antes de a importação terminar, então dali em diante QUALQUER alteração cai num segundo diferente do carimbo
+ * e a trava enxerga. Sem coluna nova, sem mudar o que a trava compara e sem segurar o servidor.
+ */
+function recuarCarimbosDoSegundoFinal(batchId) {
+  const agora = now();
+  const linhas = db.prepare("SELECT id, target_table, target_id, target_stamp FROM migr_rows WHERE batch_id = ? AND result = 'importada' AND target_stamp >= ?").all(batchId, agora);
+  if (!linhas.length) return;
+  const marcar = db.prepare('UPDATE migr_rows SET target_stamp = ? WHERE id = ?');
+  const porTabela = new Map();
+  for (const l of linhas) {
+    if (!/^[a-z0-9_]+$/.test(l.target_table) || !hasColumn(l.target_table, 'updated_at')) continue;
+    let upd = porTabela.get(l.target_table);
+    if (!upd) {
+      const criado = hasColumn(l.target_table, 'created_at') ? ', created_at = CASE WHEN created_at = updated_at THEN @novo ELSE created_at END' : '';
+      upd = db.prepare(`UPDATE ${l.target_table} SET updated_at = @novo${criado} WHERE id = @id AND updated_at = @carimbo`);
+      porTabela.set(l.target_table, upd);
+    }
+    if (upd.run({ novo: agora - 1, id: l.target_id, carimbo: l.target_stamp }).changes) marcar.run(agora - 1, l.id);
+  }
+}
+
 export function importBatch(cid, actor, id, body = {}) {
   const u = importer(actor, cid);
   const b = batchRow(cid, id);
@@ -1080,6 +1107,7 @@ export function importBatch(cid, actor, id, body = {}) {
     for (const k of ['importaria', 'recusada', 'duplicada']) {
       if (summary[k] !== before[k]) throw fail('BASE_MUDOU', `A base mudou desde a simulação (${k}: ${before[k]} na simulação, ${summary[k]} agora). Nada foi gravado: simule de novo.`, 409);
     }
+    recuarCarimbosDoSegundoFinal(b.id); // 209 (P-179c)
     db.prepare("UPDATE migr_batches SET status = 'importado', summary_json = ?, imported_at = ?, imported_by = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(summary), t, u.id, t, b.id);
     audit(cid, who(actor), 'migracao.importacao', 'migr_batch', b.id, { entidade: b.entity, ...summary });
   });

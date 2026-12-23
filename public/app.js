@@ -4202,13 +4202,14 @@ $('#crmImport').onclick = async () => {
 async function loadCrmList() {
   const qs = new URLSearchParams({ q: $('#crmSearch').value, stage: $('#crmStage').value, type: $('#crmType').value });
   try {
-    const { list } = await api(`/api/crm/customers?${qs}`);
+    const { list, total } = await api(`/api/crm/customers?${qs}`);
     $('#crmTable').innerHTML = `<thead><tr><th>Cliente</th><th>CPF/CNPJ</th><th>WhatsApp</th><th>Cidade</th><th>Situação</th><th>Negócios</th></tr></thead><tbody>${
       list.map((c) => `<tr class="clickable" data-cid="${c.id}"><td><b>${esc(c.name)}</b>${c.type === 'pj' ? ' <small class="muted">PJ</small>' : ''}${c.trade_name ? `<br><small class="muted">${esc(c.trade_name)}</small>` : ''}</td>
         <td>${esc(fmtDocJs(c.doc))}</td><td>${esc(fmtPhoneJs(c.phone))}</td><td>${esc([c.city, c.state].filter(Boolean).join('/'))}</td>
         <td><span class="bc-st ${CRM_ST[c.stage] || ''}">${esc(crm.meta.stages[c.stage] || c.stage)}</span></td>
         <td>${c.open_opps ? `${c.open_opps} aberto(s)` : ''}${c.reservations ? ` · ${c.reservations} reserva(s)` : ''}</td></tr>`).join('')
-      || '<tr><td colspan="6" id="crmEmpty"></td></tr>'}</tbody>`;
+      || '<tr><td colspan="6" id="crmEmpty"></td></tr>'}</tbody>${
+      total > list.length ? `<tfoot><tr><td colspan="6" class="ds-hint">Mostrando os ${list.length} mais recentes de ${Number(total).toLocaleString('pt-BR')} clientes. Para achar os demais, procure por nome, CPF/CNPJ, telefone ou e-mail.</td></tr></tfoot>` : ''}`; // 209
     window.cxKpisClientes?.(list, crm.meta.stages); // 143: faixa de indicadores (public/comercial-ux.js)
     if (!list.length) dsEmpty($('#crmEmpty'), { icone: '📇', titulo: 'Nenhum cliente encontrado', texto: 'Mude a busca ou os filtros, use “Novo cliente” ou, na conversa, 🪪 Ficha → “Abrir cadastro no CRM”.', acao: { rotulo: '➕ Novo cliente', onClick: () => crmEdit(null) } });
   } catch (err) { $('#crmTable').innerHTML = '<tbody><tr><td id="crmErr"></td></tr></tbody>'; dsError($('#crmErr'), err, loadCrmList); }
