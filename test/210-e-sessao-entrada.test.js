@@ -292,7 +292,7 @@ test('5) telas: nenhum campo com nome de texto colocado cru no HTML', () => {
     'faturamento.js x.number', 'faturamento.js r.number', 'faturamento.js r.invoice_number', 'fiscal.js it.number', 'fleet-master.js m.number', 'fleet-master.js c.master_number', 'fleet-master.js x.number', 'fleet-master.js x.master_number',
     'fleet-master.js x.doc_number', 'fleet-master.js x.master.number', 'flow-editor.js m.who', 'frente174.js s.substitui.original_number', 'frente174.js s.substituida_por.new_number', 'frente174.js r.clientes', 'frente174.js t.clientes',
     'frota-gestao.js dup.docs', 'ged.js x.docs', 'ged.js gx.meta.max_file_mb', 'licenciamento.js p?.max_users', 'locavia-187.js v.clientes', 'locavia-187.js m.suppliers', 'locavia-187.js x.number', 'marketing.js o.subject_type',
-    'marketing.js x.subject_type', 'migracao-locavia.js r.abertos_clientes', 'migracao-locavia.js x.titulos', 'migracao-locavia.js c.a_pagar_aberto.titulos', 'migracao-locavia.js s.arquivos', 'migracao.js r.arquivo_linhas',
+    'marketing.js x.subject_type', 'migracao-locavia.js r.abertos_clientes', 'migracao-locavia.js c.abertos_titulos', 'migracao-locavia.js c.abertos_clientes', 'migracao-locavia.js c.abertos_listados', 'migracao-locavia.js x.titulos', 'migracao-locavia.js c.a_pagar_aberto.titulos', 'migracao-locavia.js s.arquivos', 'migracao.js r.arquivo_linhas',
     'migracao.js r.arquivo_validas', 'migracao.js t.clientes', 'precificacao.js a.occupancy.future_detail.capacity', 'rent.js a.over_by', 'rent.js r.capacity_table', 'rent.js r.capacity', 'rh.js p.entitled', 'rh.js r.dias_com_marcacao', 'tarefas.js t.comments']);
   const novos = []; let lidos = 0; let total = 0;
   for (const [rel, src] of Object.entries(fontes('public'))) {
