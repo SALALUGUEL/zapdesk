@@ -442,8 +442,18 @@ function invoiceRow(cid, id, scope = null) {
   return x;
 }
 const receivedOf = (invoiceId) => db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM receipts WHERE invoice_id = ? AND status = 'emitido'").get(invoiceId).s;
+let temParcelas = null;
+function parcelasPagasOf(invoiceId) {
+  temParcelas ??= !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'invoice_installments'").get();
+  return temParcelas ? db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM invoice_installments WHERE invoice_id = ? AND status = 'paga'").get(invoiceId).s : 0;
+}
 function decorate(x, t = today()) {
-  const received = receivedOf(x.id);
+  // 208: fatura PAGA pela baixa no Caixa/Financeiro (o caminho de todo dia) não tem recibo; o "recebido" vinha só dos
+  // recibos e a tela/exportação mostravam a fatura paga com "recebido R$ 0,00 · saldo = total". Paga = recebida inteira.
+  // Fatura PARCELADA: a parcela baixada no Caixa também é dinheiro recebido (o saldo é o que falta, não o total).
+  const recibos = receivedOf(x.id);
+  const parcelas = x.status === 'emitida' ? parcelasPagasOf(x.id) : 0;
+  const received = x.status === 'paga' ? Math.max(recibos, x.total_cents) : Math.min(x.total_cents, Math.max(recibos, parcelas));
   const overdue = x.status === 'emitida' && x.due_date < t;
   return {
     ...x, html: undefined, data_json: undefined,

@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 109 |
+| Abertas — dependem do dono | 121 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 17 |
-| Resolvidas | 125 |
-| **Total de pendências** | **284** |
+| Abertas — desenvolvimento | 18 |
+| Resolvidas | 126 |
+| **Total de pendências** | **298** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 57 |
+| Decisões do dono | 69 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 12 |
@@ -182,10 +182,22 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-207h** | Quando o pedido vence ou o cliente não aparece, o contrato deve ser cancelado junto, automaticamente? | O contrato continua ativo e a conferência de integridade pede o cancelamento manual. |
 | **P-207i** | Pedido com entrega no endereço do cliente: tornar obrigatória a unidade responsável? | O pedido e o contrato ficam sem unidade e fora dos relatórios por unidade. |
 | **P-207j** | "Inadimplência" aparece com contas diferentes no painel de indicadores e na Diretoria. Qual conta vale? | No ensaio, os mesmos R$ 1.654,49 vencidos deram 4,76% numa tela e 9% na outra. |
-| **P-207k** | Revisar os perfis prontos de acesso: o Balcão fecha locação mas não registra a saída do carro; o Gerente comercial não fecha locação; compras, ordem de serviço, Fleet e franquia de sinistro só passaram com o administrador. | Quem recebe um perfil pronto pode não conseguir fazer o trabalho do dia e depender do administrador. |
+| **P-207k** | Aprovar o ajuste dos perfis prontos de acesso. A frente 208 testou os 10 perfis em 52 tarefas (tabela em docs/ENSAIO-GERAL-208.md). Proposta: (1) Balcão passa a registrar saída, devolução e vistoria; (2) Gerente comercial passa a fechar locação e gerar link de pagamento; (3) criar um perfil "Fleet", ou dividir: comercial cria e altera contrato e troca carro, financeiro mede, fecha e aprova a fatura; (4) Gerente financeiro passa a aprovar reajuste anual e fechar o mês contábil; (5) Gestor e Gerente financeiro veem os alertas de integridade; (6) decidir se Frota vê rentabilidade; (7) decidir quem usa a faixa de desconto de 15% a 20% (o perfil Diretoria é só leitura). | Nada foi alterado. Hoje só o administrador opera o Fleet, aprova reajuste e fecha o mês contábil; entregar o carro exige duas pessoas (Balcão e Frota); quem aprova a reserva não gera o link de pagamento. |
 | **P-207l** | A ocupação da frota deve contar o dia da retirada e o da devolução como dias locados? | Conta os dois: no ensaio foram cobradas 95 diárias e a ocupação mostrou 119 carro-dias. |
 | **P-206a** | O perfil pronto "Balcão" deve passar a registrar saída, devolução e vistoria do carro? (Liga-se à P-207k.) | O perfil não tem essa permissão; o Manual orienta marcar "Edita frota" à parte para quem fica no balcão. |
 | **P-206b** | Criar perfis prontos de Compras e de Faturamento? | Não existem; o Manual explica quais permissões marcar para cada função. |
+| **P-208a** | Pagamento parcial de reserva pelo gateway: onde o valor recebido deve aparecer? | A reserva não confirma (certo), mas o valor não aparece no Financeiro, no Caixa nem na conciliação (no ensaio: cobrança de R$ 627,20, chegaram R$ 313,60). |
+| **P-208b** | Criar o botão "devolver pagamento" para cancelar reserva já paga? | Só dá para cancelar pelo estorno no painel do gateway. |
+| **P-208c** | Pagamento que chega depois de a aprovação vencer: ao conciliar, deve cancelar o adiantamento? | Vai para a conciliação; depois de conciliado continua como "pago" e a rentabilidade segue mostrando o valor como adiantamento (R$ 627,20 no ensaio). |
+| **P-208d** | A tarifa do gateway deve ser lançada sozinha como despesa? | O Caixa recebe o valor bruto e a tarifa fica só anotada (R$ 15,92 no mês do ensaio, com tarifas fictícias). |
+| **P-208e** | Boleto pago com juros (valor a mais): baixar sozinho, lançando os juros? | Não baixa sozinho; alguém precisa baixar à mão (R$ 8.880,00 + R$ 44,40 no ensaio). |
+| **P-208f** | Fatura estornada no gateway deve reabrir sozinha? | O Caixa devolve na hora, mas a fatura fica "paga" até alguém clicar em "Estornar baixa". |
+| **P-208g** | Pagamento em dobro: a baixa à mão deve cancelar o Pix em aberto, e o segundo pagamento deve ser registrado? | A baixa à mão não cancela o Pix; o segundo pagamento fica no gateway sem registro na plataforma (R$ 1.809,98 no mês do ensaio). |
+| **P-208h** | Caução no cartão capturada deve virar recebimento e abater a fatura de encerramento? | Não gera lançamento nem abate (capturados R$ 100,00; a fatura de R$ 288,00 foi cobrada inteira). |
+| **P-208i** | Criar "desconto ao receber", com alçada? | Receber a menos é recusado (R$ 323,33 numa parcela de R$ 333,33); receber a mais é aceito como juros. |
+| **P-208k** | Reajuste anual aprovado depois de gerar a fatura do mês: refazer o mês corrente? | O mês já gerado fica no valor antigo (R$ 3.500,00); só o seguinte sai reajustado (R$ 3.657,50). |
+| **P-208l** | Confirmar: a sobra de centavos do parcelamento vai toda na primeira parcela. | R$ 100,00 em 7 vezes = R$ 14,32 + 6 × R$ 14,28. |
+| **P-208m** | A simulação do fechamento da locação deve ficar restrita a quem fecha locação? | Quem só vê reservas também abre a simulação; ela não grava nada. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -319,12 +331,13 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-189c** | Validar dois testes de troca de senha em datas futuras. | Não foram validados com a data simulada. |
 | **P-189d** | Ampliar a simulação de datas dos testes (hoje 11 datas até 06/2030). | Não cobre o ano todo. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
-| **P-207m** | Ampliar o ensaio do mês para conferir os PDFs, o parcelamento de fatura e o pagamento online. | O ensaio confere telas, CSV e Excel; pagamento online não foi exercitado (gateway desligado no ambiente de teste). |
 | **P-206c** | Na primeira abertura do módulo Qualidade, o botão "Abrir esta tela" do Manual pode avisar que a aba não está disponível; corrigir a espera. | Na segunda tentativa abre. |
 | **P-206d** | Pôr imagem nos 11 capítulos do Manual que ainda não têm (Conversas, Lion, Site, verificação em duas etapas, aparência, Minhas trilhas) e ampliar os dados fictícios das telas fotografadas com lista vazia. Refazer as imagens sempre que uma tela mudar (`node scripts/manual-capturas.mjs`). | 267 de 278 capítulos têm imagem. |
 | **P-206e** | Revisar uma a uma as legendas das 203 imagens novas do Manual, geradas a partir do que a tela mostra. | Revisadas por amostragem. |
 | **P-206f** | Achar o teste automático que cria a pasta `data/` na raiz ao rodar a suíte (banco aberto sem pasta própria). | A pasta é ignorada pelo controle de versão; não afeta a produção. |
 | **P-206g** | Levar para o repositório a conferência do selo "Sem acesso" do Manual com a atendente padrão. | Foi feita por roteiro avulso na frente 206: 278 capítulos, nenhuma divergência. |
+| **P-208j** | Criar alerta de integridade para multa repassada ao cliente sem a conta a pagar ao órgão lançada. | A multa entra como receita do carro sem o custo até lançar a conta a pagar, que exige o CNPJ do órgão. |
+| **P-208n** | Régua de cobrança sem "enviar agora" nem modo simulado; relatório de indicadores sem PDF para baixar (só como anexo do e-mail agendado); DRE impressa sem ponto de milhar. | A régua foi conferida só pela prévia. |
 
 ## Resolvidas
 
@@ -457,6 +470,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-204b** | 23/12/2026, frente 205 (nome fantasia no lugar de "Empresa principal" na Frota, no RH, no painel executivo, no Lion e na troca de empresa) | `src/core/email-empresa-203.js` (`nomeDeTela`), `test/205-a-empresa.test.js` |
 | **P-198c** | 23/12/2026, frente 205 (variável `ZAPDESK_DEMO=1`: banco novo nasce com empresa fictícia; sem ela nada muda) | `src/contracts/store.js` (`EMPRESA_DEMO`), `test/205-a-empresa.test.js`, `docs/QA-TELAS.md` |
 | **P-198b** | 23/12/2026, frente 206 (imagem em 267 de 278 capítulos do Manual, todas refeitas com dados fictícios; os 11 capítulos restantes seguem em P-206d) | `public/manual/img/` (290 imagens), `scripts/manual-capturas-roteiro.mjs`, `test/206-manual.test.js` |
+| **P-207m** | 23/12/2026, frente 208 (segunda parte do ensaio: pagamento online com gateway simulado local, parcelamento de fatura e números dos PDFs conferidos) | `scripts/ensaio-mes-parte2.mjs`, `test/208-ensaio.test.js`, `docs/ENSAIO-GERAL-208.md` |
 
 ## Histórico por frente
 
@@ -834,4 +848,11 @@ Resolvida: P-198b (imagem em 267 de 278 capítulos). P-185b continua aberta só 
 - P-206e (dev, baixa): revisar as legendas das 203 imagens novas.
 - P-206f (dev, baixa): teste que cria a pasta `data/` na raiz.
 - P-206g (dev, avaliar): conferência do selo "Sem acesso" no repositório.
+
+### Frente 208 — segunda parte do ensaio: pagamento online, virada do ano e perfis (23/12/2026)
+Cinco defeitos corrigidos (208-01 a 208-05; ver docs/ENSAIO-GERAL-208.md). Resolvida: P-207m. P-207k atualizada com a tabela de perfis e a proposta de sete itens.
+- P-208a a P-208i, P-208k, P-208l, P-208m (dono): dúvidas de regra do pagamento online, do parcelamento, do reajuste e da simulação de fechamento; nada alterado.
+- P-208j (dev): alerta para multa repassada sem conta a pagar ao órgão.
+- P-208n (dev, baixa): régua sem "enviar agora", indicadores sem PDF para baixar, DRE impressa sem ponto de milhar.
+- Pagamento online entra como receita na data do pagamento, sem usar a conta de adiantamentos: segue com o contador (P-54).
 

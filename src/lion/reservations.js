@@ -403,6 +403,9 @@ export function cancelRequest(companyId, actor, id, justification) {
   const r = getRequest(companyId, id);
   const dono = r.created_by_type === 'user' && r.created_by_id === String(actor.user.id);
   if (!dono && !can(actor, 'reservas.aprovar')) throw new PermissionError('Só quem criou o pedido ou quem aprova reservas pode cancelá-lo.');
+  // 208: reserva CONFIRMADA é reserva paga pelo gateway. A regra não muda (ela só é cancelada pelo estorno do pagamento,
+  // que cancela a reserva e libera a vaga sozinho); a mensagem passa a dizer isso em vez de "já está encerrado".
+  if (r.status === 'confirmada') throw new ReservationError('PEDIDO_FECHADO', 'Esta reserva está confirmada (pagamento recebido): ela não é cancelada por aqui. Para cancelar, o financeiro devolve o pagamento no painel do gateway (Asaas); quando o estorno chega, a reserva é cancelada e a vaga é liberada sozinhas.');
   if (FINAL.has(r.status)) throw new ReservationError('PEDIDO_FECHADO', 'Este pedido já está encerrado');
   const just = String(justification || '').trim();
   if (just.length < 3) throw new ReservationError('JUSTIFICATIVA_OBRIGATORIA', 'Escreva o motivo do cancelamento');

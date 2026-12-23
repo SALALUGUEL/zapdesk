@@ -169,3 +169,10 @@ clique **Atualizar** (ou espere o webhook) e teste **Capturar parcial** e **Libe
 - `fleet_deposits` (085): uma linha por caução (saída do carro, forma, valor, situação, link, autorização/expiração,
   capturado, motivo, quem decidiu); `fleet_deposit_events`: histórico de cada caução.
 - `gateway_events`: cada evento recebido, com índice único (empresa, gateway, id do evento) — garante a idempotência.
+
+## Gateway simulado para testes (frente 208)
+
+Para ensaiar pagamento online sem internet existe uma variável **só de teste**, `ZAPDESK_TESTE_ASAAS_URL`
+(`src/pagamentos/asaas.js`): aponta o cliente do Asaas para um servidor local que imita a API
+(`test/apoio-asaas-falso.js`). Só aceita `http://127.0.0.1:<porta>` ou `http://localhost:<porta>`, **nunca vale com o
+gateway em produção** e, ausente, não muda nada. Não configurar em servidor de cliente. Ver `docs/ENSAIO-GERAL-208.md`.

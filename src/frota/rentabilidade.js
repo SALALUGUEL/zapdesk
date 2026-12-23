@@ -222,10 +222,20 @@ export function reservaOnline(companyId, from, end, { only = null, units } = {})
   if (!rows.length) return out;
   const usoDe = db.prepare("SELECT vehicle_id FROM fleet_uses WHERE company_id = ? AND reservation_id = ? AND kind = 'locacao' ORDER BY id LIMIT 1").pluck();
   const saidas = db.prepare('SELECT COALESCE(SUM(amount_cents), 0) FROM fleet_uses WHERE company_id = ? AND reservation_id = ?').pluck();
+  // 208: a fatura de encerramento do RAC (Faturamento › A faturar) JÁ ABATE o pagamento online do pedido (item
+  // "Pagamento recebido no pedido"): a cobrança dela é só o que FALTOU (km excedente, combustível…), valor a MAIS do
+  // que foi pago online — não é o mesmo dinheiro. Antes ela era descontada do pagamento online como "já contada" e o
+  // carro perdia essa receita (pagou R$ 952,26 online + fatura de R$ 288,00 do fechamento → o carro ficava com
+  // R$ 952,26 em vez de R$ 1.240,26). Só é "já contada" a fatura que NÃO abateu o pagamento (cobra a locação inteira).
+  const semAbatimento = has('invoice_drafts') && has('invoice_draft_items')
+    ? ` AND NOT EXISTS (SELECT 1 FROM invoice_drafts d JOIN invoice_draft_items di ON di.draft_id = d.id AND di.company_id = d.company_id
+            WHERE d.company_id = i.company_id AND d.invoice_id = i.id AND di.kind = 'deducao' AND di.origin_type = 'payment'
+              AND di.origin_id IN (SELECT p2.id FROM payments p2 WHERE p2.company_id = i.company_id AND p2.request_id = ?))`
+    : '';
   const faturas = has('invoices') && hasColumn('invoices', 'fin_entry_id') && hasColumn('invoices', 'reservation_id')
     ? db.prepare(`SELECT COALESCE(SUM(f.amount_cents), 0) FROM invoices i JOIN fin_entries f ON f.id = i.fin_entry_id AND f.company_id = i.company_id
         WHERE i.company_id = ? AND i.status <> 'cancelada' AND f.status != 'cancelado' AND f.plate IS NOT NULL
-          AND (i.reservation_id = ? OR i.contract_id IN (SELECT k.id FROM contracts k WHERE k.company_id = i.company_id AND k.reservation_id = ?))`).pluck()
+          AND (i.reservation_id = ? OR i.contract_id IN (SELECT k.id FROM contracts k WHERE k.company_id = i.company_id AND k.reservation_id = ?))${semAbatimento}`).pluck()
     : null;
   const pagoPorReserva = new Map();
   for (const e of rows) { const g = pagoPorReserva.get(e.request_id) || { cents: 0, rows: [] }; g.cents += e.amount_cents; g.rows.push(e); pagoPorReserva.set(e.request_id, g); }
@@ -241,7 +251,7 @@ export function reservaOnline(companyId, from, end, { only = null, units } = {})
       continue;
     }
     if (only && !only.has(vid)) continue;
-    const jaContado = Math.min(g.cents, saidas.get(companyId, rid) + (faturas ? faturas.get(companyId, rid, rid) : 0));
+    const jaContado = Math.min(g.cents, saidas.get(companyId, rid) + (faturas ? faturas.get(...[companyId, rid, rid, ...(semAbatimento ? [rid] : [])]) : 0));
     out.jaContadaCents += jaContado;
     if (g.cents - jaContado > 0) out.porCarro.set(vid, (out.porCarro.get(vid) || 0) + g.cents - jaContado);
   }

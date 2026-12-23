@@ -266,6 +266,7 @@
         "**Cliente inadimplente fica bloqueado**: com o cadastro “em débito” ou “bloqueado”, o sistema não deixa aprovar a reserva nem emitir o contrato. Só o administrador desbloqueia, com motivo.",
         "**Sem carro livre** na categoria para o período, o sistema não deixa aprovar.",
         "**Comprovante enviado pelo cliente não confirma pagamento.** Só a confirmação do meio de pagamento ou a baixa feita pelo financeiro.",
+        "Reserva **confirmada** (paga pelo link) não é cancelada em **Cancelar pedido**: o financeiro devolve o pagamento no painel do meio de pagamento; quando o estorno chega, a reserva é cancelada e a vaga é liberada sozinhas.",
         "O pagamento online depende da integração com o meio de pagamento. Enquanto ela não estiver ativa, o pedido mostra que o pagamento online está aguardando.",
         "Pedido não é apagado: quando não vai adiante, use **Cancelar pedido**, com o motivo."
       ],

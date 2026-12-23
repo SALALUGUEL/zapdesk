@@ -1202,3 +1202,14 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Manual | Pesquisa em linguagem comum: ignora palavras de ligação e aceita variações da palavra; 34 perguntas acham o capítulo certo entre os 3 primeiros | ✅ | src/manual.js; public/manual.js |
 | Manual | "Abrir esta tela" alcança as abas dos grupos Cobrança e Planejamento do Financeiro | ✅ | public/manual.js |
 
+## Frente 208 — segunda parte do ensaio: pagamento online, virada do ano e perfis (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Ensaio geral | Janeiro/2027 sobre dezembro, com gateway de pagamento simulado local: 69 conferências novas (120 no total) | ✅ | scripts/ensaio-mes.mjs --parte2; docs/ENSAIO-GERAL-208.md; test/208-ensaio.test.js |
+| Pagamentos | Variável só de teste que aponta o gateway para a própria máquina (nunca em produção) | ✅ | src/pagamentos/asaas.js; docs/PAGAMENTOS.md |
+| Faturamento | Recebido e saldo da fatura contam a baixa pelo Caixa e as parcelas pagas | ✅ | src/faturamento.js |
+| Fleet | Medição fechada atualiza o km do carro; a troca de carro preserva o km do carro que saiu | ✅ | src/fleet-master/store.js |
+| Rentabilidade | Fatura de encerramento de reserva paga online conta como receita do carro | ✅ | src/frota/rentabilidade.js |
+| Perfis de acesso | Tabela "tarefa → perfil que consegue" (52 tarefas, 10 perfis) e proposta de ajuste | 🟡 | docs/ENSAIO-GERAL-208.md; P-207k (decisão do dono) |
+
