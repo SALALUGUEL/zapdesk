@@ -77,7 +77,7 @@
         { "titulo": "Cadastrar a minha caixa de e-mail", "passos": [
           "Abra **📧 E-mail** e clique na aba **⚙️ Minhas contas**.",
           "Clique em **➕ Cadastrar a minha caixa de e-mail**.",
-          "Preencha **Seu e-mail** e o **Nome que aparece no “De”**.",
+          "Preencha **Seu e-mail** e o **Nome que aparece no \"De\"**.",
           "Se o seu e-mail é hospedado na Locaweb, clique em **Preencher a sugestão Locaweb (e-mail hospedado)**. Senão, preencha o **Servidor de entrada (IMAP)**, o **Servidor de saída (SMTP)** e as portas que o seu provedor informa.",
           "Em **Usuário**, coloque o e-mail completo. Em **Senha do e-mail**, digite você mesmo a senha.",
           "Se quiser, escreva a **Assinatura**.",

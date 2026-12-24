@@ -20,6 +20,9 @@
 //   regra     não é nome de tela: é ênfase de uma regra, de uma ação ou de um aviso (frente 217, P-214b). Só vale para
 //             as frases listadas, capítulo por capítulo, em scripts/manual-conferir-enfase.json — lista conferida à mão
 //   falta     não foi achado em lugar nenhum — o Manual está errado ou a tela mudou
+// A ordem importa (frente 223): primeiro o nome escrito IGUAL (nesta tela, em outra tela, no código); só quando não há
+// igual em lugar nenhum é que vale o parecido ("quase"). Se o nome é igual ao de outra tela E parecido com um rótulo
+// desta, sai "outra"/"codigo" com o rótulo desta tela anotado ao lado (o Manual pode estar citando a outra tela).
 // "…" dentro do negrito vale por qualquer trecho curto (o número do pedido, o nome da pessoa, o valor).
 //
 // Uso (na raiz do repositório):
@@ -83,6 +86,12 @@ export function lerEnfases(arquivo = path.join(RAIZ, 'scripts/manual-conferir-en
   const mapa = new Map();
   for (const [cap, frases] of Object.entries(bruto)) if (!cap.startsWith('_')) mapa.set(cap, new Map(Object.entries(frases).map(([k, v]) => [junta(k), v])));
   return mapa;
+}
+
+/** 223: frases que são ênfase em QUALQUER capítulo (chave "_geral" do mesmo arquivo): Map frase → motivo. */
+export function lerEnfasesGerais(arquivo = path.join(RAIZ, 'scripts/manual-conferir-enfase.json')) {
+  const bruto = fs.existsSync(arquivo) ? JSON.parse(fs.readFileSync(arquivo, 'utf8')) : {};
+  return new Map(Object.entries(bruto._geral || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [junta(k), v]));
 }
 
 /** Títulos de módulos e de capítulos do Manual (o texto pode mandar ler "o capítulo **Fulano**"). */
@@ -202,6 +211,7 @@ async function conferir() {
     const codigo = textoDoCodigo();
     const site = textoDoSite();
     const enfases = lerEnfases();
+    const enfasesGerais = lerEnfasesGerais();
     const titulos = titulosDoManual(modulos);
     if (PARTES > 1) { const carga = new Array(PARTES).fill(0); const dono = new Map(); for (const m of [...modulos].sort((a, b) => b.capitulos.length - a.capitulos.length)) { const i = carga.indexOf(Math.min(...carga)); carga[i] += m.capitulos.length; dono.set(m.id, i + 1); } PARTE_DE = (id) => dono.get(id) === PARTE; }
 
@@ -367,21 +377,25 @@ async function conferir() {
       for (const { nome, onde } of item._nomes) {
         const f = frouxo(nome);
         let classe; let naTela = '';
-        if (enfases.get(`${item.modulo}/${item.capitulo}`)?.has(nome)) classe = 'regra';                         // ênfase conferida à mão, não é nome de tela
+        // 223 (P-217f): o nome escrito IGUAL vale mais que o parecido. Antes, um rótulo parecido da própria tela ("RH")
+        // ganhava do nome igual de outra tela ("👥 RH", o botão da tela inicial) e o relatório acusava grafia diferente
+        // onde o Manual só citava outra tela. Quando há os dois, a classe é "outra"/"codigo" e o parecido desta tela
+        // fica anotado em naTela, para quem lê o relatório decidir.
+        const perto = item.temTela && f && idx.porFrouxo.has(f) ? idx.porFrouxo.get(f) : '';
+        if (enfases.get(`${item.modulo}/${item.capitulo}`)?.has(nome) || enfasesGerais.has(nome)) classe = 'regra'; // ênfase conferida à mão, não é nome de tela
         else if (item.temTela && idx.exato.has(nome)) classe = 'ok';                                             // é um rótulo da tela, igual
-        else if (item.temTela && f && idx.porFrouxo.has(f)) { classe = 'quase'; naTela = idx.porFrouxo.get(f); } // rótulo com outra grafia
-        else if (item.temTela && item._visto.includes(nome)) classe = 'trecho';                             // aparece dentro de um texto maior
-        else if (item.temTela && f && item._vistoF.includes(f)) classe = 'trecho-quase';
-        else if (geralIdx.exato.has(nome) || geral.bruto.includes(nome)) classe = item.temTela ? 'outra' : 'ok';
-        else if (f && geralIdx.porFrouxo.has(f)) { classe = item.temTela ? 'outra-quase' : 'quase'; naTela = geralIdx.porFrouxo.get(f); }
-        else if (f && geralF.includes(f)) classe = item.temTela ? 'outra-quase' : 'trecho-quase';
-        else if (codigo.exato.includes(nome)) classe = 'codigo';
-        else if (f && codigo.frouxo.includes(f)) classe = 'codigo-quase';
+        else if (item.temTela && item._visto.includes(nome)) classe = 'trecho';                                  // aparece dentro de um texto maior
+        else if (geralIdx.exato.has(nome) || geral.bruto.includes(nome)) { classe = item.temTela ? 'outra' : 'ok'; naTela = perto; } // igual em outra tela
+        else if (codigo.exato.includes(nome)) { classe = 'codigo'; naTela = perto; }                              // igual no código das telas
         else if (nome.includes('…') && item.temTela && achaComCuringa(item._visto, nome)) classe = 'trecho';
         else if (nome.includes('…') && achaComCuringa(geral.bruto, nome)) classe = item.temTela ? 'outra' : 'ok';
         else if (nome.includes('…') && achaComCuringa(codigo.exato, nome)) classe = 'codigo';
-        else if (f && codigo.frouxoCheio.includes(f)) classe = 'codigo-quase';
-        else if (site.includes(nome)) classe = 'site';
+        else if (site.includes(nome)) classe = 'site';                                                           // igual no site público
+        else if (perto) { classe = 'quase'; naTela = perto; }                                                     // rótulo desta tela com outra grafia
+        else if (item.temTela && f && item._vistoF.includes(f)) classe = 'trecho-quase';
+        else if (f && geralIdx.porFrouxo.has(f)) { classe = item.temTela ? 'outra-quase' : 'quase'; naTela = geralIdx.porFrouxo.get(f); }
+        else if (f && geralF.includes(f)) classe = item.temTela ? 'outra-quase' : 'trecho-quase';
+        else if (f && (codigo.frouxo.includes(f) || codigo.frouxoCheio.includes(f))) classe = 'codigo-quase';
         else if (titulos.has(nome)) classe = 'manual';
         else classe = 'falta';
         item.nomes.push({ nome, onde, classe, ...(naTela ? { naTela } : {}) });
@@ -409,7 +423,7 @@ async function conferir() {
     for (const p of c.caminho) md += `- CAMINHO: ${p}\n`;
     for (const e of c.erros) md += `- ERRO NA TELA: ${e}\n`;
     for (const n of ruins) md += `- ${NOME[n.classe]}: **${n.nome}**${n.naTela ? ` → na tela: "${n.naTela}"` : ''} (${n.onde})\n`;
-    if (leves.length) md += `- conferir à mão (${leves.length}): ${leves.map((n) => `${n.nome} [${n.classe}]`).join(' · ')}\n`;
+    if (leves.length) md += `- conferir à mão (${leves.length}): ${leves.map((n) => `${n.nome} [${n.classe}${n.naTela ? `; nesta tela há "${n.naTela}"` : ''}]`).join(' · ')}\n`;
   }
   fs.writeFileSync(path.join(saida, 'conferencia.md'), md);
   console.log(`\n${JSON.stringify(relatorio.resumo)}\nRelatório: ${path.join(saida, 'conferencia.md')} e conferencia.json`);
