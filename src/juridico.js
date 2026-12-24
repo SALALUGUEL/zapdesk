@@ -46,6 +46,7 @@ import { carteiraDe, sqlCarteira, veCliente } from './crm/carteira-197.js'; // 1
 import './empresas.js';                       // legal_entities (042)
 import './frota/sinistros.js';                // fleet_claims (048)
 import './rh.js';                             // hr_employees (050)
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('051_juridico', (d) => {
   d.exec(`
@@ -435,6 +436,8 @@ export function listCases(cid, actor, { q = '', status = 'abertos', kind = '', e
     if (d.length >= 4) { parts.push('c.cnj_number LIKE ?'); args.push(`%${d}%`); }
     const jm = s.match(/^jur-?0*(\d+)$/i);
     if (jm) { parts.push('c.number = ?'); args.push(Number(jm[1])); }
+    const sa = contemSemAcento(['c.subject', 'c.court', 'c.district'], s); const sp = contemSemAcento(['p.name'], s); // 220 (P-219d): sem acento no objeto, vara, comarca e nome da parte
+    parts.push(sa.sql, `EXISTS (SELECT 1 FROM legal_parties p WHERE p.case_id = c.id AND p.removed_at IS NULL AND ${sp.sql})`); args.push(...sa.args, ...sp.args);
     where.push(`(${parts.join(' OR ')})`);
   }
   const day = today(); const lim = addDays(day, ALERT_DAYS);
@@ -944,14 +947,23 @@ export function cancelCost(cid, actor, costId, b = {}) {
 /** Todos os custos (aba Custos), com totais. */
 export function listCosts(cid, actor, { status = 'registrado' } = {}) {
   viewer(actor);
-  const brutas = comTeto(`SELECT x.*, c.number AS case_number, c.subject, f.status AS fin_status FROM legal_costs x JOIN legal_cases c ON c.id = x.case_id AND c.company_id = x.company_id
+  const sql220 = `SELECT x.*, c.number AS case_number, c.subject, f.status AS fin_status FROM legal_costs x JOIN legal_cases c ON c.id = x.case_id AND c.company_id = x.company_id
     LEFT JOIN fin_entries f ON f.id = x.fin_entry_id AND f.company_id = x.company_id
-    WHERE x.company_id = ? AND (? = '' OR x.status = ?) ORDER BY x.date DESC, x.id DESC`, [cid, status === 'todos' ? '' : status, status], 2000); // 219 (P-215a)
+    WHERE x.company_id = ? AND (? = '' OR x.status = ?) ORDER BY x.date DESC, x.id DESC`;
+  const args220 = [cid, status === 'todos' ? '' : status, status];
+  const brutas = comTeto(sql220, args220, 2000); // 219 (P-215a)
   const rows = brutas.map((x) => ({ ...costShape(x), case_code: code(x.case_number) }));
   const reg = rows.filter((x) => x.status === 'registrado');
+  let totals = { pagar_cents: reg.filter((x) => x.direction === 'pagar').reduce((s, x) => s + x.amount_cents, 0), receber_cents: reg.filter((x) => x.direction === 'receber').reduce((s, x) => s + x.amount_cents, 0) };
+  // 220 (P-219c): lista cortada — os totais do alto somavam só as 2.000 linhas da tela; agora vêm do banco, pela mesma consulta
+  if (tetoDe(brutas).cortada) {
+    const s = db.prepare(`SELECT COALESCE(SUM(CASE WHEN direction = 'pagar' THEN amount_cents ELSE 0 END), 0) AS pagar, COALESCE(SUM(CASE WHEN direction = 'receber' THEN amount_cents ELSE 0 END), 0) AS receber
+      FROM (${sql220}) WHERE status = 'registrado'`).get(...args220);
+    totals = { pagar_cents: s.pagar, receber_cents: s.receber };
+  }
   return {
     list: rows, ...tetoDe(brutas),
-    totals: { pagar_cents: reg.filter((x) => x.direction === 'pagar').reduce((s, x) => s + x.amount_cents, 0), receber_cents: reg.filter((x) => x.direction === 'receber').reduce((s, x) => s + x.amount_cents, 0) },
+    totals,
   };
 }
 

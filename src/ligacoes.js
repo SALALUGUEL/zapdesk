@@ -504,9 +504,13 @@ export function fineLegal(cid, actor, fineId) {
   return {
     fine: { id: f.id, ait: f.ait, plate: f.plate, organ: f.organ, infraction_date: f.infraction_date, status: f.status },
     case: kase ? { ...kase, code: jur.code(kase.number) } : null, docs, templates, stages: STAGES, can_generate: can(actor, 'juridico.gerenciar'),
-    note: templates.length ? null : 'Nenhum modelo do Jurídico usa campos da multa. Cadastre em Jurídico › Modelos um modelo com campos como {{multa.ait}}, {{multa.placa}}, {{multa.orgao}} — o sistema não tem texto de defesa pronto.',
+    note: templates.length ? null : `Nenhum modelo do Jurídico usa campos da multa. Cadastre em Jurídico › Modelos um modelo com os campos da multa (copie o que está entre chaves, como está): ${['multa.ait', 'multa.placa', 'multa.orgao'].map(campoMulta220).join(' · ')}. O sistema não tem texto de defesa pronto.`,
   };
 }
+
+// 220 (P-218b): o campo do modelo aparece com o nome comum ao lado ("AIT da multa ligada — {{multa.ait}}"), no padrão da
+// frente 211 para identificadores: o que está entre chaves não muda, é o que a pessoa copia para o modelo.
+const campoMulta220 = (k) => `${jur.TEMPLATE_FIELDS[k] || 'Campo'} — {{${k}}}`;
 
 /**
  * Monta a defesa/recurso com o modelo escolhido (precisa usar campos {{multa.*}}). Reaproveita o processo do
@@ -520,7 +524,7 @@ export function generateFineDefense(cid, actor, fineId, b = {}) {
   const t = db.prepare('SELECT * FROM legal_templates WHERE id = ? AND company_id = ?').get(Number(b.template_id), cid);
   if (!t) throw fail('MODELO_OBRIGATORIO', 'Escolha um modelo do Jurídico (Jurídico › Modelos)', 404);
   if (t.archived_at) throw fail('ARQUIVADO', 'Modelo arquivado', 409);
-  if (!usesFine(t.body)) throw fail('MODELO_SEM_MULTA', 'O modelo escolhido não usa nenhum campo da multa ({{multa.ait}}, {{multa.placa}}…): escolha um modelo de defesa/recurso');
+  if (!usesFine(t.body)) throw fail('MODELO_SEM_MULTA', `O modelo escolhido não usa nenhum campo da multa (${['multa.ait', 'multa.placa'].map(campoMulta220).join(' · ')}…): escolha um modelo de defesa/recurso`);
   const out = db.transaction(() => {
     let kase = db.prepare("SELECT id FROM legal_cases WHERE company_id = ? AND fine_id = ? AND status IN ('ativo','suspenso') ORDER BY id DESC LIMIT 1").get(cid, f.id);
     let created = false;

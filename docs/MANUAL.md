@@ -200,6 +200,27 @@ As esperas de escalonamento dos módulos que apareciam mais tarde foram encurtad
 LOCAVIA aparecia aos 7,8 s; agora aos 4,8 s). Módulo novo: use uma espera de até 5,5 s — `test/211-c-manual-abrir.test.js`
 cobra.
 
+
+## "Abrir esta tela" no celular e em aba que redesenha (frente 220, P-218a)
+
+Duas causas faziam o botão falhar, e as duas foram corrigidas em `public/manual.js`:
+
+- **Barra de abas trocada por seletor.** No celular, Ajustes (`#adminDlg`) e Cadastros LOCAVIA (`#lv186Dlg`) escondem
+  a barra de abas inteira e mostram um seletor ("Ir para", "Aba"). O Manual só aceitava aba com o botão à vista: dizia
+  "esta aba não está disponível para você" e a pessoa ficava na primeira aba (WhatsApp, Reservas). Agora a aba conta
+  como alcançável quando o que está escondido é a **barra** e a mesma aba é oferecida num seletor à vista da janela
+  (`abaNoSeletor`). Aba escondida por falta de permissão (classe `hidden` ou `display: none` no próprio botão)
+  continua fora. O botão **❓ Manual** do cabeçalho usa a mesma regra para achar a aba ativa.
+- **Aba de dentro escolhida antes de a tela redesenhar.** Quando a janela já tinha ficado na aba de fora (ex.: Comercial
+  em Precificação), o botão de dentro ("📅 Tarifa por calendário") já estava na tela na hora do clique, mas a aba de
+  fora ainda buscava os dados e redesenhava em seguida — a escolha se perdia. Por 2,5 s o Manual confere se a escolha
+  continua valendo e escolhe de novo se a tela foi redesenhada; para na hora se a pessoa tocar ou digitar.
+
+Janela nova que trocar a barra de abas por um seletor no celular precisa manter os botões das abas no documento e pôr
+no seletor um `<option value>` com o mesmo id da aba. Conferência: todos os capítulos com **Abrir esta tela**, em
+sequência e sem fechar a janela anterior, em 1366, 390 e 360 de largura (254 de 254 nos três tamanhos na frente 220).
+Teste da regra sem navegador: `test/220-a-manual-e-nomes.test.js`.
+
 ## Passo a passo: acrescentei uma aba (ou um módulo). E agora?
 
 1. Rode `node --test test/185-manual.test.js`. Ele diz qual aba ficou sem capítulo e em que arquivo ela foi achada.

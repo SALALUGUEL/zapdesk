@@ -329,9 +329,11 @@ export function listFuel(cid, actor, { from = '', to = '', q = '', alert = '' } 
   // 219 (P-215a/P-215b): o filtro de unidade vai na consulta (antes: cortava 1.000 da empresa e só depois tirava os de
   // outra unidade) e a lista informa total/limite/cortada; posto e motorista procurados sem acento (P-215c).
   const sc219 = scopeOf(actor, cid);
-  const brutas = comTeto(`SELECT f.* FROM fleet_fuelings f WHERE f.company_id = ? AND f.date BETWEEN ? AND ?
+  const sql220 = `SELECT f.* FROM fleet_fuelings f WHERE f.company_id = ? AND f.date BETWEEN ? AND ?
       AND (? = '' OR f.plate LIKE ? OR upper(COALESCE(f.station,'') || ' ' || COALESCE(f.who_name,'')) LIKE ? OR instr(crm_norm(COALESCE(f.station,'') || ' ' || COALESCE(f.who_name,'')), ?) > 0)${vehicleRecordScopeSql(sc219, 'f')}
-    ORDER BY f.date DESC, COALESCE(f.time, '') DESC, f.id DESC`, [cid, a, z, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`, semAcento(String(q).trim())], FUEL_MAX);
+    ORDER BY f.date DESC, COALESCE(f.time, '') DESC, f.id DESC`;
+  const args220 = [cid, a, z, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`, semAcento(String(q).trim())];
+  const brutas = comTeto(sql220, args220, FUEL_MAX);
   const rows = keepInScope(cid, sc219, brutas); // M07: restrito vê só carros das suas unidades (segunda conferência)
   // consumo/alertas calculados com o histórico inteiro de cada carro envolvido
   const calc = new Map();
@@ -342,9 +344,27 @@ export function listFuel(cid, actor, { from = '', to = '', q = '', alert = '' } 
   let list = rows.map((r) => fuelRow(r, calc.get(r.id)));
   if (alert === 'sim') list = list.filter((r) => r.alerts.length);
   const act = list.filter((r) => r.status === 'ativo');
+  let totals = { fills: act.length, liters_milli: act.reduce((s, r) => s + r.liters_milli, 0), cost_cents: act.filter((r) => r.paid_by === 'empresa').reduce((s, r) => s + r.amount_cents, 0), alerts: list.reduce((s, r) => s + r.alerts.length, 0) };
+  // 220 (P-219c): lista cortada — os totais do alto somavam só as 1.000 linhas da tela. Agora vêm do banco, pela MESMA
+  // consulta (mesmo período, procura e escopo de unidade). Os alertas dependem do consumo calculado carro a carro: são
+  // contados em todos os abastecimentos ativos do filtro; com "só com alerta", os totais são os dos que têm alerta.
+  if (tetoDe(brutas).cortada) {
+    const ativos = db.prepare(`SELECT id, vehicle_id, liters_milli, amount_cents, paid_by FROM (${sql220}) WHERE status = 'ativo'`).all(...args220);
+    for (const vid of new Set(ativos.map((r) => r.vehicle_id))) {
+      if (rows.some((r) => r.vehicle_id === vid)) continue; // já calculado acima
+      const v = db.prepare('SELECT tank_liters FROM fleet_vehicles WHERE id = ?').get(vid);
+      for (const c of consumption(activeFills(vid), v?.tank_liters).fills) calc.set(c.id, c);
+    }
+    const nAlertas = (r) => (calc.get(r.id)?.alerts || []).length;
+    const base = alert === 'sim' ? ativos.filter((r) => nAlertas(r) > 0) : null; // filtro calculado: soma em cima das linhas leves
+    const soma = base
+      ? { n: base.length, litros: base.reduce((s, r) => s + r.liters_milli, 0), custo: base.filter((r) => r.paid_by === 'empresa').reduce((s, r) => s + r.amount_cents, 0) }
+      : db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(liters_milli), 0) AS litros, COALESCE(SUM(CASE WHEN paid_by = 'empresa' THEN amount_cents ELSE 0 END), 0) AS custo FROM (${sql220}) WHERE status = 'ativo'`).get(...args220);
+    totals = { fills: soma.n, liters_milli: soma.litros, cost_cents: soma.custo, alerts: ativos.reduce((s, r) => s + nAlertas(r), 0) };
+  }
   return {
     from: a, to: z, list, ...tetoDe(levarTeto(brutas, list)), // 219: "só com alerta" é filtrado depois do banco — cortada sem total
-    totals: { fills: act.length, liters_milli: act.reduce((s, r) => s + r.liters_milli, 0), cost_cents: act.filter((r) => r.paid_by === 'empresa').reduce((s, r) => s + r.amount_cents, 0), alerts: list.reduce((s, r) => s + r.alerts.length, 0) },
+    totals,
   };
 }
 
@@ -465,16 +485,25 @@ export function listTolls(cid, actor, { from = '', to = '', q = '', charge = '' 
   // "repassar" mostra todos os pendentes, de qualquer data
   // 219 (P-215a/P-215b/P-215c): filtro de unidade na consulta, total/limite/cortada e praça/cliente procurados sem acento
   const sc219 = scopeOf(actor, cid);
-  const brutas = comTeto(`SELECT * FROM fleet_tolls WHERE company_id = ?
+  const sql220 = `SELECT * FROM fleet_tolls WHERE company_id = ?
       AND ((? = 'repassar' AND charge = 'repassar' AND status = 'ativo') OR (? <> 'repassar' AND date BETWEEN ? AND ? AND (? = '' OR charge = ?)))
       AND (? = '' OR plate LIKE ? OR upper(COALESCE(plaza,'') || ' ' || COALESCE(customer_name,'')) LIKE ? OR instr(crm_norm(COALESCE(plaza,'') || ' ' || COALESCE(customer_name,'')), ?) > 0)${vehicleRecordScopeSql(sc219, 'fleet_tolls')}
-    ORDER BY date DESC, COALESCE(time, '') DESC, id DESC`, [cid, charge, charge, a, z, charge, charge, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`, semAcento(String(q).trim())], FUEL_MAX);
+    ORDER BY date DESC, COALESCE(time, '') DESC, id DESC`;
+  const args220 = [cid, charge, charge, a, z, charge, charge, String(q).trim(), `%${pq || '#'}%`, `%${String(q).trim().toUpperCase()}%`, semAcento(String(q).trim())];
+  const brutas = comTeto(sql220, args220, FUEL_MAX);
   const visiveis = keepInScope(cid, sc219, brutas);
   const rows = visiveis.map(tollRow);
   const act = rows.filter((t) => t.status === 'ativo');
+  let totals = { tolls: act.length, cost_cents: act.reduce((s, t) => s + t.amount_cents, 0), to_charge: act.filter((t) => t.charge === 'repassar').length, to_charge_cents: act.filter((t) => t.charge === 'repassar').reduce((s, t) => s + t.amount_cents, 0) };
+  // 220 (P-219c): lista cortada — os totais vêm do banco, pela mesma consulta (período, destino, procura e escopo de unidade)
+  if (tetoDe(brutas).cortada) {
+    const s = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents), 0) AS custo, COALESCE(SUM(CASE WHEN charge = 'repassar' THEN 1 ELSE 0 END), 0) AS nr,
+      COALESCE(SUM(CASE WHEN charge = 'repassar' THEN amount_cents ELSE 0 END), 0) AS vr FROM (${sql220}) WHERE status = 'ativo'`).get(...args220);
+    totals = { tolls: s.n, cost_cents: s.custo, to_charge: s.nr, to_charge_cents: s.vr };
+  }
   return {
     from: a, to: z, list: rows, ...tetoDe(levarTeto(brutas, visiveis)),
-    totals: { tolls: act.length, cost_cents: act.reduce((s, t) => s + t.amount_cents, 0), to_charge: act.filter((t) => t.charge === 'repassar').length, to_charge_cents: act.filter((t) => t.charge === 'repassar').reduce((s, t) => s + t.amount_cents, 0) },
+    totals,
   };
 }
 

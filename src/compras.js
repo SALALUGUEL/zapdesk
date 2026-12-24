@@ -52,6 +52,7 @@ import './frota/ordens.js';                 // ordens de serviço (047)
 import { checkAlcada, registrarReprovacao } from './alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, vehicleInScope, keepInScope } from './core/escopo.js'; // 072
 import * as RT from './estoque-rastreio.js'; // 110: lote/validade/série e custo médio por local (opção desligada por padrão)
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('049_compras_estoque', (d) => {
   d.exec(`
@@ -439,7 +440,7 @@ export function listItems(cid, actor, { q = '', category = '', location_id = '',
   if (location_id && scope) locationOf(cid, location_id, { active: false, scope });
   if (location_id) { where.push('EXISTS (SELECT 1 FROM stock_balances b WHERE b.item_id = i.id AND b.location_id = ? AND b.qty_milli <> 0)'); args.push(Number(location_id)); }
   const s = txt(q, 80);
-  if (s) { where.push('(i.code LIKE ? OR i.description LIKE ?)'); args.push(`%${s}%`, `%${s}%`); }
+  if (s) { const sa = contemSemAcento(['i.description'], s); where.push(`(i.code LIKE ? OR i.description LIKE ? OR ${sa.sql})`); args.push(`%${s}%`, `%${s}%`, ...sa.args); } // 220 (P-219d): sem acento
   const rows = comTeto(`${itemSelect(scope)} WHERE ${where.join(' AND ')} ORDER BY i.description`, args, 2000); // 219 (P-215a)
   let list = rows.map(decorateItem);
   if (truthy(alerta)) list = list.filter((i) => i.below_min);
@@ -825,8 +826,9 @@ export function listPurchases(cid, actor, { status = 'abertas', q = '' } = {}) {
   const s = txt(q, 80);
   if (s) {
     const n = Number(String(s).replace(/\D/g, ''));
-    where.push('(p.title LIKE ? OR p.supplier_name LIKE ? OR p.number = ? OR p.po_number = ?)');
-    args.push(`%${s}%`, `%${s}%`, n || -1, n || -1);
+    const sa = contemSemAcento(['p.title', 'p.supplier_name'], s); // 220 (P-219d): sem acento
+    where.push(`(p.title LIKE ? OR p.supplier_name LIKE ? OR p.number = ? OR p.po_number = ? OR ${sa.sql})`);
+    args.push(`%${s}%`, `%${s}%`, n || -1, n || -1, ...sa.args);
   }
   const rows219 = comTeto(`${P_SELECT} WHERE ${where.join(' AND ')}
     ORDER BY CASE p.status WHEN 'aguardando_aprovacao' THEN 0 WHEN 'aprovada' THEN 1 WHEN 'pedido' THEN 2 WHEN 'parcial' THEN 3 WHEN 'aberta' THEN 4 ELSE 5 END, p.number DESC`, args, 500); // 219 (P-215a)

@@ -55,6 +55,7 @@ import { onAssign } from './tarefas.js';      // tarefas (039)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, outOfScope } from './core/escopo.js'; // 072
 import { registrarAcesso } from './core/acesso-dados.js'; // 138: registro de acesso aos dados sensíveis (LGPD art. 37)
 import { setoresDaEmpresa, setorPertence } from './core/setores-empresa.js'; // 154; 210
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('050_rh', (d) => {
   d.exec(`
@@ -467,8 +468,9 @@ export function listEmployees(cid, actor, { q = '', status = 'ativo', department
   if (s) {
     const d = digits(s);
     // busca por CPF só para quem vê o CPF
-    if (d.length >= 6 && can(actor, 'rh.gerenciar')) { where.push('(e.name LIKE ? OR e.registration LIKE ? OR e.cpf LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${d}%`); }
-    else { where.push('(e.name LIKE ? OR e.registration LIKE ? OR e.role_title LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${s}%`); }
+    const sa = contemSemAcento(['e.name', 'e.role_title'], s); // 220 (P-219d): sem acento no nome e no cargo; matrícula e CPF como eram
+    if (d.length >= 6 && can(actor, 'rh.gerenciar')) { where.push(`(e.name LIKE ? OR e.registration LIKE ? OR e.cpf LIKE ? OR ${sa.sql})`); args.push(`%${s}%`, `%${s}%`, `%${d}%`, ...sa.args); }
+    else { where.push(`(e.name LIKE ? OR e.registration LIKE ? OR e.role_title LIKE ? OR ${sa.sql})`); args.push(`%${s}%`, `%${s}%`, `%${s}%`, ...sa.args); }
   }
   const day = today();
   const rows219 = comTeto(`${EMP_SELECT} WHERE ${where.join(' AND ')} ORDER BY e.status, e.name`, args, 2000); // 219 (P-215a)

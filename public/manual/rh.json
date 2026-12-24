@@ -60,7 +60,7 @@
         "Os dados do RH são reservados: só vê quem tem a permissão.",
         "Colaborador não é apagado: no desligamento, fica inativo.",
         "Ligar o usuário ao colaborador libera a **🙋 Minha área** para a pessoa.",
-        "**Lista grande:** a aba mostra até 2.000 colaboradores, em ordem alfabética. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por nome, matrícula ou cargo olha **todos**."
+        "**Lista grande:** a aba mostra até 2.000 colaboradores, em ordem alfabética. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por nome, matrícula ou cargo olha **todos** e, no nome e no cargo, não diferencia acento nem maiúsculas."
       ],
       "duvidas": [
         [

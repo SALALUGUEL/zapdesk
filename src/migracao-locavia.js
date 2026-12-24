@@ -33,7 +33,7 @@ import multer from 'multer';
 import { db, DATA_DIR } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit } from './core/tenancy.js';
-import { requirePerm, PermissionError, can } from './core/permissions.js';
+import { requirePerm, PermissionError, can, nomeDaPermissao } from './core/permissions.js';
 import { isRestricted, scopeOf, vehicleInScope } from './core/escopo.js';
 import { digits, fmtDoc } from './core/validate.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
@@ -856,7 +856,7 @@ M.registerEntity('compras_nf', {
 // ============================================================================ consultas: dados de origem, conferência LOCAVIA, anexos
 const human = (actor) => { if (actor?.type !== 'user' || !actor.user) throw new PermissionError('Somente uma pessoa da equipe consulta a migração (o Lion não).'); return actor.user; };
 const migViewer = (actor, cid) => { const u = human(actor); requirePerm(actor, 'migracao.ver', 'Sem permissão: ver a migração de dados'); if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados.'); if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); return u; };
-const migImporter = (actor, cid) => { const u = human(actor); requirePerm(actor, 'migracao.importar', 'Sem permissão: importar dados na migração (permissão "migracao.importar")'); if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados.'); if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); return u; };
+const migImporter = (actor, cid) => { const u = human(actor); requirePerm(actor, 'migracao.importar', `Sem permissão: importar dados na migração (permissão "${nomeDaPermissao('migracao.importar')}")`); if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados.'); if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); return u; };
 /** Quem vê a ficha do registro vê os dados de origem dele (além de quem tem migracao.ver). */
 const TABLE_PERMS = { customers: ['crm.ver'], crm_condutores: ['crm.ver'], crm_addresses: ['crm.ver'], crm_contacts: ['crm.ver'], crm_credit_analyses: ['credito.analisar', 'crm.ver'],
   fleet_vehicles: ['frota.ver'], fleet_uses: ['frota.ver'], fleet_taxes: ['frota.ver'], fleet_tax_values: ['frota.ver'], fleet_fines: ['frota.ver', 'multas.ver'], fleet_services: ['frota.ver', 'manutencao.ver'],

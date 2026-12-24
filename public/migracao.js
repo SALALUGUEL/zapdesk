@@ -63,7 +63,7 @@
         <label>O arquivo contém <select name="entity" required><option value="">— escolha —</option>${Object.entries(ents).map(([k, e]) => `<option value="${k}">${esc(e.label)}</option>`).join('')}</select></label>
         <label>Planilha (XLSX ou CSV) <input type="file" name="file" accept=".xlsx,.csv,.txt" required></label>
         <label>Observação <input name="notes" maxlength="500" placeholder="ex.: exportação de 20/12"></label>
-        <button class="btn">Carregar</button></form>` : '<p class="muted">Você só consulta (sem a permissão "migracao.importar").</p>'}
+        <button class="btn">Carregar</button></form>` : `<p class="muted" title="código interno: migracao.importar">Você só consulta: falta a permissão "${esc(permNome(mg.meta.perm_importar || 'Migração de dados: carregar planilhas, mapear colunas, simular, importar e desfazer lotes'))}". Peça ao administrador: a permissão é dada em Compliance › Perfis e acessos.</p>`}
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><thead><tr><th>#</th><th>Entidade</th><th>Arquivo</th><th>Linhas</th><th>Situação</th><th>Resultado</th><th>Quando</th><th></th></tr></thead><tbody>
       ${list.map((b) => `<tr><td>${b.id}</td><td>${esc(b.entity_label)}</td><td>${esc(b.file_name || '')}</td><td>${b.rows_total}</td><td>${tag(STATUS[b.status] || ['#666', b.status])}</td>
         <td>${b.summary ? `✅ ${b.summary.importaria} · ❌ ${b.summary.recusada} · ♻️ ${b.summary.duplicada}` : '—'}</td><td>${dt(b.created_at)}<br><small class="muted">${esc(b.created_by_name || '')}</small></td>

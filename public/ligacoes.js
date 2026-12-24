@@ -123,7 +123,7 @@
       ${r.fin_entry ? `<p>Lançada no Financeiro (#${r.fin_entry.id}) · ${esc(r.fin_entry.status)}${r.fin_entry.amount_cents != null ? ` · ${money(r.fin_entry.amount_cents)} · vence ${dt(r.fin_entry.due_date)}` : ''}</p>` : `
       <form data-lig-venda-f class="row" style="gap:6px;flex-wrap:wrap">
         <label>Confirme o valor (R$) <input name="confirm" required placeholder="${(s.done_cents / 100).toFixed(2).replace('.', ',')}" style="width:110px"></label>
-        <input name="doc" placeholder="CPF/CNPJ do comprador" value="${esc(s.buyer_doc || '')}"><label>Vencimento <input type="date" name="due_date" value="${esc(s.done_date || today())}"></label>
+        <label>CPF/CNPJ do comprador <input name="doc" inputmode="numeric" value="${esc(s.buyer_doc || '')}"></label><label>Vencimento <input type="date" name="due_date" value="${esc(s.done_date || today())}"></label>
         <label><input type="checkbox" name="visible" value="1"> visível para quem vê só o próprio Financeiro</label><button class="btn small">Lançar no Financeiro</button></form>
       <small class="muted">Venda de ${money(s.done_cents)} para ${esc(s.buyer_name || '—')}. O lançamento é feito por você; não entra como receita de locação na Rentabilidade.</small>`}
       <p class="muted" data-lig-msg></p></div>`;

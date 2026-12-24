@@ -367,7 +367,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       try {
         const r = await api(`/api/juridico/custos?status=${$('#jurCSt').value}`);
         $('#jurCBox').innerHTML = `<p>A pagar: <b>${brl(r.totals.pagar_cents)}</b> · a receber: <b>${brl(r.totals.receber_cents)}</b></p>
-          ${window.avisoTetoHtml?.(r, 'custos', 'Aparecem os de data mais recente, e os totais acima somam só os que aparecem.') || ''}
+          ${window.avisoTetoHtml?.(r, 'custos', 'Aparecem os de data mais recente; os totais acima somam todos os custos do filtro, não só os que aparecem.') || ''}
           ${r.list.length ? `<table class="table com-table ds-table"><tr><th>Data</th><th>Processo</th><th>Tipo</th><th>Direção</th><th>Valor</th><th>Financeiro</th></tr>${r.list.map((x) => `<tr class="fr-row${x.status === 'cancelado' ? ' inactive' : ''}" data-jur-case="${x.case_id}">
             <td>${brDate(x.date)}</td><td><b>${esc(x.case_code)}</b><br><small class="muted">${esc(x.subject)}</small></td><td>${esc(x.kind_label)}${x.description ? `<br><small class="muted">${esc(x.description)}</small>` : ''}</td>
             <td>${x.direction === 'pagar' ? 'a pagar' : 'a receber'}</td><td>${brl(x.amount_cents)}</td><td>${x.fin_entry_id ? `nº ${x.fin_entry_id} (${esc(x.fin_status || '')})` : '—'}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum custo.</p>'}`;

@@ -9,4 +9,13 @@
 import { db } from '../db.js';
 
 export const semAcento = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/**
+ * 220 (P-219d): trecho de consulta "alguma destas colunas contém o termo, sem acento e sem diferença de maiúsculas".
+ * Devolve { sql, args } para entrar num OR ao lado dos LIKE que já existem (placa, número e CPF/CNPJ continuam como eram).
+ * `cols` são nomes de coluna escritos no código (nunca texto vindo de fora).
+ */
+export function contemSemAcento(cols, termo) {
+  const t = semAcento(String(termo ?? '').trim());
+  return { sql: cols.map((c) => `instr(crm_norm(${c}), ?) > 0`).join(' OR '), args: cols.map(() => t) };
+}
 db.function('crm_norm', { deterministic: true }, (x) => (x == null ? '' : semAcento(x)));

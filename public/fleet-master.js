@@ -460,7 +460,7 @@
         <button class="btn">Pesquisar</button><a class="btn" href="/api/fleet-master/contratos.csv?${new URLSearchParams(f)}">⬇️ Exportar (Excel/CSV)</a></form>
       <div class="ds-toolbar fm-acoes" role="group" aria-label="Ações com os marcados">
         ${can.faturar ? `<button type="button" class="btn" data-f="calcular">Calcular</button><button type="button" class="btn" data-f="fechar">Fechar</button><button type="button" class="btn" data-f="reabrir">Reabrir</button>
-        <button type="button" class="btn primary" data-f="faturar">Faturar (gera rascunho)</button><button type="button" class="btn" data-f="antecipado">Faturar antecipado</button><button type="button" class="btn" data-f="medicao">Gerar medição</button>` : '<p class="muted">Sem a permissão fleet.faturar: só consulta.</p>'}
+        <button type="button" class="btn primary" data-f="faturar">Faturar (gera rascunho)</button><button type="button" class="btn" data-f="antecipado">Faturar antecipado</button><button type="button" class="btn" data-f="medicao">Gerar medição</button>` : `<p class="muted" title="código interno: fleet.faturar">Sem a permissão "${esc(permNome(fm.meta.perm_nomes?.faturar || 'Contrato Master Fleet/CaaS: calcular, fechar e reabrir ciclos, gerar rascunhos de fatura e medições'))}": só consulta. Peça ao administrador: a permissão é dada em Compliance › Perfis e acessos.</p>`}
         <span class="muted" data-cnt>${fm.sel.size} marcado(s)</span></div>
       ${contractsTable(list, { select: can.faturar })}
       <p class="ds-hint">Calcular monta os valores (locação com pró-rata, descontos, km excedente pela franquia, serviços e o encerramento). Fechar trava o cálculo. Faturar gera RASCUNHO: a fatura só existe quando uma pessoa com a permissão "Contrato Master Fleet: aprovar o rascunho" aprova em "Rascunhos e faturas"; aí o ciclo seguinte abre sozinho.</p>`;
@@ -491,13 +491,21 @@
     const st = fm.filtroBill ?? 'rascunho';
     dsLoading(el);
     let list; let resp219;
-    try { resp219 = await api(`/api/fleet-master/faturas?status=${encodeURIComponent(st)}`); ({ list } = resp219); } catch (e) { return dsError(el, e, renderBillings); }
-    el.innerHTML = `<div class="ds-toolbar"><label>Situação <select id="fmBS"><option value="rascunho"${st === 'rascunho' ? ' selected' : ''}>Rascunhos (aguardando aprovação)</option><option value="emitida"${st === 'emitida' ? ' selected' : ''}>Emitidas</option><option value="descartada"${st === 'descartada' ? ' selected' : ''}>Descartadas</option><option value=""${st === '' ? ' selected' : ''}>Todas</option></select></label></div>
+    // 220 (P-219b): procura e vencimento de/até, no servidor — a lista para nas 500 mais recentes da situação
+    const fb = fm.filtroBillQ || {};
+    const qs220 = new URLSearchParams({ status: st, ...Object.fromEntries(Object.entries(fb).filter(([, v]) => v)) });
+    try { resp219 = await api(`/api/fleet-master/faturas?${qs220}`); ({ list } = resp219); } catch (e) { return dsError(el, e, renderBillings); }
+    el.innerHTML = `<form class="ds-toolbar fm-filtros" id="fmBF"><label>Situação <select id="fmBS"><option value="rascunho"${st === 'rascunho' ? ' selected' : ''}>Rascunhos (aguardando aprovação)</option><option value="emitida"${st === 'emitida' ? ' selected' : ''}>Emitidas</option><option value="descartada"${st === 'descartada' ? ' selected' : ''}>Descartadas</option><option value=""${st === '' ? ' selected' : ''}>Todas</option></select></label>
+        <label>Procura <input name="q" value="${esc(fb.q || '')}" placeholder="nº, master, cliente, placa ou CPF/CNPJ"></label>
+        <label>Vence de <input type="date" name="de" value="${esc(fb.de || '')}"></label><label>Vence até <input type="date" name="ate" value="${esc(fb.ate || '')}"></label>
+        <button class="btn">Filtrar</button>${fb.q || fb.de || fb.ate ? '<button type="button" class="btn" id="fmBL">Limpar</button>' : ''}</form>
       <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Nº</th><th>Master</th><th>Cliente</th><th>Tipo</th><th>Documento</th><th>Vencimento</th><th>Total</th><th>Situação</th><th></th></tr></thead><tbody>
       ${list.map((x) => `<tr><td class="ds-num">${x.number}</td><td class="ds-num">${x.master_number}</td><td>${esc(x.customer_name)}</td><td>${esc(x.kind_label)}${x.group_kind !== 'locacao' ? ` (${esc(x.group_kind)})` : ''}</td><td>${esc(x.doc_label)}${x.doc_number ? ` nº ${x.doc_number}` : ''}</td><td>${brDt(x.due_date)}</td><td class="ds-num">${money(x.total_cents)}</td><td>${badge(x.status, x.status)}</td><td><button type="button" class="btn small" data-b="${x.id}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
-    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'faturas do Fleet', 'Aparecem as mais recentes desta situação.'); // 219 (P-215a)
-    if (!list.length) dsEmpty(el.querySelector('.ds-table-wrap'), { icone: '🧾', titulo: 'Nada aqui', texto: 'Os rascunhos aparecem quando alguém usa "Faturar" na aba Faturar contrato master.' });
+    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'faturas do Fleet', 'Aparecem as mais recentes desta situação. Para achar as demais, procure pelo número, master, cliente, placa ou CPF/CNPJ, ou informe o vencimento — a procura olha todas.'); // 219 (P-215a); 220 (P-219b)
+    if (!list.length) dsEmpty(el.querySelector('.ds-table-wrap'), fb.q || fb.de || fb.ate ? { icone: '🔎', titulo: 'Nada encontrado', texto: 'Nenhuma fatura desta situação com a procura e o vencimento informados.' } : { icone: '🧾', titulo: 'Nada aqui', texto: 'Os rascunhos aparecem quando alguém usa "Faturar" na aba Faturar contrato master.' });
     el.querySelector('#fmBS').onchange = (e) => { fm.filtroBill = e.target.value; renderBillings(); };
+    el.querySelector('#fmBF').onsubmit = (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); fm.filtroBillQ = { q: String(v.q || '').trim(), de: v.de || '', ate: v.ate || '' }; renderBillings(); };
+    const lb = el.querySelector('#fmBL'); if (lb) lb.onclick = () => { fm.filtroBillQ = {}; renderBillings(); };
     el.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => openBilling(Number(b.dataset.b))));
   }
   async function openBilling(id) {
@@ -530,12 +538,20 @@
     const el = pane('fmMedicoes');
     dsLoading(el);
     let list; let resp219;
-    try { resp219 = await api('/api/fleet-master/medicoes'); ({ list } = resp219); } catch (e) { return dsError(el, e, renderMeasurements); }
+    // 220 (P-219b): situação, procura e período, no servidor — a lista para nas 500 mais recentes
+    const fq = fm.filtroMed || {};
+    try { resp219 = await api(`/api/fleet-master/medicoes?${new URLSearchParams(Object.fromEntries(Object.entries(fq).filter(([, v]) => v)))}`); ({ list } = resp219); } catch (e) { return dsError(el, e, renderMeasurements); }
     el.innerHTML = `<p class="ds-hint">Medição: documento prévio para o cliente privado conferir os valores do ciclo. Gere pela aba "Faturar contrato master" (marque os contratinhos já calculados). Quando o master exige medição, só fatura com ela aprovada.</p>
+      <form class="ds-toolbar fm-filtros" id="fmMeF"><label>Situação <select name="status"><option value="">Todas</option>${Object.entries(fm.meta.meas_status || {}).map(([k, l]) => `<option value="${esc(k)}"${fq.status === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label>Procura <input name="q" value="${esc(fq.q || '')}" placeholder="nº, master, cliente ou CPF/CNPJ"></label>
+        <label>Período de <input type="date" name="de" value="${esc(fq.de || '')}"></label><label>Período até <input type="date" name="ate" value="${esc(fq.ate || '')}"></label>
+        <button class="btn">Filtrar</button>${fq.status || fq.q || fq.de || fq.ate ? '<button type="button" class="btn" id="fmMeL">Limpar</button>' : ''}</form>
       <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Nº</th><th>Master</th><th>Cliente</th><th>Período</th><th>Total</th><th>Situação</th><th>Enviada</th><th></th></tr></thead><tbody>
       ${list.map((x) => `<tr><td class="ds-num">${x.number}</td><td class="ds-num">${x.master_number}</td><td>${esc(x.customer_name)}</td><td>${brDt(x.period_from)} a ${brDt(x.period_to)}</td><td class="ds-num">${money(x.total_cents)}</td><td>${badge(x.status, x.status_label)}</td><td>${ts(x.sent_at)}</td><td><button type="button" class="btn small" data-me="${x.id}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`;
-    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'medições', 'Aparecem as mais recentes.'); // 219 (P-215a)
-    if (!list.length) dsEmpty(el.querySelector('.ds-table-wrap'), { icone: '📏', titulo: 'Nenhuma medição' });
+    window.avisoTeto?.(el.querySelector('.ds-table-wrap'), resp219, 'medições', 'Aparecem as mais recentes. Para achar as demais, escolha a situação, procure pelo número, master, cliente ou CPF/CNPJ, ou informe o período — a procura olha todas.'); // 219 (P-215a); 220 (P-219b)
+    if (!list.length) dsEmpty(el.querySelector('.ds-table-wrap'), fq.status || fq.q || fq.de || fq.ate ? { icone: '🔎', titulo: 'Nada encontrado', texto: 'Nenhuma medição com a situação, a procura e o período informados.' } : { icone: '📏', titulo: 'Nenhuma medição' });
+    el.querySelector('#fmMeF').onsubmit = (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); fm.filtroMed = { status: v.status || '', q: String(v.q || '').trim(), de: v.de || '', ate: v.ate || '' }; renderMeasurements(); };
+    const lm = el.querySelector('#fmMeL'); if (lm) lm.onclick = () => { fm.filtroMed = {}; renderMeasurements(); };
     el.querySelectorAll('[data-me]').forEach((b) => (b.onclick = () => openMeasurement(Number(b.dataset.me))));
   }
   async function openMeasurement(id) {

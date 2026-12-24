@@ -236,14 +236,14 @@ rota mudou de formato; todas já devolviam objeto) e a tela mostra **Lista corta
 |---|---|---|---|
 | Recibos (`/api/faturamento/recibos`) | 500 | Sim (no banco) | Total e aviso; pagador procurado sem acento |
 | Lançamentos contábeis (`/api/contabil/lancamentos`) | 500 | Sim (no banco) | Total e aviso |
-| Abastecimentos (`/api/combustivel/abastecimentos`) | 1.000 | Sim (no banco) | Total e aviso; **filtro de unidade antes do corte**; posto/motorista sem acento. Com "só com alerta" (filtrado depois do banco) a lista cortada não informa o total. Os totais do topo somam só o que aparece (o aviso diz) |
+| Abastecimentos (`/api/combustivel/abastecimentos`) | 1.000 | Sim (no banco) | Total e aviso; **filtro de unidade antes do corte**; posto/motorista sem acento. Com "só com alerta" (filtrado depois do banco) a lista cortada não informa o total. Frente 220: com a lista cortada, os totais do topo vêm do banco (mesma consulta, mesmo escopo de unidade) |
 | Pedágios (`/api/combustivel/pedagios`) | 1.000 | Sim (no banco) | Idem |
 | Fleet › Contratos master (`/api/fleet-master/masters`) | 500 | Sim (no banco) | Total e aviso |
 | Fleet › Faturar contrato master (`/api/fleet-master/contratos`) | 1.000 | Não tem procura livre; os filtros são no banco | Total e aviso. **A exportação parava nos 1.000 da tela sem avisar**: agora leva todos os contratos do filtro |
-| Fleet › Rascunhos de fatura (`/api/fleet-master/faturas`) | 500 | Não tem procura (só situação) | Total e aviso |
-| Fleet › Medições (`/api/fleet-master/medicoes`) | 500 | Não tem procura nem filtro | Total e aviso (além das 500 mais recentes, a tela não tem como mostrar as demais — pendência) |
+| Fleet › Rascunhos de fatura (`/api/fleet-master/faturas`) | 500 | Frente 220: procura (`q`) e vencimento (`de`, `ate`), no banco | Total e aviso |
+| Fleet › Medições (`/api/fleet-master/medicoes`) | 500 | Frente 220: situação, procura (`q`) e período (`de`, `ate`), no banco | Total e aviso |
 | Governança › Plano de ação (`/api/governanca/acoes`) | 1.000 | Não tem procura (situação) | Total e aviso |
-| Governança › Reuniões (`/api/governanca/reunioes`) | 500 | Não tem procura nem filtro na tela | Total e aviso; quem só vê as reuniões de que participa (filtro depois do banco) recebe a lista cortada sem total |
+| Governança › Reuniões (`/api/governanca/reunioes`) | 500 | Frente 220: procura (`q`) e período (`de`, `ate`), no banco | Total e aviso; quem só vê as reuniões de que participa (filtro depois do banco) recebe a lista cortada sem total |
 | Governança › Obrigações (`/api/governanca/obrigacoes`) | 1.000 | Não tem procura (situação) | Total e aviso das obrigações cadastradas |
 | Qualidade › Não conformidades (`/api/qualidade/ncs`) | 1.000 | Não tem procura (filtros no banco) | Total e aviso |
 | Qualidade › Registros (`/api/qualidade/registros`) | 1.000 no servidor, **300 na tela** | Não tem procura (filtros no banco) | Total e aviso. A tela cortava em 300 sem dizer nada: agora avisa "Mostrando 300 de N" |
@@ -252,7 +252,7 @@ rota mudou de formato; todas já devolviam objeto) e a tela mostra **Lista corta
 | RH › Férias e afastamentos (`/api/rh/ferias`) | 1.000 | Não tem procura (filtros no banco) | Total e aviso |
 | RH › Solicitações (`/api/rh/solicitacoes`) | 500 | Não tem procura (situação) | Total e aviso |
 | Jurídico › Processos (`/api/juridico/processos`) | 2.000 | Sim (no banco) | Total e aviso |
-| Jurídico › Custos (`/api/juridico/custos`) | 2.000 | Não tem procura (situação) | Total e aviso. Os totais do topo somam só o que aparece (o aviso diz) |
+| Jurídico › Custos (`/api/juridico/custos`) | 2.000 | Não tem procura (situação) | Total e aviso. Frente 220: com a lista cortada, os totais do topo vêm do banco |
 | Jurídico › Contratos com terceiros (`/api/juridico/contratos-terceiros`) | 2.000 | Sim (no banco) | Total e aviso (com "só com alerta", cortada sem total) |
 | Jurídico › Notificações (`/api/juridico/notificacoes`) | 1.000 | Não tem procura (situação) | Total e aviso |
 | Patrimônio › Bens (`/api/patrimonio/bens`) | 1.000 | Sim (no banco) | Total e aviso |
@@ -263,6 +263,11 @@ rota mudou de formato; todas já devolviam objeto) e a tela mostra **Lista corta
 
 Nas listas desta tabela a procura **não** foi trocada para "sem acento" (só as da P-215c e recibos, abastecimentos e
 pedágios): continua o `LIKE` do banco, que ignora maiúsculas só de letras sem acento.
+
+**Frente 220 (P-219d):** a procura sem acento (`contemSemAcento`, em `src/core/sem-acento.js`) entrou também em RH ›
+Colaboradores, Jurídico (processos e contratos com terceiros), Patrimônio (bens e movimentações), Compras (itens,
+requisições e notas de entrada), Fleet (contratos master, contratos e tarifas), lançamentos contábeis e Qualidade
+(treinamentos externos e materiais). Número, placa e CPF/CNPJ continuam como eram. Teste: `test/220-b-listas.test.js`.
 
 **Varredura de `LIMIT` em `src/`.** As 26 listas acima passaram a usar `comTeto` e não aparecem mais na varredura; as da
 frente 215 aparecem na primeira coluna (o teto delas está numa constante). Sobram 324 consultas com `LIMIT` diferente de

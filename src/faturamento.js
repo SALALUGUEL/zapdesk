@@ -10,7 +10,7 @@ import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, NotFoundError, isoDate, isEmail } from './core/validate.js';
-import { PermissionError, requirePerm, can } from './core/permissions.js';
+import { PermissionError, requirePerm, can, nomeDaPermissao } from './core/permissions.js';
 import { entityById, listEntities, defaultEntity } from './empresas.js';
 import { createEntry, updateEntry, docOf, whoIs, cents, METHODS, publicarCobrancaPaga, addEntryHook } from './financeiro.js';
 import { reverseMovement } from './caixa.js';               // estorno de baixa com conta (046)
@@ -848,7 +848,7 @@ export function reverseBaixa(cid, actor, id, b = {}) {
   const movs = baixaMovements(cid, fin?.id);
   if (ext?.beforeReverse) ext.beforeReverse(cid, actor, x); // 168: parcela baixada com conta do Caixa: estorno pelo Financeiro
   if (movs.length && !can(actor, 'financeiro.editar')) {
-    throw new PermissionError('A baixa desta fatura entrou numa conta do Caixa: o estorno também lança a contrapartida no Caixa e precisa da permissão "financeiro.editar". Peça a quem cuida do financeiro.');
+    throw new PermissionError('A baixa desta fatura entrou numa conta do Caixa: o estorno também lança a contrapartida no Caixa e precisa da permissão "' + nomeDaPermissao('financeiro.editar') + '". Peça a quem cuida do financeiro.');
   }
   const recIds = new Set();
   const baixaRec = baixaReceiptId(cid, x);

@@ -187,7 +187,9 @@
   }];
 
   // ------------------------------------------------------------------ opções da empresa (14, 11)
-  const opcao = (o, key) => { const x = o.options[key]; return `<div class="ds-alert ${x.on ? 'ok' : 'warn'}"><b>${e(x.label)}:</b> ${x.on ? 'ligado' : 'desligado'}. <span class="ds-hint">${e(x.hint)}</span> ${o.can_change ? `<button type="button" class="btn small" data-opcao="${key}" data-on="${x.on ? 0 : 1}">${x.on ? 'Desligar' : 'Ligar'}</button>` : '<span class="ds-hint">Só o administrador muda.</span>'}</div>`; };
+  // 220 (P-218b): o texto da opção vai num bloco só. Solto dentro do aviso (uma linha flexível), cada pedaço virava uma
+  // coluna: no celular o nome, a situação e a explicação ficavam espremidos lado a lado.
+  const opcao = (o, key) => { const x = o.options[key]; return `<div class="ds-alert ${x.on ? 'ok' : 'warn'}"><div><b>${e(x.label)}:</b> ${x.on ? 'ligado' : 'desligado'}. <span class="ds-hint">${e(x.hint)}</span></div> ${o.can_change ? `<button type="button" class="btn small" data-opcao="${key}" data-on="${x.on ? 0 : 1}">${x.on ? 'Desligar' : 'Ligar'}</button>` : '<span class="ds-hint">Só o administrador muda.</span>'}</div>`; };
   const ligarOpcoes = (el, aba) => el.querySelectorAll('[data-opcao]').forEach((b) => (b.onclick = async () => {
     const ok = await dsConfirm({ titulo: b.dataset.on === '1' ? 'Ligar esta opção?' : 'Desligar esta opção?', texto: 'Vale para toda a empresa a partir de agora.' });
     if (!ok) return;
