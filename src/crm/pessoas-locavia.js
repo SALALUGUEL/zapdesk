@@ -25,6 +25,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from '../db.js';
+import { comTeto, juntarTeto, comLista } from '../core/lista-teto.js'; // 222 (P-221a): a lista de condutores informa o total
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
@@ -534,11 +535,11 @@ export function condutorDetail(companyId, id) {
 /** Lista "Condutores" do LOCAVIA: os condutores ligados a clientes e os que ainda não são clientes. */
 export function listCondutores(companyId, { q = '', carteira = null } = {}) { // 197: carteira = id de quem é restrito à própria carteira
   const like = `%${String(q).trim()}%`;
-  const a = db.prepare(`SELECT 'cliente' AS origem, d.id, d.name, d.cpf, d.passport, d.foreigner, d.cnh_number, d.cnh_expires, d.active, d.customer_id, c.name AS customer_name
-    FROM customer_drivers d JOIN customers c ON c.id = d.customer_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?)${sqlCarteira(carteira, 'c.owner_id')} ORDER BY d.name LIMIT 300`).all(companyId, like, like);
-  const b = db.prepare(`SELECT 'avulso' AS origem, d.id, d.name, d.cpf, d.passport, d.foreigner, d.cnh_number, d.cnh_expires, d.active, d.customer_id, c.name AS customer_name
-    FROM crm_condutores d LEFT JOIN customers c ON c.id = d.customer_id AND c.company_id = d.company_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?)${sqlCarteira(carteira, 'c.owner_id')} ORDER BY d.name LIMIT 300`).all(companyId, like, like);
-  return [...a, ...b].sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+  const a = comTeto(`SELECT 'cliente' AS origem, d.id, d.name, d.cpf, d.passport, d.foreigner, d.cnh_number, d.cnh_expires, d.active, d.customer_id, c.name AS customer_name
+    FROM customer_drivers d JOIN customers c ON c.id = d.customer_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?)${sqlCarteira(carteira, 'c.owner_id')} ORDER BY d.name`, [companyId, like, like], 300);
+  const b = comTeto(`SELECT 'avulso' AS origem, d.id, d.name, d.cpf, d.passport, d.foreigner, d.cnh_number, d.cnh_expires, d.active, d.customer_id, c.name AS customer_name
+    FROM crm_condutores d LEFT JOIN customers c ON c.id = d.customer_id AND c.company_id = d.company_id WHERE d.company_id = ? AND (d.name LIKE ? OR IFNULL(d.cpf, '') LIKE ?)${sqlCarteira(carteira, 'c.owner_id')} ORDER BY d.name`, [companyId, like, like], 300);
+  return juntarTeto([...a, ...b].sort((x, y) => x.name.localeCompare(y.name, 'pt-BR')), a, b); // 222: total = clientes + avulsos
 }
 const DRIVER_COPY = COLS_CONDUTOR.map(([c]) => c);
 
@@ -674,7 +675,7 @@ export function pessoasRouter({ auth }) {
   r.put('/pessoas/enderecos/:id', auth, wrap((req) => saveAddress(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pessoas/contatos', auth, wrap((req) => saveContact(cid(req), actor(req), null, b(req))));
   r.put('/pessoas/contatos/:id', auth, wrap((req) => saveContact(cid(req), actor(req), req.params.id, b(req))));
-  r.get('/pessoas/condutores', auth, ver, wrap((req) => ({ list: listCondutores(cid(req), { q: String(req.query.q || ''), carteira: carteiraDe(cid(req), actor(req)) }) })));
+  r.get('/pessoas/condutores', auth, ver, wrap((req) => comLista(listCondutores(cid(req), { q: String(req.query.q || ''), carteira: carteiraDe(cid(req), actor(req)) }))));
   r.post('/pessoas/condutores', auth, wrap((req) => saveCondutor(cid(req), actor(req), null, b(req))));
   r.get('/pessoas/condutores/:id', auth, ver, wrap((req) => condutorDetail(cid(req), req.params.id)));
   r.put('/pessoas/condutores/:id', auth, wrap((req) => saveCondutor(cid(req), actor(req), req.params.id, b(req))));

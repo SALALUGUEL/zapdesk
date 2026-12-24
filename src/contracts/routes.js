@@ -10,7 +10,7 @@ import * as rn from './renovacao.js';
 import * as ad from './aditivos.js';
 import { unitScope, keepContractsInScope, reservationGuard } from '../core/escopo.js'; // 138: contratos por unidade (restrito)
 import { marcaHtml, MARCA_CSS, AREA_MM, SAL_VERMELHO } from '../core/marca.js'; // 163: logo oficial SAL nas páginas públicas
-import { comTotal, soTotal } from '../core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
+import { comTotal, soTotal, levarTeto, tetoDe } from '../core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
 
 const memUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
 
@@ -100,7 +100,9 @@ export function contractsRouter({ auth, sendText, recordOutgoing }) {
     renews_contract_id: req.body && Object.hasOwn(req.body, 'renews_contract_id') ? (Number(req.body.renews_contract_id) || null) : undefined,
   })));
   // M05: contratos a vencer (?dias=7|15|30|60) e renovação (novo pedido de reserva, com aprovação humana normal)
-  r.get('/vencendo', auth, ver, wrap((req) => ({ dias: Math.max(1, Math.min(365, Number(req.query.dias) || 15)), vencidos_dias: rn.VENCIDOS_DIAS, filtros: rn.FILTROS_DIAS, list: keepContractsInScope(cid(req), unitScope(req.user, cid(req)), rn.expiringContracts(cid(req), { dias: req.query.dias })) })));
+  // 222 (P-221a): o escopo de unidade entra na consulta (antes do corte de 500) e a resposta leva total/limite/cortada
+  r.get('/vencendo', auth, ver, wrap((req) => { const sc = unitScope(req.user, cid(req)); const rows = rn.expiringContracts(cid(req), { dias: req.query.dias, scope: sc }); const list = levarTeto(rows, keepContractsInScope(cid(req), sc, rows));
+    return { dias: Math.max(1, Math.min(365, Number(req.query.dias) || 15)), vencidos_dias: rn.VENCIDOS_DIAS, filtros: rn.FILTROS_DIAS, list, ...tetoDe(list) }; }));
   r.get('/aditivos/meta', auth, ver, wrap(() => ({ types: ad.AMENDMENT_TYPES, status: ad.AMENDMENT_STATUS })));
   r.get('/:id', auth, ver, wrap((req) => k.contractDetail(cid(req), req.params.id)));
   r.get('/:id/series', auth, ver, wrap((req) => ({ list: k.contractSeries(cid(req), req.params.id) })));

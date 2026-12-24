@@ -752,7 +752,8 @@ export function listHolidays(cid, actor, { arquivados = '', ano = '' } = {}) {
   const where = [`company_id = ?${notExpOnly()}`]; const args = [cid];
   if (!truthy(arquivados)) where.push('archived_at IS NULL');
   if (/^\d{4}$/.test(String(ano))) { where.push("(substr(date, 1, 4) = ? OR substr(COALESCE(end_date, date), 1, 4) = ?)"); args.push(String(ano), String(ano)); }
-  return db.prepare(`SELECT * FROM legal_holidays WHERE ${where.join(' AND ')} ORDER BY date, id LIMIT 1000`).all(...args).map(holidayShape);
+  const rows = comTeto(`SELECT * FROM legal_holidays WHERE ${where.join(' AND ')} ORDER BY date, id`, args, 1000); // 222 (P-221a)
+  return levarTeto(rows, rows.map(holidayShape));
 }
 /** Cadastra um feriado ou suspensão local (o tribunal/comarca informa; o sistema não inventa feriados locais). */
 export function createHoliday(cid, actor, b = {}) {
@@ -1191,8 +1192,9 @@ export function lookup(cid, actor, { tipo = '', q = '' } = {}) {
   manager(actor);
   const s = txt(q, 60) || '';
   const like = `%${s}%`; const d = digits(s);
-  if (tipo === 'cliente') return db.prepare(`SELECT id, name AS label, doc FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND (name LIKE ?${d.length >= 3 ? ' OR doc LIKE ?' : ''})${sqlCarteira(carteiraDe(cid, actor))} ORDER BY name LIMIT 20`).all(cid, like, ...(d.length >= 3 ? [`%${d}%`] : [])).map((r) => ({ ...r, label: `${r.label}${r.doc ? ` · ${fmtDoc(r.doc)}` : ''}` }));
-  if (tipo === 'colaborador') return db.prepare('SELECT id, name AS label FROM hr_employees WHERE company_id = ? AND name LIKE ? ORDER BY status, name LIMIT 20').all(cid, like);
+  const sa = contemSemAcento(['name'], s); // 222 (P-220a): o nome é procurado sem acento e sem diferença de maiúsculas ("joao" acha "João")
+  if (tipo === 'cliente') return db.prepare(`SELECT id, name AS label, doc FROM customers WHERE company_id = ? AND anonymized_at IS NULL AND (name LIKE ? OR ${sa.sql}${d.length >= 3 ? ' OR doc LIKE ?' : ''})${sqlCarteira(carteiraDe(cid, actor))} ORDER BY name LIMIT 20`).all(cid, like, ...sa.args, ...(d.length >= 3 ? [`%${d}%`] : [])).map((r) => ({ ...r, label: `${r.label}${r.doc ? ` · ${fmtDoc(r.doc)}` : ''}` }));
+  if (tipo === 'colaborador') return db.prepare(`SELECT id, name AS label FROM hr_employees WHERE company_id = ? AND (name LIKE ? OR ${sa.sql}) ORDER BY status, name LIMIT 20`).all(cid, like, ...sa.args);
   if (tipo === 'contrato') return db.prepare('SELECT id, number AS label FROM contracts WHERE company_id = ? AND number LIKE ? ORDER BY id DESC LIMIT 20').all(cid, like);
   if (tipo === 'multa') return db.prepare("SELECT id, COALESCE(ait, '(sem AIT)') || ' · ' || plate || ' · ' || infraction_date AS label FROM fleet_fines WHERE company_id = ? AND (ait LIKE ? OR plate LIKE ?) ORDER BY infraction_date DESC LIMIT 20").all(cid, like, `%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`);
   if (tipo === 'sinistro') return db.prepare("SELECT id, 'SIN-' || substr('00000' || number, -5) || ' · ' || plate || ' · ' || occurred_date AS label FROM fleet_claims WHERE company_id = ? AND (plate LIKE ? OR CAST(number AS TEXT) LIKE ?) ORDER BY id DESC LIMIT 20").all(cid, `%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${d || s}%`);
@@ -1248,7 +1250,7 @@ export function juridicoRouter({ auth }) {
   r.post('/prazos/:id/cancelar', auth, wrap((req) => cancelDeadline(cid(req), actor(req), req.params.id, b(req))));
   r.get('/agenda', auth, wrap((req) => agenda(cid(req), actor(req), qs(req))));
   r.get('/prazos/calcular', auth, wrap((req) => calcDeadline(cid(req), actor(req), qs(req))));
-  r.get('/feriados', auth, wrap((req) => ({ list: listHolidays(cid(req), actor(req), qs(req)) })));
+  r.get('/feriados', auth, wrap((req) => comLista(listHolidays(cid(req), actor(req), qs(req))))); // 222 (P-221a): leva total/limite/cortada
   r.post('/feriados', auth, wrap((req) => createHoliday(cid(req), actor(req), b(req))));
   r.post('/feriados/:id/arquivar', auth, wrap((req) => archiveHoliday(cid(req), actor(req), req.params.id, b(req))));
   r.get('/custos', auth, wrap((req) => listCosts(cid(req), actor(req), qs(req))));

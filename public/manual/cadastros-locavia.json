@@ -101,7 +101,8 @@
         "A ocorrência não pode ter data futura.",
         "Nada aqui gera cobrança, muda preço ou manda mensagem ao cliente. É registro e relatório.",
         "Só pessoas registram. O Lion não registra nem exporta nada neste módulo.",
-        "Quem é restrito a algumas unidades só consulta as reservas das unidades dele."
+        "Quem é restrito a algumas unidades só consulta as reservas das unidades dele.",
+        "As ocorrências negativas aparecem até 5.000 na tela, as mais recentes do período. Quando há mais, aparece o aviso **Lista cortada**, com quantas estão na tela e quantas existem; a contagem por motivo e o arquivo (CSV ou PDF) levam todas."
       ],
       "duvidas": [
         [
@@ -295,7 +296,8 @@
         "O recurso é **só registro**: ele não muda a situação nem a cobrança da multa. Isso continua em **🚗 Frota › 🧾 Multas**.",
         "A tabela de infrações traz os valores que a empresa digita. O sistema não traz a tabela oficial de trânsito.",
         "Recurso em julgamento com a data limite vencida aparece com o selo **prazo vencido**.",
-        "Infração não é apagada: é desativada."
+        "Infração não é apagada: é desativada.",
+        "A tabela de infrações mostra até 2.000 códigos, os ativos primeiro. Quando há mais, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [
@@ -466,7 +468,8 @@
         "Os contratos desta lista são os contratos com terceiros cadastrados em **⚖️ Jurídico**. Aqui só entram os itens.",
         "Os pagamentos mostrados são as contas a pagar em aberto do Financeiro. Esta tela não paga nem dá baixa em nada.",
         "Item de contrato não é apagado: é inativado.",
-        "Quem é restrito a algumas unidades só vê as contas a pagar das unidades dele."
+        "Quem é restrito a algumas unidades só vê as contas a pagar das unidades dele.",
+        "Os contratos com fornecedor aparecem até 500, os cadastrados mais recentemente. Quando há mais, aparece o aviso **Lista cortada**; os demais estão em Jurídico › Contratos, que tem procura."
       ],
       "duvidas": [
         [
@@ -1171,7 +1174,8 @@
         "Fechamento cancelado aparece na lista com o selo **Fechamento cancelado** e não recebe forma de pagamento.",
         "Observação de contrato não é apagada: é retirada, com motivo, e continua visível riscada.",
         "Só pessoas registram. O Lion não anota em contrato nem informa pagamento.",
-        "Quem é restrito a algumas unidades só abre contratos e fechamentos das unidades dele."
+        "Quem é restrito a algumas unidades só abre contratos e fechamentos das unidades dele.",
+        "A lista da forma de pagamento mostra os 200 fechamentos mais recentes. Quando há mais, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem; os demais estão em Locações › Fechamento."
       ],
       "duvidas": [
         [
@@ -1377,7 +1381,8 @@
         "Quando a OS não pode ser reaberta, a linha mostra “Não reabre” com o motivo, no lugar do botão.",
         "O orçamento não pode ser recebido antes de ser solicitado, e as etapas não aceitam data futura. OS concluída ou cancelada não muda mais as etapas.",
         "Toda reabertura e todo cancelamento desfeito ficam em **Histórico de reaberturas**, com o motivo e quem fez.",
-        "Só pessoas registram etapas e reabrem. O Lion não faz nada nesta aba."
+        "Só pessoas registram etapas e reabrem. O Lion não faz nada nesta aba.",
+        "Cada lista desta aba mostra até 300 ordens de serviço (e as 100 reaberturas mais recentes no histórico). Quando há mais, aparece o aviso **Lista cortada**, com quantas estão na tela e quantas existem. A procura por placa, número ou serviço olha todas."
       ],
       "duvidas": [
         [
@@ -1473,7 +1478,8 @@
         "Os valores são os das faturas, sem juros nem multa de atraso.",
         "Medição é o demonstrativo que o cliente aprova antes da fatura. Ela é gerada no **🧾 Faturamento**; aqui é só a lista.",
         "Medição reprovada mostra o motivo informado pelo cliente.",
-        "Tudo nesta aba é **só leitura**: nada é emitido, cobrado ou enviado."
+        "Tudo nesta aba é **só leitura**: nada é emitido, cobrado ou enviado.",
+        "O relatório de medições mostra até 2.000, as de número mais alto. Quando o filtro tem mais, aparece o aviso **Lista cortada** e os totais da tela somam só as que aparecem; o arquivo leva todas."
       ],
       "duvidas": [
         [

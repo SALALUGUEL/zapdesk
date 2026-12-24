@@ -296,9 +296,11 @@
     });
   }
   async function condutores(q = '') {
-    let list;
-    try { list = (await api(`/api/crm/pessoas/condutores?q=${encodeURIComponent(q)}`)).list; } catch (err) { return fail(err); }
-    const dl = dialogo({ titulo: '🪪 Anexos dos condutores', largo: true, corpo: `<div class="ds-toolbar"><label class="ds-filter">Procurar <input id="f174CQ" value="${E(q)}" placeholder="Nome ou CPF"></label><button type="button" class="btn" id="f174CBuscar">Procurar</button></div>
+    let list, r222;
+    try { r222 = await api(`/api/crm/pessoas/condutores?q=${encodeURIComponent(q)}`); list = r222.list; } catch (err) { return fail(err); }
+    // 222 (P-221a): a tela mostra 200; o servidor traz até 300 de cada origem e diz quantos existem
+    const aviso222 = list.length > 200 || r222.cortada ? window.avisoTetoHtml?.({ cortada: true, total: r222.total, list: list.slice(0, 200) }, 'condutores', 'Aparecem em ordem alfabética. Para achar os demais, procure pelo nome ou pelo CPF — a procura olha todos.') || '' : '';
+    const dl = dialogo({ titulo: '🪪 Anexos dos condutores', largo: true, corpo: `<div class="ds-toolbar"><label class="ds-filter">Procurar <input id="f174CQ" value="${E(q)}" placeholder="Nome ou CPF"></label><button type="button" class="btn" id="f174CBuscar">Procurar</button></div>${aviso222}
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Condutor</th><th>CPF</th><th>Ligado a</th><th></th></tr>
         ${list.slice(0, 200).map((x) => `<tr><td>${E(x.name)}</td><td>${E(x.cpf || x.passport || '—')}</td><td>${x.origem === 'avulso' ? 'sem cadastro de cliente' : E(x.customer_name || '')}</td>
           <td><button type="button" class="btn small" data-cond="${x.origem === 'avulso' ? 'condutor' : 'driver'}:${x.id}" data-nome="${E(x.name)}">📎 Anexos</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhum condutor.</td></tr>'}</table></div>` });

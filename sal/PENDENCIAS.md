@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 16 |
-| Resolvidas | 167 |
-| **Total de pendências** | **355** |
+| Abertas — desenvolvimento | 14 |
+| Resolvidas | 171 |
+| **Total de pendências** | **357** |
 
 Dentro de "dependem do dono":
 
@@ -348,12 +348,10 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-216a** | Contabilidade: "Gerar do Financeiro" e "lançar em lote" de um mês cheio (cerca de 2.000 lançamentos) ainda podem passar de 0,5 s; medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | São gravações; as leituras ficaram abaixo de 0,3 s na máquina de desenvolvimento. Não medido em produção. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-219e** | Medir o Relatório de atendimento com mais de 6.000 atendimentos e as listas de RH, jurídico, patrimônio, compras, recibos e contabilidade com dados (a base do ensaio não os povoa); planilha completa de Faturas leva 0,61 s com 19.841 faturas. | Nada passou de 0,5 s nas listas medidas, na máquina de desenvolvimento. |
-| **P-221a** | 28 listas de tela ainda sem aviso de corte (condutores, contratos a vencer, reajustes, alienação, pedidos da Assistência, autorizações de saída, relatórios das telas do LOCAVIA, benefícios, origens de marketing, disparos; 7 delas em compras, jurídico e RH). Em contratos a vencer e fechamentos com pagamento o filtro de unidade é aplicado depois do corte: conferir e corrigir com teste. | 77 das 115 consultas da varredura avisam (frente 221); lista em docs/ENSAIO-CARGA-212.md, seção "Frente 221". |
-| **P-221b** | Medir na base grande as contagens novas (reservas, documentos, A faturar, Assistência) e criar índice se alguma passar de 0,5 s; registrar a "falha antes" de Assistência, taxas, movimentações e arquivo de notas de entrada (hoje a prova é a leitura do código); abrir no navegador as telas com aviso novo vistas só por código. | Cinco telas foram abertas no computador e no celular. |
-| **P-221c** | Procura de Conversas não ignora acento; tipos de decisão que outros módulos registram na fila das Alçadas (Marketing) não informam corte. | Só pesa com mais de 300 conversas no filtro ou 500 decisões por origem. |
-| **P-220a** | Procura sem acento nas listas de escolha do Jurídico (seletores de processo e de parte). Das 95 telas capturadas na frente 220, cerca de 12 foram olhadas à mão; as demais só por verificação automática. | As listas principais já ignoram acento; o QA de telas passa. |
 | **P-223a** | Defeitos de tela vistos nas imagens da frente 223: CNPJ e CPF sem pontuação em Notas de entrada e no Aging; palavra "audit" em Licenciados › Regras; texto de Frota › Pendências sem recall e garantia; botão Marcar origem numa linha só dele; "6 jogo" (unidade sem plural) e "Nova resposta da equipe" em solicitação aberta pela própria equipe, na conta do site. | Nenhum impede o uso; as imagens mostram a tela como está. |
 | **P-223b** | Cadastros LOCAVIA › Frota: em captura completa a foto saiu com a fila de abas rolada e, uma vez, com o conteúdo de outra aba — ver se é defeito de tela ou só da captura. Cerca de 50 imagens do Manual mostram alguns registros a menos que os dados de exemplo de hoje. | A imagem publicada está certa; legendas citam nomes, não números. |
+| **P-222a** | Cruzamento de garantias com ordens de serviço por carro sem teto: com volume extremo num carro só (1.003 garantias e 606 ordens) o painel de alertas do Lion levou o servidor de ensaio a mais de 7 GB de memória. Pôr teto no cruzamento. | Volume irreal para um carro; visto no ensaio da frente 222. |
+| **P-222b** | Medir com volume, e como pessoa restrita a unidade, as contagens das listas da frente 222 (a base do ensaio não tem esses dados); abrir Garantias e Carteira de vendedores com lista cortada; conferir a troca de aba do "Abrir esta tela" depois de uma aba com 5.000 linhas; nova tentativa no envio do roteiro de ensaio da migração quando a conexão ociosa cai. | Nenhuma das contagens medidas passou de 0,5 s. |
 
 ## Resolvidas
 
@@ -528,6 +526,10 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-217a** | 24/12/2026, frente 223 (os 2 capítulos do Site com imagem; página servida dentro do navegador das capturas, pedidos externos bloqueados; nenhum capítulo sem imagem) | scripts/manual-capturas-roteiro.mjs; test/211-i-manual-imagens.test.js |
 | **P-217b** | 24/12/2026, frente 223 (as 17 telas vazias ganharam dado fictício e imagem nova; outras 13 refeitas; 32 abertas uma a uma) | scripts/manual-capturas-dados.mjs; docs/MANUAL-IMAGENS-217.md; test/217-manual-imagens.test.js |
 | **P-217f** | 24/12/2026, frente 223 (361 diferenças olhadas: 6 corrigidas no Manual, 96 exceções com motivo, 259 eram alarme falso do conferidor, corrigido) | scripts/manual-conferir.mjs; scripts/manual-conferir-enfase.json |
+| **P-221a** | 24/12/2026, frente 222 (as 28 listas restantes: 26 avisam, 2 não têm tela; das 115 consultas, 103 avisam, 5 sem tela, 7 por desenho; filtro de unidade antes do corte em contratos a vencer, fechamentos com pagamento, ordens encerradas, alienação e assistência) | test/222-a; test/222-b; docs/ENSAIO-CARGA-212.md |
+| **P-221b** | 24/12/2026, frente 222 (tempos na base grande, nenhum acima de 0,5 s; "falha antes" de test/221-b registrada; 22 telas abertas no computador e no celular com lista cortada) | docs/DESEMPENHO-216.md, seção "Frente 222" |
+| **P-221c** | 24/12/2026, frente 222 (procura de Conversas sem acento; descontos e indicações do Marketing na fila das Alçadas informam corte) | test/222-b |
+| **P-220a** | 24/12/2026, frente 222 (listas de escolha de cliente e colaborador do Jurídico ignoram acento) | test/222-b |
 
 ## Histórico por frente
 
@@ -975,4 +977,7 @@ Defeitos corrigidos: em A faturar, itens já faturados escondiam os que faltavam
 
 ### Frente 223 — imagens do Manual (24/12/2026)
 - P-217a, P-217b, P-217f resolvidas; P-223a, P-223b (dev); P-217d (dono) ampliada.
+
+### Frente 222 — listas restantes e medição (24/12/2026)
+- P-221a, P-221b, P-221c, P-220a resolvidas; P-222a, P-222b (dev).
 

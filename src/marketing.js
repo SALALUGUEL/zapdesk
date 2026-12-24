@@ -32,7 +32,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from './db.js';
-import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
+import { comTeto, levarTeto, comLista, tetoDe, ateTeto } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, normPhone, ValidationError } from './core/validate.js';
@@ -483,8 +483,9 @@ export function useApproval(cid, actor, id) {
 
 // Alçadas (098): o desconto de cupom entra como tipo de operação com aprovação (regras em 🏛️ Governança › Alçadas).
 registrarTipo('desconto', { label: 'Desconto de cupom (Marketing)', perm: 'marketing.desconto.aprovar', ver: ['marketing.ver', 'marketing.gerenciar', 'marketing.desconto.aprovar'], onde: '📣 Marketing › 🎟️ Cupons', valor: 'desconto sugerido' }, {
-  pendentes: (cid) => db.prepare(`SELECT u.id, u.discount_cents, u.created_by, c.code FROM mkt_coupon_uses u JOIN mkt_coupons c ON c.id = u.coupon_id
-    WHERE u.company_id = ? AND u.status = 'sugerido' ORDER BY u.id LIMIT 500`).all(cid)
+  // 222 (P-221c): ateTeto avisa a fila das Alçadas quando esta origem veio cheia (500) — a fila diz que há mais descontos esperando
+  pendentes: (cid) => ateTeto(500, db.prepare(`SELECT u.id, u.discount_cents, u.created_by, c.code FROM mkt_coupon_uses u JOIN mkt_coupons c ON c.id = u.coupon_id
+    WHERE u.company_id = ? AND u.status = 'sugerido' ORDER BY u.id LIMIT 500`).all(cid))
     .map((u) => ({ ref_id: u.id, label: `Cupom ${u.code} · uso #${u.id}`, valor_cents: u.discount_cents || 0, versao: '', requesters: [u.created_by] })),
   label: (id) => { const r = db.prepare('SELECT c.code FROM mkt_coupon_uses u JOIN mkt_coupons c ON c.id = u.coupon_id WHERE u.id = ?').get(id); return r ? `Cupom ${r.code} · uso #${id}` : null; },
 });
@@ -726,14 +727,17 @@ export function listOrigins(cid, actor, b = {}) {
   if (b.campaign_id) where.push('campaign_id = @campaign_id');
   if (b.subject_type) where.push('subject_type = @subject_type');
   if (b.method) where.push('method = @method');
-  const rows = db.prepare(`SELECT * FROM mkt_origins WHERE ${where.join(' AND ')} ORDER BY first_at DESC LIMIT 1000`)
-    .all({ cid, fromTs: p.fromTs, toTs: p.toTs, channel: String(b.channel || ''), campaign_id: Number(b.campaign_id || 0), subject_type: String(b.subject_type || ''), method: String(b.method || '') })
-    .filter((o) => o.subject_type !== 'cliente' || veCliente(cid, actor, Number(o.subject_id))); // 197: origem marcada no cliente de outra carteira
+  // 222 (P-221a): a lista informa o total do filtro; quem é restrito à carteira (filtro em JavaScript) recebe "existem mais" quando corta
+  const brutas = comTeto(`SELECT * FROM mkt_origins WHERE ${where.join(' AND ')} ORDER BY first_at DESC`,
+    [{ cid, fromTs: p.fromTs, toTs: p.toTs, channel: String(b.channel || ''), campaign_id: Number(b.campaign_id || 0), subject_type: String(b.subject_type || ''), method: String(b.method || '') }], 1000);
+  const rows = levarTeto(brutas, brutas.filter((o) => o.subject_type !== 'cliente' || veCliente(cid, actor, Number(o.subject_id)))); // 197: origem marcada no cliente de outra carteira
   // pedidos de reserva do período ainda sem origem (nem própria, nem da conversa, nem do cliente): para a equipe marcar
   const ctx = attribution(cid);
-  const pending = db.prepare('SELECT id, code, customer_name, chat_id, customer_id, status, total_cents, created_at FROM reservation_requests WHERE company_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 300')
-    .all(cid, p.fromTs, p.toTs).filter((r) => !ctx.ofReservation(r)).map((r) => ({ id: r.id, code: r.code, customer_name: r.customer_name, status: r.status, total_cents: r.total_cents, created_at: r.created_at }));
-  return { ...p, list: rows.map((o) => originView(cid, o)), pending_reservations: pending };
+  // 222 (P-221a): olhava só os 300 pedidos mais recentes do período; agora o banco diz se havia mais pedidos do que os olhados
+  const pedidos = comTeto('SELECT id, code, customer_name, chat_id, customer_id, status, total_cents, created_at FROM reservation_requests WHERE company_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC', [cid, p.fromTs, p.toTs], 300);
+  const pending = pedidos.filter((r) => !ctx.ofReservation(r)).map((r) => ({ id: r.id, code: r.code, customer_name: r.customer_name, status: r.status, total_cents: r.total_cents, created_at: r.created_at }));
+  const cp = tetoDe(pedidos);
+  return { ...p, list: levarTeto(rows, rows.map((o) => originView(cid, o))), ...tetoDe(rows), pending_reservations: pending, pending_corte: { olhados: pedidos.length, pedidos_no_periodo: cp.total, limite: cp.limite, cortada: cp.cortada } };
 }
 /** Busca o que marcar (clientes, pedidos, solicitações e conversas recentes) por nome, código ou telefone. */
 export function searchSubjects(cid, actor, { q = '' } = {}) {

@@ -13,6 +13,7 @@
 import { db } from './db.js';
 import { audit } from './core/tenancy.js';
 import { outOfScope } from './core/escopo.js';
+import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 222 (P-221a)
 import { _rh, today } from './rh.js';
 
 const { manager, viewer, sc, fail, txt, longTxt, who, now } = _rh;
@@ -79,8 +80,9 @@ export function reopenMonth(cid, actor, closingId, b = {}) {
 export function listClosings(cid, actor, { mes = '' } = {}) {
   viewer(actor);
   const m = /^\d{4}-\d{2}$/.test(String(mes)) ? mes : null;
-  const list = db.prepare(`${SELECT} WHERE c.company_id = ?${m ? ' AND c.ref_month = ?' : ''} ORDER BY c.ref_month DESC, c.id DESC LIMIT 200`).all(...(m ? [cid, m] : [cid])).map(shape);
-  return { list, status: CLOSING_STATUS, min_reason: MIN_REOPEN_REASON };
+  const rows = comTeto(`${SELECT} WHERE c.company_id = ?${m ? ' AND c.ref_month = ?' : ''} ORDER BY c.ref_month DESC, c.id DESC`, m ? [cid, m] : [cid], 200); // 222 (P-221a)
+  const list = levarTeto(rows, rows.map(shape));
+  return { list, ...tetoDe(list), status: CLOSING_STATUS, min_reason: MIN_REOPEN_REASON };
 }
 
 /** Situação de um mês (para a tela da contabilidade). */

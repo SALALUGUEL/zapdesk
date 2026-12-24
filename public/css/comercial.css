@@ -161,6 +161,8 @@
   /* tabelas viram cartões empilhados (rótulo de cada coluna vem do cabeçalho: public/comercial-ux.js põe data-label) */
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack { display: block; background: transparent; }
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) .table-wrap:has(> table.cx-stack) { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+  /* 222: no celular os cartões dos destinatários saíam da caixa de 60vh (rolagem desligada na linha acima) e passavam por baixo do botão Voltar */
+  #bcDlg .bc-rec:has(> table.cx-stack) { max-height: none; }
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack :is(thead, tr.cx-head) { display: none; }
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack tbody { display: grid; gap: var(--s2, 8px); }
   :is(#comDlg, #crmDlg, #lcDlg, #portalDlg, #mktDlg, #licenDlg, #bcDlg) table.cx-stack tr { display: grid; grid-template-columns: minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 10px); box-shadow: var(--shadow); padding: 6px 12px; }

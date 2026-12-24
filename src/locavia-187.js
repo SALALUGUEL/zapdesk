@@ -23,7 +23,8 @@ import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
 import { isoDate } from './core/validate.js';
-import { scopeOf, reservationVisible, vehicleInScope, notFound } from './core/escopo.js';
+import { scopeOf, reservationVisible, vehicleInScope, notFound, reservationScopeSql } from './core/escopo.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 222 (P-221a)
 import { localDate } from './core/horas-uteis.js';
 import { anonymizeHooks } from './crm/hooks.js';
 import { buildPdf } from './ged/pdf.js';
@@ -350,9 +351,12 @@ export function setClosingPayment(cid, actor, closingId, b = {}) {
 export function closingsWithPayment(cid, actor) {
   requirePerm(actor, 'reservas.ver');
   const scope = scopeOf(actor, cid);
-  return db.prepare(`SELECT c.id, c.reservation_id, c.status, c.net_cents, c.closed_at, r.code AS reservation_code, r.customer_name FROM rent_closings c JOIN reservation_requests r ON r.id = c.reservation_id
-    WHERE c.company_id = ? ORDER BY c.closed_at DESC LIMIT 200`).all(cid).filter((c) => reservationVisible(cid, scope, c.reservation_id))
-    .map((c) => ({ ...c, payments: closingPays(cid, c.id).map((p) => `${p.method_label} R$ ${brl(p.amount_cents)}`).join(' + ') || null }));
+  // 222 (P-221a): o escopo de unidade entra na consulta — antes o corte pegava os 200 fechamentos mais recentes da EMPRESA e só
+  // depois tirava os de outra unidade (a pessoa restrita recebia menos do que existe dela, até zero)
+  const rows = comTeto(`SELECT c.id, c.reservation_id, c.status, c.net_cents, c.closed_at, r.code AS reservation_code, r.customer_name FROM rent_closings c JOIN reservation_requests r ON r.id = c.reservation_id
+    WHERE c.company_id = ?${reservationScopeSql(scope, 'r')} ORDER BY c.closed_at DESC`, [cid], 200);
+  return levarTeto(rows, rows.filter((c) => reservationVisible(cid, scope, c.reservation_id))
+    .map((c) => ({ ...c, payments: closingPays(cid, c.id).map((p) => `${p.method_label} R$ ${brl(p.amount_cents)}`).join(' + ') || null })));
 }
 
 // ================================================================ meta e rotas
@@ -409,7 +413,7 @@ export function locavia187Router({ auth }) {
   r.post('/contratos/:id/observacoes', auth, wrap((req) => addContractNote(...A(req), req.params.id, body(req))));
   r.post('/contratos/:id/observacoes/:nid/retirar', auth, wrap((req) => removeContractNote(...A(req), req.params.id, req.params.nid, body(req))));
   // 6. forma de pagamento no encerramento
-  r.get('/fechamentos', auth, wrap((req) => closingsWithPayment(...A(req))));
+  r.get('/fechamentos', auth, wrap((req) => { const list = closingsWithPayment(...A(req)); return req.query.com_total === '1' ? comLista(list) : list; })); // 222 (P-221a): ?com_total=1 → { list, total, limite, cortada }
   r.get('/fechamentos/:id/pagamento', auth, wrap((req) => closingPayment(...A(req), req.params.id)));
   r.put('/fechamentos/:id/pagamento', auth, wrap((req) => setClosingPayment(...A(req), req.params.id, body(req))));
   for (const fn of EXTRA.routes) fn(H);

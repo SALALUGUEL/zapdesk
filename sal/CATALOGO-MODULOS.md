@@ -1345,3 +1345,12 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 |---|---|---|---|
 | Manual | Conferidor: nome escrito igual vale mais que o parecido; conferência completa sem diferença de grafia | ✅ | scripts/manual-conferir.mjs; scripts/manual-conferir-enfase.json; docs/MANUAL.md |
 
+## Frente 222 — listas restantes e medição (24/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Plataforma | Listas de tela com teto: as 115 consultas tratadas (103 avisam "Mostrando X de Y", 5 sem tela, 7 por desenho) | ✅ | test/222-a; test/222-b; docs/ENSAIO-CARGA-212.md |
+| Atendimento | Conversas: procura ignora acento em nome, empresa, última mensagem e etiqueta | ✅ | test/222-b |
+| Jurídico | Listas de escolha de cliente e colaborador ignoram acento | ✅ | test/222-b |
+| Governança | Fila de decisões mostra o nome do tipo de documento | ✅ | test/223-nomes-na-fila.test.js |
+

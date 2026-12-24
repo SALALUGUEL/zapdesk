@@ -133,7 +133,8 @@
       "regras": [
         "As parcelas viram contas a pagar em rascunho, que precisam de aprovação para entrar no Financeiro.",
         "**Desfazer quitação** é só do administrador, exige motivo e só funciona enquanto a conta da quitação **não foi paga**. Fica registrado.",
-        "Contrato quitado que ainda tem parcela em aberto no Financeiro continua aparecendo no relatório de endividamento."
+        "Contrato quitado que ainda tem parcela em aberto no Financeiro continua aparecendo no relatório de endividamento.",
+        "A lista mostra até 500 contratos, os cadastrados mais recentemente. Quando há mais, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [

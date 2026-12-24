@@ -436,7 +436,8 @@
         }
       ],
       "regras": [
-        "A avaliação é apoio para a conversa de feedback. O resultado **não decide** salário, promoção nem desligamento sozinho: qualquer decisão é de uma pessoa."
+        "A avaliação é apoio para a conversa de feedback. O resultado **não decide** salário, promoção nem desligamento sozinho: qualquer decisão é de uma pessoa.",
+        "A lista mostra até 100 ciclos, os abertos primeiro. Quando há mais, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [
@@ -484,7 +485,8 @@
         }
       ],
       "regras": [
-        "Os alertas de descanso entre turnos e de dias seguidos só aparecem se a empresa configurar os números."
+        "Os alertas de descanso entre turnos e de dias seguidos só aparecem se a empresa configurar os números.",
+        "A grade mostra até 500 colaboradores, em ordem alfabética. Quando há mais, aparece o aviso **Lista cortada** e os totais por dia contam só os que aparecem: escolha a unidade."
       ],
       "duvidas": [
         [
@@ -530,7 +532,8 @@
         }
       ],
       "regras": [
-        "As férias coletivas também passam por aprovação."
+        "As férias coletivas também passam por aprovação.",
+        "A lista mostra até 100 férias coletivas, as de início mais recente. Quando há mais, aparece o aviso **Lista cortada**, com quantas estão na tela e quantas existem."
       ],
       "duvidas": [
         [
@@ -616,7 +619,8 @@
         }
       ],
       "regras": [
-        "Depois de fechado, o ponto, os afastamentos, o banco de horas e as solicitações do mês só mudam com reabertura justificada, que fica registrada."
+        "Depois de fechado, o ponto, os afastamentos, o banco de horas e as solicitações do mês só mudam com reabertura justificada, que fica registrada.",
+        "A lista mostra até 200 fechamentos, os dos meses mais recentes. Quando há mais, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [

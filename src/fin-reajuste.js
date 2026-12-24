@@ -23,7 +23,8 @@ import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companySetting, setCompanySetting } from './core/tenancy.js';
 import { can, requirePerm, PermissionError } from './core/permissions.js';
-import { scopeOf, unitInScope } from './core/escopo.js';
+import { scopeOf, unitInScope, unitClause } from './core/escopo.js';
+import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 222 (P-221a): propostas e histórico informam o total
 import * as fin from './financeiro.js';
 import './fin-rotinas.js'; // fin_recurring (114)
 
@@ -138,12 +139,19 @@ export function overview(cid, actor) {
     if (r.end_month && r.end_month < an.apply_from) continue;
     pendentes.push({ index_padrao: !!r.index_padrao, recurring_id: r.id, description: r.description, name: r.name, doc: r.doc, audience: r.audience, amount_cents: r.amount_cents, index_kind: r.index_kind, index_name: r.index_kind === 'outro' ? (r.index_label || 'Outro') : INDICES[r.index_kind], ...an });
   }
-  const adj = db.prepare('SELECT a.*, r.description, r.name, u.name AS proposed_by_name, v.name AS decided_by_name FROM fin_recurring_adjustments a JOIN fin_recurring r ON r.id = a.recurring_id LEFT JOIN users u ON u.id = a.proposed_by LEFT JOIN users v ON v.id = a.decided_by WHERE a.company_id = ? ORDER BY a.id DESC LIMIT 300').all(cid)
-    .filter((a) => ids.has(a.recurring_id) || unitInScope(sc, recRow(cid, a.recurring_id)?.unit_id)).map(adjView);
+  // 222 (P-221a): o escopo de unidade entra na consulta (antes do corte de 300); o filtro em JavaScript continua, como conferência
+  const uc = unitClause(sc, 'r.unit_id');
+  // As propostas e o histórico têm cada um o seu teto de 300: antes eram os 300 ajustes mais recentes JUNTOS, e uma proposta ainda
+  // esperando aprovação sumia da tela quando havia 300 ajustes mais novos que ela.
+  const ler = (cond) => {
+    const brutas = comTeto(`SELECT a.*, r.description, r.name, u.name AS proposed_by_name, v.name AS decided_by_name FROM fin_recurring_adjustments a JOIN fin_recurring r ON r.id = a.recurring_id LEFT JOIN users u ON u.id = a.proposed_by LEFT JOIN users v ON v.id = a.decided_by WHERE a.company_id = ? AND ${cond}${uc.sql} ORDER BY a.id DESC`, [cid, ...uc.args], 300);
+    return levarTeto(brutas, brutas.filter((a) => ids.has(a.recurring_id) || unitInScope(sc, recRow(cid, a.recurring_id)?.unit_id)).map(adjView));
+  };
+  const propostas = ler("a.status = 'proposto'"); const historico = ler("a.status <> 'proposto'");
   return {
     ...base,
     recorrentes: recs.map((r) => ({ id: r.id, description: r.description, name: r.name, amount_cents: r.amount_cents, start_month: r.start_month, index_kind: r.index_kind, index_label: r.index_label, base_month: r.base_month, index_padrao: !!r.index_padrao })),
-    pendentes, propostas: adj.filter((a) => a.status === 'proposto'), historico: adj.filter((a) => a.status !== 'proposto'),
+    pendentes, propostas, historico, propostas_corte: tetoDe(propostas), historico_corte: tetoDe(historico), // 222: { total, limite, cortada } de cada lista
   };
 }
 

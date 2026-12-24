@@ -448,14 +448,14 @@ export function noticeCandidates(cid, actor, { dias = '' } = {}) {
   viewer(actor); finReader(actor);
   const n = dias === '' || dias == null ? MIN_OVERDUE_DAYS : Math.max(1, Math.min(3650, Number(dias) || MIN_OVERDUE_DAYS));
   const limit = addDays(today(), -n + 1);   // vencida há n dias ou mais: due_date <= hoje − n
-  const rows = db.prepare(`SELECT doc, MAX(name) AS name, MAX(customer_id) AS customer_id, COUNT(*) AS qty, SUM(amount_cents) AS total_cents, MIN(due_date) AS oldest_due
-    FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ? GROUP BY doc HAVING MIN(due_date) < ? ORDER BY MIN(due_date) LIMIT 1000`).all(cid, today(), limit);
-  return rows.map((r) => {
+  const rows = comTeto(`SELECT doc, MAX(name) AS name, MAX(customer_id) AS customer_id, COUNT(*) AS qty, SUM(amount_cents) AS total_cents, MIN(due_date) AS oldest_due
+    FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ? GROUP BY doc HAVING MIN(due_date) < ? ORDER BY MIN(due_date)`, [cid, today(), limit], 1000); // 222 (P-221a)
+  return levarTeto(rows, rows.map((r) => {
     const cu = db.prepare('SELECT id, name, email FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(cid, r.doc);
     const last = db.prepare("SELECT id, number, status, created_at, sent_at FROM legal_notices WHERE company_id = ? AND doc = ? AND status <> 'cancelada' ORDER BY id DESC LIMIT 1").get(cid, r.doc);
     return { ...r, name: cu?.name || r.name || '', doc_fmt: fmtDoc(r.doc), email: cu?.email || null, days_overdue: daysBetween(r.oldest_due, today()), min_days: n,
       last_notice: last ? { ...last, code: noticeCode(last.number), status_label: NOTICE_STATUS[last.status] } : null };
-  });
+  }));
 }
 
 function noticeRow(cid, id) {
@@ -907,7 +907,7 @@ export function juridicoGestaoRouter({ auth }) {
   r.get('/contratos-terceiros-documentos/:id/arquivo', auth, send((req) => readContractFile(cid(req), actor(req), req.params.id)));
   r.post('/contratos-terceiros-documentos/:id/arquivar', auth, wrap((req) => archiveContractFile(cid(req), actor(req), req.params.id)));
   // notificações de cobrança
-  r.get('/notificacoes/candidatos', auth, wrap((req) => ({ list: noticeCandidates(cid(req), actor(req), qs(req)) })));
+  r.get('/notificacoes/candidatos', auth, wrap((req) => comLista(noticeCandidates(cid(req), actor(req), qs(req))))); // 222 (P-221a): leva total/limite/cortada
   r.get('/notificacoes', auth, wrap((req) => comLista(listNotices(cid(req), actor(req), qs(req))))); // 219
   r.post('/notificacoes', auth, wrap((req) => createNotice(cid(req), actor(req), b(req))));
   r.get('/notificacoes/:id', auth, wrap((req) => noticeDetail(cid(req), actor(req), req.params.id)));

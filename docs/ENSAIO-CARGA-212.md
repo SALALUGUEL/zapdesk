@@ -462,6 +462,7 @@ consultas dela somam **115** (o texto da frente 219 dizia 117). Estado de cada u
 - **3** devolvem o total, mas nenhuma tela lista a rota (não há onde avisar);
 - **7** foram reclassificadas como painel, detalhe ou paginação **por desenho** (sem aviso);
 - **28** **ainda faltam** (continuam cortando sem dizer).
+  *(Fechadas na frente 222 — ver a seção seguinte.)*
 
 Como foi feito: `comTeto` na consulta (a contagem só roda quando a lista bate no teto), `levarTeto` depois de `map`/`filter`,
 `comLista` na rota e `avisoTeto`/`avisoTetoHtml` na tela. Onde ainda sobra filtro em JavaScript depois do banco (impedidos
@@ -597,6 +598,104 @@ As 28 que faltam: 7 estão em arquivos que a frente 220 estava alterando (`compr
 `juridico-gestao.js`, `rh-fechamento.js`, `rh-gestao.js`) e não foram tocadas; as outras 21 devolvem lista pura, juntam
 consultas em JavaScript ou são relatórios das telas do LOCAVIA, e pedem mudança de formato ou conferência de tela que
 não coube aqui.
+
+### Frente 222 — fecha a P-221a (as 28 listas que ainda cortavam sem avisar), a P-221b, a P-221c e a P-220a
+
+As 28 consultas que a frente 221 deixou sem aviso foram conferidas uma a uma. Estado das **115** consultas da tabela
+depois desta frente:
+
+- **103** avisam (77 da frente 221 + 26 desta): a resposta leva `total`, `limite` e `cortada` no mesmo formato de antes
+  e a tela mostra **Lista cortada — Mostrando X de Y** só quando cortou;
+- **5** devolvem o total, mas nenhuma tela lista a rota (3 da frente 221 + autorizações de saída e lançamentos de
+  benefício, desta);
+- **7** continuam "por desenho" (painel, detalhe ou paginação);
+- **0** faltam.
+
+Como foi feito: as mesmas peças das frentes 219 e 221 (`comTeto`, `levarTeto`, `comLista`, `avisoTeto`/`avisoTetoHtml`) e
+duas novas em `src/core/lista-teto.js` — `juntarTeto` (uma lista feita de duas consultas soma os dois totais) e
+`filtrarComTeto` (quando o filtro só existe em JavaScript, ele roda **antes** do corte e o total é o que sobrou dele).
+Rota que devolvia a lista pura continua devolvendo a lista pura; com `?com_total=1` devolve `{ list, total, limite, cortada }`.
+Nenhuma rota nova, nenhuma migração, nenhum índice.
+
+**Defeitos de resultado achados e corrigidos.** Cada linha, menos a última, tem um teste em
+`test/222-a-ultimas-listas.test.js` ou `test/222-b-procura-e-alcadas.test.js`. Os dois arquivos foram rodados contra o
+código do commit `a1f4f16` (cópia por `git archive`): **os 12 testes do 222-a e os 5 do 222-b falham lá**; a coluna
+"Antes" é o que o código antigo devolveu na mesma base de teste. A última linha (celular) foi medida no navegador, antes e
+depois da correção, e não tem teste automático.
+
+| Onde | O que acontecia | Antes (código `a1f4f16`) | Agora |
+|---|---|---|---|
+| Contratos › A vencer | Cortava os 500 da empresa e só depois tirava os de outra unidade | pessoa restrita recebia 0 dos 3 dela | Escopo de unidade na consulta; recebe os 3 |
+| Fechamentos com forma de pagamento (Cadastros LOCAVIA) | Cortava os 200 mais recentes e só depois aplicava o escopo | pessoa restrita recebia 0 dos 2 dela | Escopo na consulta |
+| OS encerradas e etapas das OS em andamento | Escopo depois do corte de 300 | restrita recebia 0 das 2 dela | Escopo na consulta |
+| Alienação (contratos de financiamento) | Escopo depois do corte de 500 | restrita recebia 0 | Regra do restrito na consulta |
+| Pedidos de assistência sem chamado | Unidade conferida depois do corte de 100; o cartão "Pedidos sem chamado" contava só os 100 lidos | restrita recebia 0 dos 2 dela; o cartão dizia 100 quando havia 105 | Unidade antes do corte; o cartão conta todos |
+| Reajustes de recorrentes | Propostas e histórico liam juntos os 300 mais recentes: proposta antiga sumia atrás de 300 reajustes decididos | proposta em aberto não aparecia (0 de 1) | Propostas e histórico lidos em separado, cada um com o seu teto e o seu aviso |
+| Avaliação de fornecedores | Lia os 3.000 primeiros nomes e só depois procurava | procura por um fornecedor depois dos 3.000 voltava vazia | A procura está na consulta e ignora acento |
+| Ocorrências negativas | A contagem "por motivo" e o arquivo (CSV/PDF) paravam nas 5.000 da tela | motivo com 5.003 aparecia como 5.000; arquivo com 5.000 linhas | Contagem por motivo de todas; o arquivo leva todas |
+| Relatório de medições | Período, situação e CPF/CNPJ aplicados depois do corte de 2.000 | medição antiga do cliente procurado não aparecia | Filtros na consulta; o arquivo leva todas |
+| Conversas, procura (P-221c) | `LIKE` do banco: não ignorava acento | "joao" não achava "João" | Nome, empresa, última mensagem e etiqueta procurados sem acento; telefone como antes |
+| Fila das Alçadas, tipos de outros módulos (P-221c) | Descontos e indicações do Marketing entravam na fila sem dizer quando o teto de 500 cortava | sem aviso | Passam por `ateTeto`: a fila diz que a origem tem mais itens esperando |
+| Jurídico, listas de escolha (P-220a) | Cliente e colaborador da parte procurados com `LIKE` | "joao" não achava "João" | Procura sem acento (`/api/juridico/buscar`); contrato, multa e sinistro continuam por número ou placa |
+| Disparos › lista de destinatários, no celular | Os cartões saíam da caixa de 60% da tela e passavam por baixo do botão **Voltar** | tabela terminava em 344.950 px com o botão em 726 px | A caixa cresce com os cartões (`public/css/comercial.css`); botão depois do último cartão |
+
+Sem prova isolada de "falha antes": **autorizações de saída** (o escopo foi para a consulta, mas a sonda no código antigo
+não isolou esse item; o teste cobre o resultado de agora). Disparos, destinatários e condutores só ganharam os três campos
+(no código antigo a lista já vinha certa).
+
+**"Falha antes" da frente 221 (P-221b).** `test/221-b-demais-listas.test.js` foi rodado contra o código do commit
+`39d1633`: **os 5 testes falham lá**. Por defeito de resultado: Assistência 24h (pessoa restrita recebia 0 dos 4 chamados
+dela), taxas de veículo (0 de 3), movimentações de veículo (0 de 2) e arquivo de notas de entrada (1.000 linhas quando o
+filtro tinha 1.004). Os outros dois testes falham lá só porque `total`, `limite` e `cortada` não existiam.
+
+**Tempos na base grande (P-221b).** Em `docs/DESEMPENHO-216.md`, seção "Frente 222": nenhuma lista passou de 0,5 s e
+nenhum índice foi criado.
+
+**Telas abertas no navegador (P-221b).** Em 1366 px e em celular de 390 px, com a lista cortada de verdade (banco fictício
+com mais registros que o teto), olhadas captura a captura: Contratos a vencer; tabela de infrações; ocorrências negativas;
+fechamentos com forma de pagamento; ordens de serviço (etapas, encerradas e reaberturas); reajustes (propostas e
+histórico); alienação; origem dos leads (pedidos sem origem e origens); disparos; destinatários de um disparo; feriados do
+Jurídico; clientes com conta vencida (notificações); ciclos de avaliação; férias coletivas; fechamentos do RH; escala;
+documentos (GED); sinistros; condutores (as duas telas); avaliação de fornecedores; relatório de medições; pedidos de
+assistência sem chamado. Só no celular: pneus, pedidos LGPD, lista de espera, itens de contrato com fornecedor. Só em
+1366 px: licitações, bloqueios, inventários do patrimônio, usos de cupom. Sem transbordo horizontal da página nem da janela
+em nenhuma. Único defeito de tela achado: o dos destinatários no celular (tabela acima).
+
+| Arquivo (`src/`) | Consulta (teto) | Antes | Depois | Observação |
+|---|---|---|---|---|
+| `compras.js` | listSupplierRatings 3000 | cortava sem dizer | avisa | Compras › Avaliação de fornecedores; a procura foi para a consulta |
+| `contracts/renovacao.js` | expiringContracts 500 | cortava sem dizer | avisa | Contratos › A vencer; escopo na consulta |
+| `crm/pessoas-locavia.js` | listCondutores 300 ×2 | cortava sem dizer | avisa | duas consultas, um total (`juntarTeto`); telas Tabelas e regras e Anexos dos condutores |
+| `fin-reajuste.js` | overview 300 | cortava sem dizer | avisa | propostas e histórico com teto e aviso próprios |
+| `frota/alienacao.js` | listContracts 500 | cortava sem dizer | avisa | lista pura; `?com_total=1` |
+| `frota/assistencia.js` | pendingRequests 100 | cortava sem dizer | avisa | pedidos do site sem chamado; filtro de unidade antes do corte |
+| `frota/assistencia.js` | pendingRequests 50 | cortava sem dizer | avisa | conversas de manutenção sem chamado; o total soma as duas origens |
+| `frota/os-170.js` | listExitAuths 500 | cortava sem dizer | devolve o total | nenhuma tela lista a rota; `?com_total=1` |
+| `juridico-gestao.js` | noticeCandidates 1000 | cortava sem dizer | avisa | Jurídico › Notificações |
+| `juridico.js` | listHolidays 1000 | cortava sem dizer | avisa | Jurídico › Prazos › feriados e suspensões |
+| `locavia-186.js` | occQuery 5000 | cortava sem dizer | avisa | ocorrências negativas; contagem por motivo e arquivo levam todas |
+| `locavia-186.js` | listInfractions 2000 | cortava sem dizer | avisa | tabela de infrações; lista pura; `?com_total=1` |
+| `locavia-186.js` | listThirdContracts 500 | cortava sem dizer | avisa | itens do contrato com fornecedor; lista pura; `?com_total=1` |
+| `locavia-187-docs.js` | measurements 2000 | cortava sem dizer | avisa | relatório de medições; filtros na consulta; os totais da tela somam só as linhas que aparecem (o aviso diz) |
+| `locavia-187-frota.js` | closedOrders 300 | cortava sem dizer | avisa | OS encerradas; escopo na consulta |
+| `locavia-187-frota.js` | closedOrders 100 | cortava sem dizer | avisa | histórico de reaberturas (`history_corte`) |
+| `locavia-187-frota.js` | openOrdersSteps 300 | cortava sem dizer | avisa | etapas do orçamento; lista pura; `?com_total=1` |
+| `locavia-187.js` | closingsWithPayment 200 | cortava sem dizer | avisa | forma de pagamento do encerramento; escopo na consulta; lista pura; `?com_total=1` |
+| `marketing-beneficios.js` | benefitLaunches 300 | cortava sem dizer | devolve o total | nenhuma tela lista a rota; `?com_total=1` |
+| `marketing.js` | listOrigins 1000 | cortava sem dizer | avisa | Origem dos leads |
+| `marketing.js` | listOrigins 300 | cortava sem dizer | avisa | pedidos do período sem origem: o aviso diz quantos pedidos foram olhados e quantos o período tem (`pending_corte`) |
+| `rh-fechamento.js` | listClosings 200 | cortava sem dizer | avisa | RH › Fechamento |
+| `rh-gestao.js` | listCycles 100 | cortava sem dizer | avisa | RH › Avaliações |
+| `rh-gestao.js` | scheduleView 500 | cortava sem dizer | avisa | RH › Escalas: os totais por dia contam só os colaboradores que aparecem (o aviso diz) |
+| `rh-gestao.js` | listCollective 100 | cortava sem dizer | avisa | RH › Férias coletivas |
+| `server.js` | disparos 100 | cortava sem dizer | avisa | Disparos |
+| `server.js` | destinatários de um disparo 2000 | cortava sem dizer | avisa | lista pura; `?com_total=1` |
+
+(27 linhas, 28 consultas: a de condutores vale por duas.)
+
+Não foi feito nesta frente: medir as contagens das listas desta frente com volume (a base do ensaio não tem esses dados —
+ver `docs/DESEMPENHO-216.md`); medir como pessoa restrita a uma unidade; abrir as telas de Garantias e da carteira de
+vendedores com lista cortada (a captura não chegou à lista); repetir o ensaio das 30 pessoas.
 
 ### Travas "uma operação por vez" (frente 215, P-212d)
 

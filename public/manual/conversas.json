@@ -86,7 +86,8 @@
       "regras": [
         "O filtro **Web** (todas as conversas, de qualquer situação ou atendente) aparece só para o administrador.",
         "Grupos do WhatsApp só aparecem se a empresa ligou essa opção em Ajustes.",
-        "A caixa de entrada mostra as 300 conversas de movimento mais recente. Quando o filtro tem mais que isso, o fim da lista traz o aviso **Lista cortada**, com quantas aparecem e quantas existem. A procura é feita em **todas** as conversas, não só nas que estão na tela; conversa antiga volta para o alto assim que recebe mensagem nova."
+        "A caixa de entrada mostra as 300 conversas de movimento mais recente. Quando o filtro tem mais que isso, o fim da lista traz o aviso **Lista cortada**, com quantas aparecem e quantas existem. A procura é feita em **todas** as conversas, não só nas que estão na tela; conversa antiga volta para o alto assim que recebe mensagem nova.",
+        "A procura ignora acento e maiúsculas no nome, na empresa, na última mensagem e na etiqueta: \"joao\" acha \"João\". O telefone continua sendo procurado pelos números digitados."
       ],
       "duvidas": [
         ["O número ao lado de Fila não zera.", "Ainda há conversas sem dono. Abra a Fila e assuma (ou peça a um colega do setor)."]

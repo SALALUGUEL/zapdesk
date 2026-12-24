@@ -106,3 +106,62 @@ expressão — por isso o teste confere o caminho escolhido (`EXPLAIN QUERY PLAN
 - Folha/RH, Orçamento com dados próprios, webhooks em volume e o site público sob carga continuam sem ensaio.
 - Portal do fornecedor e perfil de motorista com volume: não ensaiados (a base de ensaio não tem esses dados).
 - As 30 pessoas navegando por 5 minutos (ensaio da 212) não foram repetidas depois destas correções.
+
+## Frente 222 — as contagens das listas com teto, medidas na base grande (P-221b)
+
+As frentes 219, 221 e 222 fizeram as listas com teto contarem quantos registros existem quando a lista corta
+(`comTeto`). Esta seção mede o custo dessa contagem.
+
+**Como foi medido.** Base montada com o gerador do ensaio 212 (`scripts/ensaio-migracao.mjs` + `scripts/ensaio-carga-base.mjs`):
+20.002 pedidos de reserva, 20.001 contratos, 19.841 fechamentos, 6.001 ordens de serviço, 4.221 multas, 26.882
+lançamentos, 6.000 conversas — 657 MB, sem `ANALYZE`. A base do ensaio não tem documentos nem chamados da Assistência;
+para medir essas duas listas foram acrescentados, só na cópia de medição, 30.000 documentos fictícios e 6.000 chamados
+fictícios. Servidor de verdade em `127.0.0.1`, relógio em 28/12/2026, administrador (sem restrição de unidade). Cada rota
+chamada 4 vezes; fica o menor tempo. "Antes" = código do commit `a1f4f16` numa cópia da base; "depois" = código desta
+frente noutra cópia igual. As respostas das duas rodadas foram gravadas e comparadas.
+
+| Lista | Vieram / existem | Antes | Depois | Resposta |
+|---|---|---|---|---|
+| Conversas › Todas (as abertas) | 300 / 400 | 20 ms | 17 ms | idêntica |
+| Conversas › Fechadas | 300 / 5.600 | 19 ms | 20 ms | idêntica |
+| Conversas, procura por nome ("silva") | 5 / 5 | 8 ms | 8 ms | idêntica |
+| Conversas, procura sem acento ("joao") | antes 0, depois 14 | 9 ms | 12 ms | muda de propósito (P-221c) |
+| Conversas, procura sem acento ("conceicao") | antes 0, depois 46 | 7 ms | 13 ms | muda de propósito (P-221c) |
+| Conversas, procura por telefone ("65988") | 0 / 0 | 7 ms | 10 ms | idêntica |
+| Conversas, procura sem resultado | 0 / 0 | 7 ms | 8 ms | idêntica |
+| Reservas › Lista, 400 dias | 3.000 / 11.185 | 140 ms | 127 ms | idêntica |
+| Reservas › Lista, 400 dias, procura "silva" | 185 / 185 | 34 ms | 27 ms | idêntica |
+| Reservas › Mapa, 60 dias | 1.751 reservas | 64 ms | 58 ms | idêntica |
+| Reservas › Mapa, 120 dias | 1.853 reservas | 82 ms | 62 ms | idêntica |
+| Reservas › Kanban, 400 dias | — | 139 ms | 125 ms | idêntica |
+| Documentos › Repositório | 1.000 / 27.000 | 52 ms | 50 ms | idêntica |
+| Documentos, vencidos | 1.000 / 12.660 | 36 ms | 26 ms | idêntica |
+| Documentos, em dia | 1.000 / 10.836 | 43 ms | 49 ms | idêntica |
+| Documentos, sem validade | 1.000 / 3.000 | 25 ms | 22 ms | idêntica |
+| Documentos, todas as situações | 1.000 / 30.000 | 42 ms | 45 ms | idêntica |
+| Documentos, procura | 1.000 / 27.000 | 55 ms | 75 ms | idêntica |
+| Faturamento › A faturar | 300 / 19.840 | 293 ms | 349 ms | idêntica |
+| A faturar, só multas / só cobranças | 0 / 0 | 3 ms | 3 ms | idêntica |
+| Assistência › chamados em aberto | 500 / 3.000 | 25 ms | 33 ms | idêntica |
+| Assistência › todos os chamados | 500 / 6.000 | 24 ms | 26 ms | idêntica |
+| Fechamentos com forma de pagamento (222) | 200 / 19.841 | 8 ms | 41 ms | a lista é idêntica; a resposta ganhou `total`, `limite`, `cortada` |
+| OS encerradas (222) | 300 / 5.958 | 29 ms | 29 ms | a lista é idêntica; a resposta ganhou os três campos |
+| OS em andamento, etapas (222) | 43 / 43 | 3 ms | 4 ms | a lista é idêntica |
+| Jurídico › clientes com conta vencida (222) | 864 / 864 | 50 ms | 48 ms | a lista é idêntica |
+
+**Resultado.** Nenhuma passou de 0,5 s; a mais lenta é A faturar (0,35 s, igual à de antes: a contagem não é o que pesa
+ali). **Nenhum índice novo foi criado.** A procura sem acento das Conversas custa de 3 a 6 ms a mais numa base de 6.000
+conversas (a comparação sem acento olha nome, empresa, última mensagem e etiqueta de cada conversa; o telefone continua
+no caminho de antes).
+
+**O que esta medição não cobre.** A base do ensaio não tem contratos a vencer, medições, ocorrências negativas, origens
+de marketing, condutores, colaboradores, fornecedores, reajustes nem disparos: essas listas da frente 222 responderam
+vazias (2 a 50 ms) e o custo da contagem delas com volume **não foi medido**. Usuário restrito a uma unidade: não medido.
+Servidor de produção: não medido.
+
+**Defeito de volume achado ao preparar as telas (não corrigido).** Com 1.003 garantias ativas e 606 ordens de serviço no
+mesmo carro, todas com palavras em comum, os avisos da tela inicial (`/api/lion/assistente/alertas`) cruzaram cada ordem
+com cada garantia e o servidor passou de 7 GB de memória até ser encerrado pelo sistema. Com textos diferentes nas
+garantias e nas ordens, a mesma rota respondeu em 2,8 s. O cruzamento é a pendência "defeito com garantia voltou" que
+`src/frota/garantia.js` (`hitsForOrder`) acrescenta a cada carro da lista de veículos, lida pelos avisos. É um volume que uma
+locadora não tem num carro só, mas o cruzamento não tem teto.

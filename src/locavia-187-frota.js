@@ -18,7 +18,8 @@ import { db } from './db.js';
 import { migration } from './core/migrate.js';
 import { audit, companySetting, setCompanySetting } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
-import { scopeOf, vehicleInScope, notFound } from './core/escopo.js';
+import { scopeOf, vehicleInScope, notFound, vehicleRecordScopeSql } from './core/escopo.js';
+import { comTeto, levarTeto, tetoDe, comLista } from './core/lista-teto.js'; // 222 (P-221a): as listas de OS informam o total
 import { osNumber, STATUS as OS_STATUS } from './frota/ordens.js';
 import { STATUS as VEHICLE_STATUS } from './frota/store.js'; // 218 (P-217c): situação do carro com nome de tela
 const stCarro = (s) => VEHICLE_STATUS[s] || s;
@@ -109,21 +110,23 @@ export function closedOrders(cid, actor, q = {}) {
   requirePerm(actor, 'manutencao.ver');
   const scope = scopeOf(actor, cid);
   const term = txt(q.q, 60);
-  const rows = db.prepare(`SELECT w.id, w.number, w.plate, w.vehicle_id, w.status, w.problem, w.supplier_name, w.finished_date, w.final_cost_cents, w.cancel_reason, w.canceled_at, w.fin_entry_id, w.billing_released_at
-    FROM fleet_work_orders w WHERE w.company_id = ? AND w.status IN ('concluida','cancelada') ${term ? 'AND (w.plate LIKE ? OR w.problem LIKE ? OR w.number = ?)' : ''} ORDER BY w.updated_at DESC LIMIT 300`)
-    .all(cid, ...(term ? [`%${term.toUpperCase()}%`, `%${term}%`, Number(term.replace(/\D/g, '')) || -1] : []))
-    .filter((w) => vehicleInScope(cid, scope, w.vehicle_id));
+  // 222 (P-221a): escopo de unidade na consulta (antes do corte de 300 e de 100); a resposta leva total/limite/cortada
+  const brutas = comTeto(`SELECT w.id, w.number, w.plate, w.vehicle_id, w.status, w.problem, w.supplier_name, w.finished_date, w.final_cost_cents, w.cancel_reason, w.canceled_at, w.fin_entry_id, w.billing_released_at
+    FROM fleet_work_orders w WHERE w.company_id = ? AND w.status IN ('concluida','cancelada') ${term ? 'AND (w.plate LIKE ? OR w.problem LIKE ? OR w.number = ?)' : ''}${vehicleRecordScopeSql(scope, 'w')} ORDER BY w.updated_at DESC`,
+    [cid, ...(term ? [`%${term.toUpperCase()}%`, `%${term}%`, Number(term.replace(/\D/g, '')) || -1] : [])], 300);
+  const rows = levarTeto(brutas, brutas.filter((w) => vehicleInScope(cid, scope, w.vehicle_id)));
+  const hBrutas = comTeto(`SELECT r.id, r.work_order_id, r.action, r.status_before, r.status_after, r.reason, r.at, u.name AS user_name, w.number, w.plate, w.vehicle_id FROM lv187_os_reopens r
+      JOIN fleet_work_orders w ON w.id = r.work_order_id LEFT JOIN users u ON u.id = r.user_id WHERE r.company_id = ?${vehicleRecordScopeSql(scope, 'w')} ORDER BY r.id DESC`, [cid], 100);
+  const history = levarTeto(hBrutas, hBrutas.filter((r) => vehicleInScope(cid, scope, r.vehicle_id)).map((r) => ({ ...r, code: osNumber(r.number) })));
   return {
-    can_reopen: can(actor, 'manutencao.aprovar'),
+    can_reopen: can(actor, 'manutencao.aprovar'), ...tetoDe(rows), history_corte: tetoDe(history),
     list: rows.map((w) => {
       const pay = w.status === 'concluida' ? livePayables(cid, w) : [];
       const block = w.status !== 'concluida' ? null : w.billing_released_at ? 'liberada para faturamento' : pay.some((p) => p.status === 'pago') ? 'conta a pagar já paga' : pay.length ? 'conta a pagar em aberto (cancele no Financeiro antes)' : null;
       return { id: w.id, code: osNumber(w.number), plate: w.plate, status: w.status, status_label: OS_STATUS[w.status], problem: w.problem, supplier_name: w.supplier_name, finished_date: w.finished_date,
         final_cost_cents: w.final_cost_cents, cancel_reason: w.cancel_reason, block };
     }),
-    history: db.prepare(`SELECT r.id, r.work_order_id, r.action, r.status_before, r.status_after, r.reason, r.at, u.name AS user_name, w.number, w.plate, w.vehicle_id FROM lv187_os_reopens r
-      JOIN fleet_work_orders w ON w.id = r.work_order_id LEFT JOIN users u ON u.id = r.user_id WHERE r.company_id = ? ORDER BY r.id DESC LIMIT 100`).all(cid)
-      .filter((r) => vehicleInScope(cid, scope, r.vehicle_id)).map((r) => ({ ...r, code: osNumber(r.number) })),
+    history,
   };
 }
 /**
@@ -236,9 +239,10 @@ export function osQuoteGuard({ auth, companyOf }) {
 export function openOrdersSteps(cid, actor) {
   requirePerm(actor, 'manutencao.ver');
   const scope = scopeOf(actor, cid);
-  return db.prepare(`SELECT w.id, w.number, w.plate, w.vehicle_id, w.status, w.problem, w.supplier_name, s.requested_on, s.received_on, s.received_cents FROM fleet_work_orders w
-    LEFT JOIN lv187_os_quote_steps s ON s.work_order_id = w.id WHERE w.company_id = ? AND w.status IN ('aberta','orcamento','aprovada','em_execucao') ORDER BY w.number DESC LIMIT 300`).all(cid)
-    .filter((w) => vehicleInScope(cid, scope, w.vehicle_id)).map((w) => ({ ...w, code: osNumber(w.number), status_label: OS_STATUS[w.status] }));
+  // 222 (P-221a): escopo de unidade na consulta (antes do corte de 300)
+  const rows = comTeto(`SELECT w.id, w.number, w.plate, w.vehicle_id, w.status, w.problem, w.supplier_name, s.requested_on, s.received_on, s.received_cents FROM fleet_work_orders w
+    LEFT JOIN lv187_os_quote_steps s ON s.work_order_id = w.id WHERE w.company_id = ? AND w.status IN ('aberta','orcamento','aprovada','em_execucao')${vehicleRecordScopeSql(scope, 'w')} ORDER BY w.number DESC`, [cid], 300);
+  return levarTeto(rows, rows.filter((w) => vehicleInScope(cid, scope, w.vehicle_id)).map((w) => ({ ...w, code: osNumber(w.number), status_label: OS_STATUS[w.status] })));
 }
 
 // ================================================================ 8. equipamentos do modelo
@@ -316,7 +320,7 @@ EXTRA.routes.push(({ r, auth, wrap, A, body }) => {
   r.get('/os/encerradas', auth, wrap((req) => closedOrders(...A(req), req.query || {})));
   r.post('/os/:id/reabrir', auth, wrap((req) => reopenOrder(...A(req), req.params.id, body(req))));
   r.post('/os/:id/desfazer-cancelamento', auth, wrap((req) => undoCancel(...A(req), req.params.id, body(req))));
-  r.get('/os/etapas', auth, wrap((req) => openOrdersSteps(...A(req))));
+  r.get('/os/etapas', auth, wrap((req) => { const list = openOrdersSteps(...A(req)); return req.query.com_total === '1' ? comLista(list) : list; })); // 222 (P-221a): ?com_total=1 → { list, total, limite, cortada }
   r.get('/os/:id/etapas', auth, wrap((req) => quoteSteps(...A(req), req.params.id)));
   r.put('/os/:id/etapas', auth, wrap((req) => saveQuoteSteps(...A(req), req.params.id, body(req))));
   r.get('/modelos', auth, wrap((req) => models(...A(req))));

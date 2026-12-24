@@ -490,7 +490,8 @@
       "regras": [
         "A renovação gera um **contrato novo** com a numeração seguinte (exemplo fictício: 3218/1 vira 3218/2). Não é aditivo.",
         "Nada é renovado sozinho: o pedido novo precisa ser aprovado por uma pessoa.",
-        "Contrato que já tem renovação em andamento não mostra o botão de novo."
+        "Contrato que já tem renovação em andamento não mostra o botão de novo.",
+        "**Lista grande:** a aba mostra até 500 contratos, os que terminam antes primeiro. Quando o prazo escolhido tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Quem é restrito a algumas unidades vê todos os contratos das unidades dele."
       ],
       "duvidas": [
         [

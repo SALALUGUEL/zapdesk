@@ -93,6 +93,7 @@
       box.innerHTML = `<p class="muted small-note">${esc(cy.note)}</p>
         ${mine.as_evaluator.filter((r) => r.can.manager || r.can.share).length ? `<h4 class="dash-h">Para você avaliar como gestor</h4>${mine.as_evaluator.filter((r) => r.can.manager || r.can.share).map(reviewCard).join('')}` : ''}
         <h4 class="dash-h">Ciclos</h4>
+        ${window.avisoTetoHtml?.(cy, 'ciclos', 'Os abertos vêm primeiro, depois os de período mais recente.') || ''}
         ${cy.list.length ? `<table class="table com-table ds-table"><tr><th>Ciclo</th><th>Período</th><th>Prazo</th><th>Avaliados</th><th>Situação</th><th></th></tr>${cy.list.map((c) => `<tr>
           <td><b>${esc(c.name)}</b></td><td>${brDate(c.period_start)} a ${brDate(c.period_end)}</td><td>${brDate(c.due_date)}</td><td>${c.avaliados}/${c.total}</td><td>${c.status === 'aberto' ? tag('fr-al-soon', 'Aberto') : tag('', 'Encerrado')}</td>
           <td><button type="button" class="btn small" data-g-cycle="${c.id}">Abrir</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhum ciclo.</p>'}
@@ -134,6 +135,7 @@
           <label>Unidade <select id="gEscUnit"><option value="">Todas</option>${(m.units || []).map((u) => `<option value="${u.id}"${String(u.id) === String(unit) ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}</select></label>
           <label>A partir de <input type="date" id="gEscFrom" value="${from}" /></label>
           <label>Visão <select id="gEscSpan"><option value="7"${span === '7' ? ' selected' : ''}>Semana</option><option value="31"${span === '31' ? ' selected' : ''}>Mês</option></select></label></div>
+        ${window.avisoTetoHtml?.({ ...v, list: v.rows }, 'colaboradores', 'Aparecem em ordem alfabética; os totais por dia e os alertas contam só os que aparecem. Para ver os demais, escolha a unidade.') || ''}
         <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Colaborador</th>${v.dates.map((d) => `<th>${WD[new Date(`${d}T12:00:00Z`).getUTCDay()]}<br>${d.slice(8)}/${d.slice(5, 7)}</th>`).join('')}<th>Horas</th></tr>
           ${v.rows.map((r) => `<tr><td>${esc(r.name)}</td>${v.dates.map((d) => cell(r, d)).join('')}<td>${Math.floor(r.minutes / 60)}h${String(r.minutes % 60).padStart(2, '0')}</td></tr>`).join('') || `<tr><td colspan="${v.dates.length + 2}" class="muted">Nenhum colaborador.</td></tr>`}
           <tr><td class="muted">Escalados / folga</td>${v.dates.map((d) => `<td class="muted">${v.per_day[d].turno}/${v.per_day[d].folga}</td>`).join('')}<td></td></tr></table></div>
@@ -167,6 +169,7 @@
       const r = await api('/api/rh/ferias-coletivas');
       const c = st.coll ? await api(`/api/rh/ferias-coletivas/${st.coll}`).catch(() => null) : null;
       box.innerHTML = `<ul class="small-note">${Object.values(r.refs).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        ${window.avisoTetoHtml?.(r, 'férias coletivas', 'Aparecem as de início mais recente.') || ''}
         ${r.list.length ? `<table class="table com-table ds-table"><tr><th>Nº</th><th>Período</th><th>Dias</th><th>Colaboradores</th><th>Situação</th><th></th></tr>${r.list.map((x) => `<tr><td>${x.id}</td><td>${brDate(x.start_date)} a ${brDate(x.end_date)}</td><td>${x.days}</td><td>${x.members || '—'}</td><td>${esc(x.status_label)}</td><td><button type="button" class="btn small" data-g-coll="${x.id}">Abrir</button></td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma férias coletiva.</p>'}
         ${c ? `<div class="pt-new"><h4 class="dash-h" style="margin-top:0">🏝️ Nº ${c.id}: ${brDate(c.start_date)} a ${brDate(c.end_date)} (${c.days} dias) — ${esc(c.status_label)}</h4>
           ${c.simulation ? `${c.simulation.warnings.map((w) => `<p>${tag('fr-al-soon', w.message)}</p>`).join('')}${collTable(c.simulation.members, c.simulation.excluded)}` : ''}${c.simulation_error ? `<p>${tag('fr-al-late', c.simulation_error)}</p>` : ''}
@@ -214,6 +217,7 @@
         ${!m.restricted ? `<form class="rep-filters ds-toolbar" data-g-form="close"><label>Mês <input type="month" name="mes" value="${prev}" required /></label>
           <label>Empresa empregadora <select name="entity_id"><option value="">Todas</option>${(m.entities || []).map((x) => `<option value="${x.id}">${esc(x.fantasia || x.razao)}</option>`).join('')}</select></label>
           <label style="flex:1">Observação <input name="note" maxlength="500" /></label><button class="btn primary">🔒 Fechar o mês</button></form>` : ''}
+        ${window.avisoTetoHtml?.(r, 'fechamentos', 'Aparecem os dos meses mais recentes.') || ''}
         ${r.list.length ? `<table class="table com-table ds-table"><tr><th>Mês</th><th>Empresa</th><th>Situação</th><th>Fechado</th><th>Reaberto</th><th></th></tr>${r.list.map((c) => `<tr>
           <td>${c.ref_month.split('-').reverse().join('/')}</td><td>${esc(c.entity_label)}</td><td>${c.status === 'fechado' ? tag('fr-al-info', 'Fechado') : tag('fr-al-soon', 'Reaberto')}</td>
           <td>${brDT(c.closed_at)} · ${esc(c.closed_by_name || '')}${c.export_id ? ' · com exportação' : ''}</td>

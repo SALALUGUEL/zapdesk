@@ -343,9 +343,10 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
     const box = el('jurFeriados'); if (!box) return;
     const m = jr.meta;
     try {
-      const { list: hs } = await api('/api/juridico/feriados');
+      const rHs = await api('/api/juridico/feriados'); const hs = rHs.list; // 222 (P-221a): a resposta leva total/limite/cortada
       box.innerHTML = `<h4 class="dash-h">🗓️ Feriados e suspensões locais (para o cálculo de prazos)</h4>
         <p class="muted small-note">Os feriados nacionais (inclusive Carnaval, Sexta-feira Santa e Corpus Christi), sábados, domingos e o recesso de 20/12 a 20/01 já entram sozinhos no cálculo. Aqui se cadastram só os dias do <b>tribunal/comarca</b> (feriado estadual ou municipal, portaria de suspensão, indisponibilidade do sistema), conforme o ato do tribunal. Com comarca preenchida, vale só para os processos daquela comarca/tribunal; vazia, vale para todos.</p>
+        ${window.avisoTetoHtml?.(rHs, 'feriados e suspensões', 'Aparecem pela data, os mais antigos primeiro. Arquive os que não valem mais para os demais aparecerem.') || ''}
         ${hs.length ? `<table class="table com-table ds-table"><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Comarca / tribunal</th><th>Ato</th><th></th></tr>${hs.map((h) => `<tr><td>${brDate(h.date)}${h.end_date ? ` a ${brDate(h.end_date)}` : ''}</td><td>${esc(h.kind_label)}</td><td>${esc(h.description)}</td><td>${esc(h.comarca || 'todas')}</td><td><small>${esc(h.source || '')}</small></td>
           <td>${m.can_manage ? `<button type="button" class="btn small" data-jur-arqferiado="${h.id}">🗄️ Arquivar</button>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhum feriado local cadastrado.</p>'}
         ${m.can_manage ? `<form class="rep-filters ds-toolbar" data-jur-form="feriado">

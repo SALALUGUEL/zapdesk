@@ -592,7 +592,8 @@
       ],
       "regras": [
         "O percentual é informado por uma pessoa, com a fonte. O sistema não busca nem inventa índice.",
-        "O reajuste só vale depois da aprovação de quem tem a permissão."
+        "O reajuste só vale depois da aprovação de quem tem a permissão.",
+        "As propostas e o histórico mostram, cada um, os 300 mais recentes. Quando há mais, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem: decida as propostas que aparecem para as demais entrarem na lista."
       ],
       "duvidas": [
         [

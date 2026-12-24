@@ -34,6 +34,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { reservationGuard } from './core/escopo.js'; // 138
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 222 (P-221a)
 import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting } from './core/tenancy.js';
@@ -214,8 +215,8 @@ export function benefitLaunches(cid, actor, { invoice_id = '' } = {}) {
   if (!(can(actor, 'marketing.ver') || can(actor, 'marketing.gerenciar') || can(actor, 'faturamento.ver'))) throw new PermissionError('Sem permissão: ver o Marketing ou o Faturamento');
   const rows = invoice_id
     ? db.prepare('SELECT * FROM mkt_benefit_launches WHERE company_id = ? AND invoice_id = ? ORDER BY id DESC').all(cid, Number(invoice_id))
-    : db.prepare('SELECT * FROM mkt_benefit_launches WHERE company_id = ? ORDER BY id DESC LIMIT 300').all(cid);
-  return rows.map(launchView);
+    : comTeto('SELECT * FROM mkt_benefit_launches WHERE company_id = ? ORDER BY id DESC', [cid], 300); // 222 (P-221a)
+  return levarTeto(rows, rows.map(launchView));
 }
 
 const launchView = (l) => ({
@@ -386,7 +387,7 @@ export function marketingBeneficiosRouter({ auth }) {
     }
   };
   r.get('/beneficios/disponiveis', auth, wrap((req) => availableBenefits(cid(req), actor(req), { doc: String(req.query.doc || '') })));
-  r.get('/beneficios/lancamentos', auth, wrap((req) => benefitLaunches(cid(req), actor(req), { invoice_id: String(req.query.invoice_id || '') })));
+  r.get('/beneficios/lancamentos', auth, wrap((req) => { const list = benefitLaunches(cid(req), actor(req), { invoice_id: String(req.query.invoice_id || '') }); return req.query.com_total === '1' ? comLista(list) : list; })); // 222 (P-221a)
   // 114: benefício na cobrança avulsa do Financeiro (financeiro.editar; escopo de unidade = 404)
   r.get('/beneficios/cobranca/:id', auth, wrap((req) => entryBenefits(cid(req), actor(req), req.params.id)));
   r.post('/beneficios/cobranca/:id', auth, express.json(), wrap((req) => applyEntryBenefit(cid(req), actor(req), req.params.id, req.body || {})));

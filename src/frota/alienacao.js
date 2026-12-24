@@ -27,6 +27,7 @@ import { audit } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { scopeOf, vehicleInScope } from '../core/escopo.js';
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 222 (P-221a): a lista de contratos informa o total do filtro
 import { docOf, updateEntry } from '../financeiro.js';
 import './store.js';
 import './rentabilidade.js'; // purchase_cents / purchase_date (037)
@@ -319,10 +320,16 @@ export function listContracts(cid, actor, { status = '', q = '' } = {}) {
   if (status && STATUS[status]) { where.push('c.status = ?'); args.push(status); }
   if (q) { where.push("(c.number LIKE ? OR c.supplier_name LIKE ? OR EXISTS (SELECT 1 FROM p170_alien_vehicles v WHERE v.contract_id = c.id AND v.removed_at IS NULL AND v.plate LIKE ?))"); args.push(`%${q}%`, `%${q}%`, `%${String(q).toUpperCase().replace(/[^A-Z0-9]/g, '')}%`); }
   const scope = scopeOf(actor, cid);
-  return db.prepare(`SELECT c.*, t.name AS type_name, (SELECT GROUP_CONCAT(plate, ', ') FROM p170_alien_vehicles v WHERE v.contract_id = c.id AND v.removed_at IS NULL) AS plates
-    FROM p170_alien_contracts c JOIN p170_alien_types t ON t.id = c.type_id WHERE ${where.join(' AND ')} ORDER BY c.id DESC LIMIT 500`).all(...args)
-    .filter((c) => !scope || vehiclesOf(c.id).every((v) => !v.vehicle_id || vehicleInScope(cid, scope, v.vehicle_id)))
-    .map((c) => ({ ...c, status_label: STATUS[c.status] }));
+  // 222 (P-221a): a regra do restrito (todos os veículos do contrato são das unidades dele) entra na consulta, antes do corte de 500
+  if (scope) {
+    const ids = scope.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    where.push(`NOT EXISTS (SELECT 1 FROM p170_alien_vehicles ev WHERE ev.contract_id = c.id AND ev.removed_at IS NULL AND ev.vehicle_id IS NOT NULL AND ev.vehicle_id <> 0
+      AND ev.vehicle_id NOT IN (SELECT sv.id FROM fleet_vehicles sv WHERE sv.company_id = c.company_id AND sv.unit_id IN (${ids.length ? ids.join(',') : 'NULL'})))`);
+  }
+  const rows = comTeto(`SELECT c.*, t.name AS type_name, (SELECT GROUP_CONCAT(plate, ', ') FROM p170_alien_vehicles v WHERE v.contract_id = c.id AND v.removed_at IS NULL) AS plates
+    FROM p170_alien_contracts c JOIN p170_alien_types t ON t.id = c.type_id WHERE ${where.join(' AND ')} ORDER BY c.id DESC`, args, 500);
+  return levarTeto(rows, rows.filter((c) => !scope || vehiclesOf(c.id).every((v) => !v.vehicle_id || vehicleInScope(cid, scope, v.vehicle_id)))
+    .map((c) => ({ ...c, status_label: STATUS[c.status] })));
 }
 
 /** Gerar pagamentos: RASCUNHOS de contas a pagar (entrada, parcelas, balões, residual). */

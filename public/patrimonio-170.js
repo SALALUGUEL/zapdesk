@@ -87,9 +87,10 @@
   async function renderAlien() {
     const el = body();
     if (!can('frota.alienacao')) { dsEmpty(el, { icone: '🔒', titulo: 'Sem acesso', texto: 'Precisa da permissão "Frota: contratos de alienação".' }); return; }
-    const [list, types] = await Promise.all([api(`${API}/alienacao`), api(`${API}/alienacao/tipos`)]);
+    const [rAl, types] = await Promise.all([api(`${API}/alienacao?com_total=1`), api(`${API}/alienacao/tipos`)]); const list = rAl.list; // 222 (P-221a)
     el.innerHTML = `<div class="ds-toolbar"><button class="btn" type="button" id="p170AlNew">+ Novo contrato</button><button class="btn ghost" type="button" id="p170AlRel">Relatório de endividamento</button></div>
       ${types.length ? '' : '<p class="ds-alert">Cadastre antes um tipo de alienação na aba Cadastros (ex.: CDC, Leasing).</p>'}
+      ${window.avisoTetoHtml?.(rAl, 'contratos de alienação', 'Aparecem os cadastrados mais recentemente.') || ''}
       ${table(['Nº', 'Tipo', 'Instituição', 'Veículos', 'Situação', ''], list.map((c) => `<tr><td>${esc(c.number)}</td><td>${esc(c.type_name)}</td><td>${esc(c.supplier_name || '—')}</td><td>${esc(c.plates || '—')}</td><td>${dsBadge(c.status_label)}</td><td><button class="btn small" type="button" data-al="${c.id}">Abrir</button></td></tr>`), 'Nenhum contrato.')}`;
     el.querySelector('#p170AlNew').onclick = () => alienForm(null, types);
     el.querySelector('#p170AlRel').onclick = async () => { try { const r = await api(`${API}/alienacao/relatorio`); dsAlert({ titulo: 'Endividamento', texto: (r.rows || r.list || []).map((x) => `${x.number}${x.status === 'quitado' ? ' (quitado, com parcela em aberto)' : ''} · ${x.supplier_name || ''}: rascunho ${money(x.rascunho_cents)} · em aberto ${money(x.em_aberto_cents)} · pago ${money(x.pago_cents)}`).join('\n') || 'Sem contratos.' }); } catch (e) { err(e); } };

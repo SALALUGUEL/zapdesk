@@ -80,7 +80,7 @@ export function frotaPatrimonioRouter({ auth }) {
   r.post('/alienacao/tipos', auth, wrap((req) => AL.saveType(cid(req), actor(req), null, body(req))));
   r.put('/alienacao/tipos/:id', auth, wrap((req) => AL.saveType(cid(req), actor(req), req.params.id, body(req))));
   r.get('/alienacao/relatorio', auth, wrap((req) => AL.debtReport(cid(req), actor(req))));
-  r.get('/alienacao', auth, wrap((req) => AL.listContracts(cid(req), actor(req), { status: String(req.query.status || ''), q: String(req.query.q || '') })));
+  r.get('/alienacao', auth, wrap((req) => { const list = AL.listContracts(cid(req), actor(req), { status: String(req.query.status || ''), q: String(req.query.q || '') }); return req.query.com_total === '1' ? comLista(list) : list; })); // 222 (P-221a): ?com_total=1 → { list, total, limite, cortada }
   r.post('/alienacao', auth, wrap((req) => AL.createContract(cid(req), actor(req), body(req))));
   r.get('/alienacao/:id', auth, wrap((req) => AL.contractDetail(cid(req), actor(req), req.params.id)));
   r.put('/alienacao/:id', auth, wrap((req) => AL.updateContract(cid(req), actor(req), req.params.id, body(req))));
@@ -118,7 +118,7 @@ export function frotaPatrimonioRouter({ auth }) {
   r.put('/materiais/:id', auth, wrap((req) => O.setMaterialExtra(cid(req), actor(req), req.params.id, body(req))));
   r.get('/os-reembolsaveis', auth, wrap((req) => O.reimbursables(cid(req), actor(req), { released: String(req.query.released ?? '1') })));
   r.get('/os-relatorio.csv', auth, wrap((req) => ({ __csv: O.reportCsv(cid(req), actor(req), { from: String(req.query.from || ''), to: String(req.query.to || '') }), name: 'ordens-de-servico.csv' })));
-  r.get('/autorizacoes-saida', auth, wrap((req) => O.listExitAuths(cid(req), actor(req), { vehicle_id: String(req.query.vehicle_id || '') })));
+  r.get('/autorizacoes-saida', auth, wrap((req) => { const list = O.listExitAuths(cid(req), actor(req), { vehicle_id: String(req.query.vehicle_id || '') }); return req.query.com_total === '1' ? comLista(list) : list; })); // 222 (P-221a)
   r.post('/autorizacoes-saida', auth, wrap((req) => O.createExitAuth(cid(req), actor(req), body(req))));
   r.get('/os-busca', auth, wrap((req) => O.searchOs(cid(req), actor(req), String(req.query.q || '')))); // 195 (P-192e): pelo número da OS ou pela placa
   r.get('/os/:id', auth, wrap((req) => O.osExtra(cid(req), actor(req), req.params.id)));

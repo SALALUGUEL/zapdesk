@@ -140,10 +140,11 @@
   T.k187 = ['📄 Contratos e encerramento', async (el) => {
     await meta();
     if (!can('contratos.ver') && !can('reservas.ver')) return sem(el, 'Esta aba precisa de "Ver contratos" ou "Ver pedidos de reserva".');
-    const fech = can('reservas.ver') ? await api(`${API}/fechamentos`) : [];
+    const rFech = can('reservas.ver') ? await api(`${API}/fechamentos?com_total=1`) : { list: [] }; const fech = rFech.list; // 222 (P-221a)
     el.innerHTML = `${can('contratos.ver') ? `${sec('Observação no contrato', 'Anotação com autor e data num contrato já emitido. Não muda o texto, as cláusulas nem os valores do contrato.')}
       <form class="ds-toolbar" id="lv187KF"><label>Número do contrato <input name="ref" required placeholder="ex.: SAL-2027-00012"></label><button class="btn">Abrir</button></form><div id="lv187KX"></div>` : ''}
       ${can('reservas.ver') ? `${sec('Forma de pagamento do encerramento', 'Registre como o cliente pagou (ou vai pagar) o fechamento da locação. É só registro: a cobrança e a baixa continuam no Financeiro.')}
+      ${window.avisoTetoHtml?.(rFech, 'fechamentos', 'Aparecem os fechados mais recentemente. Os demais estão em Locações › Fechamento.') || ''}
       ${table(['Reserva', 'Cliente', 'Fechada em', 'A receber', 'Forma informada', ''], fech.map((c) => `<tr><td>${e(c.reservation_code)}</td><td>${e(c.customer_name)}</td><td>${dia(c.closed_at)}</td><td>${money(Math.max(c.net_cents, 0))}</td><td>${c.status !== 'fechado' ? dsBadge('Fechamento cancelado', 'muted') : e(c.payments || 'não informada')}</td>
         <td>${c.status === 'fechado' && can('locacoes.fechar') ? `<button type="button" class="btn small" data-fp="${c.id}">Informar</button>` : ''}</td></tr>`), 'Nenhuma locação fechada ainda. O fechamento é feito em Locações › Fechamento.')}<div id="lv187KP"></div>` : ''}`;
     const kf = el.querySelector('#lv187KF');
@@ -228,15 +229,17 @@
   T.o187 = ['🔧 Ordens de serviço', async (el, q = {}) => {
     await meta();
     if (!can('manutencao.ver')) return sem(el, 'Esta aba precisa de "Ver as ordens de serviço de manutenção".');
-    const [enc, etapas, o] = await Promise.all([api(`${API}/os/encerradas?${qs(q)}`), api(`${API}/os/etapas`), api(`${API}/opcoes`)]);
+    const [enc, rEt, o] = await Promise.all([api(`${API}/os/encerradas?${qs(q)}`), api(`${API}/os/etapas?com_total=1`), api(`${API}/opcoes`)]); const etapas = rEt.list; // 222 (P-221a)
     el.innerHTML = `${sec('Etapas do orçamento (atendimento ao fornecedor)', 'Registre quando o orçamento foi pedido à oficina e quando chegou. Com a opção ligada, o botão "Gerar compra" da OS só funciona depois das duas etapas.')}${opcao(o, 'lv187_os_orcamento_etapas')}
+      ${window.avisoTetoHtml?.(rEt, 'ordens de serviço em andamento', 'Aparecem as de número mais alto.') || ''}
       ${table(['OS', 'Placa', 'Serviço', 'Oficina', 'Situação', 'Solicitado', 'Recebido', ''], etapas.map((w) => `<tr><td>${e(w.code)}</td><td>${e(w.plate)}</td><td>${e(w.problem)}</td><td>${e(w.supplier_name || '—')}</td><td>${e(w.status_label)}</td><td>${w.requested_on ? d8(w.requested_on) : dsBadge('falta', 'warn')}</td><td>${w.received_on ? `${d8(w.received_on)}${w.received_cents != null ? ` · ${money(w.received_cents)}` : ''}` : dsBadge('falta', 'warn')}</td>
         <td>${can('manutencao.editar') ? `<button type="button" class="btn small" data-et="${w.id}">Etapas</button>` : ''}</td></tr>`), 'Nenhuma OS em andamento.')}<div id="lv187OE"></div>
       ${sec('Reabrir OS concluída e desfazer cancelamento', 'Precisa de "Aprovar orçamentos de manutenção" e de um motivo. OS com conta a pagar já paga não reabre; com conta em aberto, o Financeiro cancela a conta antes.')}
       <form class="ds-toolbar" id="lv187OF"><label>Placa, nº ou serviço <input name="q" value="${e(q.q)}"></label><button class="btn">Procurar</button></form>
+      ${window.avisoTetoHtml?.(enc, 'ordens de serviço', 'Aparecem as de movimento mais recente. Para achar as demais, procure pela placa, pelo número ou pelo serviço — a procura olha todas.') || ''}
       ${table(['OS', 'Placa', 'Serviço', 'Situação', 'Concluída em', 'Custo final', ''], enc.list.map((w) => `<tr><td>${e(w.code)}</td><td>${e(w.plate)}</td><td>${e(w.problem)}</td><td>${e(w.status_label)}${w.cancel_reason ? `<br><span class="ds-hint">${e(w.cancel_reason)}</span>` : ''}</td><td>${d8(w.finished_date)}</td><td>${w.final_cost_cents == null ? '—' : money(w.final_cost_cents)}</td>
         <td>${!enc.can_reopen ? '' : w.block ? `<span class="ds-hint">Não reabre: ${e(w.block)}</span>` : w.status === 'concluida' ? `<button type="button" class="btn small" data-reab="${w.id}" data-cod="${e(w.code)}">Reabrir</button>` : `<button type="button" class="btn small" data-desf="${w.id}" data-cod="${e(w.code)}">Desfazer cancelamento</button>`}</td></tr>`), 'Nenhuma OS concluída ou cancelada.')}
-      ${enc.history.length ? `${sec('Histórico de reaberturas')}${table(['Quando', 'OS', 'Placa', 'O que foi feito', 'Motivo', 'Quem'], enc.history.map((h) => `<tr><td>${dia(h.at)}</td><td>${e(h.code)}</td><td>${e(h.plate)}</td><td>${h.action === 'reabrir' ? 'Reaberta' : 'Cancelamento desfeito'}</td><td>${e(h.reason)}</td><td>${e(h.user_name || '—')}</td></tr>`))}` : ''}`;
+      ${enc.history.length ? `${sec('Histórico de reaberturas')}${window.avisoTetoHtml?.({ ...(enc.history_corte || {}), list: enc.history }, 'reaberturas', 'Aparecem as mais recentes.') || ''}${table(['Quando', 'OS', 'Placa', 'O que foi feito', 'Motivo', 'Quem'], enc.history.map((h) => `<tr><td>${dia(h.at)}</td><td>${e(h.code)}</td><td>${e(h.plate)}</td><td>${h.action === 'reabrir' ? 'Reaberta' : 'Cancelamento desfeito'}</td><td>${e(h.reason)}</td><td>${e(h.user_name || '—')}</td></tr>`))}` : ''}`;
     ligarOpcoes(el, 'o187');
     el.querySelector('#lv187OF').onsubmit = (ev) => { ev.preventDefault(); T.o187[1](el, read(ev.target)).catch(err); };
     const acao = (attr, rota, titulo, texto, feito) => el.querySelectorAll(`[${attr}]`).forEach((b) => (b.onclick = async () => {
@@ -417,6 +420,7 @@
       try {
         const r = await api(`${API}/relatorios/medicoes?${qs(f)}`);
         el.querySelector('#lv187RMO').innerHTML = `<p class="ds-hint">${Object.entries(r.totals).filter(([, v]) => v.n).map(([k, v]) => `${e(r.statuses[k])}: ${v.n} (${money(v.total_cents)})`).join(' · ') || ''}</p>
+          ${window.avisoTetoHtml?.({ ...r, list: r.rows }, 'medições', 'Aparecem as de número mais alto; os totais acima somam só as que aparecem. Para ver as demais, diminua o período ou escolha a situação ou o cliente. O arquivo leva todas.') || ''}
           ${table(['Medição', 'Data', 'Situação', 'Cliente', 'Placa', 'Contrato', 'Valor', 'Fatura'], r.rows.map((x) => `<tr><td>${x.number}</td><td>${d8(x.date)}</td><td>${dsBadge(x.status_label, x.status === 'aprovada' ? 'ok' : x.status === 'reprovada' ? 'danger' : x.status === 'gerada' ? 'warn' : 'muted')}${x.reason ? `<br><span class="ds-hint">${e(x.reason)}</span>` : ''}</td><td>${e(x.customer_name)}</td><td>${e(x.plate || '—')}</td><td>${e(x.contract_number || '—')}</td><td>${money(x.total_cents)}</td><td>${x.invoice_number ? `nº ${x.invoice_number}` : '—'}</td></tr>`), 'Nenhuma medição no período.')}
           ${r.rows.length ? baixar('medicoes', f) : ''}`;
       } catch (z) { err(z); }

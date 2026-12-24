@@ -39,7 +39,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { db, getSetting } from './db.js';
-import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
+import { comTeto, levarTeto, comLista, tetoDe, ateTeto } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { ValidationError, normPhone, phoneVariants, isoDate } from './core/validate.js';
@@ -664,7 +664,8 @@ export function decideReferral(cid, actor, id, b = {}) {
   return referralView(cid, referralOf(cid, r.id), actor);
 }
 registrarTipo('indicacao', { label: 'Benefício de indicação (Marketing)', perm: 'marketing.desconto.aprovar', ver: ['marketing.ver', 'marketing.gerenciar', 'marketing.desconto.aprovar'], onde: '📣 Marketing › 🤝 Indicações', valor: 'benefício em R$ (percentual = R$ 0)' }, {
-  pendentes: (cid) => db.prepare("SELECT id, benefit_cents, created_by FROM mkt_referrals WHERE company_id = ? AND status = 'convertido' AND benefit_kind IS NOT NULL ORDER BY id LIMIT 500").all(cid)
+  // 222 (P-221c): ateTeto avisa a fila das Alçadas quando esta origem veio cheia (500)
+  pendentes: (cid) => ateTeto(500, db.prepare("SELECT id, benefit_cents, created_by FROM mkt_referrals WHERE company_id = ? AND status = 'convertido' AND benefit_kind IS NOT NULL ORDER BY id LIMIT 500").all(cid))
     .map((r) => ({ ref_id: r.id, label: `Indicação #${r.id}`, valor_cents: r.benefit_cents || 0, versao: '', requesters: [r.created_by] })),
   label: (id) => `Indicação #${id}`,
 });

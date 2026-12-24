@@ -92,6 +92,7 @@
       if (!rows.length) { $('#assPend').innerHTML = ''; return; }
       const act = as.meta.can_act;
       $('#assPend').innerHTML = card(`<b>📥 Pedidos de assistência ainda sem chamado</b> <small class="muted">(o prazo já conta desde o pedido)</small>
+        ${window.avisoTetoHtml?.({ ...p, list: rows }, 'pedidos', 'Os mais antigos vêm primeiro. Abra o chamado dos que aparecem para os seguintes entrarem na lista.') || ''}
         <div class="table-wrap"><table class="table com-table"><tr><th>Origem</th><th>Cliente</th><th>Carro</th><th>Problema</th><th>Local</th><th>Pedido</th><th></th></tr>${rows.map((r) => `
           <tr><td>${r.origin === 'site' ? `🌐 ${esc(r.protocol)}` : `💬 ${esc(r.protocol || 'WhatsApp')}`}</td><td>${esc(r.name || '—')}<br><small class="muted">${esc(fmtTel(r.phone))}</small></td>
           <td>${esc(r.plate || '—')}</td><td>${esc(r.problem || '—')}${r.can_drive ? `<br><small class="muted">anda? ${esc(r.can_drive)}</small>` : ''}</td><td><small>${esc((r.location || '').slice(0, 100))}</small></td>
