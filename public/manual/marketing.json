@@ -50,7 +50,8 @@
       "regras": [
         "**O sistema não aplica o desconto sozinho** no preço: a cotação vem da Tabela de preços. Mudar o valor é decisão de uma pessoa.",
         "Quem registrou o uso do cupom não aprova o próprio desconto.",
-        "O desconto do cupom também respeita a alçada de desconto de cada pessoa."
+        "O desconto do cupom também respeita a alçada de desconto de cada pessoa.",
+        "A lista mostra até 500 usos de cupom, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [["O cupom aparece como inválido.", "Pode estar vencido, fora do período ou já ter atingido o limite de usos."]],
       "chaves": ["cupom", "desconto", "código promocional", "conferir cupom"]
@@ -132,7 +133,8 @@
       "regras": [
         "O envio vai só para quem autorizou marketing, tem conversa no WhatsApp e não respondeu SAIR.",
         "O envio usa o motor dos **📣 Disparos**: pausar e cancelar é por lá.",
-        "As travas de segurança (intervalo entre mensagens e tamanho dos lotes) não podem ser afrouxadas, para o WhatsApp não bloquear o número."
+        "As travas de segurança (intervalo entre mensagens e tamanho dos lotes) não podem ser afrouxadas, para o WhatsApp não bloquear o número.",
+        "A lista mostra até 100 envios, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [["Aparece “Cadastre uma campanha ativa”.", "Não há campanha ativa. Cadastre na aba **📣 Campanhas**."]],
       "chaves": ["envio", "campanha no whatsapp", "mensagem em massa", "público"]
@@ -153,7 +155,8 @@
       "regras": [
         "Cada cliente indicador tem um código (IND-…). Quem chama no WhatsApp ou no chat do site com o código vira indicação automática.",
         "A indicação fica “convertida” quando o indicado tem contrato emitido. O benefício é aprovado por uma pessoa.",
-        "Regra definida pela direção: quem indica ganha 10% de desconto na próxima locação, **limitado ao valor de uma diária da categoria**. O percentual pode ser ajustado na configuração do programa; o limite de uma diária é aplicado pelo sistema quando o benefício é lançado na fatura ou na cobrança."
+        "Regra definida pela direção: quem indica ganha 10% de desconto na próxima locação, **limitado ao valor de uma diária da categoria**. O percentual pode ser ajustado na configuração do programa; o limite de uma diária é aplicado pelo sistema quando o benefício é lançado na fatura ou na cobrança.",
+        "A lista mostra até 500 indicações, as mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [["Aparece “Nenhuma indicação”.", "Ainda não houve indicação registrada."]],
       "chaves": ["indicação", "indique e ganhe", "benefício", "código de indicação"]
@@ -173,7 +176,8 @@
       ],
       "regras": [
         "O convite sai depois do fim da locação de contrato aceito ou assinado. O cliente dá a nota pelo link da Minha conta ou respondendo só com o número.",
-        "As notas entram no NPS do CRM (**📇 Clientes › 🤝 Relacionamento › ⭐ NPS**)."
+        "As notas entram no NPS do CRM (**📇 Clientes › 🤝 Relacionamento › ⭐ NPS**).",
+        "A lista mostra até 300 convites de pesquisa, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os números do alto contam só os que aparecem."
       ],
       "duvidas": [["Ninguém recebeu o convite.", "Confira se a pesquisa está ligada e se o WhatsApp da empresa está conectado."]],
       "chaves": ["nps", "pesquisa de satisfação", "nota", "avaliação"]

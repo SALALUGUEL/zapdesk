@@ -21,6 +21,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, digits, isCnpj, isCpf, ValidationError } from './core/validate.js';
@@ -399,7 +400,7 @@ export function listNotes(cid, actor, { entity_id = '', period = '', q = '', sta
   if (NOTE_STATUS[status]) { where.push('n.status = ?'); args.push(status); }
   const s = txt(q, 80);
   if (s) { where.push('(n.supplier_name LIKE ? OR n.number LIKE ? OR n.supplier_doc LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${digits(s) || s}%`); }
-  return db.prepare(`SELECT n.* FROM fiscal_service_notes n WHERE ${where.join(' AND ')} ORDER BY n.issue_date DESC, n.id DESC LIMIT 500`).all(...args).map((n) => shapeNote(cid, n));
+  return ((brutas) => levarTeto(brutas, brutas.map((n) => shapeNote(cid, n))))(comTeto(`SELECT n.* FROM fiscal_service_notes n WHERE ${where.join(' AND ')} ORDER BY n.issue_date DESC, n.id DESC`, args, 500));
 }
 export function noteDetail(cid, actor, id) { viewer(actor); return shapeNote(cid, noteRow(cid, id)); }
 
@@ -496,7 +497,7 @@ export function retencoesRouter({ auth }) {
   r.post('/regras', auth, wrap((req) => saveRule(cid(req), actor(req), b(req))));
   r.post('/regras/:id/conferir', auth, wrap((req) => checkRule(cid(req), actor(req), req.params.id)));
   r.post('/notas/previa', auth, wrap((req) => previewNote(cid(req), actor(req), b(req))));
-  r.get('/notas', auth, wrap((req) => ({ list: listNotes(cid(req), actor(req), qs(req)) })));
+  r.get('/notas', auth, wrap((req) => comLista(listNotes(cid(req), actor(req), qs(req)))));
   r.post('/notas', auth, wrap((req) => registerNote(cid(req), actor(req), b(req))));
   r.get('/notas/exportar.csv', auth, (req, res) => {
     try {

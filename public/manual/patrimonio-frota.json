@@ -48,7 +48,8 @@
       ],
       "regras": [
         "Contas geradas por alienação, nota fiscal de entrada, ordem de compra, ordem de serviço, venda de veículo e sinistro ficam aqui como rascunho.",
-        "**Nada entra no Financeiro sem a aprovação de uma pessoa** com esta permissão."
+        "**Nada entra no Financeiro sem a aprovação de uma pessoa** com esta permissão.",
+        "A lista mostra até 1.000 rascunhos financeiros, por data de vencimento. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Aprove ou descarte os que aparecem, ou escolha a situação, para ver os demais."
       ],
       "duvidas": [
         [
@@ -230,7 +231,8 @@
         }
       ],
       "regras": [
-        "A conta a pagar da nota só entra no Financeiro depois de aprovada em **🧾 Rascunhos financeiros**."
+        "A conta a pagar da nota só entra no Financeiro depois de aprovada em **🧾 Rascunhos financeiros**.",
+        "A lista mostra até 1.000 notas, as de entrada mais recente, e avisa com **Lista cortada** quando há mais. O arquivo de notas de entrada em **Cadastros LOCAVIA › Impressos** leva **todas** as notas do filtro."
       ],
       "duvidas": [
         [

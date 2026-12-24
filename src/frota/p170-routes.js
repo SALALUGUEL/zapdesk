@@ -4,6 +4,7 @@
 // Documentação: docs/PATRIMONIO-FROTA-170.md
 // ---------------------------------------------------------------------------
 import express from 'express';
+import { comLista } from '../core/lista-teto.js'; // 221 (P-219a)
 import multer from 'multer';
 import { companyOf } from '../core/tenancy.js';
 import { can, requirePerm, PermissionError } from '../core/permissions.js';
@@ -193,7 +194,8 @@ export function frotaPatrimonioRouter({ auth }) {
   r.get('/naturezas', auth, wrap((req) => { person(actor(req)); return CP.listNatures(cid(req)); }));
   r.post('/naturezas', auth, wrap((req) => CP.saveNature(cid(req), actor(req), null, body(req))));
   r.put('/naturezas/:id', auth, wrap((req) => CP.saveNature(cid(req), actor(req), req.params.id, body(req))));
-  r.get('/nf-entrada', auth, wrap((req) => CP.listNf(cid(req), actor(req), { status: String(req.query.status || ''), q: String(req.query.q || ''), from: String(req.query.from || ''), to: String(req.query.to || '') })));
+  // 221 (P-219a): a rota devolve a lista pura (como sempre); com ?com_total=1 devolve { list, total, limite, cortada } para a tela avisar o corte
+  r.get('/nf-entrada', auth, wrap((req) => { const list = CP.listNf(cid(req), actor(req), { status: String(req.query.status || ''), q: String(req.query.q || ''), from: String(req.query.from || ''), to: String(req.query.to || '') }); return req.query.com_total === '1' ? comLista(list) : list; }));
   r.post('/nf-entrada', auth, wrap((req) => CP.createNf(cid(req), actor(req), body(req))));
   r.post('/nf-entrada/xml', auth, upload.single('file'), wrap((req) => CP.importXml(cid(req), actor(req), req.file, body(req))));
   r.get('/nf-entrada/:id', auth, wrap((req) => CP.nfDetail(cid(req), actor(req), req.params.id)));

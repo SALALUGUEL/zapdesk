@@ -230,7 +230,7 @@
   async function loadLgpd() {
     let r;
     try { r = await api(`/api/seguranca/lgpd/pedidos?${qs(sx.lgpdQ)}`); } catch (e) { $('#lgList').innerHTML = `<p>${esc(e.message)}</p>`; return; }
-    $('#lgList').innerHTML = r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Protocolo</th><th>Titular</th><th>Tipo</th><th>Recebido</th><th>Prazo</th><th>Responsável</th><th>Situação</th></tr>
+    $('#lgList').innerHTML = r.list.length ? `${window.avisoTetoHtml?.(r, 'pedidos de titulares', 'Os em aberto vêm primeiro, pelo prazo. Para achar os demais, escolha a situação ou procure — a procura olha todos.') || ''}<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Protocolo</th><th>Titular</th><th>Tipo</th><th>Recebido</th><th>Prazo</th><th>Responsável</th><th>Situação</th></tr>
       ${r.list.map((x) => `<tr class="fr-row" data-lg-open="${x.id}"><td><b>${esc(x.code)}</b></td><td>${esc(x.titular_nome)}</td><td><small>${esc(x.tipo_label)}</small></td><td><small>${br(x.recebido_em)} · ${esc(x.canal_label)}</small></td>
         <td>${x.vencido ? `<span class="fr-al fr-al-late">⚠️ vencido ${br(x.prazo)}</span>` : x.vence_hoje ? `<span class="fr-al fr-al-soon">vence hoje</span>` : `<small>${br(x.prazo)}</small>`}<br><small class="muted">${x.prazo_base === 'legal_art19' ? 'legal' : 'interno'}</small></td>
         <td><small>${esc(x.responsavel_nome || '—')}</small></td><td>${esc(x.status_label)}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum pedido.</p>';

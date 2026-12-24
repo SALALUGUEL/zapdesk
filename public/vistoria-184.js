@@ -183,6 +183,7 @@
     let decl; let cob;
     try { [decl, cob] = await Promise.all([api('/api/frota/vistoria/declaracao'), api('/api/frota/vistoria-cobrancas')]); } catch { return; }
     box.innerHTML = `<h4 class="dash-h">💰 Rascunhos de cobrança de avaria aguardando o financeiro</h4>
+      ${window.avisoTetoHtml?.(cob, 'rascunhos de cobrança', 'Aparecem os mais recentes. Confirme ou descarte os que aparecem para os demais entrarem na lista.') || ''}
       ${cob.list.length ? `<ul class="vi184-lista">${cob.list.map((d) => `<li><button type="button" class="link" data-vi184-abrir="${d.inspection_id}">${esc(d.plate || '')} · vistoria nº ${d.inspection_id}</button> — ${esc(d.customer_name || 'cliente não informado')} · ${d.lines.length} item(ns) · <small class="muted">${fmtDT2(d.created_at)}</small></li>`).join('')}</ul>` : '<p class="muted">Nenhum rascunho aguardando.</p>'}
       <h4 class="dash-h">✍️ Texto da assinatura do cliente na vistoria</h4>
       <form data-vi184-decl class="vi184-declform"><label class="ds-field"><span>Frase que o cliente lê antes de assinar</span><textarea name="statement" rows="3" maxlength="600" ${decl.can_edit ? '' : 'disabled'}>${esc(decl.statement)}</textarea></label>

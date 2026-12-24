@@ -910,7 +910,8 @@
         "Com a opção do implemento **ligada**, quando a situação do trator muda (saída, devolução, oficina), o implemento engatado muda junto, e fica o histórico. **Só o administrador** liga ou desliga, e vale para toda a empresa.",
         "O engate do implemento continua sendo feito na ficha do veículo, na Frota.",
         "A lista de materiais do estoque só aparece para quem tem a permissão de ver o estoque.",
-        "Só pessoas replicam taxa e alteram equipamentos. O Lion não faz nada nesta aba."
+        "Só pessoas replicam taxa e alteram equipamentos. O Lion não faz nada nesta aba.",
+        "O gerenciador de taxas busca até 1.000 valores de taxa, por data de vencimento, e avisa com **Lista cortada** quando há mais. Quem é restrito às suas unidades vê as taxas dos carros das suas unidades."
       ],
       "duvidas": [
         [
@@ -1049,7 +1050,8 @@
         "Fornecedor bloqueado não tem a solicitação aceita: recuse.",
         "Só pessoas usam esta aba. O Lion não monta mapa, não gera pagamento e não decide solicitação.",
         "Quem é restrito a algumas unidades só vê e só abre requisições das unidades dele.",
-        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia."
+        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia.",
+        "As listas de mapas de cotação e de solicitações dos fornecedores mostram até 200 registros cada e avisam com **Lista cortada** quando há mais."
       ],
       "duvidas": [
         [

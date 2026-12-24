@@ -678,7 +678,7 @@ const NF_COLS = [['number', 'Número'], ['series', 'Série'], ['fornecedor', 'Fo
 /** Lista de notas fiscais de entrada. NÃO é o "Excel Contábil": o layout contábil é do contador. */
 export function nfFile(cid, actor, f = {}, fmt = 'csv') {
   person(actor);
-  const rows = listNf(cid, actor, { status: String(f.status || ''), q: String(f.q || ''), from: String(f.from || ''), to: String(f.to || '') })
+  const rows = listNf(cid, actor, { status: String(f.status || ''), q: String(f.q || ''), from: String(f.from || ''), to: String(f.to || ''), teto: 0 }) // 221: o arquivo leva todas as notas do filtro
     .map((n) => ({ ...n, fornecedor: n.supplier_name, documento: fmtDoc(n.supplier_doc) || n.supplier_doc, entrada: br(n.entry_date), emissao: br(n.issue_date), valor: brl(n.doc_cents), impostos: brl(n.taxes_cents) }));
   exported(cid, actor, 'nf_entrada', fmt, rows.length);
   return fmt === 'pdf' ? pdfFile(cid, 'notas-de-entrada', 'Notas fiscais de entrada', `${rows.length} nota(s)`, NF_COLS, rows) : csvFile('notas-de-entrada', NF_COLS, rows);

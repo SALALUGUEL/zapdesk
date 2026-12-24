@@ -439,7 +439,8 @@
       ],
       "regras": [
         "Prazo legal para confirmação e acesso completos: até 15 dias do pedido.",
-        "O cliente também pode pedir pela Minha conta do site."
+        "O cliente também pode pedir pela Minha conta do site.",
+        "A lista mostra até 500 pedidos de titulares, os em aberto primeiro, pelo prazo. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura olha **todos**."
       ],
       "duvidas": [
         [

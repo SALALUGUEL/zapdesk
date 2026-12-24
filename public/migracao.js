@@ -56,7 +56,8 @@
   async function renderLotes() {
     const el = pane('migLotes');
     let list;
-    try { ({ list } = await api('/api/migracao/lotes')); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
+    let r221; // 221 (P-219a)
+    try { r221 = await api('/api/migracao/lotes'); ({ list } = r221); } catch (err) { el.innerHTML = `<p class="muted">${esc(err.message)}</p>`; return; }
     const ents = mg.meta.entities;
     el.innerHTML = `<p class="small-note">⚠️ Faça primeiro numa <b>base de teste (cópia)</b>, nunca direto em produção. Um arquivo por entidade. ${esc(mg.meta.order_hint)}</p>
       ${mg.meta.can_import ? `<form id="migUp" class="rep-filters ds-toolbar">
@@ -64,6 +65,7 @@
         <label>Planilha (XLSX ou CSV) <input type="file" name="file" accept=".xlsx,.csv,.txt" required></label>
         <label>Observação <input name="notes" maxlength="500" placeholder="ex.: exportação de 20/12"></label>
         <button class="btn">Carregar</button></form>` : '<p class="muted">Você só consulta (sem a permissão "migracao.importar").</p>'}
+      ${window.avisoTetoHtml?.(r221, 'lotes', 'Aparecem os carregados mais recentemente.') || ''}
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><thead><tr><th>#</th><th>Entidade</th><th>Arquivo</th><th>Linhas</th><th>Situação</th><th>Resultado</th><th>Quando</th><th></th></tr></thead><tbody>
       ${list.map((b) => `<tr><td>${b.id}</td><td>${esc(b.entity_label)}</td><td>${esc(b.file_name || '')}</td><td>${b.rows_total}</td><td>${tag(STATUS[b.status] || ['#666', b.status])}</td>
         <td>${b.summary ? `✅ ${b.summary.importaria} · ❌ ${b.summary.recusada} · ♻️ ${b.summary.duplicada}` : '—'}</td><td>${dt(b.created_at)}<br><small class="muted">${esc(b.created_by_name || '')}</small></td>

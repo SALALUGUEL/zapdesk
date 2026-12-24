@@ -11,6 +11,7 @@
 // ainda não aprovado no cadastro não lança. O Lion não decide.
 // ---------------------------------------------------------------------------
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
@@ -99,7 +100,8 @@ const SQL = `SELECT r.*, s.name AS supplier_name, u.name AS decided_by_name, p.n
 export function supplierRequests(cid, actor, f = {}) {
   staffViewer(actor);
   const st = STAFF_STATUS[f.status] ? f.status : 'pendente';
-  return { list: db.prepare(`${SQL} WHERE r.company_id = ? AND r.status = ? ORDER BY r.id DESC LIMIT 200`).all(cid, st).map(staffView), statuses: STAFF_STATUS, status: st,
+  const brutas = comTeto(`${SQL} WHERE r.company_id = ? AND r.status = ? ORDER BY r.id DESC`, [cid, st], 200); // 221 (P-219a)
+  return { list: brutas.map(staffView), ...tetoDe(brutas), statuses: STAFF_STATUS, status: st,
     pending: db.prepare("SELECT COUNT(*) FROM lv187_supplier_requests WHERE company_id = ? AND status = 'pendente'").pluck().get(cid), can_decide: can(actor, 'compras.gerenciar') };
 }
 function pending(cid, id) {

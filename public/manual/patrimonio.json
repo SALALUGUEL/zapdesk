@@ -188,7 +188,8 @@
         }
       ],
       "regras": [
-        "O inventário lista os bens ativos da unidade no momento da abertura."
+        "O inventário lista os bens ativos da unidade no momento da abertura.",
+        "A lista mostra até 200 inventários, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [

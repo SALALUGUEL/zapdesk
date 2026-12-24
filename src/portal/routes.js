@@ -25,6 +25,7 @@
 //
 // Equipe (login do ZapDesk):  /api/portal/*  — ver portalRouter()
 import express from 'express';
+import { comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a)
 import multer from 'multer';
 import * as store from './store.js';
 import * as accounts from './accounts.js';
@@ -341,7 +342,7 @@ export function portalRouter({ auth }) {
   });
   r.post('/access/:id/approve', auth, admin, wrap((req) => acesso.approveAccess(cid(req), actor(req), req.params.id)));
   r.post('/access/:id/reject', auth, admin, wrap((req) => acesso.rejectAccess(cid(req), actor(req), req.params.id, req.body?.reason)));
-  r.get('/requests', auth, ver, wrap((req) => ({ list: store.listRequests(cid(req), req.user.id, req.query), summary: summary(req) })));
+  r.get('/requests', auth, ver, wrap((req) => comLista(store.listRequests(cid(req), req.user.id, req.query), { summary: summary(req) })));
   const withAccess = (d) => ({ ...d, portal_access: accounts.staffRequestInfo(store.getRaw(d.id)) });
   /** 197: a solicitação continua visível (balcão); os dados do cadastro do cliente de outra carteira não vão junto para quem é restrito. */
   const semFicha197 = (req, d) => (d?.customer && !veCliente(cid(req), actor(req), d.customer.id) ? { ...d, customer: null } : d);
@@ -370,7 +371,7 @@ export function portalRouter({ auth }) {
       res.send(f.buffer);
     } catch (err) { sendError(res, err); }
   });
-  r.get('/suppliers', auth, ver, wrap((req) => ({ list: store.listSuppliers(cid(req), req.query) })));
+  r.get('/suppliers', auth, ver, wrap((req) => comLista(store.listSuppliers(cid(req), req.query))));
   r.get('/suppliers/:id', auth, ver, wrap((req) => { const s = store.supplierDetail(cid(req), req.params.id); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
   r.post('/suppliers/:id/folder', auth, atender, wrap((req) => accounts.staffEnsureFolder(cid(req), actor(req), { supplierId: req.params.id })));
   r.put('/accounts/:id', auth, atender, wrap((req) => accounts.staffSetAccountActive(cid(req), actor(req), req.params.id, !!req.body?.active)));

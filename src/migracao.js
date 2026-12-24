@@ -49,6 +49,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import multer from 'multer';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { requirePerm, PermissionError } from './core/permissions.js';
@@ -542,7 +543,7 @@ export function meta(cid, actor) {
 }
 export function listBatches(cid, actor) {
   viewer(actor, cid);
-  return db.prepare('SELECT b.*, u.name AS created_by_name FROM migr_batches b LEFT JOIN users u ON u.id = b.created_by WHERE b.company_id = ? ORDER BY b.id DESC LIMIT 300').all(cid).map(batchView);
+  return ((brutas) => levarTeto(brutas, brutas.map(batchView)))(comTeto('SELECT b.*, u.name AS created_by_name FROM migr_batches b LEFT JOIN users u ON u.id = b.created_by WHERE b.company_id = ? ORDER BY b.id DESC', [cid], 300));
 }
 export function getBatch(cid, actor, id) {
   viewer(actor, cid);
@@ -1340,7 +1341,7 @@ export function migracaoRouter({ auth }) {
   const up = (req, res, next) => upload.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'O arquivo passa de 25 MB' : 'Falha no envio do arquivo', code: 'UPLOAD' }) : next()));
   const b = (req) => req.body || {};
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
-  r.get('/lotes', auth, wrap((req) => ({ list: listBatches(cid(req), actor(req)) })));
+  r.get('/lotes', auth, wrap((req) => comLista(listBatches(cid(req), actor(req)))));
   r.post('/lotes', auth, up, wrap((req) => createBatch(cid(req), actor(req), { entity: String(b(req).entity || ''), buf: req.file?.buffer, fileName: req.file?.originalname || '', notes: b(req).notes })));
   r.get('/lotes/:id', auth, wrap((req) => getBatch(cid(req), actor(req), req.params.id)));
   r.get('/lotes/:id/linhas', auth, wrap((req) => batchLines(cid(req), actor(req), req.params.id, { result: String(req.query.resultado || ''), limit: req.query.limite, offset: req.query.inicio })));

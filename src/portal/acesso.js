@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { normPhone, digits, isEmail, phoneVariants } from '../core/validate.js';
@@ -276,8 +277,8 @@ function view(r) {
 
 export function listAccess(companyId, { status = 'pendente' } = {}) {
   const st = ['pendente', 'liberado', 'recusado'].includes(status) ? status : 'pendente';
-  const rows = db.prepare(`SELECT * FROM portal_access_requests WHERE company_id = ? AND status = ? AND kind = 'acesso' ORDER BY ${st === 'pendente' ? 'verified_at ASC' : 'decided_at DESC'} LIMIT 200`).all(companyId, st);
-  return { list: rows.map(view), pending: pendingCount(companyId) };
+  const rows = comTeto(`SELECT * FROM portal_access_requests WHERE company_id = ? AND status = ? AND kind = 'acesso' ORDER BY ${st === 'pendente' ? 'verified_at ASC' : 'decided_at DESC'}`, [companyId, st], 200);
+  return { list: rows.map(view), ...tetoDe(rows), pending: pendingCount(companyId) };
 }
 
 const getReq = (companyId, id) => {

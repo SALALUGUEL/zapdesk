@@ -23,6 +23,7 @@
 // Documentação: docs/CRM.md (seção "Relacionamento").
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { ValidationError } from '../core/validate.js';
@@ -241,9 +242,8 @@ function restrictionRow(cid, id) {
 export function listRestrictions(cid, actor, { customer_id = null, status = '' } = {}) {
   viewer(actor);
   const st = RESTRICTION_STATUS[status] ? status : '';
-  return db.prepare(`SELECT r.*, c.name AS customer_name, c.doc AS customer_doc FROM crm_restrictions r JOIN customers c ON c.id = r.customer_id AND c.company_id = r.company_id
-    WHERE r.company_id = ? AND (? IS NULL OR r.customer_id = ?) AND (? = '' OR r.status = ?)${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY CASE r.status WHEN 'proposta' THEN 0 WHEN 'ativa' THEN 1 ELSE 2 END, r.id DESC LIMIT 300`)
-    .all(cid, customer_id ? Number(customer_id) : null, customer_id ? Number(customer_id) : null, st, st).map(restrictionView);
+  return ((brutas) => levarTeto(brutas, brutas.map(restrictionView)))(comTeto(`SELECT r.*, c.name AS customer_name, c.doc AS customer_doc FROM crm_restrictions r JOIN customers c ON c.id = r.customer_id AND c.company_id = r.company_id
+    WHERE r.company_id = ? AND (? IS NULL OR r.customer_id = ?) AND (? = '' OR r.status = ?)${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY CASE r.status WHEN 'proposta' THEN 0 WHEN 'ativa' THEN 1 ELSE 2 END, r.id DESC`, [cid, customer_id ? Number(customer_id) : null, customer_id ? Number(customer_id) : null, st, st], 300));
 }
 
 export function proposeRestriction(cid, actor, customerId, b = {}) {
@@ -428,12 +428,12 @@ export function duplicateGroups(cid, actor) {
 
 export function listMerges(cid, actor, { customer_id = null } = {}) {
   viewer(actor);
-  return db.prepare(`SELECT m.*, c.name AS into_name FROM crm_merges m LEFT JOIN customers c ON c.id = m.into_id AND c.company_id = m.company_id
-    WHERE m.company_id = ? AND (? IS NULL OR m.into_id = ?)${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY m.id DESC LIMIT 200`).all(cid, customer_id ? Number(customer_id) : null, customer_id ? Number(customer_id) : null)
+  return ((brutas) => levarTeto(brutas, brutas
     .map((m) => {
       const s = json(m.from_snapshot, {});
       return { id: m.id, into_id: m.into_id, into_name: m.into_name, from_id: m.from_id, from_name: s.name || null, from_doc: s.doc || null, moved: json(m.moved_json, {}), by: m.actor_type === 'user' ? userName(m.actor_id) : m.actor_type, at: m.at };
-    });
+    })))(comTeto(`SELECT m.*, c.name AS into_name FROM crm_merges m LEFT JOIN customers c ON c.id = m.into_id AND c.company_id = m.company_id
+    WHERE m.company_id = ? AND (? IS NULL OR m.into_id = ?)${sqlCarteira(carteiraDe(cid, actor), 'c.owner_id')} ORDER BY m.id DESC`, [cid, customer_id ? Number(customer_id) : null, customer_id ? Number(customer_id) : null], 200));
 }
 
 // ===================================================================== META e ficha

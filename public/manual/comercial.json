@@ -763,7 +763,8 @@
       "regras": [
         "**O sistema só sugere.** A diária publicada só muda quando uma pessoa com a permissão de aprovar preços aceita a sugestão.",
         "Sem custo cadastrado ou sem ocupação esperada, não dá para calcular o ponto de equilíbrio (aparece “sem custo” ou “sem regras”).",
-        "Comparação com preços de concorrentes **ainda não está disponível**."
+        "Comparação com preços de concorrentes **ainda não está disponível**.",
+        "A lista mostra até 200 sugestões de preço, as mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação."
       ],
       "duvidas": [
         [
@@ -994,7 +995,8 @@
         "Fechamento errado não é apagado: cancela-se, com motivo, e faz-se de novo.",
         "**Avaria não é cobrada duas vezes.** Se a vistoria daquela saída já tem rascunho ou cobrança de avaria (**🚗 Frota › 📋 Checklist**), o fechamento recusa a linha de avaria com valor e diz onde está a cobrança. Feche com **0** na avaria ou descarte o rascunho antes.",
         "A forma de pagamento do encerramento é só registro e exige a permissão de fechar locações. A soma das formas não passa do valor a receber.",
-        "A **taxa administrativa** é calculada sobre as cobranças do fechamento: ao mudar um valor cobrado, ela acompanha. Mudar a própria taxa pede justificativa."
+        "A **taxa administrativa** é calculada sobre as cobranças do fechamento: ao mudar um valor cobrado, ela acompanha. Mudar a própria taxa pede justificativa.",
+        "As listas **A fechar** e **Fechamentos** mostram até 300 locações cada. Quando há mais, aparece o aviso **Lista cortada** com o total. Quem é restrito às suas unidades vê as locações das suas unidades, e o total do aviso conta só essas."
       ],
       "duvidas": [
         [
@@ -1086,7 +1088,8 @@
       "regras": [
         "Sem carro livre na categoria para os dias a mais, o sistema recusa. Quem aprova pode seguir com **overbooking consciente**, explicando como a vaga será resolvida; isso fica registrado.",
         "A cobrança da prorrogação só é lançada quando a pessoa confirma, e nasce **em aberto** no Financeiro.",
-        "O Lion não pede nem decide prorrogação."
+        "O Lion não pede nem decide prorrogação.",
+        "A lista mostra até 300 pedidos de prorrogação, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Quem é restrito às suas unidades vê só os das suas unidades."
       ],
       "duvidas": [
         [
@@ -1154,7 +1157,8 @@
       "regras": [
         "A diferença é calculada pelos preços congelados da proposta e pela tabela do veículo novo, só para as diárias que faltam.",
         "A diferença de valor vai para o Financeiro como conta em aberto, lançada quando a pessoa confirma.",
-        "O Lion não pede nem decide troca."
+        "O Lion não pede nem decide troca.",
+        "A lista mostra até 300 pedidos de troca, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Quem é restrito às suas unidades vê só os das suas unidades."
       ],
       "duvidas": [
         [
@@ -1210,7 +1214,8 @@
       ],
       "regras": [
         "Estar na lista de espera não reserva o carro. Só o pedido aprovado ocupa a vaga.",
-        "Ninguém é avisado sozinho: o aviso ao cliente é feito por uma pessoa."
+        "Ninguém é avisado sozinho: o aviso ao cliente é feito por uma pessoa.",
+        "A lista mostra até 500 pessoas na lista de espera. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [
@@ -1264,7 +1269,8 @@
       ],
       "regras": [
         "O bloqueio precisa de motivo. A remoção também pede motivo e não apaga o registro.",
-        "O bloqueio reduz as vagas usadas na aprovação de reservas."
+        "O bloqueio reduz as vagas usadas na aprovação de reservas.",
+        "A lista mostra até 500 bloqueios. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [
@@ -1455,7 +1461,8 @@
       "regras": [
         "Reserva “por grupo” garante a categoria; reserva com carro separado garante aquela placa.",
         "O carro é separado dentro do pedido, no cartão **🚗 Tipo da reserva e veículo**.",
-        "O mapa só mostra: nada é alterado nesta tela."
+        "O mapa só mostra: nada é alterado nesta tela.",
+        "O mapa, o quadro e a lista trabalham com até 3.000 reservas do período e dos filtros escolhidos. Quando há mais, aparece o aviso **Lista cortada** com o total: diminua o período ou filtre por unidade, empresa ou carro. Os filtros valem para **todas** as reservas, não só para as 3.000 que vieram."
       ],
       "duvidas": [
         [
@@ -1509,7 +1516,8 @@
       ],
       "regras": [
         "O quadro só mostra. As ações continuam no pedido, na Frota (saída e devolução) e no Fechamento.",
-        "Em Devoluções, carro que está com o cliente e atrasado aparece mesmo antes do período escolhido."
+        "Em Devoluções, carro que está com o cliente e atrasado aparece mesmo antes do período escolhido.",
+        "O quadro usa as mesmas até 3.000 reservas da lista; quando o período tem mais, o aviso **Lista cortada** aparece acima das colunas."
       ],
       "duvidas": [
         [
@@ -1554,7 +1562,8 @@
         }
       ],
       "regras": [
-        "A lista respeita a sua unidade: quem é restrito vê só as reservas das suas unidades."
+        "A lista respeita a sua unidade: quem é restrito vê só as reservas das suas unidades.",
+        "A lista mostra até 3.000 reservas e avisa com **Lista cortada** quando há mais. A planilha exportada leva **todas** as reservas do filtro, sem esse limite."
       ],
       "duvidas": [
         [

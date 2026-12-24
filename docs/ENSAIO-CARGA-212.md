@@ -447,6 +447,152 @@ faturas do filtro — 0,21 s são a leitura das linhas inteiras e o restante é 
 Limites da medição: o Relatório de atendimento foi medido com os 6.000 atendimentos que a base do ensaio tem (2 anos), não
 com um volume maior; as listas novas da P-215a que a base não povoa foram medidas só vazias.
 
+### Frente 221 — avança a P-219a (listas de tela com teto que ainda não avisavam)
+
+A terceira coluna da tabela da frente 219 foi conferida uma a uma nesta frente. Recontadas pela própria tabela, as
+consultas dela somam **115** (o texto da frente 219 dizia 117). Estado de cada uma depois desta frente:
+
+- **77** avisam: a rota devolve `total`, `limite` e `cortada` junto com a lista (mesmo formato de antes) e a tela
+  mostra **Lista cortada — Mostrando X de Y** só quando cortou;
+- **3** devolvem o total, mas nenhuma tela lista a rota (não há onde avisar);
+- **7** foram reclassificadas como painel, detalhe ou paginação **por desenho** (sem aviso);
+- **28** **ainda faltam** (continuam cortando sem dizer).
+
+Como foi feito: `comTeto` na consulta (a contagem só roda quando a lista bate no teto), `levarTeto` depois de `map`/`filter`,
+`comLista` na rota e `avisoTeto`/`avisoTetoHtml` na tela. Onde ainda sobra filtro em JavaScript depois do banco (impedidos
+do Canal de Ética, permissão por mapa de cotação, carteira nas indicações, escopo nos rascunhos de avaria), a lista
+cortada devolve `total: null` e o aviso diz "existem mais", como na frente 219. As filas de decisão (Alçadas e Governança)
+juntam várias origens, cada uma com o seu teto: o aviso diz **quais origens** têm mais itens esperando
+(`ateTeto`, `observarCortes` e `marcarFila`, novos em `src/core/lista-teto.js`); os tipos de decisão registrados por outros
+módulos (Marketing) não passam por esse controle.
+
+**Defeitos de resultado achados e corrigidos** (cada um com teste que falhava no código anterior —
+`test/221-a-listas-prioritarias.test.js` e `test/221-b-demais-listas.test.js`):
+
+| Onde | O que acontecia | Agora |
+|---|---|---|
+| A faturar | Olhava as N origens mais recentes e só depois tirava as que já estavam em rascunho ou fatura: a que faltava faturar sumia atrás delas | O filtro está na consulta |
+| Fechamentos, A fechar, Prorrogações | Cortava os N da empresa e só depois tirava o que era de outra unidade: a pessoa restrita recebia menos do que existe dela (até zero) | Escopo de unidade na consulta |
+| Mapa, quadro e lista de reservas | Escopo e filtros de carro, empresa e unidade aplicados depois do corte de 3.000; a planilha parava em 3.000 | Filtros e escopo na consulta; a planilha leva todas |
+| Documentos (GED) | Filtro de validade aplicado depois do corte de 1.000 ("Sem validade" e "Em dia" não achavam nada atrás dos 1.000) | Filtro na consulta |
+| Sinistros, Apólices, Garantias | Escopo de unidade depois do corte | Escopo na consulta |
+| Assistência 24h | Escopo de unidade depois do corte de 500 | Escopo na consulta |
+| Taxas e movimentações de veículo | Escopo de unidade depois do corte | Escopo na consulta |
+| Notas de entrada — arquivo de Impressos | Parava nas 1.000 notas da tela | Leva todas as notas do filtro |
+
+Trocas de carro, Pneus e autorizações de saída também passaram a levar o escopo de unidade na consulta, mas sem teste
+que prove diferença de resultado.
+
+Não mudou: a procura de **Conversas** continua com o `LIKE` do banco (não ignora acento); nenhuma procura desta frente
+foi trocada para "sem acento". Os cartões-resumo de Pneus, Garantias, Despesas e Pesquisa de satisfação contam só as
+linhas que aparecem (o Manual diz isso). Nenhuma rota nova e nenhuma migração: nenhum índice foi criado, e os tempos
+das contagens **não foram medidos na base grande** nesta frente.
+
+| Arquivo (`src/`) | Consulta (teto) | Estado | Observação |
+|---|---|---|---|
+| `alcadas.js` | alcadaStatus 500 ×3 | avisa | fila de decisões: o aviso diz quais origens têm mais itens esperando (total desconhecido, porque a fila junta várias origens) |
+| `alcadas.js` | alcadaStatus 200 ×3 | avisa | fila de decisões: o aviso diz quais origens têm mais itens esperando (total desconhecido, porque a fila junta várias origens) |
+| `alcadas.js` | history 500 | avisa | Histórico de decisões |
+| `caixa.js` | listStatement 500 | avisa | Conciliação; a contagem por situação já era de todas |
+| `cobranca.js` | listAgreements 500 | avisa | Acordos |
+| `compras-170.js` | listNf 1000 | avisa | Notas de entrada: a tela pede `?com_total=1` (a rota sem o parâmetro continua devolvendo a lista pura); **o arquivo de Impressos parava em 1.000 e agora leva todas** |
+| `compras.js` | listSupplierRatings 3000 | ainda falta | arquivo da frente 220 — não tocado |
+| `contabil-lotes.js` | listBatches 200 | devolve o total; nenhuma tela lista esta rota | a tela dos lotes usa `/lotes/conferir` |
+| `contracts/renovacao.js` | expiringContracts 500 | ainda falta | Contratos a vencer: o escopo de unidade é aplicado depois do corte — não conferido |
+| `crm/carteira-174.js` | portfolio 2000 | avisa | Carteira |
+| `crm/pessoas-locavia.js` | listCondutores 300 ×2 | ainda falta | duas consultas juntadas em JS |
+| `crm/relacionamento.js` | listRestrictions 300 | avisa | Restrições |
+| `crm/relacionamento.js` | listMerges 200 | avisa | Mesclagens |
+| `email.js` | listThreads limit+1 | por desenho | lista paginada: `LIMIT limite+1 OFFSET página` (a linha a mais só diz se há próxima página); a tela não foi conferida |
+| `etica.js` | listCases 500 | avisa | Relatos do Canal de Ética; filtro de impedidos em JS: quando corta, o aviso diz "existem mais" |
+| `faturamento-completo.js` | listCustomerParams 1000 | avisa | Parâmetros por cliente |
+| `faturamento-completo.js` | listFinePayables 500 | avisa | Contas a pagar de multa em rascunho |
+| `faturamento-completo.js` | listFinesWithoutPayable 500 | avisa | Multas sem conta a pagar |
+| `faturamento-completo.js` | listOsToPrepare 300 | avisa | OS a preparar |
+| `faturamento-completo.js` | listCharges 500 | devolve o total; nenhuma tela lista esta rota | `GET /cobrancas-avulsas` |
+| `faturamento-completo.js` | pendingToBill 300 | avisa | A faturar: **o filtro "já em rascunho ou fatura" era aplicado depois do corte e agora está na consulta** |
+| `faturamento-completo.js` | pendingToBill 500 ×4 | avisa | A faturar: **o filtro "já em rascunho ou fatura" era aplicado depois do corte e agora está na consulta** |
+| `faturamento-completo.js` | listDrafts 300 | avisa | Rascunhos |
+| `fin-despesas.js` | listRequests 500 | avisa | Despesas (minhas e todas) |
+| `fin-reajuste.js` | overview 300 | ainda falta | — |
+| `fiscal-retencoes.js` | listNotes 500 | avisa | Notas com retenção |
+| `fiscal.js` | listAssessments 300 | avisa | Apurações |
+| `fiscal.js` | listPayments 500 | avisa | Guias pagas |
+| `fiscal.js` | listDone 200 | avisa | Obrigações cumpridas |
+| `frota/alienacao.js` | listContracts 500 | ainda falta | a rota devolve a lista pura e filtra o escopo em JS |
+| `frota/assistencia.js` | listCalls 500 | avisa | Assistência 24h: **o escopo de unidade era aplicado depois do corte e agora está na consulta** |
+| `frota/assistencia.js` | pendingRequests 100 | ainda falta | pedidos do site e da manutenção ainda sem chamado |
+| `frota/assistencia.js` | pendingRequests 50 | ainda falta | pedidos do site e da manutenção ainda sem chamado |
+| `frota/cadastro-locavia.js` | listMovements 500 | por desenho | o gerenciador mostra "Últimas entradas e saídas" (40) e a ficha pede as de um carro; a rota devolve o total e **o escopo de unidade passou para a consulta** |
+| `frota/cadastro-locavia.js` | listExitAuths 300 | por desenho | a tela só pede as abertas de um carro (ficha); a rota devolve o total e o escopo passou para a consulta |
+| `frota/cadastro-locavia.js` | listTaxes 1000 | avisa | Gerenciador de taxas: **o escopo de unidade era aplicado depois do corte e agora está na consulta** |
+| `frota/garantia.js` | listWarranties 1000 | avisa | Garantias: escopo e "cancelada/não" na consulta |
+| `frota/os-170.js` | listExitAuths 500 | ainda falta | a rota devolve a lista pura e filtra o escopo em JS |
+| `frota/p170-base.js` | listDrafts 1000 | avisa | Rascunhos financeiros |
+| `frota/pneus.js` | listTires 1000 | avisa | Pneus: escopo na consulta |
+| `frota/sinistros.js` | listPolicies 500 | avisa | Apólices: **escopo na consulta** |
+| `frota/sinistros.js` | listClaims 500 | avisa | Sinistros: **escopo na consulta** |
+| `frota/vistoria-184.js` | listChargeDrafts 300 | avisa | Rascunhos de cobrança de avaria; escopo em JS: quando corta, "existem mais" |
+| `frota/vistoria.js` | listInspections 100 | por desenho | vistorias de um carro (`/veiculos/:id/vistorias`): histórico da ficha |
+| `ged/store.js` | listDocuments 1000 | avisa | Documentos: **o filtro de validade era aplicado depois do corte e agora está na consulta** |
+| `governanca.js` | reqs 500 ×7 | avisa | Minhas decisões: o aviso diz quais origens têm mais itens |
+| `governanca.js` | reqs 200 ×2 | avisa | Minhas decisões: o aviso diz quais origens têm mais itens |
+| `horas-uteis.js` | listCompanyHolidays 1000 | devolve o total; nenhuma tela lista esta rota | `GET /api/horas-uteis/feriados` |
+| `juridico-gestao.js` | noticeCandidates 1000 | ainda falta | arquivo da frente 220 — não tocado |
+| `juridico.js` | listHolidays 1000 | ainda falta | arquivo da frente 220 — não tocado |
+| `licenciamento-regras.js` | listExceptions 500 | avisa | Exceções de limite |
+| `licitacoes/store.js` | listBids 500 | avisa | Licitações |
+| `licitacoes/store.js` | listContracts 500 | avisa | Contratos públicos |
+| `locavia-186.js` | occQuery 5000 | ainda falta | relatório de ocorrências (5.000) |
+| `locavia-186.js` | listInfractions 2000 | ainda falta | — |
+| `locavia-186.js` | listThirdContracts 500 | ainda falta | — |
+| `locavia-187-compras.js` | listMaps 200 | avisa | Mapas de cotação; permissão por mapa em JS: quando corta, "existem mais" |
+| `locavia-187-docs.js` | measurements 2000 | ainda falta | — |
+| `locavia-187-frota.js` | closedOrders 300 | ainda falta | — |
+| `locavia-187-frota.js` | closedOrders 100 | ainda falta | — |
+| `locavia-187-frota.js` | openOrdersSteps 300 | ainda falta | — |
+| `locavia-187-portal.js` | supplierRequests 200 | avisa | Solicitações dos fornecedores |
+| `locavia-187.js` | closingsWithPayment 200 | ainda falta | escopo aplicado depois do corte — não conferido |
+| `marketing-beneficios.js` | benefitLaunches 300 | ainda falta | — |
+| `marketing-crescimento.js` | listSends 100 ×2 | avisa | Envios de campanha |
+| `marketing-crescimento.js` | listReferrals 500 ×2 | avisa | Indicações; carteira em JS: quando corta, "existem mais" |
+| `marketing-crescimento.js` | listReferrals 20 | por desenho | ranking dos 20 que mais indicaram |
+| `marketing-crescimento.js` | listNpsInvites 300 | avisa | Convites de pesquisa |
+| `marketing.js` | listUses 500 ×2 | avisa | Usos de cupom |
+| `marketing.js` | listOrigins 1000 | ainda falta | — |
+| `marketing.js` | listOrigins 300 | ainda falta | — |
+| `migracao.js` | listBatches 300 | avisa | Lotes |
+| `patrimonio.js` | listInventories 200 | avisa | Inventários |
+| `portal/acesso.js` | listAccess 200 | avisa | Pedidos de acesso |
+| `portal/store.js` | listRequests 300 | avisa | Solicitações |
+| `portal/store.js` | listSuppliers 500 | avisa | Fornecedores |
+| `precificacao.js` | listSuggestions 200 | avisa | Sugestões de preço |
+| `rent/fechamento.js` | listClosings 300 | avisa | Fechamentos: **escopo na consulta** |
+| `rent/fechamento.js` | toClose 300 | avisa | A fechar: **escopo na consulta** |
+| `rent/locacoes.js` | listBlocks 500 | avisa | Bloqueios |
+| `rent/locacoes.js` | listExtensions 300 | avisa | Prorrogações: **escopo na consulta** |
+| `rent/locacoes.js` | listWaitlist 500 | avisa | Lista de espera |
+| `rent/troca.js` | listChanges 300 | avisa | Trocas: escopo na consulta |
+| `reservas-174.js` | queryReservations 3000 | avisa | Mapa, quadro e lista: **escopo e filtros de carro, empresa e unidade na consulta; a planilha parava em 3.000 e agora leva todas** |
+| `rh-fechamento.js` | listClosings 200 | ainda falta | arquivo da frente 220 — não tocado |
+| `rh-gestao.js` | listCycles 100 | ainda falta | arquivo da frente 220 — não tocado |
+| `rh-gestao.js` | scheduleView 500 | ainda falta | arquivo da frente 220 — não tocado |
+| `rh-gestao.js` | listCollective 100 | ainda falta | arquivo da frente 220 — não tocado |
+| `seguranca.js` | lgpdList 500 | avisa | Pedidos de titulares (LGPD) |
+| `server.js` | `/api/chats` 300 | avisa | Conversas: aviso no fim da lista |
+| `server.js` | disparos 100 | ainda falta | — |
+| `server.js` | destinatários de um disparo 2000 | ainda falta | — |
+| `suprimentos.js` | listCounts 300 | avisa | Inventários do estoque |
+| `suprimentos.js` | listDivergences 500 | avisa | Divergências de compra |
+| `tarefas.js` | listTasks 500 | avisa | Tarefas |
+| `team.js` | messages 300 | por desenho | as últimas 300 mensagens do canal da equipe (como as mensagens de uma conversa) |
+| `webhooks-saida.js` | listDeliveries 200 | por desenho | a tela chama de "Últimas entregas"; a rota devolve o total |
+
+As 28 que faltam: 7 estão em arquivos que a frente 220 estava alterando (`compras.js`, `juridico.js`,
+`juridico-gestao.js`, `rh-fechamento.js`, `rh-gestao.js`) e não foram tocadas; as outras 21 devolvem lista pura, juntam
+consultas em JavaScript ou são relatórios das telas do LOCAVIA, e pedem mudança de formato ou conferência de tela que
+não coube aqui.
+
 ### Travas "uma operação por vez" (frente 215, P-212d)
 
 - O botão **Atualizar** da caução (`POST /api/frota/caucao/:id/atualizar`) entrou na mesma trava da captura e da liberação

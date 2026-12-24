@@ -84,7 +84,8 @@
   }
   async function loadSaved() {
     try {
-      const { list } = await api('/api/fiscal/apuracoes');
+      const r221 = await api('/api/fiscal/apuracoes'); const { list } = r221;
+      window.avisoTeto?.('#fisAList', r221, 'apurações', 'Aparecem as de período mais recente.'); // 221 (P-219a)
       $('#fisAList').innerHTML = list.length ? `<tr><th>CNPJ</th><th>Período</th><th>Regime</th><th class="ds-num">Receita bruta</th><th class="ds-num">Total estimado</th><th>Situação</th><th>Salva por</th><th></th></tr>${list.map((a) => `<tr>
         <td><small>${esc(a.entity_name)}</small></td><td>${esc(comp(a.period))}</td><td>${esc(a.regime_label)}</td><td class="ds-num">${brl(a.gross_cents)}</td><td class="ds-num">${brl(a.total_cents)}</td>
         <td>${tag(a.status_label, a.status === 'conferido' ? 'fr-al-info' : 'fr-al-soon')}${a.checked_by_name ? `<br><small class="muted">${esc(a.checked_by_name)}</small>` : ''}</td><td><small>${esc(a.created_by_name || '')}</small></td>
@@ -142,7 +143,8 @@
   }
   async function loadGuias() {
     try {
-      const { list } = await api(`/api/fiscal/guias?${qs({ entity_id: $('#fisGE').value, all: $('#fisGAll').checked ? '1' : '' })}`);
+      const r221 = await api(`/api/fiscal/guias?${qs({ entity_id: $('#fisGE').value, all: $('#fisGAll').checked ? '1' : '' })}`); const { list } = r221;
+      window.avisoTeto?.('#fisGList', r221, 'guias pagas', 'Aparecem as de competência mais recente. Para ver as demais, escolha o CNPJ.'); // 221 (P-219a)
       $('#fisGList').innerHTML = list.length ? `<tr><th>CNPJ</th><th>Tributo</th><th>Competência</th><th class="ds-num">Valor</th><th>Pago em</th><th>Documento</th><th>Comprovante</th><th></th></tr>${list.map((p) => `<tr${p.voided_at ? ' class="muted"' : ''}>
         <td><small>${esc(p.entity_name)}</small></td><td>${esc(p.tributo_label)}</td><td>${esc(comp(p.competence))}</td><td class="ds-num">${brl(p.amount_cents)}</td><td>${brDate(p.paid_at)}</td><td><small>${esc(p.doc_number || '')}${p.note ? `<br>${esc(p.note)}` : ''}</small></td>
         <td>${p.has_file ? `<a href="/api/fiscal/guias/${p.id}/arquivo?view=1" target="_blank" rel="noopener">📎 ${esc(p.file_name || 'arquivo')}</a>` : '—'}</td>
@@ -319,7 +321,8 @@
         <td>${tag(c.status_label, c.status === 'atrasada' ? 'fr-al-late' : c.status === 'vencendo' ? 'fr-al-soon' : ['guia_registrada', 'cumprida'].includes(c.status) ? 'fr-al-info' : '')}${c.protocol ? `<br><small>protocolo ${esc(c.protocol)}</small>` : ''}</td>
         <td>${canDone(c) ? `<button type="button" class="btn small" data-fis-cumprir="${i}">✅ Cumprida</button>` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nada no período (cadastre as obrigações e o regime de cada CNPJ).</td></tr>';
-      api('/api/fiscal/obrigacoes/cumpridas').then(({ list: dl }) => {
+      api('/api/fiscal/obrigacoes/cumpridas').then((r221) => { const dl = r221.list;
+        window.avisoTeto?.('#fisDone', r221, 'obrigações cumpridas', 'Aparecem as marcadas mais recentemente.'); // 221 (P-219a)
         $('#fisDone').innerHTML = dl.length ? `<tr><th>Obrigação</th><th>CNPJ</th><th>Competência</th><th>Cumprida</th><th>Protocolo</th><th></th></tr>${dl.map((d) => `<tr${d.undone_at ? ' class="muted"' : ''}><td>${esc(d.name)}</td><td><small>${esc(d.entity_name)}</small></td><td>${esc(comp(d.competence))}</td>
           <td><small>${brDate(d.done_date)} · ${esc(d.done_by_name || '')}</small></td><td><small>${esc(d.protocol || '')}${d.note ? `<br>${esc(d.note)}` : ''}</small></td>
           <td>${d.undone_at ? `<small>Desfeito por ${esc(d.undone_by_name || '')}: ${esc(d.undo_reason || '')}</small>` : can() ? `<button type="button" class="btn small" data-fis-desfazer="${d.id}">Desfazer</button>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nada marcado como cumprido ainda.</td></tr>';
@@ -422,7 +425,8 @@
     const p = { entity_id: $('#fisRE').value, period: $('#fisRM').value, q: $('#fisRQ').value };
     $('#fisRCsv').innerHTML = `<a class="btn small" href="/api/fiscal/retencoes/notas/exportar.csv?${qs(p)}">⬇️ CSV para o escritório</a>`;
     try {
-      const { list } = await api(`/api/fiscal/retencoes/notas?${qs(p)}`);
+      const r221 = await api(`/api/fiscal/retencoes/notas?${qs(p)}`); const { list } = r221;
+      window.avisoTeto?.('#fisRNotes', r221, 'notas de serviço', 'Aparecem as de emissão mais recente. Para achar as demais, escolha o CNPJ, a competência ou a situação, ou procure — a procura olha todas.'); // 221 (P-219a)
       $('#fisRNotes').innerHTML = list.length ? `<tr><th>Emissão</th><th>Nota</th><th>Prestador</th><th>Tomador</th><th>Bruto</th><th>Retenções</th><th>Líquido</th><th>Pagamento</th><th>Situação</th><th></th></tr>${list.map((n) => `<tr${n.status === 'cancelada' ? ' class="muted"' : ''}>
         <td>${brDate(n.issue_date)}</td><td>${esc(n.number)}${n.series ? `/${esc(n.series)}` : ''}${n.service_code ? `<br><small>serv. ${esc(n.service_code)}</small>` : ''}</td><td>${esc(n.supplier_name)}<br><small>${esc(n.supplier_doc_fmt)}</small></td><td><small>${esc(n.entity_name)}</small></td>
         <td class="ds-num">${brl(n.gross_cents)}</td><td><small>${n.withholdings.map((w) => `${esc(w.tributo_label)} ${w.status === 'retido' ? brl(w.amount_cents) : esc(w.status_label)}${w.manual ? ' ✍️' : ''}${w.competence ? ` · comp. ${esc(comp(w.competence))}` : w.status === 'retido' ? ' · aguarda pagamento' : ''}`).join('<br>') || '—'}</small></td>

@@ -17,6 +17,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
@@ -226,7 +227,7 @@ export function listBatches(cid, actor, { entity_id = '', period = '', year = ''
   if (entity_id) { where.push('entity_id = ?'); args.push(Number(entity_id)); }
   if (/^\d{4}-\d{2}$/.test(period)) { where.push('period = ?'); args.push(period); }
   if (/^\d{4}$/.test(year)) { where.push('substr(period, 1, 4) = ?'); args.push(year); }
-  return db.prepare(`SELECT * FROM acc_export_batches WHERE ${where.join(' AND ')} ORDER BY period DESC, version DESC LIMIT 200`).all(...args).map(shape);
+  return ((brutas) => levarTeto(brutas, brutas.map(shape)))(comTeto(`SELECT * FROM acc_export_batches WHERE ${where.join(' AND ')} ORDER BY period DESC, version DESC`, args, 200));
 }
 export function batchFile(cid, actor, id) {
   const u = viewer(actor);
@@ -269,7 +270,7 @@ export function lotesRouter({ auth }) {
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.put('/escritorio', auth, wrap((req) => saveOffice(cid(req), actor(req), b(req))));
   r.get('/conferir', auth, wrap((req) => checkBatch(cid(req), actor(req), qs(req))));
-  r.get('/', auth, wrap((req) => ({ list: listBatches(cid(req), actor(req), qs(req)) })));
+  r.get('/', auth, wrap((req) => comLista(listBatches(cid(req), actor(req), qs(req)))));
   r.post('/', auth, wrap((req) => generateBatch(cid(req), actor(req), b(req))));
   r.post('/:id/enviado', auth, wrap((req) => markSent(cid(req), actor(req), req.params.id, b(req))));
   r.get('/:id/arquivo.zip', auth, (req, res) => {

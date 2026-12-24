@@ -31,6 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
@@ -765,11 +766,11 @@ export function listAssessments(cid, actor, { entity_id = '', status = '', all =
   const conds = ['a.company_id = @cid']; const p = { cid };
   if (entity_id) { conds.push('a.entity_id = @ent'); p.ent = Number(entity_id); }
   if (status) { conds.push('a.status = @st'); p.st = status; } else if (!truthy(all)) conds.push("a.status != 'substituido'");
-  return db.prepare(`SELECT a.id, a.entity_id, a.period_type, a.period, a.regime, a.status, a.gross_cents, a.total_cents, a.created_at, a.checked_at, a.check_note, a.replaced_by_id,
+  return ((brutas) => levarTeto(brutas, brutas
+    .map((a) => ({ ...a, entity_name: entityName(a), status_label: ASSESS_STATUS[a.status], regime_label: REGIMES[a.regime] || '—' }))))(comTeto(`SELECT a.id, a.entity_id, a.period_type, a.period, a.regime, a.status, a.gross_cents, a.total_cents, a.created_at, a.checked_at, a.check_note, a.replaced_by_id,
       le.razao, le.fantasia, le.cnpj, u.name AS created_by_name, c.name AS checked_by_name
     FROM fiscal_assessments a JOIN legal_entities le ON le.id = a.entity_id LEFT JOIN users u ON u.id = a.created_by LEFT JOIN users c ON c.id = a.checked_by
-    WHERE ${conds.join(' AND ')} ORDER BY a.period DESC, a.id DESC LIMIT 300`).all(p)
-    .map((a) => ({ ...a, entity_name: entityName(a), status_label: ASSESS_STATUS[a.status], regime_label: REGIMES[a.regime] || '—' }));
+    WHERE ${conds.join(' AND ')} ORDER BY a.period DESC, a.id DESC`, [p], 300));
 }
 export function assessmentDetail(cid, actor, id) {
   viewer(actor);
@@ -872,11 +873,11 @@ export function listPayments(cid, actor, { entity_id = '', competence = '', all 
   if (entity_id) { conds.push('p.entity_id = @ent'); q.ent = Number(entity_id); }
   if (competence) { conds.push('p.competence LIKE @comp'); q.comp = `${competence}%`; }
   if (!truthy(all)) conds.push('p.voided_at IS NULL');
-  return db.prepare(`SELECT p.id, p.entity_id, p.tributo, p.competence, p.amount_cents, p.paid_at, p.doc_number, p.note, p.file_name, p.mime, (p.file IS NOT NULL) AS has_file,
+  return ((brutas) => levarTeto(brutas, brutas
+    .map((p) => ({ ...p, has_file: !!p.has_file, entity_name: entityName(p), tributo_label: TRIBUTOS[p.tributo] || p.tributo }))))(comTeto(`SELECT p.id, p.entity_id, p.tributo, p.competence, p.amount_cents, p.paid_at, p.doc_number, p.note, p.file_name, p.mime, (p.file IS NOT NULL) AS has_file,
       p.voided_at, p.void_reason, p.created_at, le.razao, le.fantasia, le.cnpj, u.name AS created_by_name
     FROM fiscal_payments p JOIN legal_entities le ON le.id = p.entity_id LEFT JOIN users u ON u.id = p.created_by
-    WHERE ${conds.join(' AND ')} ORDER BY p.competence DESC, p.id DESC LIMIT 500`).all(q)
-    .map((p) => ({ ...p, has_file: !!p.has_file, entity_name: entityName(p), tributo_label: TRIBUTOS[p.tributo] || p.tributo }));
+    WHERE ${conds.join(' AND ')} ORDER BY p.competence DESC, p.id DESC`, [q], 500));
 }
 export function registerPayment(cid, actor, b = {}, file = null) {
   const u = manager(actor);
@@ -1114,10 +1115,10 @@ export function undoObligationDone(cid, actor, id, b = {}) {
 /** Histórico do que foi cumprido (últimos 200). */
 export function listDone(cid, actor, { entity_id = '' } = {}) {
   viewer(actor);
-  return db.prepare(`SELECT d.*, o.name, u.name AS done_by_name, x.name AS undone_by_name, le.razao, le.fantasia, le.cnpj FROM fiscal_obligation_done d
+  return ((brutas) => levarTeto(brutas, brutas
+    .map((d) => ({ ...d, entity_name: entityName(d) }))))(comTeto(`SELECT d.*, o.name, u.name AS done_by_name, x.name AS undone_by_name, le.razao, le.fantasia, le.cnpj FROM fiscal_obligation_done d
     JOIN fiscal_obligations o ON o.id = d.obligation_id LEFT JOIN users u ON u.id = d.done_by LEFT JOIN users x ON x.id = d.undone_by JOIN legal_entities le ON le.id = d.entity_id
-    WHERE d.company_id = ? ${entity_id ? 'AND d.entity_id = ?' : ''} ORDER BY d.id DESC LIMIT 200`).all(cid, ...(entity_id ? [Number(entity_id)] : []))
-    .map((d) => ({ ...d, entity_name: entityName(d) }));
+    WHERE d.company_id = ? ${entity_id ? 'AND d.entity_id = ?' : ''} ORDER BY d.id DESC`, [cid, ...(entity_id ? [Number(entity_id)] : [])], 200));
 }
 /**
  * AVISOS AO RESPONSÁVEL (rodado de hora em hora pelo servidor): obrigação/retenção que vence dentro da antecedência
@@ -1256,13 +1257,13 @@ export function fiscalRouter({ auth }) {
   r.get('/receita-historica', auth, wrap((req) => ({ list: listRevenueHistory(cid(req), actor(req), qs(req)) })));
   r.post('/receita-historica', auth, wrap((req) => saveRevenueHistory(cid(req), actor(req), b(req))));
   r.get('/apuracao', auth, wrap((req) => previewAssessment(cid(req), actor(req), qs(req))));
-  r.get('/apuracoes', auth, wrap((req) => ({ list: listAssessments(cid(req), actor(req), qs(req)) })));
+  r.get('/apuracoes', auth, wrap((req) => comLista(listAssessments(cid(req), actor(req), qs(req)))));
   r.post('/apuracoes', auth, wrap((req) => saveAssessment(cid(req), actor(req), b(req))));
   r.get('/apuracoes/:id', auth, wrap((req) => assessmentDetail(cid(req), actor(req), req.params.id)));
   r.post('/apuracoes/:id/conferir', auth, wrap((req) => checkAssessment(cid(req), actor(req), req.params.id, b(req))));
   r.get('/itens', auth, wrap((req) => ({ list: listItems(cid(req), actor(req), qs(req)) })));
   r.post('/itens/classificar', auth, wrap((req) => classifyItems(cid(req), actor(req), b(req))));
-  r.get('/guias', auth, wrap((req) => ({ list: listPayments(cid(req), actor(req), qs(req)) })));
+  r.get('/guias', auth, wrap((req) => comLista(listPayments(cid(req), actor(req), qs(req)))));
   r.post('/guias', auth, upload.single('file'), wrap((req) => registerPayment(cid(req), actor(req), b(req), req.file)));
   r.post('/guias/:id/anular', auth, wrap((req) => voidPayment(cid(req), actor(req), req.params.id, b(req))));
   r.get('/guias/:id/arquivo', auth, (req, res) => {
@@ -1277,7 +1278,7 @@ export function fiscalRouter({ auth }) {
   r.post('/obrigacoes', auth, wrap((req) => saveObligation(cid(req), actor(req), b(req))));
   r.get('/calendario', auth, wrap((req) => calendar(cid(req), actor(req), qs(req))));
   r.post('/obrigacoes/cumprir', auth, wrap((req) => markObligationDone(cid(req), actor(req), b(req)))); // 097
-  r.get('/obrigacoes/cumpridas', auth, wrap((req) => ({ list: listDone(cid(req), actor(req), qs(req)) }))); // 097
+  r.get('/obrigacoes/cumpridas', auth, wrap((req) => comLista(listDone(cid(req), actor(req), qs(req))))); // 097
   r.post('/obrigacoes/cumpridas/:id/desfazer', auth, wrap((req) => undoObligationDone(cid(req), actor(req), req.params.id, b(req)))); // 097
   r.get('/reforma', auth, wrap((req) => simulateReform(cid(req), actor(req), qs(req))));
   return r;

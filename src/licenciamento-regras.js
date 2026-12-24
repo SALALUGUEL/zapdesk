@@ -27,6 +27,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { isoDate } from './core/validate.js';
@@ -292,8 +293,7 @@ const excShape = (e) => ({
 });
 export function listExceptions(cid, actor, { licensee_id = '' } = {}) {
   pessoa(actor, 'ver');
-  return db.prepare("SELECT * FROM lic_limit_exceptions WHERE company_id = ? AND (? = '' OR licensee_id = ?) ORDER BY revoked_at IS NOT NULL, created_at DESC LIMIT 500")
-    .all(cid, String(licensee_id || ''), Number(licensee_id) || 0).map(excShape);
+  return ((brutas) => levarTeto(brutas, brutas.map(excShape)))(comTeto("SELECT * FROM lic_limit_exceptions WHERE company_id = ? AND (? = '' OR licensee_id = ?) ORDER BY revoked_at IS NOT NULL, created_at DESC", [cid, String(licensee_id || ''), Number(licensee_id) || 0], 500));
 }
 export function createException(cid, actor, b = {}) {
   const u = pessoa(actor, 'admin');
@@ -411,7 +411,7 @@ export function licRegrasRouter({ auth }) {
   r.put('/opcoes', auth, wrap((req) => setOptions(cid(req), actor(req), b(req))));
   r.put('/planos/:id/limite-modo', auth, wrap((req) => setPlanLimitMode(cid(req), actor(req), req.params.id, b(req))));
   r.get('/limites', auth, wrap((req) => ({ list: limitsReport(cid(req), actor(req)) })));
-  r.get('/excecoes', auth, wrap((req) => ({ list: listExceptions(cid(req), actor(req), qs(req)) })));
+  r.get('/excecoes', auth, wrap((req) => comLista(listExceptions(cid(req), actor(req), qs(req)))));
   r.post('/excecoes', auth, wrap((req) => createException(cid(req), actor(req), b(req))));
   r.post('/excecoes/:id/revogar', auth, wrap((req) => revokeException(cid(req), actor(req), req.params.id, b(req))));
   r.get('/sobreposicoes', auth, wrap((req) => overlapsReport(cid(req), actor(req), qs(req))));

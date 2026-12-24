@@ -12,7 +12,7 @@ import { createCompanyHoliday, archiveCompanyHoliday } from './horas-uteis.js'; 
 import { scopeOf, unitInScope, unitOfPlate } from './core/escopo.js';
 import { customerDoc, plateOf as plateOfReservation } from './rent/locacoes.js';
 import { situacaoInadimplencia, motivoTexto, toleranciaDias, setToleranciaDias } from './core/inadimplencia.js'; // 171: conceito único de inadimplente
-import { comTotal, comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto; 221 (P-219a): A faturar e demais listas
+import { comTotal, comTeto, levarTeto, tetoDe, comLista } from './core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto; 221 (P-219a): A faturar e demais listas
 import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from './desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
 // ---------------------------------------------------------------------------
@@ -312,7 +312,7 @@ export function customerParams(cid, doc) {
 }
 export function listCustomerParams(cid, actor) {
   viewer(actor);
-  return db.prepare('SELECT * FROM billing_customer_params WHERE company_id = ? ORDER BY name, doc LIMIT 1000').all(cid);
+  return comTeto('SELECT * FROM billing_customer_params WHERE company_id = ? ORDER BY name, doc', [cid], 1000); // 221 (P-219a)
 }
 export function saveCustomerParams(cid, actor, b = {}) {
   const u = paramsEditor(actor);
@@ -998,8 +998,8 @@ export function listFinePayables(cid, actor, q = {}) {
   viewer(actor);
   const st = ['rascunho', 'confirmada', 'descartada'].includes(q.status) ? q.status : 'rascunho';
   const sc = scopeOf(actor, cid);
-  return db.prepare(`SELECT p.*, f.ait, f.plate, f.infraction_date FROM fine_payable_drafts p JOIN fleet_fines f ON f.id = p.fine_id WHERE p.company_id = ? AND p.status = ? ORDER BY p.id DESC LIMIT 500`).all(cid, st)
-    .filter((p) => plateVisible(cid, sc, p.plate));
+  const rows = comTeto('SELECT p.*, f.ait, f.plate, f.infraction_date FROM fine_payable_drafts p JOIN fleet_fines f ON f.id = p.fine_id WHERE p.company_id = ? AND p.status = ? ORDER BY p.id DESC', [cid, st], 500); // 221 (P-219a)
+  return levarTeto(rows, rows.filter((p) => plateVisible(cid, sc, p.plate)));
 }
 /**
  * 214 (P-211a): multas JÁ COBRADAS do cliente (ou recebidas) que ainda não têm a conta a pagar ao órgão lançada — a mesma
@@ -1012,13 +1012,14 @@ export function listFinesWithoutPayable(cid, actor, q = {}) {
   viewer(actor);
   const sc = scopeOf(actor, cid);
   const uma = Number(q.multa) > 0 ? Number(q.multa) : null;
-  const list = db.prepare(`SELECT f.id, f.ait, f.plate, f.organ, f.infraction_date, f.amount_cents, f.charged_cents, f.charge, f.payment_due, f.customer_name,
+  const brutas = comTeto(`SELECT f.id, f.ait, f.plate, f.organ, f.infraction_date, f.amount_cents, f.charged_cents, f.charge, f.payment_due, f.customer_name,
       (SELECT p.id FROM fine_payable_drafts p WHERE p.fine_id = f.id AND p.company_id = f.company_id AND p.status = 'rascunho') AS rascunho_id
     FROM fleet_fines f WHERE f.company_id = ? AND f.charge IN ('cobrada','recebida') AND (? IS NULL OR f.id = ?)
       AND NOT EXISTS (SELECT 1 FROM fine_billing b WHERE b.fine_id = f.id AND b.paid_by_customer = 1)
       AND NOT EXISTS (SELECT 1 FROM fine_payable_drafts p WHERE p.fine_id = f.id AND p.company_id = f.company_id AND p.status = 'confirmada')
-    ORDER BY f.infraction_date DESC, f.id DESC LIMIT 500`).all(cid, uma, uma).filter((f) => plateVisible(cid, sc, f.plate));
-  return { list, can_draft: can(actor, 'faturamento.emitir'), can_fin: can(actor, 'financeiro.editar') };
+    ORDER BY f.infraction_date DESC, f.id DESC`, [cid, uma, uma], 500); // 221 (P-219a)
+  const list = levarTeto(brutas, brutas.filter((f) => plateVisible(cid, sc, f.plate)));
+  return { list, ...tetoDe(list), can_draft: can(actor, 'faturamento.emitir'), can_fin: can(actor, 'financeiro.editar') };
 }
 /** Confirmar = lançar a conta a pagar no Financeiro (pessoa com financeiro.editar; CNPJ do órgão obrigatório). */
 export function confirmFinePayable(cid, actor, id, b = {}) {
@@ -1129,11 +1130,12 @@ export function unreleaseOs(cid, actor, id, reason) {
 export function listOsToPrepare(cid, actor) {
   viewer(actor);
   const sc = scopeOf(actor, cid);
-  return db.prepare(`SELECT o.id, o.number, o.plate, o.kind, o.total_cents, o.finished_date, b.customer_name, b.client_approval
+  const rows = comTeto(`SELECT o.id, o.number, o.plate, o.kind, o.total_cents, o.finished_date, b.customer_name, b.client_approval
     FROM fleet_work_orders o LEFT JOIN os_billing b ON b.work_order_id = o.id
     WHERE o.company_id = ? AND o.status = 'concluida' AND b.released_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM billing_origin_locks l WHERE l.company_id = o.company_id AND l.origin_type = 'os' AND l.origin_id = o.id AND l.status = 'ativa')
-    ORDER BY o.finished_date DESC, o.id DESC LIMIT 300`).all(cid).filter((o) => plateVisible(cid, sc, o.plate));
+    ORDER BY o.finished_date DESC, o.id DESC`, [cid], 300); // 221 (P-219a)
+  return levarTeto(rows, rows.filter((o) => plateVisible(cid, sc, o.plate)));
 }
 // 171: a OS da frente 170 marca o item como reembolsável (fleet_work_order_items.reimbursable/reimburse_cents) e libera
 // para faturamento (fleet_work_orders.billing_released_at). Isso também vale aqui ("a faturar"), sem marcar de novo; a
@@ -1200,7 +1202,8 @@ export function listCharges(cid, actor, q = {}) {
   viewer(actor);
   const st = ['pendente', 'faturada', 'cancelada'].includes(q.status) ? q.status : 'pendente';
   const sc = scopeOf(actor, cid);
-  return db.prepare('SELECT * FROM billing_charges WHERE company_id = ? AND status = ? ORDER BY id DESC LIMIT 500').all(cid, st).filter((c) => plateVisible(cid, sc, c.plate));
+  const rows = comTeto('SELECT * FROM billing_charges WHERE company_id = ? AND status = ? ORDER BY id DESC', [cid, st], 500); // 221 (P-219a)
+  return levarTeto(rows, rows.filter((c) => plateVisible(cid, sc, c.plate)));
 }
 export function cancelCharge(cid, actor, id, reason) {
   const u = emitter(actor);
@@ -1411,9 +1414,9 @@ export function listDrafts(cid, actor, q = {}) {
   viewer(actor);
   const sc = scopeOf(actor, cid);
   const st = ['rascunho', 'emitida', 'cancelada', 'descartada'].includes(q.status) ? q.status : 'rascunho';
-  return db.prepare('SELECT id FROM invoice_drafts WHERE company_id = ? AND status = ? ORDER BY id DESC LIMIT 300').all(cid, st)
-    .map((r) => draftDetail(cid, r.id)).filter((d) => !sc || plateVisible(cid, sc, d.plate))
-    .map((d) => ({ ...d, items: undefined, summary: undefined, item_count: d.items.length }));
+  const rows = comTeto('SELECT id FROM invoice_drafts WHERE company_id = ? AND status = ? ORDER BY id DESC', [cid, st], 300); // 221 (P-219a)
+  return levarTeto(rows, rows.map((r) => draftDetail(cid, r.id)).filter((d) => !sc || plateVisible(cid, sc, d.plate))
+    .map((d) => ({ ...d, items: undefined, summary: undefined, item_count: d.items.length })));
 }
 function editableDraft(cid, actor, id) {
   const d = draftRow(cid, id);
@@ -1724,7 +1727,7 @@ export function faturamentoCompletoRouter({ auth }) {
     return p;
   }));
   r.post('/lote', auth, wrap((req) => billBatch(cid(req), actor(req), B(req))));
-  r.get('/rascunhos', auth, wrap((req) => ({ list: listDrafts(cid(req), actor(req), req.query || {}) })));
+  r.get('/rascunhos', auth, wrap((req) => comLista(listDrafts(cid(req), actor(req), req.query || {}))));
   r.post('/rascunhos', auth, wrap((req) => { const b = { ...B(req) }; if (b.meio === 'rac_final') delete b.meio; delete b.source_ref; /* 180: source_ref é só de código (liga a outra frente) */ return createDraft(cid(req), actor(req), b); }));
   r.post('/rascunhos/origem/:origem/:id', auth, wrap((req) => draftFromOrigin(cid(req), actor(req), req.params.origem, req.params.id, B(req))));
   r.get('/rascunhos/:id', auth, wrap((req) => { viewer(actor(req)); return draftDetail(cid(req), req.params.id, actor(req)); }));
@@ -1741,7 +1744,7 @@ export function faturamentoCompletoRouter({ auth }) {
   });
   r.get('/parametros/empresa', auth, wrap((req) => { viewer(actor(req)); return companyParams(cid(req)); }));
   r.put('/parametros/empresa', auth, wrap((req) => saveCompanyParams(cid(req), actor(req), B(req))));
-  r.get('/parametros/clientes', auth, wrap((req) => ({ list: listCustomerParams(cid(req), actor(req)) })));
+  r.get('/parametros/clientes', auth, wrap((req) => comLista(listCustomerParams(cid(req), actor(req)))));
   r.get('/parametros/clientes/:doc', auth, wrap((req) => { viewer(actor(req)); return customerParams(cid(req), req.params.doc) || {}; }));
   r.put('/parametros/clientes', auth, wrap((req) => saveCustomerParams(cid(req), actor(req), B(req))));
   r.get('/feriados', auth, wrap((req) => ({ list: listHolidays(cid(req), actor(req)) })));
@@ -1752,7 +1755,7 @@ export function faturamentoCompletoRouter({ auth }) {
   r.post('/inadimplencia/desbloquear', auth, wrap((req) => releaseCustomer(cid(req), actor(req), B(req))));
   r.post('/inadimplencia/desbloqueios/:id/revogar', auth, wrap((req) => revokeRelease(cid(req), actor(req), req.params.id)));
   r.get('/dia-util', auth, wrap((req) => businessDayInfo(cid(req), actor(req), req.query || {})));
-  r.get('/os-a-preparar', auth, wrap((req) => ({ list: listOsToPrepare(cid(req), actor(req)) })));
+  r.get('/os-a-preparar', auth, wrap((req) => comLista(listOsToPrepare(cid(req), actor(req)))));
   r.get('/os/:id/faturamento', auth, wrap((req) => osBilling(cid(req), actor(req), req.params.id)));
   r.put('/os/:id/faturamento', auth, wrap((req) => saveOsBilling(cid(req), actor(req), req.params.id, B(req))));
   r.post('/os/:id/liberar', auth, wrap((req) => releaseOs(cid(req), actor(req), req.params.id, B(req))));
@@ -1766,10 +1769,10 @@ export function faturamentoCompletoRouter({ auth }) {
   r.put('/multas/:id/faturamento', auth, wrap((req) => saveFineBilling(cid(req), actor(req), req.params.id, B(req))));
   r.post('/multas/:id/conta-pagar', auth, wrap((req) => createFinePayable(cid(req), actor(req), req.params.id, B(req))));
   r.get('/multas-sem-conta-pagar', auth, wrap((req) => listFinesWithoutPayable(cid(req), actor(req), req.query || {}))); // 214 (P-211a)
-  r.get('/contas-pagar-multas', auth, wrap((req) => ({ list: listFinePayables(cid(req), actor(req), req.query || {}) })));
+  r.get('/contas-pagar-multas', auth, wrap((req) => comLista(listFinePayables(cid(req), actor(req), req.query || {}))));
   r.post('/contas-pagar-multas/:id/confirmar', auth, wrap((req) => confirmFinePayable(cid(req), actor(req), req.params.id, B(req))));
   r.post('/contas-pagar-multas/:id/descartar', auth, wrap((req) => discardFinePayable(cid(req), actor(req), req.params.id, B(req).reason)));
-  r.get('/cobrancas-avulsas', auth, wrap((req) => ({ list: listCharges(cid(req), actor(req), req.query || {}) })));
+  r.get('/cobrancas-avulsas', auth, wrap((req) => comLista(listCharges(cid(req), actor(req), req.query || {}))));
   r.post('/cobrancas-avulsas', auth, wrap((req) => createCharge(cid(req), actor(req), B(req))));
   r.post('/cobrancas-avulsas/:id/cancelar', auth, wrap((req) => cancelCharge(cid(req), actor(req), req.params.id, B(req).reason)));
   r.post('/faturas/:id/consolidar', auth, wrap((req) => consolidate(cid(req), actor(req), req.params.id, true)));

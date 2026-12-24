@@ -1,4 +1,5 @@
 import express from 'express';
+import { comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a)
 import { db } from '../db.js';
 import { companyOf } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
@@ -103,12 +104,12 @@ export function crmRouter({ auth, sendText, recordOutgoing }) {
   r.get('/relacionamento/meta', auth, wrap((req) => rel.meta(cid(req), actor(req))));
   r.put('/relacionamento/classificacao', auth, wrap((req) => rel.saveScoreConfig(cid(req), actor(req), req.body || {})));
   r.put('/relacionamento/fidelidade', auth, wrap((req) => rel.saveLoyaltyConfig(cid(req), actor(req), req.body || {})));
-  r.get('/relacionamento/restricoes', auth, wrap((req) => ({ list: rel.listRestrictions(cid(req), actor(req), { status: String(req.query.status || '') }) })));
+  r.get('/relacionamento/restricoes', auth, wrap((req) => comLista(rel.listRestrictions(cid(req), actor(req), { status: String(req.query.status || '') }))));
   r.post('/relacionamento/restricoes/:id/decidir', auth, wrap((req) => rel.decideRestriction(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/relacionamento/restricoes/:id/encerrar', auth, wrap((req) => rel.liftRestriction(cid(req), actor(req), req.params.id, req.body?.reason)));
   r.get('/relacionamento/nps', auth, wrap((req) => rel.npsReport(cid(req), actor(req), { de: req.query.de, ate: req.query.ate })));
   r.get('/relacionamento/duplicados', auth, wrap((req) => rel.duplicateGroups(cid(req), actor(req))));
-  r.get('/relacionamento/mesclagens', auth, wrap((req) => ({ list: rel.listMerges(cid(req), actor(req)) })));
+  r.get('/relacionamento/mesclagens', auth, wrap((req) => comLista(rel.listMerges(cid(req), actor(req)))));
   r.get('/customers/:id/relacionamento', auth, wrap((req) => rel.customerPanel(cid(req), actor(req), req.params.id)));
   r.get('/customers/:id/classificacao', auth, wrap((req) => rel.customerScore(cid(req), actor(req), req.params.id)));
   r.post('/customers/:id/restricoes', auth, wrap((req) => rel.proposeRestriction(cid(req), actor(req), req.params.id, req.body || {})));

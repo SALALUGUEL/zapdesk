@@ -252,16 +252,17 @@
   async function renderEtica() {
     if (gx.caso) return renderCaso(gx.caso);
     loading('govEtica');
-    let meus = []; let casos = null; let em;
+    let meus = []; let casos = null; let casosR = null; let em;
     try {
       em = await api('/api/governanca/etica/meta');
       meus = (await api('/api/governanca/etica/meus')).list;
-      if (em.pode_tratar) casos = (await api(`/api/governanca/etica/casos?status=${gx.filtros.etica}`)).list;
+      if (em.pode_tratar) { casosR = await api(`/api/governanca/etica/casos?status=${gx.filtros.etica}`); casos = casosR.list; } // 221 (P-219a)
     } catch (err) { return errBox('govEtica', err); }
     gx.etica = em;
     const chave = gx.novaChave ? card(`<b>✅ Relato recebido.</b> Guarde estes dados — eles <b>não aparecem de novo</b>:<p style="font-size:1.2em">Protocolo: <code>${esc(gx.novaChave.protocol)}</code><br>Chave: <code>${esc(gx.novaChave.chave)}</code></p>
       <button class="btn small" data-gov-etica-baixar>⬇️ Baixar .txt</button> <button class="btn small" data-gov-etica-ok>Já guardei</button>`) : '';
     const casosHtml = casos ? `<h4>🛡️ Relatos recebidos (comitê)</h4><div class="row wrap" style="gap:6px;margin:6px 0"><select id="govEticaSt">${opts({ abertos: 'Em aberto', ...em.status, todos: 'Todos' }, gx.filtros.etica)}</select></div>
+      ${window.avisoTetoHtml?.(casosR, 'relatos', 'Aparecem os mais recentes. Para ver os demais, escolha a situação.') || ''}
       ${casos.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Protocolo</th><th>Assunto</th><th>Quem relatou</th><th>Recebido</th><th>Situação</th><th>Responsável</th><th></th></tr>${casos.map((c) => `<tr><td><b>${esc(c.protocol)}</b></td><td>${esc(c.category_label)}${c.subject ? `<br><small>${esc(c.subject)}</small>` : ''}</td>
         <td>${c.anonymous ? '<i>anônimo</i>' : esc(c.reporter_name || '—')}</td><td>${dia(c.created_at)}</td><td>${esc(c.status_label)}${c.mensagens_novas ? `<br>${tag('#fff4e5', '#8a5300', `${c.mensagens_novas} mensagem(ns) nova(s)`)}` : ''}</td><td>${esc(c.assignee_name || '—')}</td>
         <td><button class="btn small" data-gov-caso="${c.id}">Abrir</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum relato neste filtro.</p>'}

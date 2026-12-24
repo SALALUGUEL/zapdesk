@@ -200,7 +200,8 @@
         }
       ],
       "regras": [
-        "O contrato de locação é faturado **pelo que falta**: locação, prorrogações e cobranças do encerramento, menos o que já foi pago ou faturado."
+        "O contrato de locação é faturado **pelo que falta**: locação, prorrogações e cobranças do encerramento, menos o que já foi pago ou faturado.",
+        "Cada origem (locações, multas, ordens de serviço, cobranças avulsas) mostra até 500 itens — 300 nas locações —, os mais recentes que **ainda faltam faturar**; o que já está em rascunho ou em fatura não ocupa lugar na lista. Quando há mais, aparece o aviso **Lista cortada** com o total. As listas de ordens de serviço a preparar, de contas a pagar de multa e de multas sem conta a pagar avisam do mesmo jeito."
       ],
       "duvidas": [
         [
@@ -262,7 +263,8 @@
       ],
       "regras": [
         "Rascunho não é fatura: não tem número e não cobra ninguém.",
-        "A fatura só existe depois que uma pessoa aprova o rascunho."
+        "A fatura só existe depois que uma pessoa aprova o rascunho.",
+        "A lista mostra até 300 rascunhos, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Emita ou descarte os que aparecem para os demais entrarem na lista."
       ],
       "duvidas": [
         [
@@ -310,7 +312,8 @@
       "regras": [
         "Regras da empresa: taxa administrativa padrão de 20% (multas, encerramento e repasses de custo), que pode ser alterada aqui e por cliente.",
         "Desconto acima de 10% exige a alçada superior.",
-        "Cliente inadimplente fica bloqueado; só o administrador desbloqueia. O desbloqueio feito aqui (com motivo e validade) vale também para aprovar reserva e emitir contrato no Comercial."
+        "Cliente inadimplente fica bloqueado; só o administrador desbloqueia. O desbloqueio feito aqui (com motivo e validade) vale também para aprovar reserva e emitir contrato no Comercial.",
+        "A lista mostra até 1.000 clientes com parâmetro próprio, por ordem de nome. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [

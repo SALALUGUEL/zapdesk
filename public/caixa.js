@@ -347,6 +347,7 @@
     try {
       const r = await api(`/api/caixa/extrato?${q}`);
       cx.lines = r.list;
+      window.avisoTeto?.('#cxConcTable', r, 'linhas de extrato', 'Aparecem as de data mais recente. Concilie ou ignore as que aparecem, ou escolha a conta, para as demais entrarem na lista. A contagem acima é de todas.'); // 221 (P-219a)
       $('#cxConcCounts').textContent = `Pendentes: ${r.counts.pendente} · conciliadas: ${r.counts.conciliado} · ignoradas: ${r.counts.ignorado}`;
       const ed = canEdit();
       $('#cxConcTable').innerHTML = r.list.length ? `<tr><th>Data</th><th>Conta</th><th>Extrato</th><th class="ds-num">Valor</th><th>Conciliar</th></tr>${r.list.map((l) => `

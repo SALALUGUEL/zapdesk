@@ -46,7 +46,8 @@
       "regras": [
         "Os arquivos são guardados protegidos.",
         "Documento **confidencial** só abre para quem tem essa permissão. **Restrito** só aparece para as pessoas escolhidas.",
-        "Documento não é apagado sem registro."
+        "Documento não é apagado sem registro.",
+        "A lista mostra até 1.000 documentos. Quando o filtro tem mais, aparece o aviso **Lista cortada** com o total. O filtro de validade (em dia, a vencer, vencido, sem validade) vale para **todos** os documentos, não só para os 1.000 que aparecem."
       ],
       "duvidas": [
         [

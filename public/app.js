@@ -489,7 +489,7 @@ function renderList() {
       </div>
     </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';
   // 221 (P-219a): fim da lista cortada — diz quantas conversas o filtro tem e como achar as demais (não é item clicável: sem data-id)
-  if (state.chatsTeto) $('#chatList').insertAdjacentHTML('beforeend', `<li class="muted none aviso-teto" style="white-space:normal"><span class="ds-badge warn">Lista cortada</span> Mostrando as <b>${Number(state.chatsTeto.vieram).toLocaleString('pt-BR')}</b> conversas de movimento mais recente, de <b>${Number(state.chatsTeto.total).toLocaleString('pt-BR')}</b>. Para achar as demais, procure pelo nome, telefone, documento ou etiqueta — a procura olha todas.</li>`);
+  if (state.chatsTeto) $('#chatList').insertAdjacentHTML('beforeend', `<li class="muted aviso-teto" style="display:block;white-space:normal;cursor:default;background:none;font-size:.85rem"><span class="ds-badge warn">Lista cortada</span> Mostrando as <b>${Number(state.chatsTeto.vieram).toLocaleString('pt-BR')}</b> conversas de movimento mais recente, de <b>${Number(state.chatsTeto.total).toLocaleString('pt-BR')}</b>. Para achar as demais, procure pelo nome, telefone, documento ou etiqueta — a procura olha todas.</li>`);
 }
 $('#chatList').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]');
@@ -4683,7 +4683,8 @@ function renderPortalSummary(s) {
 async function loadPortalList() {
   const qs = new URLSearchParams({ q: $('#ptSearch').value, audience: $('#ptAudience').value, status: $('#ptStatus').value, type: $('#ptType').value, assigned: $('#ptAssigned').value, overdue: $('#ptOverdue').checked ? '1' : '' });
   try {
-    const { list, summary } = await api(`/api/portal/requests?${qs}`);
+    const r221 = await api(`/api/portal/requests?${qs}`); const { list, summary } = r221;
+    avisoTeto('#portalTable', r221, 'solicitações', 'As em aberto vêm primeiro. Para achar as demais, escolha a situação ou o tipo, ou procure pelo protocolo ou nome — a procura olha todas.'); // 221 (P-219a)
     renderPortalSummary(summary);
     $('#portalTable').innerHTML = `<thead><tr><th>Protocolo</th><th>Solicitação</th><th>Quem enviou</th><th>Situação</th><th>Prazo</th><th>Responsável</th></tr></thead><tbody>${
       list.map((r) => `<tr class="clickable ${r.unread ? 'pt-unread' : ''}" data-pid="${r.id}">
@@ -4935,7 +4936,8 @@ $('#psCategory').onchange = () => loadPortalSup();
 async function loadPortalSup() {
   const qs = new URLSearchParams({ q: $('#psSearch').value, status: $('#psStatus').value, category: $('#psCategory').value });
   try {
-    const { list } = await api(`/api/portal/suppliers?${qs}`);
+    const r221 = await api(`/api/portal/suppliers?${qs}`); const { list } = r221;
+    avisoTeto('#portalSupTable', r221, 'fornecedores', 'Os em análise vêm primeiro, depois por nome. Para achar os demais, escolha a situação ou procure — a procura olha todos.'); // 221 (P-219a)
     $('#portalSupTable').innerHTML = `<thead><tr><th>Empresa</th><th>Áreas</th><th>Cidades</th><th>Contato</th><th>Situação</th></tr></thead><tbody>${
       list.map((s) => `<tr class="clickable" data-sid="${s.id}"><td><b>${esc(s.name)}</b><br><small class="muted">${esc(fmtDocJs(s.cnpj))}</small></td>
         <td>${esc(s.categories.join(', '))}</td><td>${esc(s.cities || '')}</td>
@@ -5118,7 +5120,7 @@ async function loadPortalAcc() {
   $('#portalAccCount').textContent = r.pending; $('#portalAccCount').classList.toggle('hidden', !r.pending);
   if (!r.list.length) { box.innerHTML = `<p class="muted">${$('#paStatus').value === 'pendente' ? 'Nenhum pedido aguardando liberação.' : 'Nada por aqui.'}</p>`; return; }
   const ok = (v) => (v === true ? ' <span class="ok-txt">✔ confirmado</span>' : v === false ? ' <span class="muted">(da planilha antiga, não confirmado)</span>' : '');
-  box.innerHTML = r.list.map((a) => `
+  box.innerHTML = avisoTetoHtml(r, 'pedidos de acesso', 'Os que esperam há mais tempo vêm primeiro. Decida os que aparecem para os demais entrarem na lista.') + r.list.map((a) => `
     <div class="card pa-card" data-id="${a.id}" style="margin:10px 0;padding:12px;border:1px solid var(--line,#ddd);border-radius:10px">
       <div><b>${a.audience === 'fornecedor' ? '🤝 Fornecedor' : '👤 Cliente'} · ${esc(ptDoc(a.doc))}</b> <span class="muted">· pedido em ${fmtDT(a.verified_at || a.created_at)}</span>${a.status !== 'pendente' ? ` · <b>${esc(a.status_label)}</b> ${a.decided_by_name ? `por ${esc(a.decided_by_name)}` : ''} em ${fmtDT(a.decided_at)}${a.reason ? ` — ${esc(a.reason)}` : ''}` : ''}</div>
       <div class="grid two" style="margin-top:8px">
@@ -5980,7 +5982,8 @@ $('#lcBidSearch').addEventListener('input', () => { clearTimeout(lcT); lcT = set
 $('#lcBidStatus').addEventListener('change', () => loadLcBids());
 async function loadLcBids() {
   try {
-    const { list } = await api(`/api/licitacoes/licitacoes?q=${encodeURIComponent($('#lcBidSearch').value)}&status=${$('#lcBidStatus').value}`);
+    const r221 = await api(`/api/licitacoes/licitacoes?q=${encodeURIComponent($('#lcBidSearch').value)}&status=${$('#lcBidStatus').value}`); const { list } = r221;
+    avisoTeto('#lcBidTable', r221, 'licitações', 'As em andamento vêm primeiro, pela data da sessão. Para achar as demais, escolha a situação ou procure — a procura olha todas.'); // 221 (P-219a)
     $('#lcBidTable').innerHTML = list.length ? `<tr><th>Órgão</th><th>Modalidade / nº</th><th>Objeto</th><th>Sessão</th><th>Valores</th><th>Situação</th></tr>${list.map((x) => `
       <tr class="fr-row" data-lc-bid="${x.id}"><td><b>${esc(x.organ)}</b>${x.customer ? ' <small title="Órgão ligado ao cadastro do CRM">🔗</small>' : ''}${x.platform ? `<br><small class="muted">${esc(x.platform)}</small>` : ''}</td>
       <td>${esc(x.modality || '')}<br><small class="muted">${esc(x.number || '')}</small></td><td><small>${esc((x.object || '').slice(0, 140))}</small></td>
@@ -6045,7 +6048,8 @@ $('#lcConSearch').addEventListener('input', () => { clearTimeout(lcT2); lcT2 = s
 $('#lcConStatus').addEventListener('change', () => loadLcCons());
 async function loadLcCons() {
   try {
-    const { list } = await api(`/api/licitacoes/contratos?q=${encodeURIComponent($('#lcConSearch').value)}&status=${$('#lcConStatus').value}`);
+    const r221 = await api(`/api/licitacoes/contratos?q=${encodeURIComponent($('#lcConSearch').value)}&status=${$('#lcConStatus').value}`); const { list } = r221;
+    avisoTeto('#lcConTable', r221, 'contratos públicos', 'Os vigentes vêm primeiro, pelo fim da vigência. Para achar os demais, escolha a situação ou procure — a procura olha todos.'); // 221 (P-219a)
     $('#lcConTable').innerHTML = list.length ? `<tr><th>Órgão / contrato</th><th>Vigência</th><th>Mensal</th><th>Veículos</th><th>A receber</th><th>Pendências</th></tr>${list.map((c) => `
       <tr class="fr-row" data-lc-con="${c.id}"><td><b>${esc(c.organ)}</b><br><small class="muted">${esc(c.number || '')} · ${esc(c.status_label)}</small></td>
       <td>${frD(c.start_date)} → ${frD(c.end_date)}</td><td>${lcMoney(c.monthly_cents)}</td><td>${c.vehicles ?? '—'}</td>

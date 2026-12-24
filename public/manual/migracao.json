@@ -49,7 +49,8 @@
         "Contrato **aberto** de um carro que o cadastro não mostra como **Locado** entra com aviso na simulação. A importação não muda a situação do carro: corrija na Frota ou no arquivo de veículos.",
         "**Desfazer** um lote é recusado quando algum registro dele foi alterado depois da importação, ou quando outro registro já aponta para ele. A tela mostra o motivo.",
         "Cada registro importado guarda o número do lote, para conferência.",
-        "Clientes: os campos **dias de tolerância para \"em débito\"** e **\"em débito\" automático** só são gravados quando quem importa tem a permissão de desbloquear cliente; a auditoria do cliente guarda o motivo \"migração lote N\". Sem essa permissão a linha entra, os dois campos ficam no padrão da empresa e o lote mostra o que deixou de aplicar."
+        "Clientes: os campos **dias de tolerância para \"em débito\"** e **\"em débito\" automático** só são gravados quando quem importa tem a permissão de desbloquear cliente; a auditoria do cliente guarda o motivo \"migração lote N\". Sem essa permissão a linha entra, os dois campos ficam no padrão da empresa e o lote mostra o que deixou de aplicar.",
+        "A lista mostra até 300 lotes, os carregados mais recentemente. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [

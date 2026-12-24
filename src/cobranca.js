@@ -21,6 +21,7 @@
 //    Quem muda: financeiro.negociar (pessoa). A decisão da regra é do dono (P-53).
 // ---------------------------------------------------------------------------
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companySetting, setCompanySetting } from './core/tenancy.js';
 import { PermissionError, requirePerm } from './core/permissions.js';
@@ -354,8 +355,7 @@ export function getAgreement(cid, id) {
 
 export function listAgreements(cid, { status = '', doc = '' } = {}) {
   const d = String(doc || '').replace(/\D/g, '');
-  return db.prepare('SELECT * FROM fin_agreements WHERE company_id = ? AND (? = \'\' OR status = ?) AND (? = \'\' OR doc = ?) ORDER BY id DESC LIMIT 500')
-    .all(cid, status, status, d, d).map((a) => agrRow(refreshStatus(cid, a)));
+  return ((brutas) => levarTeto(brutas, brutas.map((a) => agrRow(refreshStatus(cid, a)))))(comTeto('SELECT * FROM fin_agreements WHERE company_id = ? AND (? = \'\' OR status = ?) AND (? = \'\' OR doc = ?) ORDER BY id DESC', [cid, status, status, d, d], 500));
 }
 
 export function proposeAgreement(cid, actor, b = {}) {

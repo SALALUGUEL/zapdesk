@@ -11,6 +11,7 @@
 //     compra quando uma pessoa aprova, e nasce "aberta" (em cotação) — nunca vira pedido nem compra sozinha.
 // ---------------------------------------------------------------------------
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
@@ -66,13 +67,13 @@ function mapRow(cid, actor, id) {
 const openMap = (m) => { if (m.status !== 'aberto') throw fail('SITUACAO_INVALIDA', `Este mapa está ${MAP_STATUS[m.status].toLowerCase()}: não muda mais`, 409); };
 export function listMaps(cid, actor) {
   viewer(actor);
-  return db.prepare(`SELECT m.id, m.number, m.title, m.status, m.created_at, u.name AS responsible_name,
+  return ((brutas) => levarTeto(brutas, brutas
+    .filter((m) => { try { mapRow(cid, actor, m.id); return true; } catch { return false; } })
+    .map((m) => ({ ...m, code: mapNo(m.number), status_label: MAP_STATUS[m.status] }))))(comTeto(`SELECT m.id, m.number, m.title, m.status, m.created_at, u.name AS responsible_name,
       (SELECT COUNT(*) FROM lv187_quote_map_items i WHERE i.map_id = m.id AND i.removed_at IS NULL) AS items,
       (SELECT COUNT(DISTINCT i.purchase_id) FROM lv187_quote_map_items i WHERE i.map_id = m.id AND i.removed_at IS NULL) AS requisitions,
       (SELECT COUNT(*) FROM lv187_quote_map_suppliers s WHERE s.map_id = m.id AND s.removed_at IS NULL) AS suppliers
-    FROM lv187_quote_maps m LEFT JOIN users u ON u.id = m.responsible_id WHERE m.company_id = ? ORDER BY m.status = 'aberto' DESC, m.number DESC LIMIT 200`).all(cid)
-    .filter((m) => { try { mapRow(cid, actor, m.id); return true; } catch { return false; } })
-    .map((m) => ({ ...m, code: mapNo(m.number), status_label: MAP_STATUS[m.status] }));
+    FROM lv187_quote_maps m LEFT JOIN users u ON u.id = m.responsible_id WHERE m.company_id = ? ORDER BY m.status = 'aberto' DESC, m.number DESC`, [cid], 200));
 }
 /** Requisições que podem entrar num mapa: abertas (em cotação), dentro das unidades do comprador. */
 export function importable(cid, actor) {
@@ -289,7 +290,7 @@ export function poBatch(cid, actor, b = {}) {
 
 EXTRA.meta.push(() => ({ map_status: MAP_STATUS }));
 EXTRA.routes.push(({ r, auth, wrap, send, A, body }) => {
-  r.get('/mapas', auth, wrap((req) => ({ list: listMaps(...A(req)) })));
+  r.get('/mapas', auth, wrap((req) => comLista(listMaps(...A(req)))));
   r.get('/mapas/requisicoes', auth, wrap((req) => importable(...A(req))));
   r.post('/mapas', auth, wrap((req) => createMap(...A(req), body(req))));
   r.get('/mapas/:id', auth, wrap((req) => mapDetail(...A(req), req.params.id)));

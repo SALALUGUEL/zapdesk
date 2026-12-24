@@ -315,7 +315,8 @@
         "**📲 Enviar PDF pelo WhatsApp** só envia quando a empresa tem o WhatsApp dela conectado (em **⚙️ Ajustes**). Sem isso, a tela avisa “O WhatsApp não está conectado” e nada é enviado: baixe o PDF e envie pelo seu canal.",
         "O km do carro é atualizado pela vistoria quando o km informado é maior que o atual.",
         "São até 30 fotos por vistoria. Só pessoas registram assinatura, recusa, observação e cobrança; o Lion não.",
-        "A frase que o cliente lê antes de assinar é definida em **🚗 Frota › 📋 Checklist**."
+        "A frase que o cliente lê antes de assinar é definida em **🚗 Frota › 📋 Checklist**.",
+        "A lista de rascunhos de cobrança de avaria mostra até 300, os mais recentes, e avisa com **Lista cortada** quando há mais."
       ],
       "duvidas": [
         [
@@ -791,7 +792,8 @@
         "Caminho do chamado: aberto → em atendimento → prestador a caminho → resolvido no local ou encerrado.",
         "Não há integração com guincho ou seguradora: o prestador é chamado por telefone e registrado aqui.",
         "Ligar o chamado ao cadastro do cliente é opcional: sem o vínculo o chamado abre do mesmo jeito, porque é socorro.",
-        "Quem é restrito à própria carteira não liga o chamado a cliente de outra carteira: o sistema recusa e diz de quem é a carteira. Se o carro estiver com cliente de outra carteira, o chamado abre sem o vínculo e a gerência liga depois."
+        "Quem é restrito à própria carteira não liga o chamado a cliente de outra carteira: o sistema recusa e diz de quem é a carteira. Se o carro estiver com cliente de outra carteira, o chamado abre sem o vínculo e a gerência liga depois.",
+        "A lista mostra até 500 chamados, os em aberto primeiro, pelo prazo. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura por placa, cliente ou local olha **todos**. Quem é restrito às suas unidades vê os chamados dos carros das suas unidades."
       ],
       "duvidas": [
         [
@@ -876,7 +878,8 @@
       "regras": [
         "Não há integração com seguradoras: tudo é lançado à mão.",
         "Decisões com dinheiro só por quem tem a permissão de decidir sinistros. O Lion nunca decide.",
-        "A cobrança ao cliente e o prêmio do seguro viram lançamentos **em aberto** no Financeiro; nada é pago ou cobrado sozinho."
+        "A cobrança ao cliente e o prêmio do seguro viram lançamentos **em aberto** no Financeiro; nada é pago ou cobrado sozinho.",
+        "As listas de sinistros e de apólices mostram até 500 registros cada e avisam com **Lista cortada** quando há mais. Quem é restrito às suas unidades vê os dos carros das suas unidades, e o total do aviso conta só esses."
       ],
       "duvidas": [
         [
@@ -1237,7 +1240,8 @@
       ],
       "regras": [
         "Limite de troca padrão: 1,6 mm de sulco (norma do CONTRAN). Cada pneu pode ter um limite maior.",
-        "O km do pneu soma todas as montagens."
+        "O km do pneu soma todas as montagens.",
+        "A lista mostra até 1.000 pneus. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os cartões do alto contam os pneus que aparecem na lista."
       ],
       "duvidas": [
         [
@@ -1329,7 +1333,8 @@
         }
       ],
       "regras": [
-        "O sistema só avisa. Acionar a garantia com a oficina é feito por uma pessoa."
+        "O sistema só avisa. Acionar a garantia com a oficina é feito por uma pessoa.",
+        "A lista mostra até 1.000 garantias. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Quem é restrito às suas unidades vê as dos carros das suas unidades."
       ],
       "duvidas": [
         [

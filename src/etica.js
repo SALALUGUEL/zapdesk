@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit } from './core/tenancy.js';
 import { ValidationError } from './core/validate.js';
@@ -188,8 +189,8 @@ export function listCases(cid, actor, { status = 'abertos' } = {}) {
   const where = ['company_id = ?']; const args = [cid];
   if (status === 'abertos') where.push(`status NOT IN (${FECHADOS.map(() => '?').join(',')})`), args.push(...FECHADOS);
   else if (STATUS[status]) { where.push('status = ?'); args.push(status); }
-  return db.prepare(`SELECT * FROM gov_ethics_cases WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 500`).all(...args)
-    .filter((c) => !idsOf(c.impedidos).includes(Number(u.id))).map((c) => handlerView(c, actor));
+  return ((brutas) => levarTeto(brutas, brutas
+    .filter((c) => !idsOf(c.impedidos).includes(Number(u.id))).map((c) => handlerView(c, actor))))(comTeto(`SELECT * FROM gov_ethics_cases WHERE ${where.join(' AND ')} ORDER BY id DESC`, args, 500));
 }
 export function caseDetail(cid, actor, id) {
   const { u, c } = caseForHandler(cid, actor, id);
@@ -268,7 +269,7 @@ export function eticaRoutes(r, { auth, wrap, actor, cid, b }) {
   r.post('/etica/meus/:protocol/mensagens', auth, wrap((req) => messageMine(cid(req), actor(req), req.params.protocol, b(req))));
   r.post('/etica/acompanhar', auth, wrap((req) => followByKey(cid(req), actor(req), b(req))));
   r.post('/etica/acompanhar/mensagem', auth, wrap((req) => messageByKey(cid(req), actor(req), b(req))));
-  r.get('/etica/casos', auth, wrap((req) => ({ list: listCases(cid(req), actor(req), { status: String(req.query.status || 'abertos') }) })));
+  r.get('/etica/casos', auth, wrap((req) => comLista(listCases(cid(req), actor(req), { status: String(req.query.status || 'abertos') }))));
   r.get('/etica/casos/:id', auth, wrap((req) => caseDetail(cid(req), actor(req), req.params.id)));
   r.put('/etica/casos/:id', auth, wrap((req) => updateCase(cid(req), actor(req), req.params.id, b(req))));
   r.post('/etica/casos/:id/mensagens', auth, wrap((req) => caseMessage(cid(req), actor(req), req.params.id, b(req))));

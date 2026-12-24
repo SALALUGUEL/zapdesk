@@ -295,5 +295,5 @@ test('221 (P-219a): as telas mostram o aviso pelo mesmo ajudante da 215', { skip
   }
   const app = ler('app.js');
   assert.match(app, /state\.chatsTeto = cortada \? \{ total, vieram: chats\.length \} : null;/, 'Conversas: guarda o corte que veio do servidor');
-  assert.match(app, /if \(state\.chatsTeto\) \$\('#chatList'\)\.insertAdjacentHTML\('beforeend', `<li class="muted none aviso-teto"/, 'Conversas: aviso no fim da lista, sem data-id (não é clicável)');
+  assert.match(app, /if \(state\.chatsTeto\) \$\('#chatList'\)\.insertAdjacentHTML\('beforeend', `<li class="muted aviso-teto"/, 'Conversas: aviso no fim da lista, sem data-id (não é clicável)');
 });

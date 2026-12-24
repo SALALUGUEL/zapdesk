@@ -38,7 +38,8 @@
     const el = $('#cbAcordos');
     el.innerHTML = '<p class="muted">Carregando…</p>';
     let list;
-    try { ({ list } = await api(`/api/cobranca/acordos?status=${encodeURIComponent(cb.agrStatus || '')}`)); } catch (err) { dsError(el, err); return; }
+    let r221; // 221 (P-219a)
+    try { r221 = await api(`/api/cobranca/acordos?status=${encodeURIComponent(cb.agrStatus || '')}`); ({ list } = r221); } catch (err) { dsError(el, err); return; }
     const st = cb.meta.agreement_status;
     el.innerHTML = `
       <p class="muted small-note">Negociação de dívida com parcelamento: a equipe monta a <b>proposta</b>; uma pessoa com permissão de <b>negociar</b> aprova. Na aprovação as cobranças originais ficam canceladas com a marca do acordo e as parcelas viram cobranças novas (aparecem na Minha conta e entram na régua). Nada é apagado.</p>
@@ -47,6 +48,7 @@
         ${cb.meta.can_edit ? '<button type="button" class="btn primary" id="cbAgrNew">➕ Nova proposta</button>' : ''}
       </div>
       <div id="cbAgrForm"></div>
+      ${window.avisoTetoHtml?.(r221, 'acordos', 'Aparecem os mais recentes. Para ver os demais, escolha a situação.') || ''}
       <div class="ds-table-wrap"><table class="ds-table">
         <tr><th>Nº</th><th>Cliente</th><th class="ds-num">Total</th><th>Parcelas</th><th class="ds-num">Pago</th><th>Situação</th><th></th></tr>
         ${list.map((a) => `<tr><td><b>${esc(a.number)}</b></td><td>${esc(a.name || '')}<br><small class="muted">${esc(a.doc)}</small></td><td class="ds-num">${brl(a.total_cents)}</td>

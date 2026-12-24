@@ -251,7 +251,8 @@
       ],
       "regras": [
         "A conciliação só sugere. **Cada linha é confirmada por uma pessoa.**",
-        "Integração direta com o banco (extrato automático) **ainda não está disponível**: o extrato é enviado por arquivo."
+        "Integração direta com o banco (extrato automático) **ainda não está disponível**: o extrato é enviado por arquivo.",
+        "A lista de linhas do extrato mostra até 500, as de data mais recente, e avisa com **Lista cortada** quando há mais. A contagem de pendentes, conciliadas e ignoradas continua sendo de **todas** as linhas."
       ],
       "duvidas": [
         [
@@ -396,7 +397,8 @@
       "regras": [
         "Na aprovação, as cobranças originais ficam canceladas com a marca do acordo e as parcelas viram cobranças novas.",
         "Na quebra, as parcelas em aberto são canceladas e o saldo vira uma cobrança nova.",
-        "Desconto no acordo respeita a alçada de quem aprova."
+        "Desconto no acordo respeita a alçada de quem aprova.",
+        "A lista mostra até 500 acordos, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver os demais, escolha a situação."
       ],
       "duvidas": [
         [

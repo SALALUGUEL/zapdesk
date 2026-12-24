@@ -25,6 +25,7 @@ import zlib from 'node:zlib';
 import express from 'express';
 import multer from 'multer';
 import { db, DATA_DIR } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
 import { audit, companyOf } from '../core/tenancy.js';
 import { normPhone } from '../core/validate.js';
@@ -496,7 +497,7 @@ export function discardChargeDraft(cid, actor, draftId, b = {}) {
 export function listChargeDrafts(cid, actor, q = {}) {
   requirePerm(actor, 'frota.ver');
   const st = DRAFT_STATUS[q.status] ? q.status : 'rascunho';
-  return db.prepare('SELECT * FROM fleet_inspection_charge_drafts WHERE company_id = ? AND status = ? ORDER BY id DESC LIMIT 300').all(cid, st).map(draftView);
+  return ((brutas) => levarTeto(brutas, brutas.map(draftView)))(comTeto('SELECT * FROM fleet_inspection_charge_drafts WHERE company_id = ? AND status = ? ORDER BY id DESC', [cid, st], 300));
 }
 
 // ================================================================ o que a tela da vistoria precisa (uma chamada)
@@ -577,7 +578,7 @@ export function vistoria184Router({ auth, sender = null }) {
   r.post('/vistorias/:id/laudo/whatsapp', auth, wrap(async (req) => { const out = await sendLaudoWhatsapp(cid(req), actor(req), req.params.id, sender, req.body || {}); return { ...out, extras: extras(cid(req), actor(req), req.params.id, sender) }; }));
 
   r.post('/vistorias/:id/cobranca', auth, wrap((req) => { createChargeDraft(cid(req), actor(req), req.params.id); return extras(cid(req), actor(req), req.params.id, sender); }));
-  r.get('/vistoria-cobrancas', auth, wrap((req) => ({ list: keepInScope(cid(req), unitScope(req.user, cid(req)), listChargeDrafts(cid(req), actor(req), req.query || {})), status: DRAFT_STATUS, pode_confirmar: can(actor(req), 'faturamento.emitir') })));
+  r.get('/vistoria-cobrancas', auth, wrap((req) => ({ ...((l) => comLista(levarTeto(l, keepInScope(cid(req), unitScope(req.user, cid(req)), l))))(listChargeDrafts(cid(req), actor(req), req.query || {})), status: DRAFT_STATUS, pode_confirmar: can(actor(req), 'faturamento.emitir') })));
   r.post('/vistoria-cobrancas/:id/confirmar', auth, wrap((req) => confirmChargeDraft(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/vistoria-cobrancas/:id/descartar', auth, wrap((req) => discardChargeDraft(cid(req), actor(req), req.params.id, req.body || {})));
   return r;

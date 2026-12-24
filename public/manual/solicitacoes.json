@@ -38,7 +38,8 @@
       "regras": [
         "Cada tipo de solicitação tem um prazo automático (por exemplo, assistência tem prazo curto; LGPD tem prazo de dias). Passou do prazo, aparece em **⏰ Atrasadas**.",
         "O cliente acompanha a solicitação pelo site, com o protocolo.",
-        "Nada é apagado: solicitação que não vai adiante é **Cancelada**, e o histórico fica guardado."
+        "Nada é apagado: solicitação que não vai adiante é **Cancelada**, e o histórico fica guardado.",
+        "A lista mostra até 300 solicitações, as em aberto primeiro. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura por protocolo ou nome olha **todas**."
       ],
       "duvidas": [
         ["A lista está vazia.", "Não há solicitação no filtro escolhido. Troque **Situação** para **Todas** para ver também as resolvidas."],
@@ -69,7 +70,8 @@
       "regras": [
         "Os fornecedores se cadastram sozinhos pelo site, na página Fornecedores. A equipe só confere e decide.",
         "A decisão sobre o fornecedor é sempre de uma pessoa com a permissão; o Lion não aprova fornecedor.",
-        "O que o fornecedor aprovado propõe pelo site não chega nesta aba: aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**."
+        "O que o fornecedor aprovado propõe pelo site não chega nesta aba: aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**.",
+        "A lista mostra até 500 fornecedores, os em análise primeiro. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura olha **todos**."
       ],
       "duvidas": [
         ["Não vejo os botões de aprovar.", "Você tem acesso para ver, mas não para aprovar fornecedores. Peça ao seu superior."]
@@ -94,7 +96,8 @@
       ],
       "regras": [
         "O WhatsApp ou e-mail informado no pedido já foi confirmado por código, mas a pessoa ainda precisa ser conferida com o cadastro.",
-        "Ao liberar, o contato informado passa a valer para aquela pessoa entrar na Minha conta. Por isso, só libere depois de conferir o documento."
+        "Ao liberar, o contato informado passa a valer para aquela pessoa entrar na Minha conta. Por isso, só libere depois de conferir o documento.",
+        "A lista mostra até 200 pedidos de acesso, os que esperam há mais tempo primeiro. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         ["Não vejo esta aba.", "Ela aparece só para o administrador."]

@@ -348,7 +348,8 @@
       ],
       "regras": [
         "O estoque só muda quando uma pessoa com a permissão de ajustar o estoque aprova.",
-        "Quem contou não aprova a própria contagem."
+        "Quem contou não aprova a própria contagem.",
+        "As listas de inventários (até 300) e de divergências de compra (até 500) avisam com **Lista cortada** quando há mais registros do que aparecem."
       ],
       "duvidas": [
         [
