@@ -1355,18 +1355,19 @@
           "titulo": "Mudar uma opção",
           "passos": [
             "Abra **🗓️ Locações › 🔧 Opções**.",
-            "Leia a explicação de cada opção e clique em **Alterar** na que quer mudar.",
+            "Leia a explicação de cada opção e clique em **Ligar** ou **Desligar** na que quer mudar.",
             "Confirme. A mudança vale a partir dali."
           ]
         }
       ],
       "regras": [
         "Opção desligada significa que nada muda no funcionamento de sempre.",
-        "Toda alteração fica registrada com quem fez e quando."
+        "Toda alteração fica registrada com quem fez e quando.",
+        "No texto do alto da tela, o atalho **abrir o capítulo Locações › Opções no Manual** traz você para esta página."
       ],
       "duvidas": [
         [
-          "O botão Alterar não aparece para mim.",
+          "O botão Ligar (ou Desligar) não aparece para mim.",
           "Você não tem a permissão daquela opção."
         ]
       ],

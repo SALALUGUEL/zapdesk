@@ -1309,3 +1309,12 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Fleet | Exportação dos contratos leva todos os do filtro (antes parava em 1.000) | ✅ | src/fleet-master/store.js; test/219-b |
 | Plataforma | Aviso de lista cortada nas demais listas de tela com teto fixo e em Conversas | ⬜ | P-219a |
 
+## Frente 218 — defeitos de tela (24/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Compliance | Auditoria: ajustes alterados com o nome de tela de cada ajuste | ✅ | src/core/auditoria-rotulos-218.js; test/218-a-auditoria-ajustes.test.js |
+| Manual | Atalho de uma tela para um capítulo; nenhuma tela cita arquivos de documentação; módulo "Compliance e riscos" com o nome da janela | ✅ | public/manual.js; test/218-b-telas.test.js |
+| Cadastros LOCAVIA | Situação do carro com nome de tela | ✅ | src/locavia-186.js; src/locavia-187-frota.js; test/218-c-situacao-carro.test.js |
+| Financeiro, Faturamento | Barra de abas presa abaixo do cabeçalho ao rolar; campos e colunas espremidos corrigidos em Indicadores, Compliance, Precificação, Fleet, RH e Patrimônio | ✅ | public/caixa.js; public/css/financeiro.css; test/218-b |
+

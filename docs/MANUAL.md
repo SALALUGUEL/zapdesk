@@ -330,3 +330,16 @@ node scripts/manual-fluxos.mjs --lista                # lista os fluxos
 É colocado em **um ponto só** (`public/manual.js`): quando uma janela de módulo abre, o script procura no índice o
 módulo cujo `dlg` é o id da janela e põe o botão no cabeçalho; ao clicar, abre o capítulo da aba que está ativa.
 Nenhuma tela precisa ser editada — basta o módulo ter `dlg` no arquivo de conteúdo.
+
+## Atalho de uma tela para um capítulo (frente 218, P-217c)
+
+O texto de uma tela nunca manda ler um arquivo `docs/*.md` (quem usa a plataforma não tem esses arquivos; o teste
+`test/218-b-telas.test.js` recusa). Quando a explicação é maior do que cabe na tela, o texto leva ao capítulo do Manual:
+
+```html
+<button type="button" class="link" data-mn-ir="comercial/loc-opcoes">abrir o capítulo Locações › Opções no Manual</button>
+```
+
+`data-mn-ir` é `módulo/capítulo` (os ids do arquivo de conteúdo). O clique é tratado em um ponto só (`public/manual.js`);
+a tela não precisa de código próprio. O mesmo teste confere que o capítulo citado existe. Hoje usam o atalho:
+Ajustes › Webhooks de saída e Comercial › Locações › Opções.

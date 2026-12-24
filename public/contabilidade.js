@@ -329,7 +329,7 @@
       <p class="muted small-note">Mês fechado não aceita lançar, estornar nem gerar rascunho com data nele. Antes de fechar, lance ou descarte os rascunhos do mês. Reabrir: só o administrador, com motivo (fica registrado).</p>
       <div id="ctbFOut"></div>
       <h3>📦 Lote mensal ao escritório de contabilidade</h3>
-      <p>Um <b>.zip</b> por CNPJ e mês com os lançamentos <b>lançados</b> (CSV e Excel), o plano de contas, o balancete, a DRE, as retenções das notas de serviços tomados (se houver) e um LEIA-ME com os totais e o código de conferência (SHA-256) de cada arquivo. O lote fica registrado: dá para baixar igual de novo e marcar quando foi enviado. Layout genérico (docs/CONTABILIDADE.md); o layout do sistema do escritório ainda precisa ser confirmado com o contador. <b>O sistema não envia nada</b>: você baixa e envia.</p>
+      <p>Um <b>.zip</b> por CNPJ e mês com os lançamentos <b>lançados</b> (CSV e Excel), o plano de contas, o balancete, a DRE, as retenções das notas de serviços tomados (se houver) e um LEIA-ME com os totais e o código de conferência (SHA-256) de cada arquivo. O lote fica registrado: dá para baixar igual de novo e marcar quando foi enviado. Layout genérico; o layout do sistema do escritório ainda precisa ser confirmado com o contador. <b>O sistema não envia nada</b>: você baixa e envia.</p>
       <div id="ctbLoteOut"></div>
       <details><summary>📤 Arquivos avulsos (qualquer período)</summary>
       <p>Lançamentos <b>lançados</b> do período (uma linha por partida: data, lançamento, CNPJ, conta, código do contador, débito, crédito, histórico, documento, origem) e o plano de contas.</p>

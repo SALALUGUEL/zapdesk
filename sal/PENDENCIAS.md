@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 18 |
-| Resolvidas | 157 |
-| **Total de pendências** | **347** |
+| Abertas — desenvolvimento | 19 |
+| Resolvidas | 158 |
+| **Total de pendências** | **349** |
 
 Dentro de "dependem do dono":
 
@@ -349,13 +349,14 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-217a** | Imagem dos 2 capítulos do Manual sobre o site (Minha conta e Área do fornecedor): pede captura própria do site público (servidor local, bloqueio de pedidos externos, sessão de exemplo). | 298 de 300 capítulos com tela têm imagem. |
 | **P-217b** | 17 telas ainda aparecem vazias nas imagens do Manual (licenciados, migração, prorrogações, trocas, contratos a vencer, novo disparo, rateio, notificações do jurídico, NF de entrada, venda de veículos, fornecedores do site). | A legenda diz que a lista está vazia. |
-| **P-217c** | 16 defeitos de tela vistos nas imagens do Manual (campo por cima de outro em Indicadores › Relatórios, colunas espremidas, nomes técnicos em inglês no detalhe da Auditoria, "disponivel" sem acento, CNPJ sem pontuação e outros). Lista em docs/MANUAL-IMAGENS-217.md. | Nenhum corrigido ainda; nenhum impede o uso. |
-| **P-217f** | Conferidor do Manual: olhar à mão cerca de 300 diferenças pequenas de grafia entre o Manual e a tela; unificar o nome "Compliance e segurança" (Manual) e "Compliance e riscos" (tela). | Os falsos "não achado" foram zerados. |
+| **P-217f** | Conferidor do Manual: olhar à mão cerca de 300 diferenças pequenas de grafia entre o Manual e a tela. | O nome do Compliance foi unificado na frente 218. |
 | **P-219a** | Pôr total e aviso nas listas de tela que continuam com teto fixo (117 consultas classificadas em docs/ENSAIO-CARGA-212.md, sem conferência tela a tela) e em Conversas (300). Começar por: fila de decisões, A faturar, Fechamentos, Mapa de reservas, Carteira, Tarefas, Documentos. | 34 listas já avisam (frentes 212, 214, 215 e 219). |
 | **P-219b** | Fleet › Medições e Rascunhos e Governança › Reuniões não têm filtro nem procura na tela: além do teto, o aviso informa mas a pessoa não chega aos demais. | Só pesa acima de 500 registros. |
 | **P-219c** | Abastecimentos, Pedágios e Custos do jurídico somam os totais do alto só do que está na tela quando a lista é cortada (o aviso diz). Somar no banco. | Só pesa acima de 1.000 a 2.000 registros no filtro. |
 | **P-219d** | Procura sem acento nas listas de RH, jurídico, patrimônio, compras, Fleet, lançamentos contábeis e treinamentos externos. | Clientes, Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios já ignoram acento. |
 | **P-219e** | Medir o Relatório de atendimento com mais de 6.000 atendimentos e as listas de RH, jurídico, patrimônio, compras, recibos e contabilidade com dados (a base do ensaio não os povoa); planilha completa de Faturas leva 0,61 s com 19.841 faturas. | Nada passou de 0,5 s nas listas medidas, na máquina de desenvolvimento. |
+| **P-218a** | "Abrir esta tela" do Manual no celular: falha em Ajustes quando a janela já estava numa seção, e cai na aba errada em Cadastros LOCAVIA › Frota. | Visto nas capturas da frente 218; não corrigido. |
+| **P-218b** | Conferir na tela os cinco quadros de ligação que mudaram de classe (contrato público, ordem de serviço, venda de veículo), as janelas financeiras roladas e Contabilidade › Fechamento; nomes técnicos que sobraram ("fleet.faturar" em Fleet › Faturar e `{{multa.ait}}` na ficha da multa). | Corrigidos pela mesma causa; só a multa e o Faturamento foram olhados. O QA de telas passa. |
 
 ## Resolvidas
 
@@ -520,6 +521,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-215b** | 23/12/2026, frente 219 (filtro de unidade na consulta em Pedidos, Contratos, Multas, Ordens de serviço, Abastecimentos e Pedágios: a pessoa restrita vê e conta todos os registros das suas unidades) | test/219-a-escopo-e-acento.test.js |
 | **P-215c** | 23/12/2026, frente 219 (procura sem acento em Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios) | test/219-a |
 | **P-215d** | 23/12/2026, frente 219 (medido com a base grande: nada acima de 0,5 s; nenhum índice necessário) | docs/ENSAIO-CARGA-212.md, seção "Frente 219" |
+| **P-217c** | 24/12/2026, frente 218 (13 defeitos de tela corrigidos e 2 confirmados como efeito da captura; o 16º era o nome do Compliance no Manual, também acertado) | test/218-a, 218-b, 218-c; docs/MANUAL-IMAGENS-217.md |
 
 ## Histórico por frente
 
@@ -953,4 +955,8 @@ Defeitos corrigidos: exportação CSV de faturas parava em 500; procura e planil
 Defeito corrigido: pessoa restrita às suas unidades via a lista vazia ou incompleta em Pedidos, Contratos, Multas, Ordens de serviço, Abastecimentos e Pedágios quando a empresa tinha mais registros que o teto (o corte vinha antes do filtro de unidade).
 - P-215a a P-215d resolvidas.
 - P-219a a P-219e (dev): demais listas com teto; telas sem filtro; totais do alto; procura sem acento no restante; medições que faltam.
+
+### Frente 218 — defeitos de tela (24/12/2026)
+- P-217c resolvida; P-217f reduzida à conferência de grafia.
+- P-218a, P-218b (dev): atalho do Manual no celular; telas corrigidas pela mesma causa e não olhadas, nomes técnicos que sobraram.
 

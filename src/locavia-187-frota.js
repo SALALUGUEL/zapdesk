@@ -20,6 +20,8 @@ import { audit, companySetting, setCompanySetting } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
 import { scopeOf, vehicleInScope, notFound } from './core/escopo.js';
 import { osNumber, STATUS as OS_STATUS } from './frota/ordens.js';
+import { STATUS as VEHICLE_STATUS } from './frota/store.js'; // 218 (P-217c): situação do carro com nome de tela
+const stCarro = (s) => VEHICLE_STATUS[s] || s;
 import { EXTRA, now, fail, txt, truthy, person, uid, who, isAdmin, dateReq, dateOrNull, intOrNull, today, br, brl } from './locavia-187.js';
 
 const SYNC = ['disponivel', 'locado', 'reservado', 'manutencao', 'uso_interno', 'sinistrado', 'inativo']; // as mesmas de src/frota/implementos.js
@@ -267,7 +269,7 @@ export function modelEquipment(cid, actor, modelId) {
     .map((e) => ({ id: e.id, kind: e.kind, kind_label: EQUIP_KINDS[e.kind] || e.kind, name: e.name, qty: e.qty, notes: e.notes, active: e.active, stock_item_id: e.stock_item_id,
       stock_label: e.stock_item_id ? `${e.stock_code} — ${e.stock_description}${e.stock_archived ? ' (arquivado)' : ''}` : null, stock_balance: e.stock_item_id && stock && !scope ? e.stock_milli / 1000 : null, stock_unit: e.stock_unit || null }));
   const vehicles = db.prepare("SELECT id, plate, year, color, status, km FROM fleet_vehicles WHERE company_id = ? AND lower(trim(brand)) = lower(trim(?)) AND lower(trim(model)) = lower(trim(?)) AND status <> 'vendido' ORDER BY plate").all(cid, m.brand, m.model)
-    .filter((v) => vehicleInScope(cid, scope, v.id));
+    .filter((v) => vehicleInScope(cid, scope, v.id)).map((v) => ({ ...v, status_label: stCarro(v.status) }));
   return { model: m, items, vehicles, kinds: EQUIP_KINDS, can_edit: can(actor, 'frota.editar') || can(actor, 'precos.gerenciar'),
     stock_items: stock ? db.prepare('SELECT id, code, description, unit FROM stock_items WHERE company_id = ? AND archived_at IS NULL ORDER BY description LIMIT 1000').all(cid) : [] };
 }
@@ -302,9 +304,9 @@ export function implementMoves(cid, actor) {
   const scope = scopeOf(actor, cid);
   return { on: optionOn(cid, 'lv187_implemento_auto'), can_change: isAdmin(actor),
     coupled: db.prepare(`SELECT l.id, t.id AS tractor_id, t.plate AS tractor_plate, t.status AS tractor_status, i.plate AS implement_plate, i.status AS implement_status, l.coupled_date FROM p170_implement_links l
-      JOIN fleet_vehicles t ON t.id = l.tractor_id JOIN fleet_vehicles i ON i.id = l.implement_id WHERE l.company_id = ? AND l.uncoupled_at IS NULL ORDER BY t.plate`).all(cid).filter((x) => vehicleInScope(cid, scope, x.tractor_id)),
+      JOIN fleet_vehicles t ON t.id = l.tractor_id JOIN fleet_vehicles i ON i.id = l.implement_id WHERE l.company_id = ? AND l.uncoupled_at IS NULL ORDER BY t.plate`).all(cid).filter((x) => vehicleInScope(cid, scope, x.tractor_id)).map((x) => ({ ...x, tractor_status_label: stCarro(x.tractor_status), implement_status_label: stCarro(x.implement_status) })),
     moves: db.prepare(`SELECT m.id, m.at, m.status_before, m.status_after, m.tractor_id, t.plate AS tractor_plate, i.plate AS implement_plate FROM lv187_implement_moves m JOIN fleet_vehicles t ON t.id = m.tractor_id
-      JOIN fleet_vehicles i ON i.id = m.implement_id WHERE m.company_id = ? ORDER BY m.id DESC LIMIT 100`).all(cid).filter((x) => vehicleInScope(cid, scope, x.tractor_id)) };
+      JOIN fleet_vehicles i ON i.id = m.implement_id WHERE m.company_id = ? ORDER BY m.id DESC LIMIT 100`).all(cid).filter((x) => vehicleInScope(cid, scope, x.tractor_id)).map((x) => ({ ...x, status_before_label: stCarro(x.status_before), status_after_label: stCarro(x.status_after) })) };
 }
 
 EXTRA.meta.push((cid) => ({ equip_kinds: EQUIP_KINDS, opcoes187: Object.fromEntries(Object.keys(OPTIONS).map((k) => [k, optionOn(cid, k)])) }));

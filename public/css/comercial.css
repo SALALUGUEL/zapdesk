@@ -196,3 +196,8 @@ dialog.dlg.small:not([id]) select { width: 100%; min-height: 40px; }
 .cp-foto .ds-field { flex: 1 1 220px; min-width: 0; }
 .cp-foto input[type="file"] { max-width: 100%; }
 @media (max-width: 640px) { .cp-foto [data-cp-foto-del] { min-height: 40px; } }
+/* 218 (P-217c) — Precificação › Categorias: os títulos compridos numa linha só ocupavam a largura e a coluna Situação
+   (a que tem frase) ficava com 90 px, uma palavra por linha. Os títulos podem quebrar e a Situação tem largura mínima. */
+#comDlg #pxCats th { white-space: normal; }
+#comDlg #pxCats td:is(:nth-child(2), :nth-child(8)) { white-space: nowrap; }
+#comDlg #pxCats :is(th, td):last-child { min-width: 185px; }

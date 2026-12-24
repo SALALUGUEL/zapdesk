@@ -12,7 +12,9 @@
 .fin-ux > .dlg-head strong { font-size: 17px; }
 
 /* barra de abas (ds-tabs) presa no topo ao rolar, também no computador */
-.fin-ux > nav.ds-tabs { position: sticky; top: 49px; z-index: 3; background: var(--panel); padding: 0 var(--s3); }
+/* 218 (P-217c): o cabeçalho da janela ganhou botões (Lion, Manual) e passou dos 49 px fixos — ao rolar, ele cobria a metade de
+   cima da barra de abas. A altura medida do cabeçalho vem em --fin-head-h (public/caixa.js); os valores fixos ficam de reserva. */
+.fin-ux > nav.ds-tabs { position: sticky; top: var(--fin-head-h, 49px); z-index: 3; background: var(--panel); padding: 0 var(--s3); }
 .fin-ux > nav.ds-tabs .ds-tab.hidden, .fin-ux > nav.ds-tabs .fin-grp-off { display: none; }
 .fin-ux .ds-tab .com-pend { vertical-align: 1px; }
 
@@ -83,7 +85,7 @@
 [data-theme="dark"] .fin-ux .ds-tab.active { color: #ff9b94; }
 
 @media (max-width: 800px) {
-  .fin-ux > nav.ds-tabs { top: calc(52px + env(safe-area-inset-top, 0px)); }
+  .fin-ux > nav.ds-tabs { top: var(--fin-head-h, calc(52px + env(safe-area-inset-top, 0px))); }
   .fin-groups { padding: var(--s2) var(--s2) 0; }
   .fin-group { min-height: 40px; }
   .fin-head { padding: var(--s3) var(--s3) 0; }

@@ -10,8 +10,11 @@ pareça de verdade? está vazia, cortada, com erro ou é a tela errada?
 - Imagens na pasta e no Manual: **300** (nenhuma solta). Todas as 300 foram abertas.
 - **certa**: 177 · **legenda corrigida**: 49 · **recapturada**: 52 · **problema que ficou**: 22.
 - As 52 recapturadas foram abertas de novo depois da recaptura.
-- Pasta depois da frente: 8.229.794 bytes (limite 12 MB); maior arquivo: `manual-inicio.webp`, 57.492 bytes (limite
+- Pasta depois da frente: 8.229.794 bytes (limite 12 MB); maior arquivo: `manual-inicio.webp`, 57.492 bytes.(limite
   120 KB por imagem).
+- **Frente 218 (P-217c):** os defeitos de tela anotados abaixo foram corrigidos e as 16 imagens dessas telas foram
+  refeitas e abertas de novo. Contagem depois da frente 218: certa 165 · legenda corrigida 46 · recapturada 67 ·
+  problema que ficou 22. Pasta: 8.248.398 bytes; maior arquivo: `manual-inicio.webp`, 57.492 bytes.
 
 O que cada veredito quer dizer:
 
@@ -40,26 +43,26 @@ O que cada veredito quer dizer:
    (sigla da empresa em rótulo fixo). O mesmo acontece em texto fixo de `solicitacoes-ajustes-do-portal` e de
    `licenciados-planos` (recapturadas). Só muda alterando a tela.
 
-## Defeitos de tela vistos nas imagens (anotados, não corrigidos)
+## Defeitos de tela vistos nas imagens (anotados na frente 217; situação depois da frente 218)
 
-| Imagem | O que se vê |
-|---|---|
-| bi-relatorios.webp | o campo Relatório passa por cima do campo De (a seta da escolha fica sobre a data) |
-| compliance-auditoria.webp | o detalhe da auditoria mostra nomes técnicos em inglês ("Department (nº)", "Chaves: Enabled, Origins") |
-| compliance-retencao.webp | na coluna Prazo, os campos de anos e meses ficam espremidos e o rótulo aparece cortado |
-| compliance-sessoes.webp | a caixa "Avisar a pessoa pelo WhatsApp…" fica numa coluna estreita, com a caixa em cima e o texto quebrado embaixo |
-| frota-multa-ficha.webp | barra vermelha solta (borda de um quadro sem conteúdo) antes de "Defesa / recurso (Jurídico)" |
-| comercial-precificacao.webp | coluna Situação estreita demais para o texto |
-| ajustes-minha-senha.webp, inicio-trocar-senha.webp | a frase "A nova senha precisa ter uma letra, um número." junta as exigências só com vírgula e parece incompleta |
-| ajustes-webhooks.webp, comercial-loc-opcoes.webp | o texto da tela manda ler um arquivo `docs/*.md`, que o usuário não tem |
-| fleet-faturar.webp | a caixa "Só pendentes de faturar" fica acima do texto, desalinhada dos outros campos |
-| faturamento-fatura.webp, faturamento-nova-fatura.webp | a fila de abas aparece cortada (a tela é fotografada rolada) |
-| locavia-frota.webp | a coluna Situação mostra "disponivel" e "manutencao", sem acento |
-| patfrota-rascunhos.webp | o CNPJ do favorecido aparece sem pontuação |
-| rh-contabilidade.webp | a linha da tabela fica muito alta e quase toda em branco |
-| patfrota-alienacao-parcelas.webp | a tela é fotografada rolada e o cabeçalho da tabela fica de fora |
-| várias de Ajustes | um item da lista aparece realçado, como se o ponteiro estivesse sobre ele (efeito da captura) |
-| compliance-*.webp | a janela se chama "Compliance e riscos" e o módulo, no Manual, "Compliance e segurança" |
+| Imagem | O que se via | Frente 218 |
+|---|---|---|
+| bi-relatorios.webp | o campo Relatório passa por cima do campo De (a seta da escolha fica sobre a data) | corrigido: a caixa de escolha fica do tamanho da coluna dela (`public/css/relatorios.css`); imagem refeita |
+| compliance-auditoria.webp | o detalhe da auditoria mostra nomes técnicos em inglês ("Department (nº)", "Chaves: Enabled, Origins") | corrigido: "Ajustes alterados" com o nome de tela de cada ajuste (`src/core/auditoria-rotulos-218.js`); "Department" já tinha saído na frente 214; imagem refeita |
+| compliance-retencao.webp | na coluna Prazo, os campos de anos e meses ficam espremidos e o rótulo aparece cortado | corrigido: campos mais largos, com "anos" e "meses" escritos ao lado, numa linha só; imagem refeita |
+| compliance-sessoes.webp | a caixa "Avisar a pessoa pelo WhatsApp…" fica numa coluna estreita, com a caixa em cima e o texto quebrado embaixo | corrigido: a caixa de marcar ocupa a linha inteira, com o texto ao lado; imagem refeita |
+| frota-multa-ficha.webp | barra vermelha solta (borda de um quadro sem conteúdo) antes de "Defesa / recurso (Jurídico)" | corrigido: o quadro usava a classe da caixa da tela de entrada; agora é o quadro padrão (`public/ligacoes.js`, os seis quadros do arquivo); imagem refeita |
+| comercial-precificacao.webp | coluna Situação estreita demais para o texto | corrigido: os títulos compridos quebram e a coluna Situação tem largura mínima; imagem refeita |
+| ajustes-minha-senha.webp, inicio-trocar-senha.webp | a frase "A nova senha precisa ter uma letra, um número." junta as exigências só com vírgula e parece incompleta | corrigido: "uma letra e um número." (`public/frente176.js`); imagens refeitas |
+| ajustes-webhooks.webp, comercial-loc-opcoes.webp | o texto da tela manda ler um arquivo `docs/*.md`, que o usuário não tem | corrigido: atalho que abre o capítulo do Manual; o mesmo texto saiu de Contabilidade › Fechamento (lote ao escritório); imagens refeitas |
+| fleet-faturar.webp | a caixa "Só pendentes de faturar" fica acima do texto, desalinhada dos outros campos | corrigido (`public/css/fleet-master.css`); imagem refeita |
+| faturamento-fatura.webp, faturamento-nova-fatura.webp | a fila de abas aparece cortada (a tela é fotografada rolada) | era defeito de tela, não só da foto: ao rolar, o cabeçalho da janela (65 px) cobria a barra de abas, presa a 49 px. Corrigido: a barra gruda abaixo do cabeçalho medido (`public/caixa.js`, `public/css/financeiro.css`). As imagens continuam fotografadas com a tela rolada; refeitas |
+| locavia-frota.webp | a coluna Situação mostra "disponivel" e "manutencao", sem acento | corrigido: "Disponível", "Em manutenção" (também nos carros do modelo e nos implementos); imagem refeita |
+| patfrota-rascunhos.webp | o CNPJ do favorecido aparece sem pontuação | corrigido; imagem refeita |
+| rh-contabilidade.webp | a linha da tabela fica muito alta e quase toda em branco | corrigido: a coluna Observações tem largura mínima; imagem refeita |
+| patfrota-alienacao-parcelas.webp | a tela é fotografada rolada e o cabeçalho da tabela fica de fora | efeito da captura (a foto rola a janela até a simulação); a tela não tem defeito. Não mexido |
+| várias de Ajustes | um item da lista aparece realçado, como se o ponteiro estivesse sobre ele (efeito da captura) | efeito da captura. Não mexido |
+| compliance-*.webp | a janela se chama "Compliance e riscos" e o módulo, no Manual, "Compliance e segurança" | o Manual passou a chamar o módulo de "Compliance e riscos" (o nome da janela), com a outra forma citada uma vez no resumo (P-217f) |
 
 ## Imagem por imagem
 
@@ -75,7 +78,7 @@ O que cada veredito quer dizer:
 | ajustes-ia-geral.webp | ajustes/ia-geral | legenda corrigida | campos são "Chave da API da Claude" e "Modelo da IA". Texto ajustado: alt. |
 | ajustes-lgpd.webp | ajustes/lgpd | certa |  |
 | ajustes-lion.webp | ajustes/lion | legenda corrigida | "Setor para Financeiro…" não aparece escrito; as linhas são Financeiro, Frota / Assistência, Comercial e Jurídico. Texto ajustado: alt. |
-| ajustes-minha-senha.webp | ajustes/minha-senha | certa | a frase da regra da senha na tela está truncada ("precisa ter uma letra, um número.") |
+| ajustes-minha-senha.webp | ajustes/minha-senha | recapturada | Refeita na frente 218 depois da correção da tela: a regra da senha diz "uma letra e um número." Antes: a frase juntava as exigências só com vírgula. |
 | ajustes-relatorios.webp | ajustes/relatorios | certa |  |
 | ajustes-respostas-rapidas.webp | ajustes/respostas-rapidas | certa | lista vazia, a legenda diz |
 | ajustes-setores-robo.webp | ajustes/setores-robo | certa |  |
@@ -83,7 +86,7 @@ O que cada veredito quer dizer:
 | ajustes-sla-filas.webp | ajustes/sla-filas | legenda corrigida | coluna é "SLA 1ª resp."; as listas de baixo aparecem recolhidas. Texto ajustado: alt. |
 | ajustes-usuarios-permissoes.webp | ajustes/usuarios | certa |  |
 | ajustes-usuarios.webp | ajustes/usuarios, por-perfil/administrador | certa |  |
-| ajustes-webhooks.webp | ajustes/webhooks | certa | o texto da tela cita "docs/WEBHOOKS.md" (nome de arquivo técnico) |
+| ajustes-webhooks.webp | ajustes/webhooks | recapturada | Refeita na frente 218: o texto da tela traz o atalho para o capítulo do Manual. Antes: citava "docs/WEBHOOKS.md". |
 | ajustes-whatsapp.webp | ajustes/whatsapp | certa | a linha de situação mostra "a conexão caiu (código 428)", próprio do ambiente de exemplo sem WhatsApp |
 | alcadas-fila.webp | alcadas/fila | certa | fila vazia, a legenda diz |
 | alcadas-historico.webp | alcadas/historico | certa |  |
@@ -96,7 +99,7 @@ O que cada veredito quer dizer:
 | bi-orcado-realizado.webp | orcamento-bi/orcado-realizado | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: sem orçamento, a legenda diz. Texto ajustado: alt e legenda. |
 | bi-orcamento.webp | orcamento-bi/orcamento | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há orçamento. Texto ajustado: alt. |
 | bi-relatorios-salvos.webp | orcamento-bi/relatorios-salvos | certa | listas vazias, a legenda diz |
-| bi-relatorios.webp | orcamento-bi/relatorios | certa | DEFEITO DE TELA: o campo Relatório passa por cima do campo De (a seta da escolha fica sobre a data) |
+| bi-relatorios.webp | orcamento-bi/relatorios | recapturada | Refeita na frente 218 depois da correção da tela. Antes: o campo Relatório passava por cima do campo De. |
 | clientes-carteira-restricao.webp | clientes/carteira-restricao | certa |  |
 | clientes-carteira.webp | clientes/carteira | certa |  |
 | clientes-ficha.webp | clientes/cadastro | certa | CPF de teste e e-mail .example |
@@ -119,7 +122,7 @@ O que cada veredito quer dizer:
 | comercial-loc-bloqueios.webp | comercial/loc-bloqueios | certa |  |
 | comercial-loc-espera.webp | comercial/loc-espera | legenda corrigida | campo é "WhatsApp" (não "Whats"); faltavam Categoria, CPF/CNPJ, Obs. e o botão Converter. Texto ajustado: alt e legenda. |
 | comercial-loc-lista-exportacao.webp | comercial/loc-lista-exportacao | legenda corrigida | alt e legenda chamavam de "botões" os números das reservas; os botões são Excel (CSV) e PDF. Texto ajustado: alt e legenda. |
-| comercial-loc-opcoes.webp | comercial/loc-opcoes | certa | o texto da tela cita "docs/LOCACOES.md" (nome de arquivo técnico) |
+| comercial-loc-opcoes.webp | comercial/loc-opcoes | recapturada | Refeita na frente 218: o texto da tela traz o atalho para o capítulo do Manual. Antes: citava "docs/LOCACOES.md". |
 | comercial-loc-prorrogacoes.webp | comercial/loc-prorrogacoes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há prorrogação aguardando. |
 | comercial-loc-quem-pode.webp | comercial/loc-quem-pode | legenda corrigida | alt e legenda chamavam de botão a marca "Não". Texto ajustado: alt e legenda. |
 | comercial-loc-regras.webp | comercial/loc-regras | certa |  |
@@ -129,18 +132,18 @@ O que cada veredito quer dizer:
 | comercial-pedido-decisao.webp | comercial/pedidos | certa |  |
 | comercial-pedido.webp | comercial/pedidos | certa |  |
 | comercial-pedidos.webp | comercial/pedidos | certa |  |
-| comercial-precificacao.webp | comercial/precificacao | certa | na tela, a coluna Situação fica estreita e o texto quebra em muitas linhas |
+| comercial-precificacao.webp | comercial/precificacao | recapturada | Refeita na frente 218 depois da correção da tela. Antes: a coluna Situação ficava estreita e o texto quebrava em muitas linhas. |
 | comercial-tabela-precos.webp | comercial/tabela-de-precos | certa |  |
 | comercial-tarifa-calendario.webp | comercial/tarifa-calendario | certa |  |
-| compliance-auditoria.webp | compliance/auditoria | certa | DEFEITO DE TELA (texto): detalhe da auditoria com nomes técnicos em inglês ("Department (nº)", "Chaves: Enabled, Origins", "Hours enabled, Menu text") e ação "Etiqueta criar" |
+| compliance-auditoria.webp | compliance/auditoria | recapturada | Refeita na frente 218: o detalhe mostra "Ajustes alterados" com o nome de tela de cada ajuste. Antes: nomes técnicos em inglês ("Chaves: Enabled, Origins", "Hours enabled, Menu text"). |
 | compliance-incidentes.webp | compliance/incidentes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos" (alt dizia "Compliance e segurança"); alt não diz que não há incidente. Texto ajustado: alt. |
 | compliance-integridade.webp | compliance/integridade | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
 | compliance-lgpd.webp | compliance/lgpd | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos"; alt não diz que não há pedido. Texto ajustado: alt. |
 | compliance-perfis.webp | compliance/perfis | legenda corrigida | janela chama "Compliance e riscos"; o botão "Copiar como perfil da empresa" não aparece na imagem (perfis recolhidos). Texto ajustado: alt e legenda. |
-| compliance-retencao.webp | compliance/retencao | legenda corrigida | janela chama "Compliance e riscos"; o botão Salvar não aparece na imagem. DEFEITO DE TELA: na coluna Prazo os campos de anos e meses ficam espremidos ("ano", "me"). Texto ajustado: alt e legenda. |
+| compliance-retencao.webp | compliance/retencao | recapturada | Refeita na frente 218 depois da correção da tela: campos de anos e meses com a unidade escrita ao lado. Antes: campos espremidos ("ano", "me"). Texto ajustado: alt e passo. |
 | compliance-riscos.webp | compliance/riscos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos"; alt não diz que não há risco cadastrado nem cita a matriz. Texto ajustado: alt e legenda. |
 | compliance-seguranca-equipe.webp | compliance/seguranca-equipe | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
-| compliance-sessoes.webp | compliance/sessoes | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
+| compliance-sessoes.webp | compliance/sessoes | recapturada | Refeita na frente 218 depois da correção da tela: a caixa "Avisar a pessoa pelo WhatsApp…" numa linha, com o texto ao lado. Texto ajustado: alt. |
 | compliance-sistema.webp | compliance/sistema | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
 | compras-alertas.webp | compras/alertas | certa |  |
 | compras-cotacoes.webp | compras/requisicoes | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ dos fornecedores de exemplo tem dígito válido: conferir se não pertencem a empresa de verdade. |
@@ -181,9 +184,9 @@ O que cada veredito quer dizer:
 | email-minhas-contas.webp | email/minhas-contas | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. o texto fixo da tela traz um endereço de exemplo com o domínio de verdade da empresa (fulano@…) e o nome do provedor. |
 | equipe-conversar.webp | equipe/conversar | certa |  |
 | faturamento-a-faturar.webp | faturamento/a-faturar | certa |  |
-| faturamento-fatura.webp | faturamento/faturas | certa | a fileira de abas aparece cortada pelo cabeçalho (tela rolada) |
+| faturamento-fatura.webp | faturamento/faturas | recapturada | Refeita na frente 218 depois da correção da tela: a fileira de abas aparece inteira abaixo do cabeçalho (a foto continua com a tela rolada). |
 | faturamento-faturas.webp | faturamento/faturas, por-perfil/faturamento | certa |  |
-| faturamento-nova-fatura.webp | faturamento/faturas | certa | a fileira de abas aparece cortada pelo cabeçalho (tela rolada) |
+| faturamento-nova-fatura.webp | faturamento/faturas | recapturada | Refeita na frente 218 depois da correção da tela: a fileira de abas aparece inteira abaixo do cabeçalho (a foto continua com a tela rolada). |
 | faturamento-numeracao.webp | faturamento/numeracao | certa |  |
 | faturamento-parametros.webp | faturamento/parametros | certa | o texto da tela cita uma decisão do dono com data (texto fixo, não é dado de cliente) |
 | faturamento-rascunhos.webp | faturamento/rascunhos | certa |  |
@@ -213,7 +216,7 @@ O que cada veredito quer dizer:
 | fiscal-tabelas.webp | fiscal/tabelas | certa | quadro vazio, a legenda diz (depende do contador) |
 | fleet-configuracao.webp | fleet/configuracao | certa |  |
 | fleet-contratos-master.webp | fleet/contratos-master | certa |  |
-| fleet-faturar.webp | fleet/faturar | certa |  |
+| fleet-faturar.webp | fleet/faturar | recapturada | Refeita na frente 218 depois da correção da tela: a caixa "Só pendentes de faturar" fica ao lado do texto. |
 | fleet-master-itens.webp | fleet/contratos-master | certa |  |
 | fleet-master.webp | fleet/contratos-master | certa |  |
 | fleet-medicoes.webp | fleet/medicoes | certa |  |
@@ -232,7 +235,7 @@ O que cada veredito quer dizer:
 | frota-ficha.webp | frota/veiculos | certa |  |
 | frota-garantias.webp | frota/garantias | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há garantia; juntava valor ao nome do campo. Texto ajustado: alt e legenda. |
 | frota-importar.webp | frota/importar | certa |  |
-| frota-multa-ficha.webp | frota/multas | certa | DEFEITO DE TELA: depois de "Cartas enviadas por e-mail" aparece uma barra vermelha solta (borda de um quadro sem conteúdo) antes de "Defesa / recurso (Jurídico)" |
+| frota-multa-ficha.webp | frota/multas | recapturada | Refeita na frente 218 depois da correção da tela: "Defesa / recurso (Jurídico)" aparece num quadro padrão. Antes: barra vermelha solta. |
 | frota-multas.webp | frota/multas | certa |  |
 | frota-os-ficha.webp | frota/ordens-de-servico | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
 | frota-os.webp | frota/ordens-de-servico | certa |  |
@@ -266,7 +269,7 @@ O que cada veredito quer dizer:
 | inicio-filtro-regional.webp | primeiros-passos/filtro-regional | certa |  |
 | inicio-modulos.webp | primeiros-passos/tela-inicial | certa |  |
 | inicio-tela-inicial.webp | por-perfil/atendente, primeiros-passos/tela-inicial | certa |  |
-| inicio-trocar-senha.webp | primeiros-passos/trocar-senha | certa | a janela na tela chama Configurações (o Manual chama o módulo de Ajustes, como o botão que a abre) |
+| inicio-trocar-senha.webp | primeiros-passos/trocar-senha | recapturada | Refeita na frente 218: a regra da senha diz "uma letra e um número."; o texto alternativo passou a chamar a janela de Configurações (aberta pelo botão Ajustes). |
 | inicio-unidade.webp | primeiros-passos/filtro-regional | legenda corrigida | alt falava de um campo de filtro só; a tela tem Unidade e Regional. Texto ajustado: alt. |
 | inicio-verificacao-whatsapp.webp | primeiros-passos/verificacao-whatsapp | certa |  |
 | integracoes-lista.webp | integracoes/lista | legenda corrigida | a janela na tela chama Central de integrações. Texto ajustado: alt. |
@@ -295,7 +298,7 @@ O que cada veredito quer dizer:
 | locavia-compras.webp | cadastros-locavia/compras | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ de fornecedor de exemplo com dígito válido (ver ressalva). |
 | locavia-contratos-encerramento.webp | cadastros-locavia/contratos-encerramento | certa |  |
 | locavia-enviar-email.webp | cadastros-locavia/impressos | certa |  |
-| locavia-frota.webp | cadastros-locavia/frota | certa | defeito de tela: a coluna Situação mostra "disponivel" e "manutencao" sem acento |
+| locavia-frota.webp | cadastros-locavia/frota | recapturada | Refeita na frente 218 depois da correção da tela: a coluna Situação mostra "Disponível", "Locado" e "Em manutenção". |
 | locavia-impressos.webp | cadastros-locavia/impressos | certa |  |
 | locavia-multa-anexos-cartas.webp | cadastros-locavia/multa-anexos-cartas | certa |  |
 | locavia-multas.webp | cadastros-locavia/multas | certa | o quadro de pagamentos próximos aparece sem multa a pagar |
@@ -327,12 +330,12 @@ O que cada veredito quer dizer:
 | migracao-lotes.webp | migracao/lotes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nenhum lote ainda". |
 | migracao-numeracao.webp | migracao/numeracao | legenda corrigida | a janela na tela chama Migração de dados; a tabela tem mais colunas do que o alt dizia. Texto ajustado: alt. |
 | patfrota-alienacao-contrato.webp | patrimonio-frota/alienacao | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
-| patfrota-alienacao-parcelas.webp | patrimonio-frota/alienacao | certa | tela rolada: o cabeçalho da tabela não aparece |
+| patfrota-alienacao-parcelas.webp | patrimonio-frota/alienacao | certa | tela rolada: o cabeçalho da tabela não aparece (efeito da captura, conferido na frente 218: a tela não tem defeito) |
 | patfrota-alienacao.webp | patrimonio-frota/alienacao | certa |  |
 | patfrota-cadastros.webp | patrimonio-frota/cadastros | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama Patrimônio da frota, OS e compras; aviso "Nenhum registro"; alt não cita o campo Tabela. Texto ajustado: alt e legenda. |
 | patfrota-nf-entrada.webp | patrimonio-frota/nf-entrada | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Patrimônio da frota, OS e compras; aviso "Nenhuma nota". |
 | patfrota-os.webp | patrimonio-frota/complementos | certa |  |
-| patfrota-rascunhos.webp | patrimonio-frota/rascunhos | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: defeito de tela: o CNPJ do favorecido aparece sem pontuação; CNPJ de exemplo com dígito válido (ver ressalva). |
+| patfrota-rascunhos.webp | patrimonio-frota/rascunhos | recapturada | Refeita na frente 218 depois da correção da tela: o CNPJ do favorecido aparece com pontuação (CNPJ de exemplo, sequência evidente). |
 | patfrota-venda.webp | patrimonio-frota/venda | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Patrimônio da frota, OS e compras; avisos "Nenhum carro à venda" e "Nenhuma venda". |
 | patrimonio-bens.webp | patrimonio/bens | certa | a tela avisa que ainda não há categorias |
 | patrimonio-depreciacao.webp | patrimonio/depreciacao | legenda corrigida | alt trazia o mês e o ano no nome da coluna (data que muda). Texto ajustado: alt. |
@@ -351,7 +354,7 @@ O que cada veredito quer dizer:
 | rh-avaliacoes.webp | rh/avaliacoes | legenda corrigida | sem ciclo, o alt diz. Texto ajustado: alt. |
 | rh-cargos.webp | rh/cargos | legenda corrigida | sem cargo, o alt diz. Texto ajustado: alt. |
 | rh-colaboradores.webp | rh/colaboradores | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
-| rh-contabilidade.webp | rh/contabilidade | legenda corrigida | defeito de tela: a linha da tabela fica muito alta e quase toda em branco (só Nome e Cargo aparecem; Empresa e Matrícula vazias). Texto ajustado: alt. |
+| rh-contabilidade.webp | rh/contabilidade | recapturada | Refeita na frente 218 depois da correção da tela: linhas de altura normal. Antes: a linha ficava muito alta e quase toda em branco. |
 | rh-documentos.webp | rh/documentos | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
 | rh-escalas.webp | rh/escalas | legenda corrigida | sem colaborador na unidade, o alt diz. Texto ajustado: alt. |
 | rh-fechamento.webp | rh/fechamento | legenda corrigida | nenhum mês fechado, o alt diz. Texto ajustado: alt. |

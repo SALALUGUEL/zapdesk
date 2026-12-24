@@ -65,7 +65,7 @@
         <label>Tentativas erradas antes do bloqueio <input type="number" name="tentativas" min="3" max="10" value="${p.tentativas}" ${adm ? '' : 'disabled'} /></label>
         <label>Minutos de bloqueio <input type="number" name="bloqueio_min" min="5" max="60" value="${p.bloqueio_min}" ${adm ? '' : 'disabled'} /></label>
         <label>Encerrar sessão parada há <select name="inatividade_min" ${adm ? '' : 'disabled'}>${sx.meta.inatividade_opcoes.map((m) => `<option value="${m}"${m === p.inatividade_min ? ' selected' : ''}>${esc(inatLabel(m))}</option>`).join('')}</select></label>
-        <label><input type="checkbox" name="alerta_login" ${p.alerta_login ? 'checked' : ''} ${adm ? '' : 'disabled'} /> Avisar a pessoa pelo WhatsApp quando entrarem na conta dela por um aparelho novo</label>
+        <label class="check" style="grid-column:1/-1"><input type="checkbox" name="alerta_login" ${p.alerta_login ? 'checked' : ''} ${adm ? '' : 'disabled'} /> Avisar a pessoa pelo WhatsApp quando entrarem na conta dela por um aparelho novo</label>
         ${adm ? '<div><button class="btn primary">Salvar</button></div>' : ''}
       </form>
       <p class="muted small-note">A política vale só quando a senha é criada ou trocada: ninguém é trancado por uma senha antiga. Composição da senha, histórico e expiração ficam na aba ⚙️ Sistema. O aviso de aparelho novo vai para o celular cadastrado em Ajustes › Usuários (o mesmo da verificação em duas etapas) e precisa do WhatsApp do ZapDesk conectado; todo login por aparelho novo fica na auditoria, com ou sem aviso.</p>

@@ -335,6 +335,10 @@ A aba **📜 Auditoria** e a exportação mostram cada registro para quem não �
   faturamento, clientes, compras, segurança/acesso) em `src/core/auditoria-acoes-202.js` — lá fica só o texto depois do nome do
   módulo. Ação nova e frequente: acrescente uma linha lá (frase completa, com concordância). `test/202-apresentacao.test.js`
   falha se alguma ação do código sair com sublinhado ou ponto, ou se o dicionário citar ação que o código não registra.
+- **Frente 218 (P-217c):** o registro "Ajustes · Alterados" guarda quais ajustes mudaram pelo nome do campo do formulário
+  (`hours_enabled`, `menu_text`). A linha do detalhe passou a se chamar **Ajustes alterados** (era "Chaves") e cada ajuste sai com
+  o nome de tela, de `src/core/auditoria-rotulos-218.js` (`AJUSTES_218`). Ajuste novo nas rotas de Ajustes sem nome lá faz
+  falhar `test/218-a-auditoria-ajustes.test.js`.
 - `GET /api/seguranca/auditoria` **acrescenta** a cada linha `action_label`, `entity_label`, `detail_itens` e `quando`; os campos
   `action`, `entity`, `detail` e `at` continuam como eram. `GET /api/seguranca/auditoria/filtros` acrescenta `acoes_label` e
   `entidades_label` (o valor enviado ao filtro continua sendo o código).

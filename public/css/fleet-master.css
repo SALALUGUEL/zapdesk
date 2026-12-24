@@ -12,6 +12,9 @@
 .fm-head h3 { margin: 0; font-size: var(--fs-md); }
 .fm-acoes, .fm-filtros { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: flex-end; }
 .fm-filtros label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+/* 218 (P-217c): a regra acima (rótulo em cima, campo embaixo) pegava também a caixa de marcar "Só pendentes de faturar":
+   a caixa ficava em cima do texto. Caixa de marcar fica na mesma linha do texto, na altura dos outros campos. */
+.fm-filtros label.fm-check { display: flex; gap: var(--s2); }
 .fm-dlg .btn, .fm-dlg select, .fm-dlg input:not([type="checkbox"]):not([type="radio"]), .fm-dlg button.icon { min-height: 40px; }
 .fm-dlg .btn.small { min-height: 40px; }
 .fm-subtabs { overflow-x: auto; flex-wrap: nowrap; }
