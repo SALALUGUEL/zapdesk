@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from '../core/migrate.js';
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { can, requirePerm, PermissionError } from '../core/permissions.js';
@@ -682,9 +683,9 @@ export function listMasters(cid, actor, f = {}) {
   if (f.kind && ['fleet', 'caas'].includes(f.kind)) { where += ' AND m.kind = ?'; args.push(f.kind); }
   const q = txt(f.q, 80);
   if (q) { where += ' AND (CAST(m.number AS TEXT) = ? OR m.customer_name LIKE ? OR m.description LIKE ? OR m.customer_doc = ?)'; args.push(q, `%${q}%`, `%${q}%`, digits(q) || '-'); }
-  const rows = db.prepare(`SELECT m.*, (SELECT COUNT(*) FROM fm_contracts c WHERE c.master_id = m.id AND c.status IN ('aberto','fechado')) AS open_contracts
-    FROM fm_masters m WHERE ${where}${sc.sql} ORDER BY m.number DESC LIMIT 500`).all(...args, ...sc.args);
-  return rows.map((m) => decorateMaster(cid, m));
+  const rows = comTeto(`SELECT m.*, (SELECT COUNT(*) FROM fm_contracts c WHERE c.master_id = m.id AND c.status IN ('aberto','fechado')) AS open_contracts
+    FROM fm_masters m WHERE ${where}${sc.sql} ORDER BY m.number DESC`, [...args, ...sc.args], 500); // 219 (P-215a)
+  return levarTeto(rows, rows.map((m) => decorateMaster(cid, m)));
 }
 
 export function masterDetail(cid, actor, id) {
@@ -911,7 +912,7 @@ export function contractDetail(cid, actor, id) {
   };
 }
 
-export function listContracts(cid, actor, f = {}) {
+export function listContracts(cid, actor, f = {}, { teto = 1000 } = {}) { // 219: teto 0 = todos (planilha)
   P.ver(actor);
   const sc = unitClause(scopeOf(actor, cid), 'm.unit_id');
   const args = [cid];
@@ -925,9 +926,9 @@ export function listContracts(cid, actor, f = {}) {
   if (f.entity_id) { where += ' AND m.entity_id = ?'; args.push(Number(f.entity_id)); }
   if (f.kind && ['fleet', 'caas'].includes(f.kind)) { where += ' AND m.kind = ?'; args.push(f.kind); }
   if (f.pending === '1') where += " AND c.status IN ('aberto','fechado') AND c.billing_id IS NULL";
-  const rows = db.prepare(`SELECT c.*, m.number AS master_number, m.description AS master_description, m.customer_name, m.customer_doc, m.entity_id, m.kind AS master_kind
-    FROM fm_contracts c JOIN fm_masters m ON m.id = c.master_id WHERE ${where}${sc.sql} ORDER BY m.number DESC, c.seq DESC LIMIT 1000`).all(...args, ...sc.args);
-  return rows.map((c) => { const e = entityOf(cid, c.entity_id); return { ...decorateContract(c), entity_name: e ? (e.fantasia || e.razao) : null }; });
+  const rows = comTeto(`SELECT c.*, m.number AS master_number, m.description AS master_description, m.customer_name, m.customer_doc, m.entity_id, m.kind AS master_kind
+    FROM fm_contracts c JOIN fm_masters m ON m.id = c.master_id WHERE ${where}${sc.sql} ORDER BY m.number DESC, c.seq DESC`, [...args, ...sc.args], teto); // 219 (P-215a)
+  return levarTeto(rows, rows.map((c) => { const e = entityOf(cid, c.entity_id); return { ...decorateContract(c), entity_name: e ? (e.fantasia || e.razao) : null }; }));
 }
 
 /** Gerar contratos (manual 19): 1º contratinho de cada placa escolhida. Aceita datas passadas (contratos em andamento vindos do LOCAVIA). */
@@ -1381,8 +1382,8 @@ export function listMeasurements(cid, actor, f = {}) {
   const sc = unitClause(scopeOf(actor, cid), 'm.unit_id');
   const args = [cid]; let where = 'x.company_id = ?';
   if (f.status && MEAS_STATUS[f.status]) { where += ' AND x.status = ?'; args.push(f.status); }
-  return db.prepare(`SELECT x.id, x.number, x.status, x.period_from, x.period_to, x.total_cents, x.sent_at, x.created_at, m.number AS master_number, m.customer_name FROM fm_measurements x JOIN fm_masters m ON m.id = x.master_id WHERE ${where}${sc.sql} ORDER BY x.id DESC LIMIT 500`)
-    .all(...args, ...sc.args).map((r) => ({ ...r, status_label: MEAS_STATUS[r.status] }));
+  const rows = comTeto(`SELECT x.id, x.number, x.status, x.period_from, x.period_to, x.total_cents, x.sent_at, x.created_at, m.number AS master_number, m.customer_name FROM fm_measurements x JOIN fm_masters m ON m.id = x.master_id WHERE ${where}${sc.sql} ORDER BY x.id DESC`, [...args, ...sc.args], 500); // 219 (P-215a)
+  return levarTeto(rows, rows.map((r) => ({ ...r, status_label: MEAS_STATUS[r.status] })));
 }
 export function decideMeasurement(cid, actor, id, b = {}) {
   const u = P.aprovar(actor);
@@ -1579,9 +1580,9 @@ export function listBillings(cid, actor, f = {}) {
   const sc = unitClause(scopeOf(actor, cid), 'm.unit_id');
   const args = [cid]; let where = 'x.company_id = ?';
   if (f.status && ['rascunho', 'emitida', 'descartada'].includes(f.status)) { where += ' AND x.status = ?'; args.push(f.status); }
-  return db.prepare(`SELECT x.id, x.number, x.kind, x.doc_type, x.group_kind, x.status, x.customer_name, x.plate, x.issue_date, x.due_date, x.total_cents, x.invoice_id, x.doc_number, m.number AS master_number
-    FROM fm_billings x JOIN fm_masters m ON m.id = x.master_id WHERE ${where}${sc.sql} ORDER BY x.id DESC LIMIT 500`).all(...args, ...sc.args)
-    .map((r) => ({ ...r, kind_label: BILLING_KIND[r.kind], doc_label: DOC_TYPES[r.doc_type] }));
+  const rows = comTeto(`SELECT x.id, x.number, x.kind, x.doc_type, x.group_kind, x.status, x.customer_name, x.plate, x.issue_date, x.due_date, x.total_cents, x.invoice_id, x.doc_number, m.number AS master_number
+    FROM fm_billings x JOIN fm_masters m ON m.id = x.master_id WHERE ${where}${sc.sql} ORDER BY x.id DESC`, [...args, ...sc.args], 500); // 219 (P-215a)
+  return levarTeto(rows, rows.map((r) => ({ ...r, kind_label: BILLING_KIND[r.kind], doc_label: DOC_TYPES[r.doc_type] })));
 }
 export function discardDraft(cid, actor, id, b = {}) {
   const u = P.faturar(actor);
@@ -2002,7 +2003,7 @@ export function importTariffsCsv(cid, actor, text) {
 
 // ------------------------------------------------------------------ exportar (Faturar Contrato Master › Excel)
 export function exportContractsCsv(cid, actor, f = {}) {
-  const rows = listContracts(cid, actor, f);
+  const rows = listContracts(cid, actor, f, { teto: 0 }); // 219: a planilha leva todos os contratos do filtro (antes: parava nos 1.000 da tela, sem aviso)
   const cols = [['master_number', 'Nº contrato master'], ['seq', 'Nº contrato'], ['customer_name', 'Cliente'], ['customer_doc', 'CPF/CNPJ'], ['plate', 'Placa'], ['entity_name', 'Empresa'], ['start_at', 'Início'], ['end_at', 'Término'], ['status_label', 'Situação'], ['closed_at', 'Encerramento'], ['period_cents', 'Período (centavos)'], ['calc_total_cents', 'Total calculado (centavos)'], ['advance_cents', 'Adiantamento (centavos)']];
   return `\ufeff${cols.map(([, l]) => l).join(';')}\n${rows.map((r) => cols.map(([k]) => csvCell(k === 'closed_at' ? (r.closed_at ? 'Sim' : 'Não') : k === 'start_at' || k === 'end_at' ? brDt(r[k]) /* 199: dd/mm/aaaa, não AAAA-MM-DD */ : r[k])).join(';')).join('\n')}\n`;
 }

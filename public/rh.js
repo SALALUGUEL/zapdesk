@@ -97,7 +97,8 @@
   async function loadList() {
     const q = new URLSearchParams({ q: $('#rhQ').value, status: $('#rhSt').value, department_id: $('#rhDep').value, bond: $('#rhBond').value });
     try {
-      const [{ list: rows }] = await Promise.all([api(`/api/rh/colaboradores?${q}`), cards($('#rhCards'))]);
+      const [resp219] = await Promise.all([api(`/api/rh/colaboradores?${q}`), cards($('#rhCards'))]); const { list: rows } = resp219;
+      window.avisoTeto?.('#rhTable', resp219, 'colaboradores', 'Aparecem em ordem alfabética. Para achar os demais, escolha a situação, o setor ou o vínculo, ou procure pelo nome, matrícula ou cargo — a procura olha todos.'); // 219 (P-215a)
       showEmpty($('#rhTable'), rows.length ? null : { icone: '👥', titulo: 'Nenhum colaborador encontrado', texto: ($('#rhQ').value || $('#rhDep').value || $('#rhBond').value || $('#rhSt').value !== 'ativo') ? 'Nenhum cadastro com esses filtros. Mude a busca ou os filtros.' : (rh.meta.can_manage ? 'Cadastre o primeiro colaborador para controlar documentos, férias e ponto.' : 'Ainda não há colaboradores cadastrados.'), acao: rh.meta.can_manage ? { rotulo: '➕ Novo colaborador', onClick: () => form({}) } : null });
       $('#rhTable').innerHTML = rows.length ? `<tr><th>Nome</th><th>Cargo</th><th>Setor</th><th>Empresa / unidade</th><th>Vínculo</th><th>Admissão</th><th>WhatsApp</th>${rh.meta.can_manage ? '<th>Documentos</th>' : ''}</tr>${rows.map((e) => `
         <tr class="fr-row${e.status !== 'ativo' ? ' inactive' : ''}" data-rh-emp="${e.id}"><td><b>${esc(e.name)}</b>${e.registration ? ` <small class="muted">${esc(e.registration)}</small>` : ''}${e.status !== 'ativo' ? ` <small class="muted">desligado em ${brDate(e.termination_date)}</small>` : ''}</td>
@@ -438,6 +439,7 @@
     const q = new URLSearchParams({ status: $('#rhLvSt').value, kind: $('#rhLvKind').value, from: $('#rhLvFrom').value, to: $('#rhLvTo').value });
     try {
       const d = await api(`/api/rh/ferias?${q}`);
+      window.avisoTeto?.('#rhLvTable', d, 'férias e afastamentos', 'Os pedidos aguardando vêm primeiro, depois os de início mais recente. Para ver os demais, escolha a situação, o tipo ou o período.'); // 219 (P-215a)
       $('#rhVacAlerts').innerHTML = d.alerts.length ? `<h4 class="dash-h">⚠️ Férias vencendo ou vencidas</h4><table class="table com-table ds-table"><tr><th>Colaborador</th><th>Período aquisitivo</th><th>Limite</th><th>Saldo</th><th>Situação</th></tr>${d.alerts.map((p) => `<tr class="fr-row" data-rh-emp="${p.employee_id}">
         <td><b>${esc(p.employee_name)}</b></td><td>${brDate(p.start)} a ${brDate(p.end)}</td><td>${brDate(p.deadline)}</td><td>${p.remaining} dia(s)</td><td>${tag(p.status, p.status_label)}</td></tr>`).join('')}</table>` : '';
       $('#rhLvTable').innerHTML = d.list.length ? `<tr><th>Colaborador</th><th>Tipo</th><th>Período</th><th>Dias</th><th>Situação</th><th></th></tr>${d.list.map((l) => leaveRow(l, true)).join('')}` : '<tr><td class="muted">Nada com esse filtro.</td></tr>';

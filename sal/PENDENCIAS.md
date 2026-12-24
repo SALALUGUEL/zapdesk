@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 17 |
-| Resolvidas | 153 |
-| **Total de pendências** | **342** |
+| Abertas — desenvolvimento | 18 |
+| Resolvidas | 157 |
+| **Total de pendências** | **347** |
 
 Dentro de "dependem do dono":
 
@@ -345,16 +345,17 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-210d** | Reforçar por dentro as funções só de leitura do servidor que dependem da rota para conferir o autor. | As funções que gravam já conferem o autor por dentro (frente 214); a que cria o cliente a partir da conversa aceita a rotina do sistema por desenho. A lista é fechada por teste (`test/210-lion-funcoes.json`). |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
 | **P-213a** | Conferir o envio da cópia em partes contra o Dropbox de verdade antes de o banco passar de 140 MB. | Só foi testado contra Dropbox simulado. Depende de a base crescer ou de autorização do dono para um envio de teste. |
-| **P-215a** | Pôr total e aviso "Mostrando X de Y" nas demais listas com teto (recibos, lançamentos contábeis, combustível e pedágio, conversas, contratos do Fleet, governança, qualidade, RH, jurídico, patrimônio, compras) e conferir a procura de cada uma. | As oito listas da P-212c já avisam; o ajudante existe (`src/core/lista-teto.js`). |
-| **P-215b** | Para quem é restrito às suas unidades, Pedidos, Contratos, Multas e Ordens de serviço cortam a lista antes do filtro de unidade: a pessoa pode ver menos que o teto e não recebe o total. Levar o filtro de unidade para a consulta. | Só pesa em empresa com mais de 300 a 500 registros e pessoas restritas. |
-| **P-215c** | Procura sem acento em Pedidos, Contratos, Faturas, Ordens de serviço e Multas ("joao" não acha "João"). | Clientes já ignora acento. |
-| **P-215d** | Medir, na base grande do ensaio 212, o tempo do Relatório de atendimento (agora percorre o período inteiro) e das contagens novas; trava entre processos fica só descrita em docs/ENSAIO-CARGA-212.md. | Não medido. |
 | **P-216a** | Contabilidade: "Gerar do Financeiro" e "lançar em lote" de um mês cheio (cerca de 2.000 lançamentos) ainda podem passar de 0,5 s; medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | São gravações; as leituras ficaram abaixo de 0,3 s na máquina de desenvolvimento. Não medido em produção. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-217a** | Imagem dos 2 capítulos do Manual sobre o site (Minha conta e Área do fornecedor): pede captura própria do site público (servidor local, bloqueio de pedidos externos, sessão de exemplo). | 298 de 300 capítulos com tela têm imagem. |
 | **P-217b** | 17 telas ainda aparecem vazias nas imagens do Manual (licenciados, migração, prorrogações, trocas, contratos a vencer, novo disparo, rateio, notificações do jurídico, NF de entrada, venda de veículos, fornecedores do site). | A legenda diz que a lista está vazia. |
 | **P-217c** | 16 defeitos de tela vistos nas imagens do Manual (campo por cima de outro em Indicadores › Relatórios, colunas espremidas, nomes técnicos em inglês no detalhe da Auditoria, "disponivel" sem acento, CNPJ sem pontuação e outros). Lista em docs/MANUAL-IMAGENS-217.md. | Nenhum corrigido ainda; nenhum impede o uso. |
 | **P-217f** | Conferidor do Manual: olhar à mão cerca de 300 diferenças pequenas de grafia entre o Manual e a tela; unificar o nome "Compliance e segurança" (Manual) e "Compliance e riscos" (tela). | Os falsos "não achado" foram zerados. |
+| **P-219a** | Pôr total e aviso nas listas de tela que continuam com teto fixo (117 consultas classificadas em docs/ENSAIO-CARGA-212.md, sem conferência tela a tela) e em Conversas (300). Começar por: fila de decisões, A faturar, Fechamentos, Mapa de reservas, Carteira, Tarefas, Documentos. | 34 listas já avisam (frentes 212, 214, 215 e 219). |
+| **P-219b** | Fleet › Medições e Rascunhos e Governança › Reuniões não têm filtro nem procura na tela: além do teto, o aviso informa mas a pessoa não chega aos demais. | Só pesa acima de 500 registros. |
+| **P-219c** | Abastecimentos, Pedágios e Custos do jurídico somam os totais do alto só do que está na tela quando a lista é cortada (o aviso diz). Somar no banco. | Só pesa acima de 1.000 a 2.000 registros no filtro. |
+| **P-219d** | Procura sem acento nas listas de RH, jurídico, patrimônio, compras, Fleet, lançamentos contábeis e treinamentos externos. | Clientes, Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios já ignoram acento. |
+| **P-219e** | Medir o Relatório de atendimento com mais de 6.000 atendimentos e as listas de RH, jurídico, patrimônio, compras, recibos e contabilidade com dados (a base do ensaio não os povoa); planilha completa de Faturas leva 0,61 s com 19.841 faturas. | Nada passou de 0,5 s nas listas medidas, na máquina de desenvolvimento. |
 
 ## Resolvidas
 
@@ -515,6 +516,10 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-206e** | 23/12/2026, frente 217 (as 300 imagens do Manual abertas em tamanho real: 177 certas, 49 com legenda corrigida, 52 recapturadas, 22 com problema registrado) | docs/MANUAL-IMAGENS-217.md |
 | **P-214b** | 23/12/2026, frente 217 (conferidor separa ênfase de regra de nome de tela; 64 falsos "não achado" zerados, 2 eram erro do Manual e foram corrigidos) | scripts/manual-conferir-enfase.json; test/217 |
 | **P-206d** | 23/12/2026, frente 217 (45 telas vazias ganharam dados fictícios; o que sobrou virou P-217a e P-217b) | scripts/manual-capturas-dados.mjs |
+| **P-215a** | 23/12/2026, frente 219 (26 listas a mais avisam "Mostrando X de Y"; o que sobrou virou P-219a) | test/219-b-demais-listas-teto.test.js |
+| **P-215b** | 23/12/2026, frente 219 (filtro de unidade na consulta em Pedidos, Contratos, Multas, Ordens de serviço, Abastecimentos e Pedágios: a pessoa restrita vê e conta todos os registros das suas unidades) | test/219-a-escopo-e-acento.test.js |
+| **P-215c** | 23/12/2026, frente 219 (procura sem acento em Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios) | test/219-a |
+| **P-215d** | 23/12/2026, frente 219 (medido com a base grande: nada acima de 0,5 s; nenhum índice necessário) | docs/ENSAIO-CARGA-212.md, seção "Frente 219" |
 
 ## Histórico por frente
 
@@ -943,4 +948,9 @@ Defeitos corrigidos: exportação CSV de faturas parava em 500; procura e planil
 - P-212e, P-213e, P-206e, P-214b e P-206d resolvidas.
 - P-216a, P-216b (dev): gravações da Contabilidade e medição em produção; teto de 64 GiB da cifra.
 - P-217a, P-217b, P-217c, P-217f (dev) e P-217d (dono): imagens do site, telas vazias, defeitos de tela vistos nas imagens, grafia; texto fixo que cita a SAL.
+
+### Frente 219 — unidade na consulta, procura sem acento e mais listas com aviso (23/12/2026)
+Defeito corrigido: pessoa restrita às suas unidades via a lista vazia ou incompleta em Pedidos, Contratos, Multas, Ordens de serviço, Abastecimentos e Pedágios quando a empresa tinha mais registros que o teto (o corte vinha antes do filtro de unidade).
+- P-215a a P-215d resolvidas.
+- P-219a a P-219e (dev): demais listas com teto; telas sem filtro; totais do alto; procura sem acento no restante; medições que faltam.
 

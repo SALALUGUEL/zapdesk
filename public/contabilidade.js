@@ -60,7 +60,8 @@
   }
   async function loadEntries() {
     try {
-      const { list } = await api(`/api/contabil/lancamentos?${qs({ entity_id: $('#ctbLE').value, from: $('#ctbLF').value, to: $('#ctbLT').value, status: $('#ctbLS').value, origin: $('#ctbLO').value, q: $('#ctbLQ').value })}`);
+      const resp219 = await api(`/api/contabil/lancamentos?${qs({ entity_id: $('#ctbLE').value, from: $('#ctbLF').value, to: $('#ctbLT').value, status: $('#ctbLS').value, origin: $('#ctbLO').value, q: $('#ctbLQ').value })}`); const { list } = resp219;
+      window.avisoTeto?.('#ctbLTable', resp219, 'lançamentos', 'Aparecem os de data mais recente. Para achar os demais, diminua o período, escolha a empresa, a situação ou a origem, ou procure pelo histórico, documento ou número — a procura olha todos.'); // 219 (P-215a)
       $('#ctbLTable').innerHTML = list.length ? `<tr><th>${cx.meta.can_post ? '<input type="checkbox" id="ctbAll" title="Selecionar todos os rascunhos" />' : ''}</th><th>Lançamento</th><th>Data</th><th>Empresa</th><th>Histórico</th><th>Partidas</th><th>Origem</th><th class="ds-num">Valor</th><th>Situação</th></tr>${list.map((e) => `
         <tr class="fr-row" data-ctb-entry="${e.id}"><td>${cx.meta.can_post && e.status === 'rascunho' ? `<input type="checkbox" data-ctb-sel="${e.id}" />` : ''}</td>
         <td><b>${esc(e.code)}</b>${e.doc_ref ? `<br><small class="muted">${esc(e.doc_ref)}</small>` : ''}</td><td>${brDate(e.date)}${e.closed ? ' 🔒' : ''}</td>

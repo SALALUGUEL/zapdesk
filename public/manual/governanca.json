@@ -80,7 +80,8 @@
         }
       ],
       "regras": [
-        "Ação não é apagada: é concluída ou cancelada, com registro."
+        "Ação não é apagada: é concluída ou cancelada, com registro.",
+        "**Lista grande:** a aba mostra até 1.000 ações, as em aberto primeiro, pelo prazo. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação."
       ],
       "duvidas": [
         [
@@ -124,7 +125,8 @@
         }
       ],
       "regras": [
-        "Ao aprovar a ata, o texto fica **travado**. Correções depois disso entram como adendo."
+        "Ao aprovar a ata, o texto fica **travado**. Correções depois disso entram como adendo.",
+        "**Lista grande:** a aba mostra as 500 reuniões de data mais recente. Quando há mais que isso, aparece acima da tabela o aviso **Lista cortada**."
       ],
       "duvidas": [
         [
@@ -168,7 +170,8 @@
         }
       ],
       "regras": [
-        "Nada vem pronto e o sistema não presume prazos legais: a empresa cadastra cada obrigação."
+        "Nada vem pronto e o sistema não presume prazos legais: a empresa cadastra cada obrigação.",
+        "**Lista grande:** a aba mostra até 1.000 obrigações cadastradas, as de data mais próxima. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação."
       ],
       "duvidas": [
         [

@@ -102,10 +102,11 @@ export function lionRouter({ auth, sendText, recordOutgoing }) {
   r.use('/reservations/:id', reservationGuard(auth, 'reserva')); // 138: restrito às suas unidades — pedido de outra unidade = 404
   r.get('/reservations', auth, perm('reservas.ver'), wrap((req) => {
     const sc = unitScope(req.user, cid(req));
-    const info = resv.listRequestsInfo(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || '') });
+    const info = resv.listRequestsInfo(cid(req), { status: String(req.query.status || ''), q: String(req.query.q || ''), scope: sc });
     const list = keepReservationsInScope(cid(req), sc, info.list, (x) => x.id);
-    // 215 (P-212c): total do filtro para a tela avisar "Mostrando X de Y" (restrito às suas unidades: só avisa que cortou)
-    return { list, ...soTotal(comTotal({ brutas: info.brutas, visiveis: list, teto: info.limite, contar: info.contar, restrito: !!sc })), statuses: resv.STATUS };
+    // 215 (P-212c): total do filtro para a tela avisar "Mostrando X de Y". 219 (P-215b): o filtro de unidade já vai na
+    // consulta (corte e total só do que a pessoa enxerga); o filtro em JavaScript fica como segunda conferência.
+    return { list, ...soTotal(comTotal({ brutas: info.brutas, visiveis: list, teto: info.limite, contar: info.contar })), statuses: resv.STATUS };
   }));
   r.post('/reservations', auth, wrap((req) => {
     conferirPedidoNovo(cid(req), actor(req), req.body || {}, 'abrir reserva nova para ele'); // 197: restrito à própria carteira

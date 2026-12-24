@@ -1299,3 +1299,13 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Manual | As 300 imagens abertas uma a uma e conferidas contra o capítulo; 45 telas vazias com dados fictícios; conferidor sem falso "não achado" | ✅ | docs/MANUAL-IMAGENS-217.md; test/217-manual-imagens.test.js |
 | Manual | Imagem dos 2 capítulos do site e das 17 telas ainda vazias | ⬜ | P-217a; P-217b |
 
+## Frente 219 — unidade na consulta, procura sem acento e mais listas com aviso (23/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Plataforma | Filtro de unidade na consulta: a pessoa restrita vê e conta todos os registros das suas unidades em Pedidos, Contratos, Multas, Ordens de serviço, Abastecimentos e Pedágios | ✅ | src/core/escopo.js; test/219-a-escopo-e-acento.test.js; test/219-b |
+| Plataforma | Procura sem acento e sem diferença de maiúsculas em Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios | ✅ | src/core/sem-acento.js; test/219-a |
+| Plataforma | Aviso "Mostrando X de Y" em mais 26 listas (recibos, lançamentos contábeis, abastecimentos, pedágios, Fleet, governança, qualidade, RH, jurídico, patrimônio, compras) | ✅ | src/core/lista-teto.js; test/219-b-demais-listas-teto.test.js |
+| Fleet | Exportação dos contratos leva todos os do filtro (antes parava em 1.000) | ✅ | src/fleet-master/store.js; test/219-b |
+| Plataforma | Aviso de lista cortada nas demais listas de tela com teto fixo e em Conversas | ⬜ | P-219a |
+

@@ -159,10 +159,11 @@ export function frotaRouter({ auth, inspectionSender = null }) {
   // ---- multas (docs/MULTAS.md)
   r.get('/multas', auth, ver, wrap((req) => {
     const c = cid(req); const sc = scope(req);
-    const info = m.listFinesInfo(c, { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || '') });
+    const info = m.listFinesInfo(c, { q: String(req.query.q || ''), status: String(req.query.status || ''), alert: String(req.query.alert || ''), scope: sc });
     const list = keepInScope(c, sc, info.list, (x) => x.vehicle_id ?? vehicleIdByPlate(c, x.plate));
-    // 215 (P-212c): total do filtro para a tela avisar "Mostrando X de Y" (restrito às suas unidades: só avisa que cortou)
-    const corte = soTotal(comTotal({ brutas: info.brutas, visiveis: list, teto: info.limite, contar: info.contar, restrito: !!sc }));
+    // 215 (P-212c): total do filtro para a tela avisar "Mostrando X de Y". 219 (P-215b): o filtro de unidade já vai na
+    // consulta (corte e total só do que a pessoa enxerga); o filtro em JavaScript fica como segunda conferência.
+    const corte = soTotal(comTotal({ brutas: info.brutas, visiveis: list, teto: info.limite, contar: info.contar }));
     return { list, ...corte, summary: m.finesSummary(c, sc ? new Set(f.listVehicles(c, { scope: sc }).map((v) => v.plate)) : null), status: m.FINE_STATUS, charge: m.CHARGE, default_days: m.DEFAULT_DAYS };
   }));
   r.get('/multas/quem', auth, ver, wrap((req) => {

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { semAcento } from './core/sem-acento.js'; // 219 (P-215c): procura sem acento (função crm_norm)
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -20,6 +21,7 @@ import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de sa�
 import { ehMarcaSal, marcaHtml, MARCA_CSS, marcaOuLogo } from './core/marca.js'; // 163: logo oficial SAL (docs/MARCA-SAL.md)
 import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
 import { comTotal } from './core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
+import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 219 (P-215a): recibos
 
 // ---------------------------------------------------------------------------
 // Faturamento (Missão M06).
@@ -650,8 +652,9 @@ export function listInvoicesInfo(cid, actor, f = {}, { limite = FATURAS_MAX } = 
   const q = txt(f.q, 80);
   if (q) {
     const d = onlyDigits(q);
-    where.push(`(i.customer_name LIKE ? ${d.length >= 3 ? 'OR i.customer_doc LIKE ?' : ''} ${/^\d+$/.test(q) ? 'OR i.number = ?' : ''} OR i.plate LIKE ? OR i.contract_number LIKE ?)`);
-    args.push(`%${q}%`);
+    // 219 (P-215c): o nome do cliente é procurado sem acento e sem diferença de maiúsculas; CPF/CNPJ, número, placa e contrato como antes
+    where.push(`(i.customer_name LIKE ? OR instr(crm_norm(i.customer_name), ?) > 0 ${d.length >= 3 ? 'OR i.customer_doc LIKE ?' : ''} ${/^\d+$/.test(q) ? 'OR i.number = ?' : ''} OR i.plate LIKE ? OR i.contract_number LIKE ?)`);
+    args.push(`%${q}%`, semAcento(q));
     if (d.length >= 3) args.push(`%${d}%`);
     if (/^\d+$/.test(q)) args.push(Number(q));
     args.push(`%${q.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${q}%`);
@@ -1024,12 +1027,13 @@ export function listReceipts(cid, actor, f = {}) {
   if (f.to) { const d = isoDate(f.to); if (d) { where.push('r.paid_at <= ?'); args.push(d); } }
   const q = txt(f.q, 80);
   if (q) {
-    where.push(`(r.payer_name LIKE ? OR r.description LIKE ? ${/^\d+$/.test(q) ? 'OR r.number = ? OR r.payer_doc LIKE ?' : ''})`);
-    args.push(`%${q}%`, `%${q}%`);
+    where.push(`(r.payer_name LIKE ? OR r.description LIKE ? OR instr(crm_norm(r.payer_name), ?) > 0 ${/^\d+$/.test(q) ? 'OR r.number = ? OR r.payer_doc LIKE ?' : ''})`); // 219: nome sem acento
+    args.push(`%${q}%`, `%${q}%`, semAcento(q));
     if (/^\d+$/.test(q)) args.push(Number(q), `%${q}%`);
   }
-  return db.prepare(`SELECT r.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj, i.number AS invoice_number FROM receipts r JOIN legal_entities e ON e.id = r.entity_id LEFT JOIN invoices i ON i.id = r.invoice_id
-    WHERE ${where.join(' AND ')} ORDER BY r.paid_at DESC, r.id DESC LIMIT 500`).all(...args).map(receiptOut);
+  const rows = comTeto(`SELECT r.*, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj, i.number AS invoice_number FROM receipts r JOIN legal_entities e ON e.id = r.entity_id LEFT JOIN invoices i ON i.id = r.invoice_id
+    WHERE ${where.join(' AND ')} ORDER BY r.paid_at DESC, r.id DESC`, args, 500); // 219 (P-215a): a rota informa total/limite/cortada
+  return levarTeto(rows, rows.map(receiptOut));
 }
 
 /** Cancela o recibo (o número continua dele). Não muda a situação da fatura: se ela já tinha baixa, confira a fatura. */
@@ -1398,7 +1402,7 @@ export function faturamentoRouter({ auth, sender = null }) {
       res.send(f.buffer);
     } catch (err) { res.status(err.status || 404).json({ error: err.message, code: err.code || null }); }
   });
-  r.get('/recibos', auth, wrap((req) => ({ list: listReceipts(cid(req), actor(req), q(req)) })));
+  r.get('/recibos', auth, wrap((req) => { const list = listReceipts(cid(req), actor(req), q(req)); return { list, ...tetoDe(list) }; })); // 219: "Mostrando X de Y"
   r.post('/recibos', auth, wrap((req) => { const b = { ...(req.body || {}) }; delete b.invoice_id; return issueReceipt(cid(req), actor(req), b); }));
   r.get('/recibos/:id', auth, wrap((req) => receiptDetail(cid(req), actor(req), req.params.id)));
   r.get('/recibos/:id/imprimir', auth, html((req) => receiptPrintPage(cid(req), actor(req), req.params.id)));

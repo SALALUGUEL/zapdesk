@@ -34,6 +34,7 @@
 import express from 'express';
 import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import { db } from './db.js';
+import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 219 (P-215a): lançamentos
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, fmtDoc, ValidationError } from './core/validate.js';
@@ -764,8 +765,8 @@ export function listEntries(cid, actor, { from = '', to = '', entity_id = '', st
   if (s) { where.push('(e.history LIKE ? OR e.doc_ref LIKE ? OR CAST(e.number AS TEXT) = ?)'); args.push(`%${s}%`, `%${s}%`, s.replace(/\D/g, '').replace(/^0+/, '')); }
   if (account_id) { where.push('EXISTS (SELECT 1 FROM acc_lines l WHERE l.entry_id = e.id AND l.removed_at IS NULL AND l.account_id = ?)'); args.push(Number(account_id)); }
   const u55 = clausulaP55(actor, cid, 'e.unit_id'); // 172 (P-55): restrito vê só as suas unidades
-  const rows = db.prepare(`SELECT e.* FROM acc_entries e WHERE ${where.join(' AND ')}${u55.sql} ORDER BY e.date DESC, e.number DESC LIMIT 500`).all(...args, ...u55.args);
-  return rows.map((e) => shapeEntry(cid, e));
+  const rows = comTeto(`SELECT e.* FROM acc_entries e WHERE ${where.join(' AND ')}${u55.sql} ORDER BY e.date DESC, e.number DESC`, [...args, ...u55.args], 500); // 219 (P-215a)
+  return levarTeto(rows, rows.map((e) => shapeEntry(cid, e)));
 }
 export function entryDetail(cid, actor, id) { viewer(actor); const e = entryRow(cid, id); if (!vePelaUnidadeP55(actor, cid, e.unit_id)) throw naoEncontradoP55(); return shapeEntry(cid, e); } // 172 (P-55)
 
@@ -2298,7 +2299,7 @@ export function contabilRouter({ auth }) {
   r.post('/contas/sugerido', auth, wrap((req) => seedSuggested(cid(req), actor(req))));
   r.post('/contas/importar', auth, wrap((req) => importPlan(cid(req), actor(req), b(req).csv, { dry: truthy(b(req).dry) })));
   r.get('/contas/exportar.csv', auth, file((req) => ({ mime: 'text/csv; charset=utf-8', name: 'plano_de_contas.csv', body: planCsv(cid(req), actor(req)) })));
-  r.get('/lancamentos', auth, wrap((req) => ({ list: listEntries(cid(req), actor(req), qs(req)) })));
+  r.get('/lancamentos', auth, wrap((req) => { const list = listEntries(cid(req), actor(req), qs(req)); return { list, ...tetoDe(list) }; })); // 219: "Mostrando X de Y"
   r.post('/lancamentos', auth, wrap((req) => createEntry(cid(req), actor(req), b(req))));
   r.post('/lancamentos/lancar-lote', auth, wrap((req) => postBatch(cid(req), actor(req), b(req))));
   r.get('/lancamentos/:id', auth, wrap((req) => entryDetail(cid(req), actor(req), req.params.id)));

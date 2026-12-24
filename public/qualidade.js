@@ -235,7 +235,8 @@
   }
   async function loadExternal() {
     try {
-      const { list } = await api(`/api/qualidade/externos?${qs(qx.extFilter)}`);
+      const resp219 = await api(`/api/qualidade/externos?${qs(qx.extFilter)}`); const { list } = resp219;
+      window.avisoTeto?.('#qualExtT', resp219, 'treinamentos externos', 'Aparecem os realizados mais recentemente. Para achar os demais, use os filtros e a procura acima — a procura olha todos.'); // 219 (P-215a)
       qx.external = list;
       const man = qx.meta.can_manage;
       $('#qualExtT').innerHTML = list.length ? `<tr><th>Pessoa</th><th>Treinamento</th><th>Realizado</th><th>Carga</th><th>Validade</th><th></th></tr>${list.map((x) => `<tr>
@@ -247,7 +248,9 @@
   }
   async function loadCompletions() {
     try {
-      const { list } = await api(`/api/qualidade/registros?${qs(qx.regFilter)}`);
+      const resp219 = await api(`/api/qualidade/registros?${qs(qx.regFilter)}`); const { list } = resp219;
+      // 219 (P-215a): a tela mostra as 300 conclusões mais recentes (antes: cortava em 300 sem avisar)
+      window.avisoTeto?.('#qualRegT', { cortada: resp219.cortada || list.length > 300, total: resp219.total ?? list.length, list: list.slice(0, 300) }, 'conclusões', 'Aparecem as mais recentes. Para ver as demais, escolha a pessoa, o material ou o período.'); // 219 (P-215a)
       $('#qualRegT').innerHTML = list.length ? `<tr><th>Quando</th><th>Pessoa</th><th>Material</th><th>Versão</th><th>Resultado</th></tr>${list.slice(0, 300).map((c) => `<tr><td><small>${dt(c.completed_at)}</small></td><td>${esc(c.user_name || '?')}</td><td>${esc(c.material_title)}</td><td>v${c.material_version}${c.outdated ? ` <small class="muted">(atual v${c.material_current_version})</small>` : ''}</td>
         <td>${c.passed ? tag('ok', c.score != null ? `Concluído · ${c.score}%` : 'Li e entendi') : tag('bad', `Reprovado · ${c.score}%`)}${c.passed && qx.meta.can_manage ? ` ${certLink('material', c.material_id, c.user_id)}` : ''}</td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhuma conclusão neste filtro.</td></tr>';
@@ -336,7 +339,8 @@
   }
   async function loadNcs() {
     try {
-      const { list } = await api(`/api/qualidade/ncs?${qs(qx.ncFilter)}`);
+      const resp219 = await api(`/api/qualidade/ncs?${qs(qx.ncFilter)}`); const { list } = resp219;
+      window.avisoTeto?.('#qualNcT', resp219, 'não conformidades', 'Aparecem as de prazo mais próximo. Para ver as demais, escolha a situação, a origem, a gravidade ou o setor.'); // 219 (P-215a)
       $('#qualNcT').innerHTML = list.length ? `<tr><th>Código</th><th>Não conformidade</th><th>Origem</th><th>Gravidade</th><th>Responsável</th><th>Prazo</th><th>Situação</th></tr>${list.map((n) => `<tr class="fr-row" data-qa-nc="${n.id}" style="cursor:pointer">
         <td><b>${esc(n.code)}</b></td><td>${esc(n.title)}<br><small class="muted">${esc(n.department_name || 'sem setor')}</small></td><td><small>${esc(n.origin_label)}</small></td><td>${tag(SEV_KIND[n.severity], n.severity_label)}</td>
         <td><small>${esc(n.responsible_name || '—')}</small></td><td>${n.due_date ? brDate(n.due_date) : '—'}${n.late ? ` ${tag('bad', 'atrasada')}` : ''}</td><td><small>${esc(n.status_label)}</small>${n.task ? `<br><small class="muted">📋 tarefa ${n.task.id}</small>` : ''}</td></tr>`).join('')}`

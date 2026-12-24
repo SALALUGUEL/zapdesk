@@ -270,7 +270,8 @@
         "Reserva **confirmada** (paga pelo link) não é cancelada em **Cancelar pedido**: o financeiro devolve o pagamento no painel do meio de pagamento; quando o estorno chega, a reserva é cancelada e a vaga é liberada sozinhas.",
         "O pagamento online depende da integração com o meio de pagamento. Enquanto ela não estiver ativa, o pedido mostra que o pagamento online está aguardando.",
         "Pedido não é apagado: quando não vai adiante, use **Cancelar pedido**, com o motivo.",
-        "**Duas pessoas no mesmo pedido:** se alguém alterar e salvar enquanto você está com ela aberta, ao salvar aparece o aviso **Alterada por outra pessoa**, dizendo quem mexeu por último e quando — e nada é gravado por cima. Feche, abra de novo para ver o que mudou e refaça a sua alteração."
+        "**Duas pessoas no mesmo pedido:** se alguém alterar e salvar enquanto você está com ela aberta, ao salvar aparece o aviso **Alterada por outra pessoa**, dizendo quem mexeu por último e quando — e nada é gravado por cima. Feche, abra de novo para ver o que mudou e refaça a sua alteração.",
+        "A procura pelo nome não diferencia acento nem maiúsculas: joao acha João. Código e telefone são procurados como sempre. Quem é restrito às suas unidades vê só os registros das suas unidades, e o aviso **Lista cortada** conta só esses."
       ],
       "duvidas": [
         [
@@ -393,7 +394,8 @@
         "O aceite pelo link é uma assinatura eletrônica simples (o cliente confirma com o CPF/CNPJ). Assinatura com certificado digital **ainda não está disponível**.",
         "Contrato não é apagado: usa-se **Cancelar**, com o motivo.",
         "A numeração do contrato é a mesma para todas as empresas do grupo.",
-        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia. Contrato cancelado não é enviado."
+        "**✉️ Enviar por e-mail**: só quem pode ver o documento consegue enviar. O envio fica na auditoria (quem enviou, para quem, qual documento). O Lion não envia. Contrato cancelado não é enviado.",
+        "A procura pelo nome não diferencia acento nem maiúsculas: joao acha João. Número do contrato e código da reserva são procurados como sempre. Quem é restrito às suas unidades vê só os registros das suas unidades, e o aviso **Lista cortada** conta só esses."
       ],
       "duvidas": [
         [

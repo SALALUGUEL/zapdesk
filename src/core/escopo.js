@@ -276,9 +276,9 @@ export function recordUnitFor(companyId, actor, raw, { creating = false, inherit
 // ---------------------------------------------------------------------------
 
 const hasCol = (t, c) => { try { return db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c); } catch { return false; } };
-const resvUnitExpr = () => {
+const resvUnitExpr = (r = 'r') => {
   const a = hasCol('reservation_requests', 'unit_id'); const b = hasCol('reservation_requests', 'pickup_unit_id');
-  return a && b ? 'COALESCE(r.unit_id, r.pickup_unit_id)' : a ? 'r.unit_id' : b ? 'r.pickup_unit_id' : 'NULL';
+  return a && b ? `COALESCE(${r}.unit_id, ${r}.pickup_unit_id)` : a ? `${r}.unit_id` : b ? `${r}.pickup_unit_id` : 'NULL';
 };
 const unitVisible = (scope, u) => !scope || (u == null ? !regionalAtiva() : scope.includes(Number(u))); // 183: com filtro de regional, pedido sem unidade fica de fora
 
@@ -307,6 +307,43 @@ export function keepReservationsInScope(companyId, scope, list, rid = (x) => x.r
 export function keepContractsInScope(companyId, scope, list, kid = (x) => x.id) {
   if (!scope || !Array.isArray(list)) return list;
   return list.filter((x) => contractVisible(companyId, scope, kid(x)));
+}
+
+// ---------------------------------------------------------------------------
+// 219 (P-215b): o MESMO escopo, escrito como trecho de consulta, para as listas com teto (LIMIT). Antes o banco cortava
+// a lista (300/500) e só depois o JavaScript tirava o que era de outra unidade: a pessoa restrita podia receber menos
+// registros do que existem dela, sem saber quantos são. Com o trecho na consulta, o corte e a contagem já são só do que
+// ela enxerga. Cada trecho repete, linha a linha, a regra da função em JavaScript que ele acompanha (as listas continuam
+// passando pelo filtro em JavaScript depois — o trecho nunca mostra mais do que ele). Escopo null = trecho vazio.
+// Os ids de unidade vêm do banco (inteiros) e entram no texto já convertidos com Number, como em vehicleScopeSql.
+// ---------------------------------------------------------------------------
+const idsDe = (scope) => scope.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+/** unitVisible em SQL: sem unidade = visível (menos com filtro de regional); com unidade = só as do escopo. */
+function unidadeVisivelSql(scope, expr) {
+  const ids = idsDe(scope);
+  const partes = [];
+  if (!regionalAtiva()) partes.push(`${expr} IS NULL`);
+  if (ids.length) partes.push(`${expr} IN (${ids.join(',')})`);
+  return partes.length ? ` AND (${partes.join(' OR ')})` : ' AND 0';
+}
+/** Pedidos de reserva visíveis (mesma regra de reservationVisible). `r` = apelido de reservation_requests na consulta. */
+export const reservationScopeSql = (scope, r = 'r') => (scope ? unidadeVisivelSql(scope, resvUnitExpr(r)) : '');
+/** Contratos visíveis (mesma regra de contractVisible). `k` = apelido de contracts; `r` = o do pedido (LEFT/JOIN). */
+export const contractScopeSql = (scope, k = 'k', r = 'r') => (scope
+  ? unidadeVisivelSql(scope, `COALESCE(${hasCol('contracts', 'unit_id') ? `${k}.unit_id` : 'NULL'}, ${resvUnitExpr(r)})`) : '');
+/**
+ * Registros do carro visíveis (mesma regra de keepInScope): o carro do registro é de uma das unidades do escopo.
+ * `t` = tabela/apelido com company_id e a coluna do carro; `porPlaca` = quando a coluna do carro está vazia, vale o
+ * carro da placa (regra de vehicleIdByPlate), como na lista de multas.
+ */
+export function vehicleRecordScopeSql(scope, t, { col = 'vehicle_id', porPlaca = false } = {}) {
+  if (!scope) return '';
+  const ids = idsDe(scope);
+  if (!ids.length) return ' AND 0';
+  const carro = porPlaca
+    ? `COALESCE(${t}.${col}, (SELECT pv.id FROM fleet_vehicles pv WHERE pv.company_id = ${t}.company_id AND pv.plate = upper(replace(replace(${t}.plate, '-', ''), ' ', ''))))`
+    : `${t}.${col}`;
+  return ` AND ${carro} IN (SELECT sv.id FROM fleet_vehicles sv WHERE sv.company_id = ${t}.company_id AND sv.unit_id IN (${ids.join(',')}))`;
 }
 
 /**

@@ -69,7 +69,8 @@
         "A **nota fiscal é emitida fora do sistema**: a emissão eletrônica de nota fiscal **ainda não está disponível** aqui.",
         "Fatura não é apagada: é cancelada, com motivo. Substituir uma fatura exige permissão própria.",
         "**Fatura parcelada**: a soma das parcelas é sempre o total (a sobra de centavos vai na 1ª parcela). Cada parcela baixada no Caixa conta como recebida — **Total · recebido · saldo** mostra o que falta. Com parcela já paga a fatura não é cancelada: estorne antes a baixa da parcela no Financeiro.",
-        "Desconto acima de 10% exige a alçada superior. Cliente inadimplente fica bloqueado para novo faturamento."
+        "Desconto acima de 10% exige a alçada superior. Cliente inadimplente fica bloqueado para novo faturamento.",
+        "A procura pelo nome do cliente não diferencia acento nem maiúsculas: joao acha João. CPF/CNPJ, número, placa e contrato são procurados como sempre."
       ],
       "duvidas": [
         [
@@ -117,7 +118,8 @@
       ],
       "regras": [
         "O recibo tem numeração própria por CNPJ.",
-        "O recibo comprova um pagamento; ele não substitui a nota fiscal."
+        "O recibo comprova um pagamento; ele não substitui a nota fiscal.",
+        "**Lista grande:** a aba mostra até 500 recibos, os de pagamento mais recente. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura por pagador, descrição ou número olha **todos** os recibos; no nome do pagador ela não diferencia acento nem maiúsculas."
       ],
       "duvidas": [
         [

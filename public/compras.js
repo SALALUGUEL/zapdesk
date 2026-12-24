@@ -106,7 +106,8 @@
   async function loadItems() {
     const q = new URLSearchParams({ q: $('#ceQ').value, category: $('#ceCat').value, location_id: $('#ceLoc').value, arquivados: $('#ceArq').checked ? '1' : '' });
     try {
-      const [{ list }] = await Promise.all([api(`/api/compras/itens?${q}`), cards($('#ceCards'))]);
+      const [resp219] = await Promise.all([api(`/api/compras/itens?${q}`), cards($('#ceCards'))]); const { list } = resp219;
+      window.avisoTeto?.('#ceTable', resp219, 'itens', 'Aparecem em ordem alfabética. Para achar os demais, escolha a categoria ou o local, ou procure pelo código ou pela descrição — a procura olha todos.'); // 219 (P-215a)
       $('#ceTable').innerHTML = list.length ? `<tr><th>Código</th><th>Descrição</th><th>Categoria</th><th>Saldo</th><th>Mínimo</th><th>Custo médio</th><th>Valor</th><th>Local padrão</th></tr>${list.map((i) => `
         <tr class="fr-row${i.archived_at ? ' inactive' : ''}" data-ce-item="${i.id}"><td><b>${esc(i.code)}</b></td><td>${esc(i.description)}</td><td>${esc(i.category_label)}</td>
         <td>${qt(i.qty)} ${esc(i.unit)}${i.below_min ? ' <span class="fr-al fr-al-late">abaixo do mínimo</span>' : ''}</td><td>${i.min ? `${qt(i.min)} ${esc(i.unit)}` : '—'}</td>
@@ -253,7 +254,8 @@
   }
   async function loadMovs() {
     const q = new URLSearchParams({ kind: $('#ceMovKind').value, location_id: $('#ceMovLoc').value, from: $('#ceMovFrom').value, to: $('#ceMovTo').value });
-    try { const { list } = await api(`/api/compras/movimentos?${q}`); $('#ceMovList').innerHTML = movTable(list, { giveBack: ce.meta.can_move }); }
+    try { const resp219 = await api(`/api/compras/movimentos?${q}`); const { list } = resp219; $('#ceMovList').innerHTML = movTable(list, { giveBack: ce.meta.can_move }); window.avisoTeto?.('#ceMovList', resp219, 'movimentações', 'Aparecem as mais recentes. Para ver as demais, escolha o tipo, o local ou o período.'); // 219 (P-215a)
+    }
     catch (err) { $('#ceMovList').innerHTML = `<p>${esc(err.message)}</p>`; }
   }
 
@@ -323,7 +325,8 @@
   async function loadPurchases() {
     const q = new URLSearchParams({ status: $('#cePStatus').value, q: $('#cePQ').value });
     try {
-      const [{ list }] = await Promise.all([api(`/api/compras/pedidos?${q}`), cards($('#cePCards'))]);
+      const [resp219] = await Promise.all([api(`/api/compras/pedidos?${q}`), cards($('#cePCards'))]); const { list } = resp219;
+      window.avisoTeto?.('#cePTable', resp219, 'compras', 'As que aguardam aprovação vêm primeiro, depois as de número mais alto. Para achar as demais, escolha a situação ou procure pelo título, fornecedor ou número — a procura olha todas.'); // 219 (P-215a)
       $('#cePTable').innerHTML = list.length ? `<tr><th>Requisição</th><th>Pedido</th><th>O quê</th><th>Fornecedor</th><th>Total</th><th>Cotações</th><th>Situação</th><th>Aberta</th></tr>${list.map((p) => `
         <tr class="fr-row" data-ce-p="${p.id}"><td><b>${esc(p.code)}</b></td><td>${esc(p.po_code || '—')}</td><td>${esc(p.title)}</td><td>${esc(p.supplier_name || '—')}</td>
         <td>${brl(p.approved_total_cents ?? p.total_cents)}</td><td>${p.quotes}</td><td>${badge(p)}</td><td><small>${brDT(p.created_at)}<br>${esc(p.created_by_name || '')}</small></td></tr>`).join('')}`

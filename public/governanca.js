@@ -102,6 +102,7 @@
       <p class="muted small-note">Deliberações de reunião são cadastradas dentro da reunião (aba 📝 Reuniões e atas).</p>`) : '';
     box('govAcoes').innerHTML = `<p class="muted small-note">Plano de ação no formato 5W2H (o quê, por quê, onde, quando, quem, como e quanto). ${gx.meta.pode_ver ? 'Você vê todas as ações da empresa.' : 'Você vê as ações em que é o responsável.'} O responsável registra o acompanhamento e conclui com o resultado.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0"><select id="govAcoesSt">${opts({ abertas: 'Em aberto', atrasadas: 'Atrasadas', concluida: 'Concluídas', cancelada: 'Canceladas', todas: 'Todas' }, gx.filtros.acoes)}</select></div>
+      ${window.avisoTetoHtml?.(r, 'ações', 'As em aberto vêm primeiro, pelo prazo. Para ver as demais, escolha a situação.') || ''}
       ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>O quê</th><th>Quem</th><th>Quando</th><th>Situação</th><th>Tarefa</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma ação neste filtro.</p>'}${novo}`;
     box('govAcoes').querySelector('#govAcoesSt').onchange = (e) => { gx.filtros.acoes = e.target.value; renderAcoes(); };
     return null;
@@ -144,6 +145,7 @@
       <p style="margin:8px 0 4px"><b>Participantes</b> <small class="muted">(veem a reunião e dão ciência da ata)</small></p><div>${usersChecks()}</div>
       <div class="row" style="margin-top:8px"><button class="btn primary">Cadastrar reunião</button></div></form>`) : '';
     box('govReun').innerHTML = `<p class="muted small-note">Reuniões da diretoria, de sócios, conselho e comitês: pauta, participantes, ata e deliberações. Ao <b>aprovar a ata</b>, o texto fica travado (com código de integridade SHA-256); correções depois disso entram como <b>retificação</b>, sem apagar nada. ${gx.meta.pode_ver ? '' : 'Você vê as reuniões de que participa.'}</p>
+      ${window.avisoTetoHtml?.(r, 'reuniões', 'Aparecem as de data mais recente.') || ''}
       ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>Data</th><th>Reunião</th><th>Situação</th><th>Deliberações</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma reunião.</p>'}${novo}`;
     return null;
   }
@@ -211,6 +213,7 @@
       <div class="row" style="margin-top:8px"><button class="btn primary">Cadastrar obrigação</button></div></form>`) : '';
     box('govObr').innerHTML = `<p class="muted small-note">Calendário das obrigações societárias de cada CNPJ. <b>Nada vem pronto e o sistema não presume prazos legais</b>: a empresa cadastra cada obrigação com a data e a fonte (contrato social, contador, jurídico). Entram também, só para leitura, as validades dos documentos societários e o fim do prazo de sócios/administradores cadastrados em 🏢 Empresas.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0"><select id="govObrSt">${opts({ pendentes: 'Pendentes', cumprida: 'Cumpridas', cancelada: 'Canceladas', todas: 'Todas' }, gx.filtros.obr)}</select></div>
+      ${window.avisoTetoHtml?.(r, 'obrigações cadastradas', 'Aparecem as de data mais próxima. Para ver as demais, escolha a situação.') || ''}
       ${linhas.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Situação</th><th>Data</th><th>Obrigação</th><th>CNPJ</th><th>Responsável</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma obrigação neste filtro.</p>'}${novo}`;
     box('govObr').querySelector('#govObrSt').onchange = (e) => { gx.filtros.obr = e.target.value; renderObr(); };
     return null;

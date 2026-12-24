@@ -19,3 +19,38 @@ export function comTotal({ brutas, visiveis = brutas, teto, contar, restrito = f
 
 /** Só os campos de contagem (para acrescentar a uma resposta que já tem `list`). */
 export const soTotal = ({ total, limite, cortada }) => ({ total, limite, cortada });
+
+// ---------------------------------------------------------------------------
+// Frente 219 (P-215a) — as DEMAIS listas de tela com teto (recibos, lançamentos contábeis, abastecimentos, pedágios,
+// Fleet, governança, qualidade, RH, jurídico, patrimônio, compras). As funções dessas listas devolvem um ARRAY usado por
+// outras partes do código; para não mudar o formato, a contagem viaja "pendurada" no array (símbolo, não aparece no
+// JSON nem em Object.keys) e a ROTA a põe ao lado de `list`:
+//   const rows = comTeto(`SELECT ... ORDER BY ...`, args, 500);   // a consulta SEM o LIMIT; devolve as linhas (até 500)
+//   return levarTeto(rows, rows.map(formatar));                    // .map/.filter criam outro array: repassa a contagem
+//   r.get('/x', ..., (req) => { const list = listar(...); return { list, ...tetoDe(list) }; });
+// A contagem (SELECT COUNT(*) da mesma consulta) só roda quando a lista bateu no teto. Se a função ainda filtra em
+// JavaScript depois do banco (ex.: "só com alerta"), o total do banco não vale para a lista filtrada: cortada → total nulo.
+// ---------------------------------------------------------------------------
+import { db } from '../db.js';
+
+const MARCA = Symbol.for('sal.lista.teto');
+const marcar = (lista, info) => { Object.defineProperty(lista, MARCA, { value: info, enumerable: false, configurable: true }); return lista; };
+
+/** Roda `sql` (sem LIMIT) com o teto e devolve as linhas, com a contagem pendurada (ver tetoDe). Teto 0 = sem teto. */
+export function comTeto(sql, args, teto) {
+  const n = Math.floor(Number(teto));
+  if (!(n > 0)) { const todas = db.prepare(sql).all(...args); return marcar(todas, { total: todas.length, limite: null, cortada: false }); } // teto 0 = todas (exportação)
+  const rows = db.prepare(`${sql} LIMIT ${n}`).all(...args);
+  return marcar(rows, soTotal(comTotal({ brutas: rows, teto: n, contar: () => db.prepare(`SELECT COUNT(*) FROM (${sql})`).pluck().get(...args) })));
+}
+/** Repassa a contagem de `de` para `para` (a lista depois de .map/.filter). Lista que encolheu em JavaScript: ver acima. */
+export function levarTeto(de, para) {
+  const info = de?.[MARCA];
+  if (!info || !Array.isArray(para)) return para;
+  if (para.length === de.length) return marcar(para, info);
+  return marcar(para, info.cortada ? { total: null, limite: info.limite, cortada: true } : { total: para.length, limite: info.limite, cortada: false });
+}
+/** { total, limite, cortada } da lista (ou {} quando a lista não veio de comTeto) — para a rota espalhar ao lado de `list`. */
+export const tetoDe = (lista) => (lista?.[MARCA] ? { ...lista[MARCA] } : {});
+/** Resposta padrão de rota: { list, total, limite, cortada } (os três últimos só quando a lista veio de comTeto). */
+export const comLista = (lista, extra = {}) => ({ list: lista, ...tetoDe(lista), ...extra });

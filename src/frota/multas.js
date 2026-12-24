@@ -5,6 +5,8 @@
 // o repasse do valor. Documentação: docs/MULTAS.md
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
+import { vehicleRecordScopeSql } from '../core/escopo.js'; // 219 (P-215b): filtro de unidade na consulta da lista
+import { semAcento } from '../core/sem-acento.js'; // 219 (P-215c): procura sem acento (função crm_norm)
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { isoDate, digits, normPhone, isCpf } from '../core/validate.js';
@@ -87,7 +89,9 @@ const row = (f) => ({ ...f, status_label: FINE_STATUS[f.status] || f.status, cha
 // fineAlert): antes era aplicado DEPOIS do corte de 500 e o total não tinha como ser contado.
 export const MULTAS_MAX = 500;
 export const listFines = (companyId, f = {}) => listFinesInfo(companyId, f).list;
-export function listFinesInfo(companyId, { q = '', status = '', alert = '' } = {}) {
+// 219 (P-215b): `scope` = unidades de quem é restrito (null = tudo); o filtro pelo carro da multa entra na consulta.
+// 219 (P-215c): cliente e condutor são procurados sem acento e sem diferença de maiúsculas; placa e auto como antes.
+export function listFinesInfo(companyId, { q = '', status = '', alert = '', scope = null } = {}) {
   const like = `%${String(q).trim().toUpperCase()}%`;
   // 215: o banco só passa letras SEM acento para maiúsculas — "joão" virava "JOÃO" aqui e "JOãO" lá, e a multa do João não
   // era achada. A procura pelo nome também é feita com o texto como foi digitado.
@@ -96,9 +100,10 @@ export function listFinesInfo(companyId, { q = '', status = '', alert = '' } = {
   const where = `company_id = ?
       AND (? = '' OR (? = 'abertas' AND status IN ('recebida','aguardando_condutor','condutor_informado')) OR status = ? OR (? = 'cobrar' AND charge IN ('cobrar','cobrada')))
       AND (? = '%%' OR plate LIKE ? OR upper(COALESCE(ait,'')) LIKE ? OR upper(COALESCE(customer_name,'')) LIKE ? OR upper(COALESCE(driver_name,'')) LIKE ?
-        OR COALESCE(customer_name,'') LIKE ? OR COALESCE(driver_name,'') LIKE ?)
-      AND (? = 0 OR (status IN ('recebida','aguardando_condutor','condutor_informado') AND COALESCE(indication_due, '') <> '' AND indication_due <= ?))`;
-  const args = [companyId, status, status, status, status, like, `%${normPlate(q) || '#'}%`, like, like, like, cru, cru, soAlerta, addDays(today(), WARN_DAYS)];
+        OR COALESCE(customer_name,'') LIKE ? OR COALESCE(driver_name,'') LIKE ? OR instr(crm_norm(customer_name), ?) > 0 OR instr(crm_norm(driver_name), ?) > 0)
+      AND (? = 0 OR (status IN ('recebida','aguardando_condutor','condutor_informado') AND COALESCE(indication_due, '') <> '' AND indication_due <= ?))${vehicleRecordScopeSql(scope, 'fleet_fines', { porPlaca: true })}`;
+  const sa = semAcento(String(q).trim());
+  const args = [companyId, status, status, status, status, like, `%${normPlate(q) || '#'}%`, like, like, like, cru, cru, sa, sa, soAlerta, addDays(today(), WARN_DAYS)];
   let rows = db.prepare(`SELECT * FROM fleet_fines WHERE ${where}
     ORDER BY CASE WHEN status IN ('recebida','aguardando_condutor','condutor_informado') THEN 0 ELSE 1 END, COALESCE(indication_due, '9999'), infraction_date DESC LIMIT ${MULTAS_MAX}`)
     .all(...args).map(row);

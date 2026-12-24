@@ -54,7 +54,8 @@
       "regras": [
         "O saldo é a soma de todos os locais.",
         "O custo médio é recalculado a cada entrada.",
-        "Nada é apagado: item que não se usa mais é desativado."
+        "Nada é apagado: item que não se usa mais é desativado.",
+        "**Lista grande:** a aba mostra até 2.000 itens, em ordem alfabética. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por código ou descrição olha **todos**."
       ],
       "duvidas": [
         [
@@ -102,7 +103,8 @@
       ],
       "regras": [
         "Toda movimentação fica com quem fez e quando.",
-        "Saída usada numa ordem de serviço entra no custo do carro."
+        "Saída usada numa ordem de serviço entra no custo do carro.",
+        "**Lista grande:** a aba mostra as 500 movimentações mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha o tipo, o local ou o período."
       ],
       "duvidas": [
         [
@@ -224,7 +226,8 @@
         "O Lion nunca aprova compra.",
         "O **mapa de cotação** só cria as cotações nas requisições. Escolher a cotação, enviar para aprovação, aprovar e emitir o pedido continuam sendo feitos aqui, por pessoas.",
         "A requisição que nasce de uma **solicitação de fornecedor** aceita é uma requisição comum: o preço informado pelo fornecedor entra só como estimativa e ela segue o mesmo caminho das outras.",
-        "O PDF da requisição que ainda não virou pedido é um documento interno: **não autoriza o fornecedor a entregar**."
+        "O PDF da requisição que ainda não virou pedido é um documento interno: **não autoriza o fornecedor a entregar**.",
+        "**Lista grande:** a aba mostra até 500 compras, as que aguardam aprovação primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por título, fornecedor ou número olha **todas**."
       ],
       "duvidas": [
         [
