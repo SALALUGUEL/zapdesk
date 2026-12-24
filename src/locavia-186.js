@@ -40,6 +40,7 @@ import { SITUATIONS } from './crm/pessoas-locavia.js'; // 205: situação do cli
 import { SUPPLIER_STATUSES } from './portal/store.js'; // 205: idem, fornecedor
 import { carteiraDe, sqlCarteira, exigirVer, recusarOutraCarteira } from './crm/carteira-197.js'; // 197: restrito à própria carteira não vê cliente de outra
 import { RESTRICTIONS } from './frota/cadastro-locavia.js';
+import { STATUS as VEHICLE_STATUS } from './frota/store.js'; // 218 (P-217c): situação do carro com nome de tela ("Disponível", "Em manutenção")
 import { buildPdf } from './ged/pdf.js';
 import { fmtTel } from './core/formato-tela.js'; // 202 (P-201c): telefone com máscara também na exportação
 import { marcaPdf } from './core/marca.js';
@@ -520,7 +521,7 @@ export function fleetForBatch(cid, actor, { status = '' } = {}) {
   requirePerm(actor, 'frota.ver');
   const vis = visibleVehicleIds(cid, scopeOf(actor, cid));
   return db.prepare("SELECT id, plate, brand, model, km, status, restriction, restriction_reason FROM fleet_vehicles WHERE company_id = ? AND status NOT IN ('vendido', 'inativo') AND (? = '' OR status = ?) ORDER BY plate LIMIT 3000").all(cid, status, status)
-    .filter((v) => !vis || vis.has(v.id)).map((v) => ({ ...v, restriction_label: v.restriction ? (RESTRICTIONS[v.restriction] || v.restriction) : null }));
+    .filter((v) => !vis || vis.has(v.id)).map((v) => ({ ...v, status_label: VEHICLE_STATUS[v.status] || v.status, restriction_label: v.restriction ? (RESTRICTIONS[v.restriction] || v.restriction) : null }));
 }
 /** Aplica ou remove (restriction vazio) a restrição em vários carros, com motivo. Tudo ou nada. */
 export function restrictBatch(cid, actor, b = {}) {

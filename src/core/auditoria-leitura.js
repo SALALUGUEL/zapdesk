@@ -7,6 +7,7 @@
 
 import { ACOES_202 } from './auditoria-acoes-202.js';
 import { MODULOS_214, ACOES_214, PALAVRAS_214, ENTIDADES_214, CAMPOS_214, VALORES_214, VOCABULARIO_PT } from './auditoria-rotulos-214.js';
+import { AJUSTES_218 } from './auditoria-rotulos-218.js';
 
 const TZ = 'America/Cuiaba';
 
@@ -237,6 +238,12 @@ const CAMPOS = {
   created: 'Criados', updated: 'Atualizados', skipped: 'Ignorados', errors: 'Erros', error: 'Erro', erro: 'Erro', file: 'Arquivo', arquivo: 'Arquivo', size: 'Tamanho',
 };
 for (const [c, nome] of Object.entries(CAMPOS_214)) if (!CAMPOS[c]) CAMPOS[c] = nome; // 214
+CAMPOS.chaves = 'Ajustes alterados'; // 218 (P-217c): "Chaves" é o nome técnico; na locadora, chave é a do carro
+/** 218: nome de tela de um ajuste salvo ("hours_enabled" → "Avisar quem escreve fora do horário"). Mantém o "(trocada)" das chaves de acesso. */
+export function ajusteLegivel(chave) {
+  const m = /^(.*?)( \(trocada\))?$/.exec(String(chave ?? ''));
+  return (AJUSTES_218[m[1]] ?? campoLegivel(m[1])) + (m[2] || '');
+}
 const CAMPOS_EN = { ...PALAVRAS_EN, amount: 'valor', value: 'valor', date: 'data', due: 'vencimento', days: 'dias', day: 'dia', id: 'nº', count: 'quantidade', total: 'total',
   name: 'nome', number: 'número', cost: 'custo', price: 'preço', net: 'líquido', gross: 'bruto', paid: 'pago', late: 'atraso', fee: 'taxa', discount: 'desconto', start: 'início',
   end: 'fim', at: 'em', by: 'por', status: 'situação', reason: 'motivo', plate: 'placa', phone: 'telefone', active: 'ativo', limit: 'limite', min: 'mínimo', max: 'máximo',
@@ -309,6 +316,7 @@ export function valorLegivel(chave, v, nivel = 0) {
   if (Array.isArray(v)) {
     if (!v.length) return '—';
     if (k === 'dias_semana' && v.every((x) => Number.isInteger(x) && x >= 0 && x <= 6)) return v.map((x) => DIAS[x]).join(', ');
+    if (k === 'chaves') return v.map((x) => (typeof x === 'string' ? ajusteLegivel(x) : valorLegivel('', x, nivel + 1))).join(', '); // 218
     if (/^(campos|fields|changed)$/.test(k)) return v.map((x) => (typeof x === 'string' ? campoLegivel(x) : valorLegivel('', x, nivel + 1))).join(', ');
     return v.slice(0, 30).map((x) => valorLegivel(k.replace(/s$/, ''), x, nivel + 1)).join(v.some((x) => x && typeof x === 'object') ? ' | ' : ', ') + (v.length > 30 ? ` … (mais ${v.length - 30})` : '');
   }

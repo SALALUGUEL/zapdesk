@@ -448,6 +448,15 @@
     if (!celular()) pagina().focus({ preventScroll: true });
   }
   window.manualAbrir = abrir;
+  // 218 (P-217c): atalho para um capítulo escrito no texto de uma tela — <button type="button" class="link" data-mn-ir="módulo/capítulo">.
+  // Substitui os textos que mandavam ler um arquivo docs/*.md, que quem usa a plataforma não tem.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-mn-ir]');
+    if (!b) return;
+    e.preventDefault();
+    const [mod, cap] = String(b.dataset.mnIr).split('/');
+    abrir(mod, cap || '');
+  });
 
   // ------------------------------------------------------------------ "Abrir esta tela" (só clica no botão do módulo)
   // 206: a aba pode estar recolhida dentro de um GRUPO de abas que não é o aberto (Financeiro: "🤝 Cobrança",

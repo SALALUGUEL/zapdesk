@@ -56,6 +56,10 @@ rect.dsc-hit.dsc-on { fill: color-mix(in srgb, var(--text) 5%, transparent); }
 /* Telas de relatório padronizadas (hub, orçado × realizado, fluxo de caixa, indicadores, diretoria). */
 .ds-rel { display: grid; gap: var(--s3, 12px); min-width: 0; margin-top: var(--s2, 8px); }
 .ds-rel .ds-toolbar .ds-filter select, .ds-rel .ds-toolbar .ds-filter input { min-height: 36px; }
+/* 218 (P-217c): a caixa de escolha com nome comprido ("Relatório") tinha a largura do maior nome da lista e passava por cima
+   do campo vizinho ("De"). A coluna do rótulo passa a poder encolher e o campo fica do tamanho dela. */
+.ds-rel .ds-toolbar .ds-filter { grid-template-columns: minmax(0, 1fr); }
+.ds-rel .ds-toolbar .ds-filter select { min-width: 0; max-width: 100%; }
 .ds-rel-acoes { display: flex; flex-wrap: wrap; gap: var(--s2, 8px); align-items: center; }
 .ds-rel-nota { font-size: 12px; color: var(--muted); margin: 0; }
 .ds-kpi.alerta { border-top-color: var(--danger); }

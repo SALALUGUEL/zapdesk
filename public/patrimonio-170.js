@@ -72,7 +72,7 @@
       ${aprova ? '<button class="btn" type="button" id="p170DrOk">Aprovar selecionados</button><button class="btn ghost" type="button" id="p170DrNo">Descartar selecionados</button>' : ''}</div>
       ${table(['', 'Origem', 'Parcela', 'Para/de', 'Vencimento', 'Valor', 'Situação'], list.map((d) => `<tr><td>${d.status === 'rascunho' && aprova ? `<input type="checkbox" data-dr="${d.id}" aria-label="Selecionar">` : ''}</td>
         <td>${esc(P.meta.origins[d.origin] || d.origin)} #${d.origin_id}</td><td>${esc(d.label || '')}<br><small class="ds-muted">${esc(d.description || '')}</small></td>
-        <td>${esc(d.name || '')}<br><small class="ds-muted">${esc(d.doc)} · ${d.audience === 'cliente' ? 'a receber' : 'a pagar'}</small></td><td>${d8(d.due_date)}</td><td class="ds-num">${money(d.amount_cents)}</td>
+        <td>${esc(d.name || '')}<br><small class="ds-muted">${esc(fmtDocJs(d.doc))} · ${d.audience === 'cliente' ? 'a receber' : 'a pagar'}</small></td><td>${d8(d.due_date)}</td><td class="ds-num">${money(d.amount_cents)}</td>
         <td>${dsBadge(P.meta.draft_status[d.status] || d.status, d.status === 'aprovado' ? 'ok' : d.status === 'descartado' ? 'muted' : 'warn')}${d.fin_entry_id ? `<br><small>lançamento #${d.fin_entry_id}</small>` : ''}</td></tr>`), 'Nenhum rascunho.')}`;
     el.querySelector('#p170DrSt').onchange = (e) => renderDrafts(e.target.value);
     const sel = () => [...el.querySelectorAll('[data-dr]:checked')].map((c) => Number(c.dataset.dr));

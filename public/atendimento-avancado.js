@@ -231,7 +231,7 @@
     const ST = { pendente: '⏳ pendente', entregue: '✅ entregue', desistiu: '❌ desistiu' };
     el.classList.remove('muted');
     el.innerHTML = `
-      <p class="muted small-note">Cada evento é enviado por POST (JSON) com os cabeçalhos <code>X-SAL-Evento</code>, <code>X-SAL-Timestamp</code> e <code>X-SAL-Assinatura</code> = sha256=HMAC(segredo, "timestamp.corpo"). Só https e endereços públicos. Sem resposta 2xx em 10 s, tenta de novo em ${ev.backoff_s.map((s) => (s < 3600 ? `${s / 60} min` : `${s / 3600} h`)).join(', ')} (${ev.max_tentativas} tentativas). Nome e telefone do cliente só vão se você ligar "incluir contato". Detalhes em docs/WEBHOOKS.md.</p>
+      <p class="muted small-note">Cada evento é enviado por POST (JSON) com os cabeçalhos <code>X-SAL-Evento</code>, <code>X-SAL-Timestamp</code> e <code>X-SAL-Assinatura</code> = sha256=HMAC(segredo, "timestamp.corpo"). Só https e endereços públicos. Sem resposta 2xx em 10 s, tenta de novo em ${ev.backoff_s.map((s) => (s < 3600 ? `${s / 60} min` : `${s / 3600} h`)).join(', ')} (${ev.max_tentativas} tentativas). Nome e telefone do cliente só vão se você ligar "incluir contato". Como cadastrar e acompanhar as entregas: <button type="button" class="link" data-mn-ir="ajustes/webhooks">abrir o capítulo Webhooks de saída no Manual</button>.</p>
       <div id="whSecret"></div>
       <h3>Destinos</h3>
       <ul class="plain">${dest.list.map((d) => `<li data-wh="${d.id}" style="display:block">

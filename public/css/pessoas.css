@@ -146,3 +146,11 @@ label.p-check { display: flex !important; align-items: center; gap: 8px; }
 label.p-check > input[type=checkbox] { width: 18px; height: 18px; flex: 0 0 auto; margin: 0; }
 /* etiqueta longa dentro de tabela quebra em mais de uma linha: cantos menos arredondados para não virar "cápsula" torta */
 :is(#rhDlg, #jurDlg, #cmpDlg, #gedDlg, #govDlg, #alcDlg, #tkDlg, #qualDlg, #intDlg, #migDlg) td :is(.ds-badge, .fr-al) { border-radius: 10px; line-height: 1.35; }
+/* 218 (P-217c) — RH › Contabilidade: a coluna Observações (a última, com frase) ficava com 119 px e a frase quebrava em
+   8 linhas: a linha inteira ficava alta e em branco. A coluna ganha largura mínima e o nome e o cargo não quebram. */
+#rhDlg .rh-ctb-eventos :is(th, td):last-child { min-width: 340px; }
+#rhDlg .rh-ctb-eventos td:is(:nth-child(3), :nth-child(4)) { white-space: nowrap; }
+/* 218 (P-217c) — Compliance › Retenção: os campos de anos e meses tinham 60 e 55 px (o texto de dentro saía cortado) e
+   as letras "a" e "m" caíam para a linha de baixo. Campo com largura para dois algarismos e a unidade escrita ao lado. */
+#cmpDlg .cmp-prazo { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+#cmpDlg .cmp-prazo input { width: 72px; min-width: 72px; }

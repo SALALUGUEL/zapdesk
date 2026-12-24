@@ -1,6 +1,6 @@
 {
   "id": "compliance",
-  "titulo": "Compliance e segurança",
+  "titulo": "Compliance e riscos",
   "icone": "🛡️",
   "grupo": "sistema",
   "btn": "#btnCmp",
@@ -12,7 +12,7 @@
     ],
     "nota": "O botão **🛡️ Compliance** só aparece para quem tem a permissão de ver ou de gerenciar o Compliance (o administrador tem). Dentro dele, as abas de sessões, perfis, auditoria e integridade pedem também a de ver a Segurança, e a de pedidos LGPD pede a de atender pedidos LGPD."
   },
-  "resumo": "Riscos, guarda de dados, incidentes, segurança das contas, perfis de acesso, auditoria e pedidos da LGPD.",
+  "resumo": "Riscos, guarda de dados, incidentes, segurança das contas, perfis de acesso, auditoria e pedidos da LGPD. A janela se chama **Compliance e riscos**; é o mesmo módulo que este Manual já chamou de “Compliance e segurança”.",
   "capitulos": [
     {
       "id": "riscos",
@@ -55,6 +55,7 @@
       ],
       "chaves": [
         "risco",
+        "compliance e segurança",
         "matriz de risco",
         "controle"
       ]
@@ -66,7 +67,7 @@
         {
           "arquivo": "compliance-retencao.webp",
           "legenda": "Retenção (guarda de dados): definir por quanto tempo cada tipo de dado é guardado. Os prazos começam em branco; preencha a linha e use o botão Salvar no fim dela (role a tabela para o lado).",
-          "alt": "Janela Compliance e riscos, aba Retenção. Faixa de aviso: Prazos a confirmar com o contador e o jurídico. Tabela com as colunas Categoria de dado, Prazo, Base legal, Ao vencer e Confirmado por; as primeiras linhas são Clientes (CRM) e Conversas do WhatsApp, com os prazos em branco."
+          "alt": "Janela Compliance e riscos, aba Retenção. Faixa de aviso: Prazos a confirmar com o contador e o jurídico. Tabela com as colunas Categoria de dado, Prazo, Base legal, Ao vencer e Confirmado por; as primeiras linhas são Clientes (CRM) e Conversas do WhatsApp, com os campos de anos e meses do prazo em branco."
         }
       ],
       "aba": "cmpRet",
@@ -84,7 +85,7 @@
           "titulo": "Definir os prazos",
           "passos": [
             "Abra **🛡️ Compliance** e clique na aba **🗄️ Retenção**.",
-            "Informe o prazo de cada tipo de dado e clique em **💾 Salvar**.",
+            "Informe o prazo de cada tipo de dado nos campos **anos** e **meses** e clique em **💾 Salvar**.",
             "Clique em **📋 Ver o que passou do prazo (relatório)**."
           ]
         }
@@ -202,7 +203,7 @@
         {
           "arquivo": "compliance-sessoes.webp",
           "legenda": "Sessões e senhas: ver quem está conectado, encerrar sessões e definir a política de senha. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Compliance e riscos, aba Sessões e senhas. Quadros: Política de senha e sessão e Bloqueados agora por tentativas. Campos: Tamanho mínimo da senha e Minutos de bloqueio. Botão: Salvar."
+          "alt": "Janela Compliance e riscos, aba Sessões e senhas. Quadros: Política de senha e sessão e Bloqueados agora por tentativas. Campos: Tamanho mínimo da senha, Minutos de bloqueio e a caixa de marcar Avisar a pessoa pelo WhatsApp quando entrarem na conta dela por um aparelho novo. Botão: Salvar."
         }
       ],
       "aba": "cmpSess",
@@ -317,7 +318,7 @@
           "passos": [
             "Abra **🛡️ Compliance** e clique na aba **📜 Auditoria**.",
             "Escolha o período, a pessoa ou a ação e clique em **Filtrar**. Em **Ação contém**, escolha o nome do módulo (por exemplo, Frota ou Segurança); em **Registro**, o tipo de registro (Reserva, Fatura, Veículo…).",
-            "Leia cada linha: **Quando** (dia e hora), **Quem**, **Ação** (com o nome da tela, por exemplo “Frota · Vistoria assinada”), **Registro** (o tipo e o número; nos ajustes, o nome da área alterada, por exemplo “Opções — chat do site”) e **Detalhe**, em uma lista “Campo: valor” com data em dd/mm/aaaa, valor em R$ e sim/não.",
+            "Leia cada linha: **Quando** (dia e hora), **Quem**, **Ação** (com o nome da tela, por exemplo “Frota · Vistoria assinada”), **Registro** (o tipo e o número; nos ajustes, o nome da área alterada, por exemplo “Opções — chat do site”) e **Detalhe**, em uma lista “Campo: valor” com data em dd/mm/aaaa, valor em R$ e sim/não. Quando alguém salva os Ajustes, a linha **Ajustes alterados** diz quais ajustes mudaram, com o nome que eles têm na tela (por exemplo, “Texto do menu de setores”); o valor não é gravado.",
             "Clique em **⬇️ CSV** ou **⬇️ Excel** para baixar."
           ]
         },

@@ -178,7 +178,7 @@
         {
           "arquivo": "inicio-trocar-senha.webp",
           "legenda": "Trocar a minha senha: trocar a senha que o administrador criou por uma senha só sua, ou trocar a senha de tempos em tempos. Nesta tela fica o botão Trocar senha.",
-          "alt": "Janela Ajustes, aba Trocar a minha senha. Quadro: Minha senha. Botão: Trocar senha."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Minha senha, com o menu das seções à esquerda. Campos: Senha atual e Nova senha. Botão: Trocar senha. Embaixo, a frase: A nova senha precisa ter uma letra e um número. Não pode repetir as últimas 5."
         }
       ],
       "botao": "#btnAdmin",

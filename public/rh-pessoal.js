@@ -247,7 +247,7 @@
           <a class="btn" href="/api/rh/contabilidade/eventos.csv?mes=${mes}&entity_id=${ent}&fechar=1" title="Depois de fechado, ponto, afastamentos e solicitações do mês só mudam com reabertura justificada">🔒 Baixar e fechar o mês</a>
         </div>
         <p class="muted small-note">${esc(r.note)}${r.ultimo_dia_importado ? ` Último dia de ponto importado: ${brDate(r.ultimo_dia_importado)}.` : ' Nenhum ponto importado.'}</p>
-        <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
+        <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table rh-ctb-eventos"><tr>${cols.map((c) => `<th>${esc(c.label)}</th>`).join('')}</tr>
           ${r.rows.map((row) => `<tr>${cols.map((c) => `<td>${esc(String(row[c.key] ?? ''))}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length}" class="muted">Nenhum colaborador no mês.</td></tr>`}</table></div>
         ${ex.list.length ? `<h4 class="dash-h">Exportações feitas</h4><ul class="small-note">${ex.list.map((x) => `<li>${brDT(x.created_at)} · ${esc(x.user_name || '')} · ${x.ref_month.split('-').reverse().join('/')} · ${x.rows} linha(s)${x.entity_id ? ` · empresa ${x.entity_id}` : ''}</li>`).join('')}</ul>` : ''}`;
       $('#dpMes').onchange = renderContab; $('#dpEnt').onchange = renderContab;

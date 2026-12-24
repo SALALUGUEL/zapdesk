@@ -260,7 +260,7 @@
     let o;
     try { o = await api('/api/rent/opcoes'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
     const perms = new Set(com.perms || []);
-    body.innerHTML = `<p class="muted small-note">Opções da empresa. <b>Todas vêm desligadas</b>: desligadas, nada muda. Ligar é decisão do dono (veja docs/LOCACOES.md). Toda mudança fica na auditoria.</p>
+    body.innerHTML = `<p class="muted small-note">Opções da empresa. <b>Todas vêm desligadas</b>: desligadas, nada muda. Ligar é decisão do dono. Toda mudança fica na auditoria. O que cada opção faz: <button type="button" class="link" data-mn-ir="comercial/loc-opcoes">abrir o capítulo Locações › Opções no Manual</button>.</p>
       <div class="table-wrap"><table class="table com-table"><tr><th>Opção</th><th>Situação</th><th></th></tr>
       ${Object.entries(o).map(([k, x]) => `<tr><td>${esc(x.label)}</td><td>${x.on ? '<b>Ligada</b>' : 'Desligada'}</td>
         <td>${perms.has(x.perm) || state.me?.role === 'admin' ? `<button type="button" class="btn small${x.on ? ' danger' : ' primary'}" data-ro-k="${k}" data-ro-v="${x.on ? '0' : '1'}">${x.on ? 'Desligar' : 'Ligar'}</button>` : '<small class="muted">sem permissão</small>'}</td></tr>`).join('')}</table></div>`;

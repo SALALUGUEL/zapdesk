@@ -23,6 +23,9 @@
     if (!dlg || !nav || dlg.dataset.finUx) return;
     dlg.dataset.finUx = '1';
     dlg.classList.add('fin-ux');
+    // 218 (P-217c): a barra de abas gruda logo abaixo do cabeçalho; a altura dele é medida (muda com os botões e no celular)
+    const cab = dlg.querySelector(':scope > .dlg-head');
+    if (cab && window.ResizeObserver) new ResizeObserver(() => { const h = Math.floor(cab.getBoundingClientRect().height); if (h) dlg.style.setProperty('--fin-head-h', `${h}px`); }).observe(cab);
     nav.classList.remove('tabs'); nav.classList.add('ds-tabs');
     nav.setAttribute('role', 'tablist');
     const tabs = () => [...nav.querySelectorAll(`button[data-${cfg.attr}]`)];

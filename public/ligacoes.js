@@ -26,7 +26,7 @@
     const opts = pick.map((x) => `<option value="${x.id}">${esc(x.plate)} — ${esc([x.brand, x.model, x.year].filter(Boolean).join(' '))}${x.in_contract ? ` (no ${esc(x.in_contract)})` : ''}</option>`).join('');
     const reload = () => ligLcCon(c, el);
     el.innerHTML = `
-      ${v ? `<div class="card" style="margin-top:12px"><h4>🚗 Carros do contrato <small class="muted">${v.titular} titular(es) · ${v.reserva} reserva(s)${v.contract.vehicles != null ? ` · previsto ${v.contract.vehicles}` : ''}</small></h4>
+      ${v ? `<div class="ds-card" style="margin-top:12px"><h4>🚗 Carros do contrato <small class="muted">${v.titular} titular(es) · ${v.reserva} reserva(s)${v.contract.vehicles != null ? ` · previsto ${v.contract.vehicles}` : ''}</small></h4>
         ${v.warnings.map((w) => `<p class="muted">⚠️ ${esc(w)}</p>`).join('')}
         ${v.list.length ? `<table class="table"><tr><th>Placa</th><th>Papel</th><th>Início</th><th>Fim</th><th>Obs.</th><th></th></tr>${v.list.map((a) => `<tr${a.active ? '' : ' class="muted"'}>
           <td>${esc(a.plate)} <small class="muted">${esc([a.brand, a.model].filter(Boolean).join(' '))}</small></td><td>${esc(a.role_label)}</td><td>${dt(a.start_date)}</td>
@@ -37,7 +37,7 @@
           <input type="date" name="start_date" value="${today()}"><input name="notes" placeholder="Observação"><button class="btn small">Alocar</button></form>
           <div data-lig-act></div>` : ''}
         <p class="muted" data-lig-msg></p></div>` : ''}
-      ${f ? `<div class="card" style="margin-top:12px"><h4>🧾 Notas → Faturamento</h4>
+      ${f ? `<div class="ds-card" style="margin-top:12px"><h4>🧾 Notas → Faturamento</h4>
         ${f.list.length ? `<table class="table"><tr><th>Competência</th><th>NF</th><th>Valor</th><th>Fatura</th><th></th></tr>${f.list.map((i) => `<tr>
           <td>${esc(i.period)}</td><td>${esc(i.number || '—')}</td><td>${money(i.amount_cents)}</td>
           <td>${i.billing ? `nº ${esc(i.billing.number)} · ${esc(i.billing.status)}` : '—'}${i.warnings.map((w) => `<br><small class="muted">⚠️ ${esc(w)}</small>`).join('')}</td>
@@ -74,7 +74,7 @@
     if (!el || !w?.id) return;
     let r; try { r = await A(`/os/${w.id}/requisicoes`); } catch { return hide(el); }
     const opts = r.items.map((i) => `<option value="${i.id}">${esc(i.code ? `${i.code} — ` : '')}${esc(i.description)}</option>`).join('');
-    el.innerHTML = `<div class="card" style="margin-top:12px"><h4>🛒 Requisições de compra desta OS</h4>
+    el.innerHTML = `<div class="ds-card" style="margin-top:12px"><h4>🛒 Requisições de compra desta OS</h4>
       ${r.list.length ? `<table class="table"><tr><th>Nº</th><th>Situação</th><th>Itens</th></tr>${r.list.map((p) => `<tr><td>${esc(p.code || p.id)}</td><td>${esc(p.status_label || p.status)}</td>
         <td>${p.items.map((x) => `${esc(x.description)} (${x.received}/${x.qty})`).join('<br>')}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma requisição aberta por esta OS.</p>'}
       ${r.can_request ? `<form data-lig-req class="row" style="gap:6px;flex-wrap:wrap"><b>Peça em falta:</b>
@@ -94,7 +94,7 @@
     if (!el) { el = document.createElement('div'); el.dataset.ligCompra = '1'; host.appendChild(el); }
     let r; try { r = await A(`/compras/pedidos/${p.id}`); } catch { return hide(el); }
     if (!r.work_order && !r.tire_lines.length) return hide(el);
-    el.innerHTML = `<div class="card" style="margin-top:12px">
+    el.innerHTML = `<div class="ds-card" style="margin-top:12px">
       ${r.work_order ? `<p>🔧 Aberta pela <b>${esc(r.work_order.code)}</b> · carro ${esc(r.work_order.plate || '')} <small class="muted">(${esc(r.work_order.status)})</small></p>` : ''}
       ${r.tire_lines.length ? `<h4>🛞 Pneus recebidos → aba Pneus</h4><table class="table"><tr><th>Recebido em</th><th>Item</th><th>Unid.</th><th>Cadastrados</th><th></th></tr>${r.tire_lines.map((l) => `<tr>
         <td>${dt(l.date)}</td><td>${esc(l.item_desc || l.description || '')}</td><td>${l.units}</td><td>${l.tires}</td>
@@ -119,7 +119,7 @@
     let r; try { r = await A(`/desmobilizacao/${d.id}/conta-receber`); } catch { return hide(el); }
     if (!r.fin_entry && !r.can_create) return hide(el);
     const s = r.disposal;
-    el.innerHTML = `<div class="card" style="margin-top:12px"><h4>💰 Conta a receber da venda</h4>
+    el.innerHTML = `<div class="ds-card" style="margin-top:12px"><h4>💰 Conta a receber da venda</h4>
       ${r.fin_entry ? `<p>Lançada no Financeiro (#${r.fin_entry.id}) · ${esc(r.fin_entry.status)}${r.fin_entry.amount_cents != null ? ` · ${money(r.fin_entry.amount_cents)} · vence ${dt(r.fin_entry.due_date)}` : ''}</p>` : `
       <form data-lig-venda-f class="row" style="gap:6px;flex-wrap:wrap">
         <label>Confirme o valor (R$) <input name="confirm" required placeholder="${(s.done_cents / 100).toFixed(2).replace('.', ',')}" style="width:110px"></label>
@@ -134,11 +134,13 @@
   }
 
   // ------------------------------------------------------------------ Frota › multa
+  // 218 (P-217c): os quadros deste arquivo usavam a classe "card", que é a caixa da tela de entrada (360 px de largura,
+  // faixa vermelha em cima, fundo branco fixo): na ficha da multa sobrava uma barra vermelha solta. Agora é o quadro padrão (.ds-card).
   async function ligMultaBox(x, el) {
     if (!el || !x?.id) return;
     let r; try { r = await A(`/multas/${x.id}/juridico`); } catch { return hide(el); }
     const st = Object.entries(r.stages).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
-    el.innerHTML = `<div class="card" style="margin-top:12px"><h4>⚖️ Defesa / recurso (Jurídico)</h4>
+    el.innerHTML = `<div class="ds-card" style="margin-top:12px"><h4>⚖️ Defesa / recurso (Jurídico)</h4>
       ${r.case ? `<p>Processo ${esc(r.case.code)} — ${esc(r.case.subject || '')} <small class="muted">(${esc(r.case.status)})</small></p>` : ''}
       ${r.docs.length ? `<table class="table"><tr><th>Etapa</th><th>Modelo</th><th>Gerado em</th><th></th></tr>${r.docs.map((g) => `<tr${g.archived_at ? ' class="muted"' : ''}>
         <td>${esc(g.stage_label)}</td><td>${esc(g.template_name || '')}</td><td>${dsDate(g.created_at)} <small>${esc(g.user_name || '')}</small></td>

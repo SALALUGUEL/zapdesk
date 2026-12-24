@@ -9,6 +9,8 @@
 // Usa os utilitários globais de app.js e ds.js ($, $$, api, esc, state, dsToast, dsConfirm, dsPrompt, dsEscolher, dsBusy, dsBadge).
 (() => {
   const E = (s) => esc(s ?? '');
+  // 218 (P-217c): "uma letra, um número" parecia frase cortada — a última exigência entra com "e" (igual ao aviso do servidor)
+  const juntarE = (l) => l.join(', ').replace(/, ([^,]*)$/, ' e $1');
   const fail = (err) => dsToast(err.message || String(err), 'danger');
   const brDT = (ts) => (ts ? new Date(ts * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
   const pode = (p) => state.me?.role === 'admin' || (state.me?.permissions || []).includes(p);
@@ -59,7 +61,7 @@
     const { d } = dialogo({ titulo: '🔑 A sua senha expirou', salvar: 'Trocar a senha', semFechar: true,
       extra: '<button type="button" class="btn" data-sair176>Sair</button>',
       corpo: `<p>A empresa pede a troca da senha a cada <b>${Number(s.expira_dias)} dias</b>. Troque agora para continuar.</p>
-        ${s.exigencias?.length ? `<p class="ds-hint">A nova senha precisa ter ${E(s.exigencias.join(', '))}.${s.historico ? ` Não pode repetir as últimas ${Number(s.historico)}.` : ''}</p>` : s.historico ? `<p class="ds-hint">Não pode repetir as últimas ${Number(s.historico)} senhas.</p>` : ''}
+        ${s.exigencias?.length ? `<p class="ds-hint">A nova senha precisa ter ${E(juntarE(s.exigencias))}.${s.historico ? ` Não pode repetir as últimas ${Number(s.historico)}.` : ''}</p>` : s.historico ? `<p class="ds-hint">Não pode repetir as últimas ${Number(s.historico)} senhas.</p>` : ''}
         <div class="ds-form"><label class="ds-field ds-full"><span>Senha atual <span class="ds-req">*</span></span><input type="password" name="current_password" autocomplete="current-password" required></label>
         <label class="ds-field ds-full"><span>Nova senha <span class="ds-req">*</span></span><input type="password" name="password" autocomplete="new-password" required></label>
         <label class="ds-field ds-full"><span>Repita a nova senha <span class="ds-req">*</span></span><input type="password" name="password2" autocomplete="new-password" required></label></div>`,
@@ -79,7 +81,7 @@
     const dica = $('#passForm');
     if (dica && !$('#pass176')) {
       const partes = [];
-      if (s.exigencias?.length) partes.push(`A nova senha precisa ter ${s.exigencias.join(', ')}.`);
+      if (s.exigencias?.length) partes.push(`A nova senha precisa ter ${juntarE(s.exigencias)}.`);
       if (s.historico) partes.push(s.historico === 1 ? 'Não pode ser igual à atual.' : `Não pode repetir as últimas ${s.historico}.`);
       if (s.expira_dias) partes.push(`A empresa pede a troca a cada ${s.expira_dias} dias.`);
       if (partes.length) dica.insertAdjacentHTML('beforeend', `<p id="pass176" class="ds-hint">${E(partes.join(' '))}</p>`);
