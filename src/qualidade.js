@@ -45,6 +45,7 @@ import { createTask } from './tarefas.js';
 import { getSender as getWhatsappSender } from './avisos.js';
 import { mailConfigured, sendMail } from './core/mailer.js';
 import { setoresDaEmpresa, setorPertence } from './core/setores-empresa.js'; // 154; 210
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('061_qualidade_treinamento', (d) => {
   d.exec(`
@@ -414,7 +415,7 @@ export function listMaterials(cid, actor, { q = '', status = 'ativo', department
   if (status === 'arquivado' && isManager(actor)) where.push("status = 'arquivado'");
   else if (!(status === 'todos' && isManager(actor))) where.push("status = 'ativo'");
   if (department_id) { where.push('department_id = ?'); args.push(Number(department_id)); }
-  if (q) { where.push('(title LIKE ? OR body LIKE ? OR role_title LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  if (q) { const sa = contemSemAcento(['title', 'body', 'role_title'], q); where.push(`(title LIKE ? OR body LIKE ? OR role_title LIKE ? OR ${sa.sql})`); args.push(`%${q}%`, `%${q}%`, `%${q}%`, ...sa.args); } // 220 (P-219d): sem acento
   return db.prepare(`SELECT * FROM qa_materials WHERE ${where.join(' AND ')} ORDER BY title, id`).all(...args).map((m) => matShape(m, actor));
 }
 export function materialDetail(cid, actor, id) {
@@ -709,7 +710,7 @@ export function listExternal(cid, actor, { status = 'ativo', validity = '', q = 
   viewer(actor);
   const day = today();
   const where = ['company_id = ?', status === 'arquivado' ? "status = 'arquivado'" : "status = 'ativo'"]; const args = [cid];
-  if (q) { where.push('(person_name LIKE ? OR title LIKE ? OR provider LIKE ?)'); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  if (q) { const sa = contemSemAcento(['person_name', 'title', 'provider'], q); where.push(`(person_name LIKE ? OR title LIKE ? OR provider LIKE ? OR ${sa.sql})`); args.push(`%${q}%`, `%${q}%`, `%${q}%`, ...sa.args); } // 220 (P-219d): sem acento
   const rows = comTeto(`SELECT * FROM qa_external WHERE ${where.join(' AND ')} ORDER BY done_at DESC, id DESC`, args, 1000); // 219 (P-215a)
   let list = rows.map((x) => extShape(x, day));
   if (validity) list = list.filter((x) => x.validity === validity);

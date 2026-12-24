@@ -114,7 +114,7 @@ export function providerFor(companyId) {
   const a = adapterNamed(configuredName(companyId));
   return a && a.enabled(companyId) ? a : null;
 }
-export const AVISO_P05 = 'Pagamento online aguardando a integração de pagamento: falta a chave de API do Asaas na Central de integrações (docs/PAGAMENTOS.md). Até lá, o pagamento segue como hoje (combinado com a equipe).';
+export const AVISO_P05 = 'Pagamento online aguardando a integração de pagamento: falta a chave de API do Asaas na Central de integrações. Até lá, o pagamento segue como hoje (combinado com a equipe).';
 export function paymentStatus(companyId) {
   const name = configuredName(companyId);
   const a = providerFor(companyId);

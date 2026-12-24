@@ -1329,3 +1329,13 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Documentos | Filtro de validade vale para todos os documentos | ✅ | test/221-a |
 | Frota | Sinistros, Apólices, Garantias, Assistência 24h, taxas e movimentações: pessoa restrita vê todos os da sua unidade; arquivo de notas de entrada completo | ✅ | test/221-a; test/221-b-demais-listas.test.js |
 
+## Frente 220 — atalho do Manual no celular e sobras (24/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Manual | "Abrir esta tela" alcança as abas no celular (Ajustes, Cadastros LOCAVIA) e reescolhe a aba de dentro se a tela redesenha | ✅ | public/manual.js; test/220-a-manual-e-nomes.test.js |
+| Plataforma | Falta de permissão mostra o nome da permissão, não o código | ✅ | src/core/permissions.js; test/220-a-manual-e-nomes.test.js |
+| Fleet, Governança | Procura e período em Medições, Rascunhos e faturas e Reuniões | ✅ | test/220-b-listas.test.js |
+| Frota, Jurídico | Totais de Abastecimentos, Pedágios e Custos do jurídico somados no banco | ✅ | src/frota/combustivel.js; src/juridico.js; test/220-b-listas.test.js |
+| Plataforma | Procura sem acento em RH, jurídico, patrimônio, compras, Fleet, lançamentos contábeis e Qualidade | ✅ | src/core/sem-acento.js; test/220-b-listas.test.js |
+

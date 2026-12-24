@@ -25,6 +25,7 @@ import { docOf } from './financeiro.js';
 import * as C from './compras.js';
 import './ligacoes.js'; // purchases.work_order_id / vehicle_id
 import * as B from './frota/p170-base.js';
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 const { fail, txt, longTxt, flag, now, uid, who, cents, date, enumOf, brl, esc, brDate, milli, ratePpm } = B;
 
@@ -268,7 +269,7 @@ export function listNf(cid, actor, { status = '', q = '', from = '', to = '', te
   nfViewer(actor);
   const where = ['company_id = ?']; const args = [cid];
   if (NF_STATUS[status]) { where.push('status = ?'); args.push(status); }
-  if (q) { where.push('(number LIKE ? OR supplier_name LIKE ? OR supplier_doc LIKE ? OR access_key LIKE ?)'); const s = `%${String(q).slice(0, 60)}%`; args.push(s, s, s, s); }
+  if (q) { const sa = contemSemAcento(['supplier_name'], String(q).slice(0, 60)); where.push(`(number LIKE ? OR supplier_name LIKE ? OR supplier_doc LIKE ? OR access_key LIKE ? OR ${sa.sql})`); const s = `%${String(q).slice(0, 60)}%`; args.push(s, s, s, s, ...sa.args); } // 220 (P-219d): sem acento
   if (from) { where.push('entry_date >= ?'); args.push(date(from, 'De')); }
   if (to) { where.push('entry_date <= ?'); args.push(date(to, 'Até')); }
   return ((brutas) => levarTeto(brutas, brutas

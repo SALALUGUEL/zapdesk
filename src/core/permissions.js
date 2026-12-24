@@ -190,3 +190,10 @@ export class PermissionError extends Error {
 export function requirePerm(actor, perm, msg) {
   if (!can(actor, perm)) throw new PermissionError(msg || `Sem permissão: ${PERMISSIONS[perm] || perm}`);
 }
+
+/**
+ * 220 (P-218b): o nome da permissão como aparece na tela de permissões (Compliance › Perfis e acessos) — o texto de PERMISSIONS sem o número interno da
+ * frente ("Migração de dados (118): …" → "Migração de dados: …"; a mesma regra de permNome, public/formato-201.js).
+ * Para as mensagens de tela dizerem QUAL permissão falta pelo nome que a pessoa vê, e não pelo código ("fleet.faturar").
+ */
+export const nomeDaPermissao = (chave) => String(PERMISSIONS[chave] || chave).replace(/ \((?:M|frente )?\d{2,3}[a-z]?\)(?=:)/g, '');

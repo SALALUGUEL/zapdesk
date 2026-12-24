@@ -70,7 +70,7 @@
         "Em **Substituir veículo**, informe o km do carro que sai e o do carro que entra: o km que o carro que saiu já rodou no mês **continua contando** na medição (a franquia e o km excedente valem para os dois carros somados).",
         "**Avaria não é cobrada duas vezes.** Em **Encerrar contrato**, se a vistoria de devolução daquele carro — ou de um carro que foi **substituído** neste contratinho — já tem rascunho ou cobrança de avaria (**🚗 Frota › 📋 Checklist**), o sistema recusa a avaria no encerramento (já no **Simular**) e diz o número do rascunho e onde ele está. Encerre sem a avaria, ou descarte o rascunho (ou cancele as cobranças avulsas no Faturamento) antes de lançar a avaria no encerramento.",
         "Nada é apagado sem registro: as exclusões ficam no histórico do contrato.",
-        "**Lista grande:** a aba mostra até 500 contratos master, os de número mais alto. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por número, cliente ou CPF/CNPJ olha **todos**."
+        "**Lista grande:** a aba mostra até 500 contratos master, os de número mais alto. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por número, cliente ou CPF/CNPJ olha **todos** e não diferencia acento nem maiúsculas."
       ],
       "duvidas": [
         [
@@ -178,7 +178,7 @@
       "regras": [
         "A aprovação é de uma pessoa com a permissão de aprovar no Fleet e a de emitir faturas. Gerar o rascunho não exige essas permissões.",
         "Cancelar a fatura emitida (no Faturamento) descarta o rascunho e devolve o ciclo para “a faturar”, na aba **🧮 Faturar contrato master**.",
-        "**Lista grande:** a aba mostra até 500 registros da situação escolhida, os mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
+        "**Lista grande:** a aba mostra até 500 registros da situação escolhida, os mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para chegar aos demais, use os campos do alto e clique em **Filtrar**: **Procura** (número do rascunho, número do master, nome do cliente, placa ou CPF/CNPJ), **Vence de** e **Vence até**. A procura olha **todos** os registros da situação e não diferencia acento nem maiúsculas. **Limpar** volta à lista sem filtro."
       ],
       "duvidas": [
         [
@@ -195,7 +195,7 @@
         {
           "arquivo": "fleet-rascunhos.webp",
           "legenda": "Os rascunhos de fatura ficam aqui até alguém conferir e aprovar. Na linha de cada um, o botão Abrir mostra os itens para conferir.",
-          "alt": "Aba Rascunhos e faturas do Fleet com o filtro de situação e um rascunho de fatura na lista, com cliente, valor e o botão Abrir."
+          "alt": "Aba Rascunhos e faturas do Fleet com os filtros Situação, Procura, Vence de e Vence até, o botão Filtrar e um rascunho de fatura na lista, com cliente, valor e o botão Abrir."
         }
       ]
     },
@@ -206,7 +206,7 @@
         {
           "arquivo": "fleet-medicoes.webp",
           "legenda": "Medições: mandar ao cliente, antes da fatura, o documento com os valores do ciclo para ele conferir. A lista mostra o cliente, o período, o total e a situação de cada medição; o botão Abrir, na linha, mostra os valores e leva à aprovação e ao envio.",
-          "alt": "Janela Fleet, aba Medições. Tabela com as colunas Nº, Master, Cliente, Período, Total, Situação e Enviada, e o botão Abrir; no exemplo, uma medição gerada, aguardando aprovação."
+          "alt": "Janela Fleet, aba Medições. No alto, os filtros Situação, Procura, Período de e Período até e o botão Filtrar. Tabela com as colunas Nº, Master, Cliente, Período, Total, Situação e Enviada, e o botão Abrir; no exemplo, uma medição gerada, aguardando aprovação."
         }
       ],
       "aba": "fmMedicoes",
@@ -230,7 +230,7 @@
       ],
       "regras": [
         "Quando o master exige medição, só se fatura com ela aprovada.",
-        "**Lista grande:** a aba mostra as 500 medições mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
+        "**Lista grande:** a aba mostra as 500 medições mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para chegar às demais, use os campos do alto e clique em **Filtrar**: **Situação**, **Procura** (número da medição, número do master, nome do cliente ou CPF/CNPJ), **Período de** e **Período até** (entra a medição cujo período toca as datas informadas). A procura olha **todas** as medições e não diferencia acento nem maiúsculas. **Limpar** volta à lista sem filtro."
       ],
       "duvidas": [
         [

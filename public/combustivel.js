@@ -133,7 +133,7 @@
     try {
       const q = new URLSearchParams({ de: $('#clFrom').value, ate: $('#clTo').value, q: $('#clQ').value, alert: $('#clAlert').checked ? 'sim' : '' });
       const d = await api(`/api/combustivel/abastecimentos?${q}`);
-      window.avisoTeto?.('#clFuelTable', d, 'abastecimentos', 'Aparecem os mais recentes do período, e os totais acima somam só os que aparecem. Para ver os demais, diminua o período ou procure pela placa, posto ou motorista — a procura olha todos.'); // 219 (P-215a)
+      window.avisoTeto?.('#clFuelTable', d, 'abastecimentos', 'Aparecem os mais recentes do período; os totais acima somam todos os do filtro, não só os que aparecem. Para ver os demais, diminua o período ou procure pela placa, posto ou motorista — a procura olha todos.'); // 219 (P-215a)
       $('#clFuelTot').innerHTML = `<p class="muted small-note">${d.totals.fills} abastecimento(s) · ${liters(d.totals.liters_milli)} · custo da empresa ${brl(d.totals.cost_cents)}${d.totals.alerts ? ` · ⚠️ ${d.totals.alerts} alerta(s)` : ''}</p>`;
       $('#clFuelTable').innerHTML = d.list.length ? `<tr><th>Data</th><th>Placa</th><th>Km</th><th>Litros</th><th>Valor</th><th>R$/L</th><th>Consumo</th><th>Quem / posto</th><th></th></tr>${d.list.map((r) => `
         <tr class="${r.status === 'cancelado' ? 'muted' : ''}"><td>${brDate(r.date)}${r.time ? ` <small>${esc(r.time)}</small>` : ''}</td><td><b>${esc(r.plate)}</b></td><td>${km(r.km)}</td>
@@ -183,7 +183,7 @@
     try {
       const q = new URLSearchParams({ de: $('#clFrom').value, ate: $('#clTo').value, q: $('#clQ').value, charge: $('#clCharge').value });
       const d = await api(`/api/combustivel/pedagios?${q}`);
-      window.avisoTeto?.('#clTollTable', d, 'pedágios', 'Aparecem os mais recentes, e os totais acima somam só os que aparecem. Para ver os demais, diminua o período, escolha o destino ou procure pela placa, praça ou cliente — a procura olha todos.'); // 219 (P-215a)
+      window.avisoTeto?.('#clTollTable', d, 'pedágios', 'Aparecem os mais recentes; os totais acima somam todos os do filtro, não só os que aparecem. Para ver os demais, diminua o período, escolha o destino ou procure pela placa, praça ou cliente — a procura olha todos.'); // 219 (P-215a)
       const ed = cl.meta.can_edit;
       $('#clTollTot').innerHTML = `<p class="muted small-note">${d.totals.tolls} pedágio(s) · ${brl(d.totals.cost_cents)} · a repassar: ${d.totals.to_charge} (${brl(d.totals.to_charge_cents)})</p>`;
       $('#clTollTable').innerHTML = d.list.length ? `<tr><th></th><th>Data</th><th>Placa</th><th>Praça</th><th>Valor</th><th>Com quem estava</th><th>Destino</th><th></th></tr>${d.list.map((x) => `

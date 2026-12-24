@@ -134,7 +134,13 @@
     if (gx.reuniao) return renderReuniao(gx.reuniao);
     loading('govReun');
     let r;
-    try { r = await api('/api/governanca/reunioes'); } catch (err) { return errBox('govReun', err); }
+    // 220 (P-219b): procura e período, no servidor — a lista para nas 500 de data mais recente
+    const fr = gx.filtros.reun || {};
+    try { r = await api(`/api/governanca/reunioes?${new URLSearchParams(Object.fromEntries(Object.entries(fr).filter(([, v]) => v)))}`); } catch (err) { return errBox('govReun', err); }
+    const filtrando = !!(fr.q || fr.de || fr.ate);
+    const filtro = `<form id="govReunFiltro" class="rep-filters ds-toolbar"><label>Procura <input name="q" value="${esc(fr.q || '')}" maxlength="80" placeholder="título, local, pauta ou código" /></label>
+      <label>De <input type="date" name="de" value="${esc(fr.de || '')}" /></label><label>Até <input type="date" name="ate" value="${esc(fr.ate || '')}" /></label>
+      <button class="btn">Filtrar</button>${filtrando ? '<button type="button" class="btn" data-gov-reun-limpar>Limpar</button>' : ''}</form>`;
     const rows = r.list.map((m) => `<tr><td><b>${esc(m.code)}</b></td><td>${br(m.date)}${m.time ? ` ${esc(m.time)}` : ''}</td><td>${esc(m.title)}<br><small class="muted">${esc(m.kind_label)}${m.entity_name ? ` · ${esc(m.entity_name)}` : ''}</small></td>
       <td>${esc(m.status_label)}</td><td>${m.deliberacoes} (${m.deliberacoes_abertas} em aberto)</td><td><button class="btn small" data-gov-reuniao="${m.id}">Abrir</button></td></tr>`).join('');
     const novo = gx.meta.pode_gerenciar ? card(`<b>Nova reunião</b><form id="govReunF"><div ${grid}>
@@ -146,8 +152,9 @@
       <p style="margin:8px 0 4px"><b>Participantes</b> <small class="muted">(veem a reunião e dão ciência da ata)</small></p><div>${usersChecks()}</div>
       <div class="row" style="margin-top:8px"><button class="btn primary">Cadastrar reunião</button></div></form>`) : '';
     box('govReun').innerHTML = `<p class="muted small-note">Reuniões da diretoria, de sócios, conselho e comitês: pauta, participantes, ata e deliberações. Ao <b>aprovar a ata</b>, o texto fica travado (com código de integridade SHA-256); correções depois disso entram como <b>retificação</b>, sem apagar nada. ${gx.meta.pode_ver ? '' : 'Você vê as reuniões de que participa.'}</p>
-      ${window.avisoTetoHtml?.(r, 'reuniões', 'Aparecem as de data mais recente.') || ''}
-      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>Data</th><th>Reunião</th><th>Situação</th><th>Deliberações</th><th></th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma reunião.</p>'}${novo}`;
+      ${filtro}
+      ${window.avisoTetoHtml?.(r, 'reuniões', 'Aparecem as de data mais recente. Para achar as demais, procure pelo título, local, pauta ou código, ou informe o período — a procura olha todas.') || ''}
+      ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Código</th><th>Data</th><th>Reunião</th><th>Situação</th><th>Deliberações</th><th></th></tr>${rows}</table></div>` : `<p class="muted">${filtrando ? 'Nenhuma reunião com a procura e o período informados.' : 'Nenhuma reunião.'}</p>`}${novo}`;
     return null;
   }
   async function renderReuniao(id) {
@@ -355,6 +362,7 @@
         if (!await sure('Aprovar a ata? O texto fica TRAVADO (com código de integridade). Correções depois só por retificação. Salve antes as alterações que fez.')) return null;
         await api(`/api/governanca/reunioes/${gx.reuniao}/aprovar-ata`, { method: 'POST', body: { updated_at: Number(f?.dataset.updated) || null } }); toast('Ata aprovada'); refreshBadge(); return renderReun();
       }
+      if (d('[data-gov-reun-limpar]')) { gx.filtros.reun = {}; return renderReun(); } // 220 (P-219b)
       if (d('[data-gov-reun-cancelar]')) { const motivo = await dsPrompt({ titulo: TITULO_DLG, texto: 'Motivo do cancelamento da reunião:', rotulo: 'Motivo' }); if (!motivo) return null; await api(`/api/governanca/reunioes/${gx.reuniao}/cancelar`, { method: 'POST', body: { motivo } }); toast('Reunião cancelada'); return renderReun(); }
       if (d('[data-gov-ciencia]')) { await api(`/api/governanca/reunioes/${gx.reuniao}/ciencia`, { method: 'POST' }); toast('Ciência registrada'); refreshBadge(); return renderReun(); }
       if (d('[data-gov-obr-cumprir]')) { const nota = await dsPrompt({ titulo: TITULO_DLG, texto: 'Como foi cumprida? (ex.: nº do protocolo, onde está o documento)', rotulo: 'Resposta' }); if (!nota) return null; const r = await api(`/api/governanca/obrigacoes/${d('[data-gov-obr-cumprir]').dataset.govObrCumprir}/cumprir`, { method: 'POST', body: { nota } }); toast(r.proxima ? `Cumprida. Próxima: ${br(r.proxima.due_date)}` : 'Cumprida'); refreshBadge(); return renderObr(); }
@@ -383,6 +391,7 @@
     e.preventDefault();
     const v = form(f);
     try {
+      if (f.id === 'govReunFiltro') { gx.filtros.reun = { q: String(v.q || '').trim(), de: v.de || '', ate: v.ate || '' }; return renderReun(); } // 220 (P-219b)
       if (f.id === 'govAcaoF') { const a = await api('/api/governanca/acoes', { method: 'POST', body: { ...v, criar_tarefa: !!v.criar_tarefa } }); toast(`Ação ${a.code} cadastrada`); gx.acao = a.id; return renderAcoes(); }
       if (f.id === 'govAcaoEditF') { await api(`/api/governanca/acoes/${gx.acao}`, { method: 'PUT', body: v }); toast('Ação salva'); return renderAcoes(); }
       if (f.id === 'govAcompF') { await api(`/api/governanca/acoes/${gx.acao}/acompanhamento`, { method: 'POST', body: { nota: v.nota, status: v.andamento ? 'andamento' : '' } }); toast('Acompanhamento registrado'); return renderAcoes(); }

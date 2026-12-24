@@ -462,7 +462,20 @@
   // 206: a aba pode estar recolhida dentro de um GRUPO de abas que não é o aberto (Financeiro: "🤝 Cobrança",
   // "📈 Planejamento e controle" — classe fin-grp-off). Ela existe e a pessoa tem acesso: clicar nela abre o grupo.
   // Aba escondida por falta de permissão (classe hidden) continua fora.
-  const abaAlcancavel = (b) => b.getClientRects().length > 0 || (b.classList.contains('fin-grp-off') && !b.classList.contains('hidden'));
+  // 220 (P-218a): no celular, Ajustes e Cadastros LOCAVIA escondem a barra de abas INTEIRA e põem um seletor no lugar
+  // ("Ir para", "Aba"). O botão da aba continua existindo, só não está à vista — e o Manual, que exigia botão à vista,
+  // dizia "esta aba não está disponível para você" e deixava a pessoa na primeira aba (WhatsApp, Reservas). A aba conta
+  // como alcançável quando o que está escondido é a BARRA (não o botão: aba sem permissão tem a classe hidden ou
+  // display:none próprio) e a mesma aba é oferecida num seletor à vista da mesma janela. Clicar no botão troca a aba
+  // e a própria tela acerta o seletor.
+  const idsDaAba = (b) => Object.entries(b.dataset).filter(([k]) => ABA_ATTR.test(k)).map(([, v]) => v);
+  const abaNoSeletor = (b) => {
+    if (b.getClientRects().length > 0 || b.classList.contains('hidden') || getComputedStyle(b).display === 'none') return false;
+    const barra = b.parentElement; const d = b.closest('dialog'); const ids = idsDaAba(b);
+    if (!barra || !d || !ids.length || getComputedStyle(barra).display !== 'none') return false;
+    return [...d.querySelectorAll('select')].some((s) => s.getClientRects().length > 0 && [...s.options].some((o) => ids.includes(o.value)));
+  };
+  const abaAlcancavel = (b) => b.getClientRects().length > 0 || (b.classList.contains('fin-grp-off') && !b.classList.contains('hidden')) || abaNoSeletor(b);
   const achaAba = (id) => [...document.querySelectorAll('dialog[open]:not(#manualDlg) button')].find((b) => abaAlcancavel(b) && Object.entries(b.dataset).some(([k, v]) => v === id && ABA_ATTR.test(k)));
   const ESPERA_MODULOS_MS = 12000; // 211: até quando, depois de a página carregar, um botão de módulo ainda pode aparecer
   async function esperar(fn, ms = 3000) { const fim = Date.now() + ms; let el = fn(); while (!el && Date.now() < fim) { await new Promise((r) => setTimeout(r, 90)); el = fn(); } return el; }
@@ -502,8 +515,25 @@
     }
     // 188: aba acrescentada dentro de outra, sem id próprio (ex.: "📅 Tarifa por calendário"): acha pelo rótulo, só em barras de abas
     if (cap?.aba && cap.dentro && !cap.sub) {
-      const el = await esperar(() => [...document.querySelectorAll('dialog[open]:not(#manualDlg) :is(.com-subtabs, .ds-tabs, .tabs, [role="tablist"]) button')].find((x) => x.getClientRects().length && x.textContent.trim() === cap.dentro), 4000);
+      const achaDentro = () => [...document.querySelectorAll('dialog[open]:not(#manualDlg) :is(.com-subtabs, .ds-tabs, .tabs, [role="tablist"]) button')].find((x) => x.getClientRects().length && x.textContent.trim() === cap.dentro);
+      const el = await esperar(achaDentro, 4000);
       if (el && !el.classList.contains('active')) el.click();
+      // 220 (P-218a): quando a janela já tinha ficado nesta mesma aba (ex.: Comercial em Precificação), o botão de dentro
+      // já está na tela na hora do clique, mas a aba de fora ainda está buscando os dados e REDESENHA logo depois — a
+      // escolha se perdia e a pessoa ficava na primeira subtela. Por 2,5 s o Manual confere se a escolha continua valendo
+      // e, se a tela foi redesenhada, escolhe de novo. Se a pessoa tocar ou digitar nesse meio-tempo, para na hora.
+      if (el) {
+        let mexeu = false; const parar = () => { mexeu = true; };
+        for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, parar, { once: true, capture: true });
+        const fim = Date.now() + 2500;
+        while (Date.now() < fim && !mexeu) {
+          await new Promise((r) => setTimeout(r, 120));
+          const agora = achaDentro();
+          if (!agora) { if (!document.querySelector('dialog[open]:not(#manualDlg)')) break; continue; } // janela fechada: a pessoa saiu
+          if (!mexeu && !agora.classList.contains('active')) agora.click();
+        }
+        for (const ev of ['pointerdown', 'keydown']) document.removeEventListener(ev, parar, { capture: true });
+      }
     }
   }
 
@@ -511,7 +541,7 @@
   // Quando qualquer janela de módulo abre, o Manual confere no índice se há um módulo com aquela janela ("dlg") e põe o
   // botão no cabeçalho. Ao clicar, abre o capítulo da aba que está ativa. Nenhuma tela precisa ser editada.
   function capituloDaJanela(d, mi) {
-    const ativos = [...d.querySelectorAll('button.active, button[aria-selected="true"]')].filter((b) => b.getClientRects().length).flatMap((b) => Object.entries(b.dataset).filter(([k]) => ABA_ATTR.test(k)).map(([, v]) => v));
+    const ativos = [...d.querySelectorAll('button.active, button[aria-selected="true"]')].filter((b) => b.getClientRects().length || abaNoSeletor(b)).flatMap((b) => Object.entries(b.dataset).filter(([k]) => ABA_ATTR.test(k)).map(([, v]) => v));
     const comSub = mi.capitulos.find((c) => c.aba && c.sub && ativos.includes(c.aba) && ativos.includes(c.sub));
     const rotulos = [...d.querySelectorAll('button.active')].filter((x) => x.getClientRects().length).map((x) => x.textContent.trim()); // 188: aba "dentro" de outra, sem id
     const comDentro = mi.capitulos.find((c) => c.aba && !c.sub && c.dentro && ativos.includes(c.aba) && rotulos.includes(c.dentro));

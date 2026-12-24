@@ -27,6 +27,7 @@ import { comTeto, levarTeto, comLista, tetoDe, ateTeto, observarCortes, marcarFi
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, isoDate } from './core/validate.js';
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219b): procura sem acento nas reuniões
 import { PERMISSIONS, PermissionError, can } from './core/permissions.js';
 import { scopeOf, vehicleScopeSql } from './core/escopo.js';
 import { calendarIfOn } from './core/horas-uteis.js'; // 108: SLA das aprovações em horas úteis (opção, desligada por padrão)
@@ -526,11 +527,21 @@ function meetingOut(cid, m, actor, full = false) {
   out.acoes = db.prepare('SELECT * FROM gov_actions WHERE meeting_id = ? AND company_id = ? ORDER BY number').all(m.id, cid).map((a) => actionOut(cid, a, actor));
   return out;
 }
-export function listMeetings(cid, actor, { status = '', ano = '' } = {}) {
+export function listMeetings(cid, actor, { status = '', ano = '', q = '', de = '', ate = '' } = {}) {
   const u = human(actor);
   const where = ['company_id = ?']; const args = [cid];
   if (status) { where.push('status = ?'); args.push(String(status)); }
   if (/^\d{4}$/.test(String(ano))) { where.push("substr(date, 1, 4) = ?"); args.push(String(ano)); }
+  // 220 (P-219b): procura (título, local ou pauta, sem acento; ou o número — "RE-0012" e "12" acham a mesma) e período pela data
+  // da reunião — a lista para nas 500 de data mais recente e a tela não tinha como chegar às demais.
+  const s220 = String(q ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (s220) {
+    const sa = contemSemAcento(['title', 'location', 'pauta'], s220);
+    const n = /^(?:re-?)?0*(\d{1,9})$/i.exec(s220);
+    where.push(`(${sa.sql}${n ? ' OR number = ?' : ''})`); args.push(...sa.args, ...(n ? [Number(n[1])] : []));
+  }
+  if (isoDate(de)) { where.push('date >= ?'); args.push(isoDate(de)); }
+  if (isoDate(ate)) { where.push('date <= ?'); args.push(isoDate(ate)); }
   const brutas = comTeto(`SELECT * FROM gov_meetings WHERE ${where.join(' AND ')} ORDER BY date DESC, id DESC`, args, 500); // 219 (P-215a)
   const rows = canSee(actor) ? brutas : brutas.filter((m) => isParticipant(m, u));
   return levarTeto(brutas, rows.map((m) => meetingOut(cid, m, actor)));

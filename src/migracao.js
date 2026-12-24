@@ -52,7 +52,7 @@ import { db } from './db.js';
 import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
-import { requirePerm, PermissionError } from './core/permissions.js';
+import { requirePerm, PermissionError, nomeDaPermissao } from './core/permissions.js';
 import { isRestricted } from './core/escopo.js';
 import { carteiraDe } from './crm/carteira-197.js'; // 197
 import { digits, isCpf, isCnpj, isEmail, normPhone, isoDate, fmtDoc } from './core/validate.js';
@@ -196,7 +196,7 @@ function viewer(actor, cid) {
 }
 function importer(actor, cid) {
   const u = human(actor);
-  requirePerm(actor, 'migracao.importar', 'Sem permissão: importar dados na migração (permissão "migracao.importar")');
+  requirePerm(actor, 'migracao.importar', `Sem permissão: importar dados na migração (permissão "${nomeDaPermissao('migracao.importar')}")`);
   if (isRestricted(u.id, cid)) throw new PermissionError('Funcionário restrito às suas unidades não usa a migração de dados (ela vale para a empresa inteira).');
   if (carteiraDe(cid, actor)) throw new PermissionError('Quem é restrito à própria carteira não usa a migração de dados (ela vale para a empresa inteira).'); // 197
   return u;
@@ -539,6 +539,7 @@ export function meta(cid, actor) {
     order_hint: ORDER_HINT,
     can_import: (() => { try { importer(actor, cid); return true; } catch { return false; } })(),
     max_rows: MAX_ROWS,
+    perm_importar: nomeDaPermissao('migracao.importar'), // 220 (P-218b): nome da permissão como em Compliance › Perfis e acessos
   };
 }
 export function listBatches(cid, actor) {

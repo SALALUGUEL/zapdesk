@@ -53,7 +53,7 @@
       "regras": [
         "Não há integração com tribunais: andamentos, audiências e prazos são lançados à mão.",
         "Os dados do Jurídico são reservados a quem tem a permissão.",
-        "**Lista grande:** a aba mostra até 2.000 processos, os ativos primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por objeto, parte, número ou comarca olha **todos**."
+        "**Lista grande:** a aba mostra até 2.000 processos, os ativos primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por objeto, parte, número ou comarca olha **todos** e não diferencia acento nem maiúsculas."
       ],
       "duvidas": [
         [
@@ -144,7 +144,7 @@
       ],
       "regras": [
         "O custo lançado aqui não paga nada: o pagamento é feito no Financeiro.",
-        "**Lista grande:** a aba mostra até 2.000 custos, os de data mais recente. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Nesse caso os totais do alto somam só o que está na tela."
+        "**Lista grande:** a aba mostra até 2.000 custos, os de data mais recente. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os totais do alto (a pagar e a receber) somam **todos** os custos do filtro, mesmo os que não aparecem na tela."
       ],
       "duvidas": [
         [
@@ -236,7 +236,7 @@
       "regras": [
         "Alertas: fim em 60 dias, último dia do aviso prévio, reajuste em 30 dias e contrato vencido ainda vigente.",
         "Os dados vêm do contrato assinado: confira lá.",
-        "**Lista grande:** a aba mostra até 2.000 contratos, os vigentes primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca pela outra parte, objeto, CPF/CNPJ ou código olha **todos**."
+        "**Lista grande:** a aba mostra até 2.000 contratos, os vigentes primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca pela outra parte, objeto, CPF/CNPJ ou código olha **todos** e não diferencia acento nem maiúsculas."
       ],
       "duvidas": [
         [

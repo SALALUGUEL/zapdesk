@@ -29,9 +29,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
 import { comTeto, levarTeto } from '../core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
+import { contemSemAcento } from '../core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 import { migration } from '../core/migrate.js';
 import { audit, companySetting, setCompanySetting } from '../core/tenancy.js';
-import { can, requirePerm, PermissionError } from '../core/permissions.js';
+import { can, requirePerm, PermissionError, nomeDaPermissao } from '../core/permissions.js';
 import { ValidationError, NotFoundError, isEmail, digits, isCpf, isCnpj } from '../core/validate.js';
 import { fmtTel } from '../core/formato-tela.js'; // 202 (P-201c): telefone com máscara no impresso
 import { scopeOf, unitInScope, unitClause, recordUnitFor, vehicleIdByPlate } from '../core/escopo.js';
@@ -674,6 +675,29 @@ export function deleteMaster(cid, actor, id) {
   return { ok: true };
 }
 
+// 220 (P-219b): filtros das listas de Medições e de Rascunhos e faturas. Devolvem o trecho " AND (...)" e empilham os argumentos.
+const DIA220 = /^\d{4}-\d{2}-\d{2}$/;
+function procura220(valor, args, { numeros = [], doc = '', placa = '', textos = [] }) {
+  const q = txt(valor, 80);
+  if (!q) return '';
+  const partes = [];
+  if (/^\d{1,9}$/.test(q)) for (const c of numeros) { partes.push(`${c} = ?`); args.push(Number(q)); }
+  const d = digits(q);
+  if (doc && d.length >= 11) { partes.push(`${doc} = ?`); args.push(d); }
+  const pl = plateNorm(q);
+  if (placa && pl.length >= 3) { partes.push(`${placa} LIKE ?`); args.push(`%${pl}%`); }
+  const sa = contemSemAcento(textos, q);
+  if (sa.sql) { partes.push(sa.sql); args.push(...sa.args); }
+  return partes.length ? ` AND (${partes.join(' OR ')})` : '';
+}
+/** `de`/`ate` (AAAA-MM-DD): o registro entra quando o seu intervalo [inicio, fim] toca o período pedido. */
+function periodo220(f, args, inicio, fim) {
+  let sql = '';
+  if (DIA220.test(String(f.de || ''))) { sql += ` AND ${fim} >= ?`; args.push(f.de); }
+  if (DIA220.test(String(f.ate || ''))) { sql += ` AND ${inicio} <= ?`; args.push(f.ate); }
+  return sql;
+}
+
 export function listMasters(cid, actor, f = {}) {
   P.ver(actor);
   const sc = unitClause(scopeOf(actor, cid), 'm.unit_id');
@@ -682,7 +706,7 @@ export function listMasters(cid, actor, f = {}) {
   if (f.status && MASTER_STATUS[f.status]) { where += ' AND m.status = ?'; args.push(f.status); }
   if (f.kind && ['fleet', 'caas'].includes(f.kind)) { where += ' AND m.kind = ?'; args.push(f.kind); }
   const q = txt(f.q, 80);
-  if (q) { where += ' AND (CAST(m.number AS TEXT) = ? OR m.customer_name LIKE ? OR m.description LIKE ? OR m.customer_doc = ?)'; args.push(q, `%${q}%`, `%${q}%`, digits(q) || '-'); }
+  if (q) { const sa = contemSemAcento(['m.customer_name', 'm.description'], q); where += ` AND (CAST(m.number AS TEXT) = ? OR m.customer_name LIKE ? OR m.description LIKE ? OR m.customer_doc = ? OR ${sa.sql})`; args.push(q, `%${q}%`, `%${q}%`, digits(q) || '-', ...sa.args); } // 220 (P-219d): sem acento
   const rows = comTeto(`SELECT m.*, (SELECT COUNT(*) FROM fm_contracts c WHERE c.master_id = m.id AND c.status IN ('aberto','fechado')) AS open_contracts
     FROM fm_masters m WHERE ${where}${sc.sql} ORDER BY m.number DESC`, [...args, ...sc.args], 500); // 219 (P-215a)
   return levarTeto(rows, rows.map((m) => decorateMaster(cid, m)));
@@ -920,7 +944,7 @@ export function listContracts(cid, actor, f = {}, { teto = 1000 } = {}) { // 219
   if (f.status && CONTRACT_STATUS[f.status]) { where += ' AND c.status = ?'; args.push(f.status); }
   if (f.master_id) { where += ' AND c.master_id = ?'; args.push(Number(f.master_id)); }
   if (f.master_number) { where += ' AND m.number = ?'; args.push(Number(f.master_number)); }
-  if (f.customer) { where += ' AND (m.customer_name LIKE ? OR m.customer_doc = ?)'; args.push(`%${txt(f.customer, 80)}%`, digits(f.customer) || '-'); }
+  if (f.customer) { const sa = contemSemAcento(['m.customer_name'], txt(f.customer, 80)); where += ` AND (m.customer_name LIKE ? OR m.customer_doc = ? OR ${sa.sql})`; args.push(`%${txt(f.customer, 80)}%`, digits(f.customer) || '-', ...sa.args); } // 220 (P-219d)
   if (f.plate) { where += ' AND c.plate = ?'; args.push(plateNorm(f.plate)); }
   if (f.end_to) { const d = C.normDt(f.end_to, '23:59'); if (d) { where += ' AND c.end_at <= ?'; args.push(d); } }
   if (f.entity_id) { where += ' AND m.entity_id = ?'; args.push(Number(f.entity_id)); }
@@ -1382,6 +1406,11 @@ export function listMeasurements(cid, actor, f = {}) {
   const sc = unitClause(scopeOf(actor, cid), 'm.unit_id');
   const args = [cid]; let where = 'x.company_id = ?';
   if (f.status && MEAS_STATUS[f.status]) { where += ' AND x.status = ?'; args.push(f.status); }
+  // 220 (P-219b): procura (nº da medição, nº do master, CPF/CNPJ ou nome do cliente, sem acento) e período — a lista para
+  // nas 500 mais recentes e a tela não tinha como chegar às demais. O período pega a medição cujo intervalo toca o pedido
+  // (medição sem período conta pela data em que foi gerada).
+  where += procura220(f.q, args, { numeros: ['x.number', 'm.number'], doc: 'm.customer_doc', textos: ['m.customer_name'] });
+  where += periodo220(f, args, "COALESCE(x.period_from, x.period_to, date(x.created_at, 'unixepoch', 'localtime'))", "COALESCE(x.period_to, x.period_from, date(x.created_at, 'unixepoch', 'localtime'))");
   const rows = comTeto(`SELECT x.id, x.number, x.status, x.period_from, x.period_to, x.total_cents, x.sent_at, x.created_at, m.number AS master_number, m.customer_name FROM fm_measurements x JOIN fm_masters m ON m.id = x.master_id WHERE ${where}${sc.sql} ORDER BY x.id DESC`, [...args, ...sc.args], 500); // 219 (P-215a)
   return levarTeto(rows, rows.map((r) => ({ ...r, status_label: MEAS_STATUS[r.status] })));
 }
@@ -1580,6 +1609,9 @@ export function listBillings(cid, actor, f = {}) {
   const sc = unitClause(scopeOf(actor, cid), 'm.unit_id');
   const args = [cid]; let where = 'x.company_id = ?';
   if (f.status && ['rascunho', 'emitida', 'descartada'].includes(f.status)) { where += ' AND x.status = ?'; args.push(f.status); }
+  // 220 (P-219b): procura (nº do rascunho, nº do master, placa, CPF/CNPJ ou nome do cliente, sem acento) e vencimento de/até
+  where += procura220(f.q, args, { numeros: ['x.number', 'm.number', 'x.doc_number'], doc: 'x.customer_doc', placa: 'x.plate', textos: ['x.customer_name'] });
+  where += periodo220(f, args, 'x.due_date', 'x.due_date');
   const rows = comTeto(`SELECT x.id, x.number, x.kind, x.doc_type, x.group_kind, x.status, x.customer_name, x.plate, x.issue_date, x.due_date, x.total_cents, x.invoice_id, x.doc_number, m.number AS master_number
     FROM fm_billings x JOIN fm_masters m ON m.id = x.master_id WHERE ${where}${sc.sql} ORDER BY x.id DESC`, [...args, ...sc.args], 500); // 219 (P-215a)
   return levarTeto(rows, rows.map((r) => ({ ...r, kind_label: BILLING_KIND[r.kind], doc_label: DOC_TYPES[r.doc_type] })));
@@ -1926,7 +1958,7 @@ export function listTariffs(cid, actor, f = {}) {
   const args = [cid]; let where = 'company_id = ? AND deleted_at IS NULL';
   if (f.active === '1' || f.active === '0') { where += ' AND active = ?'; args.push(Number(f.active)); }
   if (f.term_months) { where += ' AND term_months = ?'; args.push(Number(f.term_months)); }
-  if (f.q) { where += ' AND (description LIKE ? OR model_name LIKE ? OR period_description LIKE ?)'; const q = `%${txt(f.q, 60)}%`; args.push(q, q, q); }
+  if (f.q) { const sa = contemSemAcento(['description', 'model_name', 'period_description'], txt(f.q, 60)); where += ` AND (description LIKE ? OR model_name LIKE ? OR period_description LIKE ? OR ${sa.sql})`; const q = `%${txt(f.q, 60)}%`; args.push(q, q, q, ...sa.args); } // 220 (P-219d)
   let rows = db.prepare(`SELECT * FROM fm_tariffs WHERE ${where} ORDER BY model_name, term_months`).all(...args).map((t) => decodeLists(t, TARIFF_FIELDS));
   if (f.entity_id) rows = rows.filter((t) => !t.entity_ids?.length || t.entity_ids.includes(Number(f.entity_id)));
   return rows;
@@ -2020,5 +2052,6 @@ export function meta(cid, actor) {
     tariffs: db.prepare('SELECT id, description, model_name, term_months FROM fm_tariffs WHERE company_id = ? AND deleted_at IS NULL AND active = 1 ORDER BY model_name').all(cid),
     config: getConfig(cid),
     can: { editar: can(actor, 'fleet.editar'), encerrar: can(actor, 'fleet.encerrar'), faturar: can(actor, 'fleet.faturar'), aprovar: can(actor, 'fleet.aprovar'), emitir_fatura: can(actor, 'faturamento.emitir'), admin: isAdmin(actor) },
+    perm_nomes: { faturar: nomeDaPermissao('fleet.faturar') }, // 220 (P-218b): a tela diz qual permissão falta pelo nome que aparece em Compliance › Perfis e acessos
   };
 }

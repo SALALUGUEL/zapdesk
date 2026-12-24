@@ -47,6 +47,7 @@ import './faturamento.js';                      // invoices (043)
 import './empresas.js';                         // legal_entities (042)
 import { marcaOuLogo, MARCA_CSS } from './core/marca.js'; // 163: logo oficial SAL nos relatórios impressos; 179 (P-176a): logo próprio da empresa de outra marca
 import { escopoP55, clausulaP55, vePelaUnidadeP55, naoEncontradoP55 } from './core/escopo-p55.js'; // 172 (P-55)
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('052_contabilidade', (d) => {
   d.exec(`
@@ -585,7 +586,7 @@ export function importPlan(cid, actor, text, { dry = false } = {}) {
   let data = rows;
   let col = { codigo: 0, nome: 1, tipo: 2, natureza: 3, analitica: 4, ativa: 5, codigo_referencial: 6 };
   if (idx('codigo') >= 0) { col = Object.fromEntries(PLAN_COLUMNS.map((c) => [c, idx(c.replace('_', ' '))])); col.codigo = idx('codigo'); data = rows.slice(1); }
-  if (col.nome < 0) throw fail('SEM_COLUNA', 'O arquivo precisa das colunas codigo e nome (ver docs/CONTABILIDADE.md)');
+  if (col.nome < 0) throw fail('SEM_COLUNA', 'O arquivo precisa das colunas codigo e nome');
   const typeOf = (v) => { const n = norm(v); if (TYPES[n]) return n; if (n.startsWith('patrimonio')) return 'pl'; return Object.keys(TYPES).find((k) => norm(TYPES[k]) === n) || null; };
   const yes = (v, dflt) => (v === undefined || v === '' ? dflt : ['s', 'sim', '1', 'a', 'analitica', 'true', 'x'].includes(norm(v)));
   const items = data.map((r, i) => ({
@@ -762,7 +763,7 @@ export function listEntries(cid, actor, { from = '', to = '', entity_id = '', st
   else if (STATUS[status]) { where.push('e.status = ?'); args.push(status); }
   if (ORIGINS[origin]) { where.push('e.origin = ?'); args.push(origin); }
   const s = txt(q, 80);
-  if (s) { where.push('(e.history LIKE ? OR e.doc_ref LIKE ? OR CAST(e.number AS TEXT) = ?)'); args.push(`%${s}%`, `%${s}%`, s.replace(/\D/g, '').replace(/^0+/, '')); }
+  if (s) { const sa = contemSemAcento(['e.history', 'e.doc_ref'], s); where.push(`(e.history LIKE ? OR e.doc_ref LIKE ? OR CAST(e.number AS TEXT) = ? OR ${sa.sql})`); args.push(`%${s}%`, `%${s}%`, s.replace(/\D/g, '').replace(/^0+/, ''), ...sa.args); } // 220 (P-219d): sem acento
   if (account_id) { where.push('EXISTS (SELECT 1 FROM acc_lines l WHERE l.entry_id = e.id AND l.removed_at IS NULL AND l.account_id = ?)'); args.push(Number(account_id)); }
   const u55 = clausulaP55(actor, cid, 'e.unit_id'); // 172 (P-55): restrito vê só as suas unidades
   const rows = comTeto(`SELECT e.* FROM acc_entries e WHERE ${where.join(' AND ')}${u55.sql} ORDER BY e.date DESC, e.number DESC`, [...args, ...u55.args], 500); // 219 (P-215a)

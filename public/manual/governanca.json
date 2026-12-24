@@ -104,7 +104,7 @@
         {
           "arquivo": "governanca-reunioes.webp",
           "legenda": "Reuniões e atas: guardar a pauta, os participantes, a ata e as decisões de cada reunião.",
-          "alt": "Janela Governança, aba Reuniões e atas. Tabela com as colunas Código, Data, Reunião, Situação e Deliberações, com uma reunião de diretoria de exemplo na situação Agendada e o botão Abrir. Embaixo, o quadro Nova reunião, com os campos Título, Tipo, Data, Horário, Local e CNPJ."
+          "alt": "Janela Governança, aba Reuniões e atas. Acima da lista, os campos Procura, De e Até e o botão Filtrar. Tabela com as colunas Código, Data, Reunião, Situação e Deliberações, com uma reunião de diretoria de exemplo na situação Agendada e o botão Abrir. Embaixo, o quadro Nova reunião, com os campos Título, Tipo, Data, Horário, Local e CNPJ."
         }
       ],
       "aba": "govReun",
@@ -127,7 +127,7 @@
       ],
       "regras": [
         "Ao aprovar a ata, o texto fica **travado**. Correções depois disso entram como adendo.",
-        "**Lista grande:** a aba mostra as 500 reuniões de data mais recente. Quando há mais que isso, aparece acima da tabela o aviso **Lista cortada**."
+        "**Lista grande:** a aba mostra as 500 reuniões de data mais recente. Quando há mais que isso, aparece acima da tabela o aviso **Lista cortada**. Para chegar às demais, use os campos acima da lista e clique em **Filtrar**: **Procura** (título, local, pauta ou o código da reunião, como RE-0012), **De** e **Até** (data da reunião). A procura olha **todas** as reuniões e não diferencia acento nem maiúsculas. **Limpar** volta à lista sem filtro."
       ],
       "duvidas": [
         [

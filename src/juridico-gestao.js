@@ -40,6 +40,7 @@ import { createTask } from './tarefas.js';
 import { code as caseCode, today, addDays, parseCents, RISKS, KINDS, TEMPLATE_FIELDS, checkTemplate, fieldValues, formatCnj, HEARING_KINDS, OUTCOMES, COST_KINDS } from './juridico.js';
 import './financeiro.js';                     // fin_entries
 import './crm/customers.js';                  // customers
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('096_juridico_gestao', (d) => {
   d.exec(`
@@ -269,6 +270,7 @@ export function listContracts(cid, actor, { q = '', status = 'vigente', kind = '
     const parts = ['k.counterparty LIKE ?', 'k.object LIKE ?']; args.push(like, like);
     if (d.length >= 4) { parts.push('k.doc LIKE ?'); args.push(`%${d}%`); }
     const m = s.match(/^ct-?0*(\d+)$/i); if (m) { parts.push('k.number = ?'); args.push(Number(m[1])); }
+    const sa = contemSemAcento(['k.counterparty', 'k.object'], s); parts.push(sa.sql); args.push(...sa.args); // 220 (P-219d): sem acento
     where.push(`(${parts.join(' OR ')})`);
   }
   const day = today();

@@ -943,7 +943,7 @@
         "O consumo (km/l) é calculado entre dois abastecimentos de tanque cheio com km informado.",
         "“Pago pelo cliente” entra só no consumo, não no custo do carro.",
         "Integração direta com cartão de combustível e tag de pedágio **ainda não está disponível**: use a importação de arquivo.",
-        "**Lista grande:** as listas de abastecimentos e de pedágios mostram até 1.000 registros do período, os mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os totais do alto somam só o que está na tela: para o total do período, diminua o período até o aviso sumir. A procura por placa, posto, motorista, praça ou cliente olha **todos** os registros e não diferencia acento nem maiúsculas. Quem é restrito às suas unidades vê só os registros das suas unidades, e o aviso **Lista cortada** conta só esses."
+        "**Lista grande:** as listas de abastecimentos e de pedágios mostram até 1.000 registros do período, os mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os totais do alto somam **todos** os registros do filtro, mesmo os que não aparecem na tela. A procura por placa, posto, motorista, praça ou cliente olha **todos** os registros e não diferencia acento nem maiúsculas. Quem é restrito às suas unidades vê só os registros das suas unidades, e o aviso **Lista cortada** conta só esses."
       ],
       "duvidas": [
         [

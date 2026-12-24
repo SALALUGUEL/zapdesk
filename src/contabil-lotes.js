@@ -55,7 +55,8 @@ migration('097_contabil_lotes', (d) => {
 
 export const BATCH_STATUS = { gerado: 'Gerado (ainda não enviado)', enviado: 'Enviado ao escritório', substituido: 'Substituído por versão nova' };
 export const SEND_CHANNELS = { email: 'E-mail', portal: 'Portal/app do escritório', whatsapp: 'WhatsApp', drive: 'Pasta compartilhada (Drive/Dropbox)', pessoalmente: 'Entregue pessoalmente', outro: 'Outro' };
-const P18 = 'Layout genérico (docs/CONTABILIDADE.md). O layout específico do sistema do escritório depende de confirmação com o contador.';
+// 220 (P-218b): o texto aparece em Contabilidade › Fechamento e no LEIA-ME do lote — sem citar arquivo que a pessoa não tem
+const P18 = 'Layout genérico. O layout específico do sistema do escritório depende de confirmação com o contador.';
 
 const now = () => Math.floor(Date.now() / 1000);
 const fail = (code, msg, status = 400) => Object.assign(new ValidationError(code, msg), { status });

@@ -51,6 +51,7 @@ import { createEntry, isClosed, toCsv } from './contabilidade.js';   // acc_* (0
 import './empresas.js';                                                // legal_entities, units (042)
 import './compras.js';                                                 // purchases (049), só leitura
 import { scopeOf, outOfScope } from './core/escopo.js';                // M07: restrito às suas unidades
+import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('064_patrimonio', (d) => {
   d.exec(`
@@ -539,8 +540,9 @@ export function listAssets(cid, actor, { q = '', status = 'ativos', category_id 
   const s = txt(q, 80);
   if (s) {
     const n = Number(s.replace(/\D/g, ''));
-    where.push('(description LIKE ? OR serial_number LIKE ? OR location LIKE ? OR supplier LIKE ? OR number = ?)');
-    args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`, Number.isInteger(n) && n > 0 ? n : -1);
+    const sa = contemSemAcento(['description', 'location', 'supplier'], s); // 220 (P-219d): sem acento
+    where.push(`(description LIKE ? OR serial_number LIKE ? OR location LIKE ? OR supplier LIKE ? OR number = ? OR ${sa.sql})`);
+    args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`, Number.isInteger(n) && n > 0 ? n : -1, ...sa.args);
   }
   const lion = actor?.type === 'lion';
   const rows = comTeto(`SELECT * FROM pat_assets WHERE ${where.join(' AND ')} ORDER BY number DESC`, args, 1000); // 219 (P-215a)
@@ -780,7 +782,7 @@ export function listMovements(cid, actor, { kind = '', unit_id = '', q = '' } = 
   if (MOV_KINDS[kind]) { where.push('m.kind = ?'); args.push(kind); }
   if (unit_id) { where.push('(m.from_unit_id = ? OR m.to_unit_id = ?)'); args.push(Number(unit_id), Number(unit_id)); }
   const s = txt(q, 80);
-  if (s) { where.push('(a.description LIKE ? OR m.to_responsible LIKE ? OR m.from_responsible LIKE ? OR m.note LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`); }
+  if (s) { const sa = contemSemAcento(['a.description', 'm.to_responsible', 'm.from_responsible', 'm.note'], s); where.push(`(a.description LIKE ? OR m.to_responsible LIKE ? OR m.from_responsible LIKE ? OR m.note LIKE ? OR ${sa.sql})`); args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`, ...sa.args); } // 220 (P-219d): sem acento
   const sc = scopeSql(assetScope(cid, actor), 'a.unit_id');
   if (sc.sql) { where.push(sc.sql.replace(/^ AND /, '')); args.push(...sc.args); }
   const rows219 = comTeto(`SELECT m.*, a.number, a.description, us.name AS user_name FROM pat_movements m JOIN pat_assets a ON a.id = m.asset_id AND a.company_id = m.company_id LEFT JOIN users us ON us.id = m.user_id
