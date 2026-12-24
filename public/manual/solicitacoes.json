@@ -11,7 +11,7 @@
     {
       "id": "atender-solicitacao",
       "titulo": "Solicitações",
-      "imagens": [{ "arquivo": "solicitacoes-atender-solicitacao.webp", "legenda": "Solicitações: acompanhar e resolver cada pedido que chegou pelo site. Os cartões do alto contam os pedidos em aberto, os novos, os que estão com você, os sem responsável e os atrasados; no exemplo ainda não chegou nenhum.", "alt": "Janela Solicitações do site, aba Solicitações. Botão: Abrir solicitação para cliente ou fornecedor. Cartões: Em aberto, Novas, Comigo, Sem responsável e Atrasadas. Campos: Procurar e Só atrasadas. Tabela com as colunas Protocolo, Solicitação, Quem enviou, Situação, Prazo e Responsável, ainda sem nenhuma solicitação." }],
+      "imagens": [{ "arquivo": "solicitacoes-atender-solicitacao.webp", "legenda": "Solicitações: acompanhar e resolver cada pedido que chegou pelo site. Os cartões do alto contam os pedidos em aberto, os novos, os que estão com você, os sem responsável e os atrasados. Na lista, cada pedido traz o protocolo, o que foi pedido, quem enviou, a situação e o prazo.", "alt": "Janela Solicitações do site, aba Solicitações. Botão: Abrir solicitação para cliente ou fornecedor. Cartões: Em aberto, Novas, Comigo, Sem responsável e Atrasadas. Campos: Procurar, Quem enviou, Situação, Tipo, Responsável e Só atrasadas. Tabela com as colunas Protocolo, Solicitação, Quem enviou, Situação, Prazo e Responsável; na imagem aparece o começo da lista, com um pedido de segunda via de um cliente de exemplo, na situação Recebida." }],
       "rotulo": "📋 Solicitações",
       "aba": "portalList",
       "acesso": { "perms": ["solicitacoes.ver"], "nota": "Para responder, mudar situação, prazo e responsável é preciso a permissão de **atender** solicitações (todo atendente tem por padrão)." },
@@ -50,7 +50,7 @@
     {
       "id": "fornecedores",
       "titulo": "Fornecedores",
-      "imagens": [{ "arquivo": "solicitacoes-fornecedores.webp", "legenda": "Fornecedores: ver os fornecedores que se cadastraram pelo site (oficinas, autopeças, funilarias e outros) e decidir se podem atender a empresa. A lista mostra Empresa, Áreas, Cidades, Contato e Situação.", "alt": "Janela Solicitações do site, aba Fornecedores. Campos: Procurar, Situação e Área. Tabela com as colunas Empresa, Áreas, Cidades, Contato e Situação. Na imagem a lista está vazia: nenhum fornecedor." }],
+      "imagens": [{ "arquivo": "solicitacoes-fornecedores.webp", "legenda": "Fornecedores: ver os fornecedores que se cadastraram pelo site (oficinas, autopeças, funilarias e outros) e decidir se podem atender a empresa. A lista mostra Empresa, Áreas, Cidades, Contato e Situação.", "alt": "Janela Solicitações do site, aba Fornecedores. Campos: Procurar, Situação e Área. Tabela com as colunas Empresa, Áreas, Cidades, Contato e Situação. Na imagem, dois fornecedores de exemplo: um guincho Em análise e uma oficina já na situação Aprovado." }],
       "rotulo": "🤝 Fornecedores",
       "aba": "portalSup",
       "acesso": { "perms": ["solicitacoes.ver"], "nota": "Aprovar, reprovar ou bloquear exige a permissão de **aprovar fornecedores**." },

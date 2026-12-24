@@ -1,5 +1,11 @@
 {
-  "_como": "Frases em negrito do Manual que NÃO são nome de botão, aba, campo ou aviso da tela: são ênfase de uma regra, de uma ação ou de uma orientação. O conferidor (scripts/manual-conferir.mjs) marca cada uma como \"regra\" em vez de \"NÃO ACHADO\". Chave: módulo/capítulo. Valor: frase (como está entre os asteriscos) e o motivo. Só entra aqui frase conferida à mão; nome de tela que mudou se corrige no Manual, não aqui. O teste test/217-manual-conferidor.test.js acusa frase que saiu do Manual.",
+  "_como": "Frases em negrito do Manual que NÃO são nome de botão, aba, campo ou aviso da tela: são ênfase de uma regra, de uma ação ou de uma orientação. O conferidor (scripts/manual-conferir.mjs) marca cada uma como \"regra\" em vez de \"NÃO ACHADO\". Chave: módulo/capítulo. Valor: frase (como está entre os asteriscos) e o motivo. Só entra aqui frase conferida à mão; nome de tela que mudou se corrige no Manual, não aqui. O teste test/217-manual-imagens.test.js acusa frase que saiu do Manual. A chave \"_geral\" (frente 223) guarda as frases que são ênfase em qualquer capítulo.",
+  "_geral": {
+    "_como": "Frases que são ênfase em QUALQUER capítulo (frente 223). Valem para todos os capítulos; o teste não confere estas contra um capítulo.",
+    "Lista grande:": "título da regra das listas grandes (\"Mostrando X de Y\"), escrita igual em dezenas de capítulos (frentes 215 a 222)",
+    "todas": "ênfase da frase (\"a procura olha todas\"); não é a opção Todas do filtro",
+    "todos": "ênfase da frase (\"a procura olha todos\"); não é a opção Todos do filtro"
+  },
   "ajustes/usuarios": {
     "Só o administrador cria usuários e muda permissões.": "regra"
   },
@@ -16,7 +22,8 @@
     "Criar e alterar modelos": "ação descrita na nota de acesso"
   },
   "cadastros-locavia/pessoas": {
-    "Cadastrar e alterar fornecedor": "ação descrita na nota de acesso"
+    "Cadastrar e alterar fornecedor": "ação descrita na nota de acesso",
+    "Marcar o condutor principal": "ação descrita na nota de acesso"
   },
   "cadastros-locavia/requisicoes": {
     "montar o mapa, aplicar, aceitar e recusar": "ação descrita na nota de acesso",
@@ -28,29 +35,48 @@
     "nunca é apagado": "regra"
   },
   "cadastros-locavia/taxas-equipamentos": {
-    "Incluir e desativar equipamento": "ação descrita na nota de acesso"
+    "Incluir e desativar equipamento": "ação descrita na nota de acesso",
+    "Nenhuma conta a pagar é criada": "regra"
   },
   "clientes/cadastro": {
     "Débito automático e dias de atraso de um cliente": "regra",
-    "Tarifa Acordo passa pela alçada de desconto.": "regra"
+    "Tarifa Acordo passa pela alçada de desconto.": "regra",
+    "cadastrar e editar": "ação descrita na nota de acesso",
+    "Cliente inadimplente fica bloqueado.": "regra",
+    "Duas pessoas na mesma ficha:": "título de uma regra (não é nome de tela)"
+  },
+  "clientes/carteira-restricao": {
+    "Trocar o cliente de uma reserva que já existe": "regra"
   },
   "clientes/relacionamento": {
-    "Quem propõe a restrição não decide a própria proposta.": "regra"
+    "Quem propõe a restrição não decide a própria proposta.": "regra",
+    "Aprovar, recusar e encerrar": "ação descrita na nota de acesso"
   },
   "comercial/contratos": {
-    "deixar de valer": "regra"
+    "deixar de valer": "regra",
+    "emitir, enviar e cancelar": "ação descrita na nota de acesso"
   },
   "comercial/cotar": {
     "Desconto tem alçada": "regra"
   },
+  "comercial/loc-bloqueios": {
+    "Bloquear e desbloquear": "ação descrita na nota de acesso"
+  },
   "comercial/loc-fechamento": {
     "Desconto no fechamento tem alçada.": "regra",
     "mais o crédito avulso": "regra",
-    "Avaria não é cobrada duas vezes.": "regra"
+    "Avaria não é cobrada duas vezes.": "regra",
+    "conferir e fechar": "ação descrita na nota de acesso (o botão da tela é \"🧾 Conferir e fechar\", citado nos passos)"
   },
   "comercial/pedidos": {
     "Comprovante enviado pelo cliente não confirma pagamento.": "regra",
-    "Duas pessoas no mesmo pedido:": "regra"
+    "Duas pessoas no mesmo pedido:": "regra",
+    "aprovar, rejeitar ou devolver": "ação descrita na nota de acesso",
+    "Quem aprova é sempre uma pessoa": "regra",
+    "Cliente inadimplente fica bloqueado": "regra"
+  },
+  "comercial/precificacao": {
+    "aceitar ou rejeitar": "ação descrita na nota de acesso"
   },
   "comercial/tarifa-calendario": {
     "um acréscimo só, o maior": "regra",
@@ -64,8 +90,20 @@
     "Quem pediu não aprova a própria requisição.": "regra",
     "solicitação de fornecedor": "regra"
   },
+  "contabilidade/gerar": {
+    "rascunho para conferir com o contador": "regra"
+  },
   "conversas/atender": {
     "robô de setores": "regra"
+  },
+  "faturamento/a-faturar": {
+    "ainda faltam faturar": "ênfase da regra da lista grande"
+  },
+  "faturamento/faturas": {
+    "Fatura parcelada": "título de uma regra (não é nome de tela)"
+  },
+  "financeiro/conciliacao": {
+    "Cada linha é confirmada por uma pessoa.": "regra"
   },
   "financeiro/contas-caixa": {
     "Extrato grande:": "regra"
@@ -90,13 +128,17 @@
     "Duas pessoas na mesma OS:": "regra"
   },
   "frota/veiculos": {
-    "Troca de carro ou carro substituto:": "orientação do passo"
+    "Troca de carro ou carro substituto:": "orientação do passo",
+    "✅ Devolver ao cliente": "rótulo montado pela tela (o emoji e o texto são escritos separados no código; na tela aparece assim)",
+    "💳 Reter (total ou parte)": "rótulo montado pela tela (o emoji e o texto são escritos separados no código; na tela aparece assim)",
+    "Duas pessoas na mesma ficha:": "título de uma regra (não é nome de tela)"
   },
   "frota/vistoria": {
     "Fazer a vistoria, colher a assinatura, enviar e gerar o rascunho de cobrança": "ação descrita na nota de acesso",
     "Informar os valores e confirmar a cobrança": "ação descrita na nota de acesso",
     "nunca sugere valor": "regra",
-    "Carro de contrato Fleet:": "regra"
+    "Carro de contrato Fleet:": "regra",
+    "Locação com reserva:": "título de uma regra (não é nome de tela)"
   },
   "juridico/prazos": {
     "Confira sempre o prazo com o advogado.": "regra"
@@ -104,15 +146,37 @@
   "licitacoes/pncp": {
     "Confira com o edital": "orientação do passo"
   },
+  "lion/assistente": {
+    "O Lion só orienta e consulta.": "regra (a tela traz a mesma frase seguida de dois-pontos)"
+  },
   "lion/atendimento": {
     "O que o Lion nunca faz:": "regra",
     "aguardando a aprovação de uma pessoa": "regra"
   },
   "marketing/cupons": {
-    "O sistema não aplica o desconto sozinho": "regra"
+    "O sistema não aplica o desconto sozinho": "regra",
+    "Aprovar o desconto": "ação descrita na nota de acesso"
+  },
+  "primeiros-passos/busca": {
+    "Ctrl + K": "teclas a apertar (a tela mostra o lembrete \"Ctrl K\", sem o sinal de mais)"
+  },
+  "primeiros-passos/tela-inicial": {
+    "Quem decide é uma pessoa": "regra"
   },
   "primeiros-passos/trocar-senha": {
     "uma letra e um número": "regra",
     "últimas 5 senhas": "regra"
+  },
+  "rh/contabilidade": {
+    "Não é a folha de pagamento": "regra"
+  },
+  "solicitacoes/atender-solicitacao": {
+    "💬 Responder ao cliente": "rótulo montado pela tela (o emoji e o texto são escritos separados no código; na tela aparece assim)"
+  },
+  "solicitacoes/fornecedores": {
+    "aprovar fornecedores": "nome da permissão, na nota de acesso"
+  },
+  "tarefas/usar": {
+    "🔗 Tarefa criada pelo sistema": "rótulo montado pela tela (o emoji e o texto são escritos separados no código; na tela aparece assim)"
   }
 }

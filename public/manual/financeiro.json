@@ -704,8 +704,8 @@
       "imagens": [
         {
           "arquivo": "financeiro-rateio.webp",
-          "legenda": "Rateio entre centros de custo: dividir uma entrada ou saída entre vários centros de custo. A lista mostra Data, Conta, Descrição, Categoria e Valor.",
-          "alt": "Janela Financeiro, aba Rateio. Campos: De, Até, Situação e Procurar. Tabela com as colunas Data, Conta, Descrição, Categoria e Valor. Na imagem a lista está vazia: não há movimentação no período."
+          "legenda": "Rateio entre centros de custo: dividir uma entrada ou saída entre vários centros de custo. A lista mostra Data, Conta, Descrição, Categoria, Valor e Centro de custo / rateio.",
+          "alt": "Janela Financeiro, aba Rateio. Campos: De, Até, Conta, Situação e Procurar. Tabela com as colunas Data, Conta, Descrição, Categoria, Valor e Centro de custo / rateio. Na imagem, duas saídas de exemplo: uma ainda sem rateio e outra já dividida entre dois centros de custo, cada uma com o botão de ratear no fim da linha."
         }
       ],
       "aba": "fgRat",

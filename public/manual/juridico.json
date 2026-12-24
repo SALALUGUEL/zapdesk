@@ -258,7 +258,7 @@
         {
           "arquivo": "juridico-notificacoes.webp",
           "legenda": "Notificações de cobrança: gerar a notificação extrajudicial para o cliente que está devendo. A tela traz o quadro Clientes com contas vencidas.",
-          "alt": "Janela Jurídico, aba Notificações. Quadro Clientes com contas vencidas, com o campo Vencidas há pelo menos dias; na imagem ele está vazio, com o aviso de que nenhum cliente tem contas vencidas nesse prazo. Embaixo, o quadro Notificações, com o campo Situação."
+          "alt": "Janela Jurídico, aba Notificações. Quadro Clientes com contas vencidas, com o campo Vencidas há pelo menos dias e a tabela Cliente, Contas, Total vencido, Mais antiga e Última notificação; na imagem, um cliente de exemplo com contas vencidas, a notificação dele ainda em Rascunho (aguardando aprovação) e o botão Gerar notificação. Embaixo, o quadro Notificações, com o campo Situação."
         }
       ],
       "aba": "jurNotif",

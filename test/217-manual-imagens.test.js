@@ -39,14 +39,18 @@ test('217: texto alternativo sem número de documento, sem nome de botão colado
   assert.deepEqual(ruins, []);
 });
 
-test('217: telas que seguem vazias na imagem dizem isso no texto alternativo', () => {
+// 223 (P-217b): as 17 telas que apareciam vazias ganharam dado fictício e imagem nova; o texto não pode mais dizer "vazia".
+test('217/223: as 17 telas que apareciam vazias mostram dado de exemplo, e o texto alternativo diz isso', () => {
   const VAZIAS = ['comercial-contratos-a-vencer', 'comercial-loc-prorrogacoes', 'comercial-loc-trocas', 'disparos-novo-disparo', 'financeiro-rateio', 'juridico-notificacoes',
     'licenciados-indicadores', 'licenciados-lista', 'licenciados-regras', 'licenciados-territorios', 'migracao-conferencia-locavia', 'migracao-conferencia', 'migracao-historico',
     'migracao-lotes', 'patfrota-nf-entrada', 'patfrota-venda', 'solicitacoes-fornecedores'];
   for (const v of VAZIAS) {
     const usos = todas.filter((i) => i.arquivo === `${v}.webp`);
     assert.ok(usos.length, `${v}.webp não está mais no Manual: tire da lista deste teste`);
-    for (const i of usos) assert.match(i.alt, /[Nn]a imagem/, `${v}.webp: o texto alternativo precisa dizer que a tela está vazia na imagem`);
+    for (const i of usos) {
+      assert.doesNotMatch(i.alt, /vazi[ao]/, `${v}.webp: a imagem tem dado de exemplo; o texto alternativo não pode dizer que está vazia`);
+      assert.match(i.alt, /exemplo/, `${v}.webp: o texto alternativo precisa dizer o que há de exemplo na imagem`);
+    }
   }
 });
 

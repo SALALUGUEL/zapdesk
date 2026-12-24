@@ -66,7 +66,7 @@
         {
           "arquivo": "alcadas-historico.webp",
           "legenda": "Histórico das alçadas: ver as decisões já tomadas pelas regras de alçada. A lista mostra Quando, Item, Decisão, Nível e Quem.",
-          "alt": "Janela Alçadas de aprovação, aba Histórico. Tabela com as colunas Quando, Item, Decisão, Nível e Quem."
+          "alt": "Janela Alçadas de aprovação, aba Histórico. Campo de escolha do tipo. Tabela com as colunas Quando, Item, Decisão, Nível, Quem, Valor, Comentário e Rodada, com três decisões de exemplo na situação Aprovado."
         }
       ],
       "aba": "alcHist",

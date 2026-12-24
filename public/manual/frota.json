@@ -471,8 +471,8 @@
       "imagens": [
         {
           "arquivo": "frota-pendencias.webp",
-          "legenda": "Pendências da frota: ver os carros que precisam de atenção: revisão, documentos vencendo e devoluções atrasadas.",
-          "alt": "Janela Frota, aba Pendências. Aviso: “Nenhuma pendência na frota”."
+          "legenda": "Pendências da frota: ver os carros que precisam de atenção: revisão, documentos vencendo, devoluções atrasadas, recall e ordem de serviço que pode estar na garantia.",
+          "alt": "Janela Frota, aba Pendências. Tabela com as colunas Veículo, Pendência e Situação. Na imagem, dois carros de exemplo: um com recall pendente e outro com uma ordem de serviço que pode estar na garantia."
         }
       ],
       "aba": "frPend",
@@ -494,7 +494,7 @@
         }
       ],
       "regras": [
-        "Entram aqui: revisão chegando (faltando 1.000 km ou 15 dias) ou vencida; IPVA, licenciamento e seguro vencendo em 30 dias; devoluções atrasadas."
+        "Entram aqui: revisão chegando (faltando 1.000 km ou 15 dias) ou vencida; IPVA, licenciamento e seguro vencendo em 30 dias; devoluções atrasadas; recall pendente ou agendado; ordem de serviço aberta que pode estar coberta por uma garantia."
       ],
       "duvidas": [
         [
@@ -1160,7 +1160,7 @@
         {
           "arquivo": "frota-renovacao-venda.webp",
           "legenda": "Renovação e venda de veículos: decidir a hora de trocar cada carro e conduzir a venda ou a baixa (desmobilização). Abra o quadro Iniciar venda ou baixa de um carro para começar; cada placa da lista abre a ficha do carro.",
-          "alt": "Janela Frota, aba Renovação e venda. Quadro Desmobilização e venda em andamento, com o quadro recolhido Iniciar venda ou baixa de um carro e o aviso de que não há nenhuma em andamento. Quadro Renovação da frota, com os cartões Candidatos (pela política e prejuízo), Já em venda e Sem data de compra e a tabela com as colunas Carro, Idade, Km, Custo/mês (vida), Custo/mês (90 dias), Resultado 6 meses e Motivos."
+          "alt": "Janela Frota, aba Renovação e venda. Quadro Desmobilização e venda em andamento, com o quadro recolhido Iniciar venda ou baixa de um carro e a tabela Carro, Tipo, Situação, Pedido e Melhor proposta, com um carro de exemplo à venda. Quadro Renovação da frota, com os cartões Candidatos (pela política e prejuízo), Já em venda e Sem data de compra e a tabela com as colunas Carro, Idade, Km, Custo/mês (vida), Custo/mês (90 dias), Resultado 6 meses e Motivos."
         }
       ],
       "aba": "frVenda",

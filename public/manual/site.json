@@ -12,6 +12,7 @@
     {
       "id": "minha-conta",
       "titulo": "Minha conta do cliente no site",
+      "imagens": [{ "arquivo": "site-minha-conta.webp", "legenda": "A Minha conta do cliente, no site da empresa, com dados de exemplo. Na aba Meus pedidos ficam as solicitações que ele abriu, as reservas e as locações, com o botão Nova solicitação.", "alt": "Página Minha conta do site, com a saudação ao cliente, o botão Sair e as abas Meus pedidos, Financeiro e Minha conta. Na aba Meus pedidos: o botão Nova solicitação; uma solicitação de segunda via de exemplo, na situação Recebida; o quadro Minhas reservas, com uma reserva aprovada; e o quadro Minhas locações, com um contrato assinado e os botões 2ª via do contrato e Prorrogar ou antecipar devolução." }],
       "onde": {
         "pc": "fica no site da empresa, fora deste painel. O que o cliente faz lá aparece em **📥 Solicitações**.",
         "cel": "fica no site da empresa. O que o cliente faz lá aparece em **📥 Solicitações**."
@@ -61,6 +62,7 @@
     {
       "id": "area-do-fornecedor",
       "titulo": "Área do fornecedor no site: requisições",
+      "imagens": [{ "arquivo": "site-area-do-fornecedor.webp", "legenda": "A área do fornecedor, no site da empresa, com dados de exemplo. Na aba Requisições ficam o formulário Lançar requisição e, embaixo, a lista Minhas requisições.", "alt": "Página Minha conta do site aberta por um fornecedor de exemplo com o cadastro Aprovado, com as abas Meus pedidos, Financeiro, Requisições e Minha conta. Na aba Requisições: o quadro Lançar requisição, com o aviso de que a solicitação não é um pedido de compra, os campos O que você propõe fornecer?, Itens (item ou serviço, quantidade, unidade e preço) e Observações e os botões + Outro item e Enviar para análise; embaixo, Minhas requisições, com uma requisição de exemplo aguardando análise e o botão Cancelar." }],
       "onde": {
         "pc": "fica no site da empresa, fora deste painel. O que o fornecedor envia lá aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**, em **Solicitações dos fornecedores (portal)**.",
         "cel": "fica no site da empresa. O que o fornecedor envia lá aparece em **🗂️ Cadastros LOCAVIA › 📦 Requisições**."

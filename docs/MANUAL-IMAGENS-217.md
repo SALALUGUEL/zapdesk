@@ -15,6 +15,12 @@ pareça de verdade? está vazia, cortada, com erro ou é a tela errada?
 - **Frente 218 (P-217c):** os defeitos de tela anotados abaixo foram corrigidos e as 16 imagens dessas telas foram
   refeitas e abertas de novo. Contagem depois da frente 218: certa 165 · legenda corrigida 46 · recapturada 67 ·
   problema que ficou 22. Pasta: 8.248.398 bytes; maior arquivo: `manual-inicio.webp`, 57.492 bytes.
+- **Frente 223 (P-217a, P-217b):** as 17 telas que apareciam vazias ganharam dado fictício no roteiro
+  (`scripts/manual-capturas-dados.mjs`, bloco "frente 223") e imagem nova; os dois capítulos do Site ganharam imagem
+  (`site-minha-conta` e `site-area-do-fornecedor`); outras 13 imagens foram refeitas porque o dado novo ou a tela
+  atual mudou o que elas mostram (lista na seção "Frente 223", abaixo). As 32 foram abertas depois de refeitas.
+  Contagem depois da frente 223: **302 imagens** — certa 159 · legenda corrigida 41 · recapturada 97 · problema que
+  ficou 5. Pasta: 8.429.074 bytes; maior arquivo: `manual-inicio.webp`, 57.492 bytes.
 
 O que cada veredito quer dizer:
 
@@ -29,19 +35,39 @@ O que cada veredito quer dizer:
 
 ## Problemas que ficaram
 
-1. **17 telas continuam vazias na imagem** (o texto alternativo agora diz isso): `comercial-contratos-a-vencer`,
-   `comercial-loc-prorrogacoes`, `comercial-loc-trocas`, `disparos-novo-disparo`, `financeiro-rateio`,
-   `juridico-notificacoes`, `licenciados-indicadores`, `licenciados-lista`, `licenciados-regras`,
-   `licenciados-territorios`, `migracao-conferencia-locavia`, `migracao-conferencia`, `migracao-historico`,
-   `migracao-lotes`, `patfrota-nf-entrada`, `patfrota-venda` e `solicitacoes-fornecedores`. Motivos: licenciado de
-   exemplo cria outra empresa no banco e muda as outras imagens; migração, NF de entrada e venda de veículo pedem
-   planilha, XML ou um caminho inteiro de aprovação; prorrogação, troca e contrato a vencer pedem uma locação em
-   andamento em data certa; fornecedor do site só nasce pelo formulário público.
+1. ~~17 telas continuam vazias na imagem~~ — **resolvido na frente 223**: cada uma recebeu dado fictício pelo roteiro
+   (prorrogação e troca aguardando decisão, contrato assinado a vencer, disparo agendado, saída rateada, conta vencida
+   com notificação em rascunho, licenciado ativo com território, lote de migração importado como histórico, NF de
+   entrada lançada à mão, carro à venda e dois fornecedores cadastrados pelo formulário do site). O licenciado de
+   exemplo cria outra empresa no banco, mas a comparação das 300 imagens antes e depois do dado novo mostrou que só
+   as telas do próprio módulo mudam.
 2. **5 imagens mostram texto fixo da própria tela que cita a empresa de verdade** (não é dado de pessoa):
    `email-contas-da-equipe` e `email-minhas-contas` (endereço de exemplo com o domínio da empresa e o nome do
    provedor), `inicio-entrar` (marca e logotipos na tela de entrada), `inicio-aparencia` e `marketing-indicacoes`
    (sigla da empresa em rótulo fixo). O mesmo acontece em texto fixo de `solicitacoes-ajustes-do-portal` e de
    `licenciados-planos` (recapturadas). Só muda alterando a tela.
+   Na frente 223 o mesmo texto fixo aparece em `site-area-do-fornecedor` (a página do site diz "pedido de compra da
+   SAL" e "Aguardando a análise da SAL") e em `licenciados-regras`. Segue como decisão do dono (P-217d).
+
+## Frente 223 — o que foi refeito e por quê
+
+- **Telas que estavam vazias (17):** as da lista acima.
+- **Site (2 imagens novas):** a página `site-aluguenasal/html/minha-conta.html` é servida dentro do navegador das
+  capturas, no endereço do servidor temporário, apontada para o portal desse servidor; todo pedido para fora de
+  127.0.0.1 (fontes, chat, redes sociais) é bloqueado. A sessão de exemplo é gravada direto no banco temporário (o
+  site só abre sessão com código enviado por WhatsApp ou e-mail, e a captura não envia nada). O recorte é só a área da
+  conta: o cabeçalho e o rodapé do site, com a marca e os contatos de verdade, ficam fora.
+- **Mudaram por causa do dado novo (6):** `licenciados-planos`, `migracao-numeracao`, `solicitacoes-atender-solicitacao`,
+  `solicitacoes-acessos`, `solicitacoes-ajustes-do-portal` e `frota-renovacao-venda`.
+- **Estavam desatualizadas em relação à tela e aos dados de hoje (7):** `frota-pendencias`, `qualidade-minhas-trilhas`,
+  `alcadas-historico`, `compliance-sistema`, `compliance-integridade`, `compliance-perfis` e `marketing-origem`.
+- **Não foram refeitas, embora o dado novo mude números nelas:** as listas e os painéis que ganham uma linha ou um
+  contador a mais (por exemplo `financeiro-lancamentos`, `financeiro-aging`, `frota-veiculos`, `comercial-pedidos`,
+  `governanca-minhas-decisoes`, `compliance-auditoria`). A legenda e o texto alternativo delas citam nomes, não
+  números, e continuam verdadeiros; uma captura nova mostraria um carro, uma conta e alguns registros a mais.
+- **Cuidado ao refazer `locavia-frota` junto com todas as outras:** em duas capturas completas a foto saiu com a fila de
+  abas rolada (a aba Frota fora da vista) e, numa delas, com o conteúdo de outra aba. Sozinha, a imagem publicada está
+  certa; ela não foi refeita.
 
 ## Defeitos de tela vistos nas imagens (anotados na frente 217; situação depois da frente 218)
 
@@ -89,7 +115,7 @@ O que cada veredito quer dizer:
 | ajustes-webhooks.webp | ajustes/webhooks | recapturada | Refeita na frente 218: o texto da tela traz o atalho para o capítulo do Manual. Antes: citava "docs/WEBHOOKS.md". |
 | ajustes-whatsapp.webp | ajustes/whatsapp | certa | a linha de situação mostra "a conexão caiu (código 428)", próprio do ambiente de exemplo sem WhatsApp |
 | alcadas-fila.webp | alcadas/fila | certa | fila vazia, a legenda diz |
-| alcadas-historico.webp | alcadas/historico | certa |  |
+| alcadas-historico.webp | alcadas/historico | recapturada | Frente 223: a imagem estava desatualizada (os dados de exemplo ganharam mais uma decisão). Imagem refeita e aberta; alt completado. |
 | alcadas-niveis.webp | alcadas/niveis | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt lista as pessoas como "campos" e não diz que não há nível cadastrado. Texto ajustado: alt. |
 | alcadas-regras.webp | alcadas/regras | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: sem regra (depende de nível). Texto ajustado: alt. |
 | bi-centros-de-custo.webp | orcamento-bi/centros-de-custo | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que a lista está vazia. Texto ajustado: alt. |
@@ -108,7 +134,7 @@ O que cada veredito quer dizer:
 | clientes-lista.webp | clientes/cadastro | certa |  |
 | clientes-relacionamento.webp | clientes/relacionamento | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há restrição nem cita Mesclagens e Configurar. Texto ajustado: alt. |
 | clientes-segmentos.webp | clientes/segmentos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há segmento. Texto ajustado: alt. |
-| comercial-contratos-a-vencer.webp | comercial/contratos-a-vencer | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há contrato terminando nem cita a coluna Renovação e o filtro Terminando em. |
+| comercial-contratos-a-vencer.webp | comercial/contratos-a-vencer | recapturada | Frente 223: a tela deixou de estar vazia — o contrato da locação em andamento recebe a via assinada de exemplo e aparece em A vencer, com os botões Abrir, Renovar e Tarefa. Imagem refeita e aberta; alt reescrito. |
 | comercial-contratos-dados-empresa.webp | comercial/contratos-dados-empresa | certa |  |
 | comercial-contratos-modelo.webp | comercial/contratos-modelo | certa |  |
 | comercial-contratos.webp | comercial/contratos | certa |  |
@@ -123,10 +149,10 @@ O que cada veredito quer dizer:
 | comercial-loc-espera.webp | comercial/loc-espera | legenda corrigida | campo é "WhatsApp" (não "Whats"); faltavam Categoria, CPF/CNPJ, Obs. e o botão Converter. Texto ajustado: alt e legenda. |
 | comercial-loc-lista-exportacao.webp | comercial/loc-lista-exportacao | legenda corrigida | alt e legenda chamavam de "botões" os números das reservas; os botões são Excel (CSV) e PDF. Texto ajustado: alt e legenda. |
 | comercial-loc-opcoes.webp | comercial/loc-opcoes | recapturada | Refeita na frente 218: o texto da tela traz o atalho para o capítulo do Manual. Antes: citava "docs/LOCACOES.md". |
-| comercial-loc-prorrogacoes.webp | comercial/loc-prorrogacoes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há prorrogação aguardando. |
+| comercial-loc-prorrogacoes.webp | comercial/loc-prorrogacoes | recapturada | Frente 223: um pedido de prorrogação de exemplo aguardando decisão. Imagem refeita e aberta; alt reescrito. |
 | comercial-loc-quem-pode.webp | comercial/loc-quem-pode | legenda corrigida | alt e legenda chamavam de botão a marca "Não". Texto ajustado: alt e legenda. |
 | comercial-loc-regras.webp | comercial/loc-regras | certa |  |
-| comercial-loc-trocas.webp | comercial/loc-trocas | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há troca aguardando. |
+| comercial-loc-trocas.webp | comercial/loc-trocas | recapturada | Frente 223: uma troca de categoria de exemplo (Popular para Sedan médio) aguardando decisão. Imagem refeita e aberta; alt reescrito. |
 | comercial-mapa-reservas.webp | comercial/loc-mapa-reservas | certa |  |
 | comercial-painel.webp | comercial/painel, por-perfil/gerente | certa |  |
 | comercial-pedido-decisao.webp | comercial/pedidos | certa |  |
@@ -137,14 +163,14 @@ O que cada veredito quer dizer:
 | comercial-tarifa-calendario.webp | comercial/tarifa-calendario | certa |  |
 | compliance-auditoria.webp | compliance/auditoria | recapturada | Refeita na frente 218: o detalhe mostra "Ajustes alterados" com o nome de tela de cada ajuste. Antes: nomes técnicos em inglês ("Chaves: Enabled, Origins", "Hours enabled, Menu text"). |
 | compliance-incidentes.webp | compliance/incidentes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos" (alt dizia "Compliance e segurança"); alt não diz que não há incidente. Texto ajustado: alt. |
-| compliance-integridade.webp | compliance/integridade | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
+| compliance-integridade.webp | compliance/integridade | recapturada | Frente 223: refeita porque a aba Pedidos LGPD, ao lado, ganhou contador. Aberta; texto mantido. |
 | compliance-lgpd.webp | compliance/lgpd | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos"; alt não diz que não há pedido. Texto ajustado: alt. |
-| compliance-perfis.webp | compliance/perfis | legenda corrigida | janela chama "Compliance e riscos"; o botão "Copiar como perfil da empresa" não aparece na imagem (perfis recolhidos). Texto ajustado: alt e legenda. |
+| compliance-perfis.webp | compliance/perfis | recapturada | Frente 223: refeita porque a aba Pedidos LGPD, ao lado, ganhou contador. Aberta; texto mantido. |
 | compliance-retencao.webp | compliance/retencao | recapturada | Refeita na frente 218 depois da correção da tela: campos de anos e meses com a unidade escrita ao lado. Antes: campos espremidos ("ano", "me"). Texto ajustado: alt e passo. |
 | compliance-riscos.webp | compliance/riscos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama "Compliance e riscos"; alt não diz que não há risco cadastrado nem cita a matriz. Texto ajustado: alt e legenda. |
 | compliance-seguranca-equipe.webp | compliance/seguranca-equipe | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
 | compliance-sessoes.webp | compliance/sessoes | recapturada | Refeita na frente 218 depois da correção da tela: a caixa "Avisar a pessoa pelo WhatsApp…" numa linha, com o texto ao lado. Texto ajustado: alt. |
-| compliance-sistema.webp | compliance/sistema | legenda corrigida | janela chama "Compliance e riscos". Texto ajustado: alt. |
+| compliance-sistema.webp | compliance/sistema | recapturada | Frente 223: refeita porque a aba Pedidos LGPD, ao lado, ganhou contador. Aberta; texto mantido. |
 | compras-alertas.webp | compras/alertas | certa |  |
 | compras-cotacoes.webp | compras/requisicoes | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ dos fornecedores de exemplo tem dígito válido: conferir se não pertencem a empresa de verdade. |
 | compras-estoque-avancado.webp | compras/estoque-avancado | legenda corrigida | campos e botão Salvar citados não aparecem (ficam no quadro recolhido). Texto ajustado: alt e legenda. |
@@ -171,7 +197,7 @@ O que cada veredito quer dizer:
 | despesas-minhas.webp | despesas/minhas | certa |  |
 | despesas-todas.webp | despesas/todas | certa |  |
 | diretoria-painel.webp | diretoria/painel | legenda corrigida | alt trazia texto colado com números ("Pendências críticas4 item(ns)"). Texto ajustado: alt e legenda. |
-| disparos-novo-disparo.webp | disparos/novo-disparo | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há disparo nem mostra a situação do WhatsApp. |
+| disparos-novo-disparo.webp | disparos/novo-disparo | recapturada | Frente 223: um disparo de exemplo agendado na lista (não é enviado: data futura e banco temporário sem WhatsApp). Imagem refeita e aberta; legenda e alt reescritos. |
 | documentos-busca.webp | documentos/busca | certa |  |
 | documentos-modelos.webp | documentos/modelos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há modelo. Texto ajustado: alt. |
 | documentos-quem-acessa.webp | documentos/quem-acessa | legenda corrigida | alt e legenda chamavam de botão a marca "Não". Texto ajustado: alt e legenda. |
@@ -203,7 +229,7 @@ O que cada veredito quer dizer:
 | financeiro-importar.webp | financeiro/importar | certa |  |
 | financeiro-lancamentos.webp | financeiro/lancamentos, por-perfil/financeiro | certa |  |
 | financeiro-novo-lancamento.webp | financeiro/lancamentos | certa |  |
-| financeiro-rateio.webp | financeiro/rateio | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz que não há movimentação; juntava valor ao nome do campo. |
+| financeiro-rateio.webp | financeiro/rateio | recapturada | Frente 223: duas saídas de exemplo, uma já rateada entre dois centros de custo. Imagem refeita e aberta; legenda e alt reescritos (faltavam o campo Conta e a coluna Centro de custo / rateio). |
 | financeiro-reajustes.webp | financeiro/reajustes | certa | desligado por padrão, a legenda diz |
 | financeiro-recorrentes.webp | financeiro/recorrentes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há recorrente. Texto ajustado: alt. |
 | financeiro-regras-conciliacao.webp | financeiro/regras-conciliacao | certa |  |
@@ -239,11 +265,11 @@ O que cada veredito quer dizer:
 | frota-multas.webp | frota/multas | certa |  |
 | frota-os-ficha.webp | frota/ordens-de-servico | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
 | frota-os.webp | frota/ordens-de-servico | certa |  |
-| frota-pendencias.webp | frota/pendencias | certa | sem pendência, a legenda diz |
+| frota-pendencias.webp | frota/pendencias | recapturada | Frente 223: a imagem estava desatualizada (dizia "Nenhuma pendência"; a tela atual lista recall pendente e OS que pode estar na garantia). Imagem refeita e aberta; legenda, alt e a regra do capítulo atualizados. |
 | frota-pneus.webp | frota/pneus | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há pneu nem cita os cartões. Texto ajustado: alt. |
 | frota-preventiva.webp | frota/preventiva | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há plano. Texto ajustado: alt. |
 | frota-recall.webp | frota/recall | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há campanha. Texto ajustado: alt. |
-| frota-renovacao-venda.webp | frota/renovacao-venda | legenda corrigida | campos e botão Iniciar citados ficam no quadro recolhido. Texto ajustado: alt e legenda. |
+| frota-renovacao-venda.webp | frota/renovacao-venda | recapturada | Frente 223: o carro de exemplo à venda aparece em Desmobilização e venda em andamento. Imagem refeita e aberta; alt ajustado. |
 | frota-rentabilidade.webp | frota/rentabilidade | certa |  |
 | frota-revisao-lote.webp | frota/revisao-lote | certa | fila vazia, a legenda diz |
 | frota-saida.webp | frota/veiculos | certa |  |
@@ -278,14 +304,14 @@ O que cada veredito quer dizer:
 | juridico-contratos.webp | juridico/contratos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há contrato. Texto ajustado: alt. |
 | juridico-custos.webp | juridico/custos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há custo. Texto ajustado: alt. |
 | juridico-modelos.webp | juridico/modelos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há modelo. Texto ajustado: alt. |
-| juridico-notificacoes.webp | juridico/notificacoes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. alt não diz o aviso "Nenhum cliente com contas vencidas nesse prazo"; há também o quadro Notificações com o campo Situação. |
+| juridico-notificacoes.webp | juridico/notificacoes | recapturada | Frente 223: o cliente de exemplo que já estava em atraso ganhou uma conta vencida há mais de 15 dias e uma notificação em rascunho. Imagem refeita e aberta; alt reescrito. |
 | juridico-prazos.webp | juridico/prazos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz os avisos "Nenhum prazo em aberto", "Nenhuma audiência agendada", "Nenhum feriado local cadastrado". Texto ajustado: alt. |
 | juridico-processos.webp | juridico/processos | certa |  |
-| licenciados-indicadores.webp | licenciados/indicadores | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; alt não cita os cartões nem o aviso "Nenhum licenciado ativo ou suspenso". |
-| licenciados-lista.webp | licenciados/lista | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; aviso "Nenhum licenciado cadastrado". |
-| licenciados-planos.webp | licenciados/planos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama Licenciados e franquias; aviso "Nenhum plano cadastrado"; texto fixo da tela cita a sigla da empresa. Texto ajustado: alt. |
-| licenciados-regras.webp | licenciados/regras | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; aviso "Nenhum licenciado ativo ou suspenso". |
-| licenciados-territorios.webp | licenciados/territorios | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Licenciados e franquias; aviso "Nenhuma cidade cadastrada". |
+| licenciados-indicadores.webp | licenciados/indicadores | recapturada | Frente 223: um licenciado ativo de exemplo. Imagem refeita e aberta; legenda e alt reescritos. |
+| licenciados-lista.webp | licenciados/lista | recapturada | Frente 223: um licenciado ativo de exemplo, com plano, território e contrato. Imagem refeita e aberta; alt reescrito. |
+| licenciados-planos.webp | licenciados/planos | recapturada | Frente 223: o quadro O que seria devido passou a mostrar o licenciado de exemplo. Imagem refeita e aberta; alt ajustado. O texto fixo da tela continua citando a sigla da empresa (P-217d). |
+| licenciados-regras.webp | licenciados/regras | recapturada | Frente 223: o quadro Limites do plano mostra o licenciado de exemplo. Imagem refeita e aberta; alt reescrito. O texto fixo da tela cita a sigla da empresa e a palavra "audit" (anotado no relatório da frente). |
+| licenciados-territorios.webp | licenciados/territorios | recapturada | Frente 223: as duas cidades do licenciado de exemplo. Imagem refeita e aberta; alt reescrito. |
 | licitacoes-agenda.webp | licitacoes/agenda | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: vazia, o alt diz. |
 | licitacoes-certidoes.webp | licitacoes/certidoes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma certidão cadastrada". Texto ajustado: alt. |
 | licitacoes-contratos-publicos.webp | licitacoes/contratos-publicos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhum contrato com esse filtro"; alt não cita o campo Situação. Texto ajustado: alt. |
@@ -320,23 +346,23 @@ O que cada veredito quer dizer:
 | marketing-envios.webp | marketing/envios | certa | formulário de novo envio; alt cita os primeiros campos |
 | marketing-indicacoes.webp | marketing/indicacoes | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. programa desligado e sem benefício definido; rótulo fixo da tela cita a sigla da empresa. |
 | marketing-nps.webp | marketing/nps | certa |  |
-| marketing-origem.webp | marketing/origem | certa |  |
+| marketing-origem.webp | marketing/origem | recapturada | Frente 223: a aparência mudou (o botão Marcar origem passou para a linha de baixo dos filtros). Imagem refeita e aberta; alt completado. |
 | marketing-relatorio.webp | marketing/relatorio | certa | o quadro Por campanha aparece sem campanha |
 | migracao-anexos.webp | migracao/anexos | legenda corrigida | a janela na tela chama Migração de dados; alt não cita o campo Os arquivos são de. Texto ajustado: alt. |
-| migracao-conferencia-locavia.webp | migracao/conferencia-locavia | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nada ainda". |
-| migracao-conferencia.webp | migracao/conferencia | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nada simulado ou importado ainda". |
+| migracao-conferencia-locavia.webp | migracao/conferencia-locavia | recapturada | Frente 223: um lote de contratos antigos de exemplo importado. Imagem refeita e aberta; legenda e alt reescritos. |
+| migracao-conferencia.webp | migracao/conferencia | recapturada | Frente 223: o lote de exemplo conferido (arquivo igual ao gravado). Imagem refeita e aberta; legenda e alt reescritos. |
 | migracao-dados-de-origem.webp | migracao/dados-de-origem | legenda corrigida | a janela na tela chama Migração de dados. Texto ajustado: alt. |
-| migracao-historico.webp | migracao/historico | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nada encontrado". |
-| migracao-lotes.webp | migracao/lotes | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Migração de dados; aviso "Nenhum lote ainda". |
-| migracao-numeracao.webp | migracao/numeracao | legenda corrigida | a janela na tela chama Migração de dados; a tabela tem mais colunas do que o alt dizia. Texto ajustado: alt. |
+| migracao-historico.webp | migracao/historico | recapturada | Frente 223: três contratos antigos de exemplo no histórico. Imagem refeita e aberta; alt reescrito. |
+| migracao-lotes.webp | migracao/lotes | recapturada | Frente 223: um lote de exemplo na situação Importado. Imagem refeita e aberta; alt reescrito. |
+| migracao-numeracao.webp | migracao/numeracao | recapturada | Frente 223: refeita porque o lote de exemplo muda a linha do modo atual (maior número do histórico importado). Aberta; alt completado. |
 | patfrota-alienacao-contrato.webp | patrimonio-frota/alienacao | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
 | patfrota-alienacao-parcelas.webp | patrimonio-frota/alienacao | certa | tela rolada: o cabeçalho da tabela não aparece (efeito da captura, conferido na frente 218: a tela não tem defeito) |
 | patfrota-alienacao.webp | patrimonio-frota/alienacao | certa |  |
 | patfrota-cadastros.webp | patrimonio-frota/cadastros | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama Patrimônio da frota, OS e compras; aviso "Nenhum registro"; alt não cita o campo Tabela. Texto ajustado: alt e legenda. |
-| patfrota-nf-entrada.webp | patrimonio-frota/nf-entrada | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Patrimônio da frota, OS e compras; aviso "Nenhuma nota". |
+| patfrota-nf-entrada.webp | patrimonio-frota/nf-entrada | recapturada | Frente 223: uma nota de entrada de exemplo, lançada à mão. Imagem refeita e aberta; alt reescrito. A tela mostra o CNPJ do fornecedor sem pontuação (anotado no relatório da frente). |
 | patfrota-os.webp | patrimonio-frota/complementos | certa |  |
 | patfrota-rascunhos.webp | patrimonio-frota/rascunhos | recapturada | Refeita na frente 218 depois da correção da tela: o CNPJ do favorecido aparece com pontuação (CNPJ de exemplo, sequência evidente). |
-| patfrota-venda.webp | patrimonio-frota/venda | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. janela chama Patrimônio da frota, OS e compras; avisos "Nenhum carro à venda" e "Nenhuma venda". |
+| patfrota-venda.webp | patrimonio-frota/venda | recapturada | Frente 223: um carro de exemplo à venda. Imagem refeita e aberta; alt reescrito. |
 | patrimonio-bens.webp | patrimonio/bens | certa | a tela avisa que ainda não há categorias |
 | patrimonio-depreciacao.webp | patrimonio/depreciacao | legenda corrigida | alt trazia o mês e o ano no nome da coluna (data que muda). Texto ajustado: alt. |
 | patrimonio-inventario.webp | patrimonio/inventario | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhum inventário". Texto ajustado: alt. |
@@ -344,7 +370,7 @@ O que cada veredito quer dizer:
 | patrimonio-relatorios.webp | patrimonio/relatorios | certa |  |
 | qualidade-indicadores.webp | qualidade/indicadores | certa |  |
 | qualidade-materiais.webp | qualidade/materiais | certa |  |
-| qualidade-minhas-trilhas.webp | qualidade/minhas-trilhas | certa |  |
+| qualidade-minhas-trilhas.webp | qualidade/minhas-trilhas | recapturada | Frente 223: a imagem estava desatualizada (a tela atual mostra antes o quadro POPs para ler e aceitar). Imagem refeita e aberta; legenda e alt atualizados. |
 | qualidade-nao-conformidades.webp | qualidade/nao-conformidades | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma não conformidade neste filtro"; alt citava só um dos três campos. Texto ajustado: alt. |
 | qualidade-pops.webp | qualidade/pops | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhum POP cadastrado". Texto ajustado: alt. |
 | qualidade-registros.webp | qualidade/registros | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: avisos "Nenhum registro neste filtro" e "Nenhuma conclusão neste filtro". Texto ajustado: alt. |
@@ -363,8 +389,10 @@ O que cada veredito quer dizer:
 | rh-minha-area.webp | rh/minha-area | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
 | rh-ponto.webp | rh/ponto | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
 | rh-solicitacoes.webp | rh/solicitacoes | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
-| solicitacoes-acessos.webp | solicitacoes/acessos | certa | vazia, o alt diz |
-| solicitacoes-ajustes-do-portal.webp | solicitacoes/ajustes-do-portal | recapturada | Recapturada sem o dado que parecia de verdade. Antes: o campo Endereço da página de acompanhamento mostra o endereço de verdade do site da empresa; texto fixo da tela cita e-mail do domínio e o provedor. Texto ajustado: alt. |
-| solicitacoes-atender-solicitacao.webp | solicitacoes/atender-solicitacao | certa | vazia, o alt e a legenda dizem |
-| solicitacoes-fornecedores.webp | solicitacoes/fornecedores | problema que ficou | A tela continua vazia na imagem (não recebeu dado de exemplo); o texto alternativo agora diz que está vazia. aviso "Nenhum fornecedor"; alt não cita Situação e Área. |
+| site-area-do-fornecedor.webp | site/area-do-fornecedor | recapturada | Frente 223 (P-217a): imagem nova. Página do site servida no próprio navegador das capturas, com sessão de exemplo e pedidos externos bloqueados; recorte só da área da conta (sem o cabeçalho e o rodapé do site). Aberta. O texto fixo da página cita a sigla da empresa (P-217d). |
+| site-minha-conta.webp | site/minha-conta | recapturada | Frente 223 (P-217a): imagem nova, feita do mesmo jeito, com o cliente de exemplo. Aberta. |
+| solicitacoes-acessos.webp | solicitacoes/acessos | recapturada | Frente 223: refeita só porque as abas ao lado ganharam contador; a tela do capítulo é a mesma. Aberta; texto mantido. |
+| solicitacoes-ajustes-do-portal.webp | solicitacoes/ajustes-do-portal | recapturada | Frente 223: refeita só porque as abas ao lado ganharam contador; a tela do capítulo é a mesma. Aberta; texto mantido. O texto fixo da tela continua citando a empresa (P-217d). |
+| solicitacoes-atender-solicitacao.webp | solicitacoes/atender-solicitacao | recapturada | Frente 223: a lista deixou de estar vazia (pedido de segunda via de um cliente de exemplo e os dois cadastros de fornecedor). Imagem refeita e aberta; legenda e alt reescritos. |
+| solicitacoes-fornecedores.webp | solicitacoes/fornecedores | recapturada | Frente 223: dois fornecedores de exemplo (um em análise, um aprovado), cadastrados pela equipe pelo mesmo formulário do site. Imagem refeita e aberta; alt reescrito. |
 | tarefas-usar.webp | tarefas/usar | certa |  |

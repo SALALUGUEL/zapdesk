@@ -2,11 +2,16 @@
 // Cada item vira public/manual/img/<arquivo>.webp. A legenda, o texto alternativo e o capítulo onde a imagem aparece
 // ficam no conteúdo do Manual (public/manual/<modulo>.json, campo "imagens") — aqui é só o caminho até a tela.
 //
-// Item: { arquivo, ir: async (A, D) => {…}, alvo?, alturaMax?, inteira?, semLogin?, depois?: async (A, D) => {…} }
+// Item: { arquivo, ir: async (A, D) => {…}, alvo?, alturaMax?, inteira?, semLogin?, depois?: async (A, D) => {…},
+//         propria?: async ({ browser, base, UA, dados }) => PNG (223: foto de página fora do painel) }
 //   A = funções de apoio de scripts/manual-capturas-tela.mjs (modulo, aba, clicar, clicarTexto, preencher, rolarAte…)
 //   D = o que scripts/manual-capturas-dados.mjs cadastrou (ids dos carros, clientes, pedidos…)
 //   Sem "alvo", a foto é da janela do módulo aberta (a área útil); "inteira" fotografa a tela toda.
 // Nome do arquivo: <módulo>-<assunto>, minúsculas, sem acento, com hífen. Mudou a tela? Rode o script de novo.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Próxima sexta-feira às 9h e a terça seguinte (o período pega um fim de semana: aparece o acréscimo de calendário). */
@@ -52,6 +57,45 @@ async function sairDaConversa(A) {
   await A.page.evaluate(() => { document.querySelector('#btnBack')?.click(); document.querySelector('#convView')?.classList.add('hidden'); document.querySelector('#emptyState')?.classList.remove('hidden'); document.querySelector('#tabs [data-filter="fila"]')?.click(); });
   await A.pausa(600);
 }
+
+// 223 (P-217a): as duas páginas do site público (site-aluguenasal/html) — Minha conta do cliente e a área do fornecedor.
+// A página é servida daqui mesmo, dentro do navegador das capturas, no endereço do servidor temporário (/site-exemplo/…),
+// apontada para o portal desse servidor (atributo data-portal-api, que a própria página aceita). Qualquer pedido para
+// fora de 127.0.0.1 (fontes, chat, redes sociais) é BLOQUEADO: nada sai do computador e nada chega à produção.
+// A sessão é a de exemplo criada em manual-capturas-dados.mjs (D.site). O recorte é só a área da conta: o cabeçalho
+// e o rodapé do site (marca, telefone e e-mail de verdade) ficam fora da imagem.
+const PASTA_SITE = fileURLToPath(new URL('../site-aluguenasal/html/', import.meta.url));
+const TIPOS_SITE = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const paginaDoSite = (quem, endereco, preparar, alturaMax = 900) => async ({ browser, base, UA, dados }) => {
+  const token = dados.site?.[quem];
+  if (!token) throw new Error(`sem sessão de exemplo do site para "${quem}" (o roteiro de dados não conseguiu criar)`);
+  if (!fs.existsSync(PASTA_SITE)) throw new Error('a pasta site-aluguenasal/html não existe nesta cópia');
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1, colorScheme: 'light', userAgent: UA, locale: 'pt-BR', timezoneId: 'America/Cuiaba' });
+  try {
+    await ctx.route('**/*', async (rota) => {
+      const u = new URL(rota.request().url());
+      if (u.origin !== base) return rota.abort();
+      if (!u.pathname.startsWith('/site-exemplo/')) return rota.continue();
+      const arquivo = path.normalize(path.join(PASTA_SITE, decodeURIComponent(u.pathname.slice('/site-exemplo/'.length))));
+      if (!arquivo.startsWith(PASTA_SITE) || !fs.existsSync(arquivo) || !fs.statSync(arquivo).isFile()) return rota.fulfill({ status: 404, body: 'não encontrado' });
+      let corpo = fs.readFileSync(arquivo);
+      if (arquivo.endsWith('.html')) corpo = corpo.toString('utf8').replace(/<html\b/, '<html data-portal-api="/portal/api"');
+      return rota.fulfill({ status: 200, contentType: TIPOS_SITE[path.extname(arquivo)] || 'application/octet-stream', body: corpo });
+    });
+    await ctx.addInitScript((t) => { try { localStorage.setItem('sal-portal-sessao', JSON.stringify({ token: t })); } catch { /* sem armazenamento */ } }, token);
+    const page = await ctx.newPage();
+    await page.goto(`${base}/site-exemplo/${endereco}`);
+    await page.waitForSelector('[data-portal] [role="tab"]', { timeout: 15000 });
+    // o cabeçalho do site é fixo no alto e cobriria o começo do recorte: fica escondido (ele traz a marca e os contatos de verdade)
+    await page.addStyleTag({ content: '.topbar, header.site, footer.site, .whatsapp-flutuante { display: none !important; }' });
+    await page.waitForTimeout(1200);
+    if (preparar) await preparar(page);
+    await page.evaluate(() => document.activeElement?.blur?.());
+    const caixa = await page.locator('[data-portal] .container').first().boundingBox();
+    const y = caixa.y + await page.evaluate(() => window.scrollY);
+    return await page.screenshot({ type: 'png', animations: 'disabled', fullPage: true, clip: { x: caixa.x - 12, y: y - 12, width: caixa.width + 24, height: Math.min(caixa.height + 24, alturaMax) } });
+  } finally { await ctx.close(); }
+};
 
 export const ROTEIRO = [
   // ------------------------------------------------------------------ Primeiros passos e o próprio Manual
@@ -178,6 +222,13 @@ export const ROTEIRO = [
   { arquivo: 'inicio-aparencia', ir: async (A) => { await A.fechar(); await A.page.evaluate(() => document.querySelector('[data-menu="wall"]').click()); await A.page.waitForSelector('#wallDlg[open]'); await A.pausa(700); } },
   { arquivo: 'inicio-filtro-regional', alvo: '#emptyState', alturaMax: 330, ir: async (A) => { await A.fechar(); await sairDaConversa(A); await A.page.evaluate(() => { const e = document.querySelector('#emptyState'); if (e) e.scrollTop = 0; }); await A.page.locator('select[data-pe-regional]').first().selectOption({ index: 1 }); await A.pausa(2200); },
     depois: async (A) => { await A.page.locator('select[data-pe-regional]').first().selectOption({ index: 0 }); await A.pausa(1500); } }, // volta para "Todas as regionais": as próximas fotos não saem filtradas
+  // 223 (P-217a): as duas páginas do site, com a sessão de exemplo (ver paginaDoSite, acima)
+  { arquivo: 'site-minha-conta', propria: paginaDoSite('cliente', 'minha-conta.html') },
+  { arquivo: 'site-area-do-fornecedor', propria: paginaDoSite('fornecedor', 'minha-conta.html?tipo=fornecedor', async (page) => {
+    await page.click('[data-portal] [data-aba="requisicoes"]');
+    await page.waitForSelector('#req-form', { timeout: 10000 });
+    await page.waitForTimeout(600);
+  }, 1100) },
   // 206: o chat da equipe abre num painel (não é janela de módulo): a foto é da tela inteira
   { arquivo: 'equipe-conversar', inteira: true, ir: async (A) => { await A.fechar(); await A.page.evaluate(() => document.querySelector('#btnTeam').click()); await A.pausa(1200); } },
 ];

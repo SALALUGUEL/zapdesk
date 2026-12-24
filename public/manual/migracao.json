@@ -19,7 +19,7 @@
         {
           "arquivo": "migracao-lotes.webp",
           "legenda": "Lotes: enviar cada planilha exportada do sistema antigo, simular e só depois gravar. Nesta tela fica o botão Carregar.",
-          "alt": "Janela Migração de dados, aba Lotes. Campos: Planilha (XLSX ou CSV) e Observação. Botão: Carregar. Tabela com as colunas Entidade, Arquivo, Linhas, Situação e Resultado. Na imagem a lista está vazia: nenhum lote ainda."
+          "alt": "Janela Migração de dados, aba Lotes. Campos: O arquivo contém, Planilha (XLSX ou CSV) e Observação. Botão: Carregar. Tabela com as colunas Entidade, Arquivo, Linhas, Situação, Resultado e Quando. Na imagem, um lote de exemplo de contratos antigos na situação Importado, com o botão Abrir."
         }
       ],
       "aba": "migLotes",
@@ -49,7 +49,7 @@
         "Contrato **aberto** de um carro que o cadastro não mostra como **Locado** entra com aviso na simulação. A importação não muda a situação do carro: corrija na Frota ou no arquivo de veículos.",
         "**Desfazer** um lote é recusado quando algum registro dele foi alterado depois da importação, ou quando outro registro já aponta para ele. A tela mostra o motivo.",
         "Cada registro importado guarda o número do lote, para conferência.",
-        "Clientes: os campos **dias de tolerância para \"em débito\"** e **\"em débito\" automático** só são gravados quando quem importa tem a permissão de desbloquear cliente; a auditoria do cliente guarda o motivo \"migração lote N\". Sem essa permissão a linha entra, os dois campos ficam no padrão da empresa e o lote mostra o que deixou de aplicar.",
+        "Clientes: os campos **Dias de tolerância para \"em débito\" (do cliente)** e **\"Em débito\" automático (sim/não)** só são gravados quando quem importa tem a permissão de desbloquear cliente; a auditoria do cliente guarda o motivo \"migração lote N\". Sem essa permissão a linha entra, os dois campos ficam no padrão da empresa e o lote mostra o que deixou de aplicar.",
         "A lista mostra até 300 lotes, os carregados mais recentemente. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
@@ -77,7 +77,7 @@
         {
           "arquivo": "migracao-numeracao.webp",
           "legenda": "Numeração: informar o próximo número de contrato e de fatura de cada CNPJ, para continuar a sequência do sistema antigo. Nesta tela fica o botão Salvar.",
-          "alt": "Janela Migração de dados, aba Numeração. Quadro Contratos, com o campo Último nº de contrato no sistema antigo e o botão Salvar. Quadro Faturas e recibos por CNPJ, com a tabela Empresa (CNPJ), Fatura, Recibo e Informar últimos do sistema antigo, e uma empresa de exemplo."
+          "alt": "Janela Migração de dados, aba Numeração. Quadro Contratos, com o campo Último nº de contrato no sistema antigo e o botão Salvar. Quadro Faturas e recibos por CNPJ, com a tabela Empresa (CNPJ), Fatura, Recibo e Informar últimos do sistema antigo, e uma empresa de exemplo. A linha do modo atual já mostra o maior número de contrato do histórico importado de exemplo."
         }
       ],
       "aba": "migNum",
@@ -119,8 +119,8 @@
       "imagens": [
         {
           "arquivo": "migracao-conferencia.webp",
-          "legenda": "Conferência: comparar o total de cada planilha com o que foi gravado. A lista mostra Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas e Arquivo: soma.",
-          "alt": "Janela Migração de dados, aba Conferência. Quadros: Por entidade, Por CNPJ (contratos, faturas, recibos e contas) e Totais da SAL hoje (para comparar com os do sistema antigo). Tabela com as colunas Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas e Arquivo: soma. Na imagem não há nada simulado nem importado ainda."
+          "legenda": "Conferência: comparar o total de cada planilha com o que foi gravado. A lista mostra as linhas e a soma do arquivo, as recusadas e duplicadas, o que foi gravado e se confere.",
+          "alt": "Janela Migração de dados, aba Conferência. Quadros: Por entidade, Por CNPJ (contratos, faturas, recibos e contas) e Totais da SAL hoje (para comparar com os do sistema antigo). Tabela com as colunas Arquivo: linhas, Arquivo: válidas, Recusadas, Duplicadas, Arquivo: soma, SAL: registros, SAL: soma e Confere?. Na imagem, o lote de contratos antigos de exemplo: as linhas e a soma do arquivo iguais ao que foi gravado, com a marca de que confere."
         }
       ],
       "aba": "migConf",
@@ -161,7 +161,7 @@
         {
           "arquivo": "migracao-historico.webp",
           "legenda": "Histórico importado: consultar os documentos antigos guardados só como histórico. Nesta tela fica o botão Buscar.",
-          "alt": "Janela Migração de dados, aba Histórico importado. Campo: Busca. Botão: Buscar. Tabela com as colunas Tipo, Número, Cliente, Placa e Situação. Na imagem a lista está vazia: nada encontrado."
+          "alt": "Janela Migração de dados, aba Histórico importado. Campos: Tipo e Busca. Botão: Buscar. Tabela com as colunas Tipo, Número, Cliente, Placa, Situação, Datas, Valor e Lote. Na imagem, três contratos antigos de exemplo, encerrados ou cancelados, guardados como histórico."
         }
       ],
       "aba": "migHist",
@@ -202,8 +202,8 @@
       "imagens": [
         {
           "arquivo": "migracao-conferencia-locavia.webp",
-          "legenda": "Conferência LOCAVIA: comparar cada número com o relatório do sistema antigo antes do dia do corte. A lista mostra Entidade, Lotes importados, Linhas, Importadas e Recusadas.",
-          "alt": "Janela Migração de dados, aba Conferência LOCAVIA. Quadros: Por entidade e Numeração (continua do LOCAVIA). Tabela com as colunas Entidade, Lotes importados, Linhas, Importadas e Recusadas. Na imagem a tabela está vazia: nada foi importado ainda."
+          "legenda": "Conferência LOCAVIA: comparar cada número com o relatório do sistema antigo antes do dia do corte. A lista mostra Entidade, Lotes importados, Linhas, Importadas, Recusadas, Duplicadas, Soma e Colunas sem par.",
+          "alt": "Janela Migração de dados, aba Conferência LOCAVIA. Quadros: Por entidade e Numeração (continua do LOCAVIA). Tabela com as colunas Entidade, Lotes importados, Linhas, Importadas, Recusadas, Duplicadas, Soma e Colunas sem par. Na imagem, a linha dos contratos antigos de exemplo e, embaixo dela, a lista das entidades que ainda não têm lote."
         }
       ],
       "aba": "m171Conf",

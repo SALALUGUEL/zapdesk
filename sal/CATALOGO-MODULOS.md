@@ -1297,7 +1297,7 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Plataforma | Doze índices novos e consultas reescritas (reforma tributária, inadimplentes, indicadores, painel do Lion, custo total, precificação, exportação da Auditoria, portal do proprietário), com resposta idêntica | ✅ | src/core/indices-216.js; docs/DESEMPENHO-216.md; test/216-a-desempenho-identico.test.js |
 | Backup | Cifra, envio e restauração do banco em fluxo, mesmo formato de arquivo | ✅ | src/core/docs-crypto.js; src/backup.js; test/216-b-cifra-fluxo.test.js |
 | Manual | As 300 imagens abertas uma a uma e conferidas contra o capítulo; 45 telas vazias com dados fictícios; conferidor sem falso "não achado" | ✅ | docs/MANUAL-IMAGENS-217.md; test/217-manual-imagens.test.js |
-| Manual | Imagem dos 2 capítulos do site e das 17 telas ainda vazias | ⬜ | P-217a; P-217b |
+| Manual | Imagem dos 2 capítulos do site e das 17 telas que estavam vazias; 302 imagens, nenhum capítulo sem imagem | ✅ | scripts/manual-capturas-dados.mjs; scripts/manual-capturas-roteiro.mjs; docs/MANUAL-IMAGENS-217.md |
 
 ## Frente 219 — unidade na consulta, procura sem acento e mais listas com aviso (23/12/2026)
 
@@ -1338,4 +1338,10 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Fleet, Governança | Procura e período em Medições, Rascunhos e faturas e Reuniões | ✅ | test/220-b-listas.test.js |
 | Frota, Jurídico | Totais de Abastecimentos, Pedágios e Custos do jurídico somados no banco | ✅ | src/frota/combustivel.js; src/juridico.js; test/220-b-listas.test.js |
 | Plataforma | Procura sem acento em RH, jurídico, patrimônio, compras, Fleet, lançamentos contábeis e Qualidade | ✅ | src/core/sem-acento.js; test/220-b-listas.test.js |
+
+## Frente 223 — imagens do Manual (24/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Manual | Conferidor: nome escrito igual vale mais que o parecido; conferência completa sem diferença de grafia | ✅ | scripts/manual-conferir.mjs; scripts/manual-conferir-enfase.json; docs/MANUAL.md |
 

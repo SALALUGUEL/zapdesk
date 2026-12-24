@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 17 |
-| Resolvidas | 164 |
-| **Total de pendências** | **353** |
+| Abertas — desenvolvimento | 16 |
+| Resolvidas | 167 |
+| **Total de pendências** | **355** |
 
 Dentro de "dependem do dono":
 
@@ -212,7 +212,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-212a** | Aviso de ficha "alterada por outra pessoa": avisar uma vez e deixar gravar por cima, ou obrigar a reabrir a ficha? | Avisa uma vez; se a pessoa salvar de novo sem reabrir, grava por cima. Exemplo: Ana muda a CNH e salva; Bia, com a ficha aberta, muda o bairro e salva: vê o aviso; se salvar de novo, a CNH volta ao valor antigo. |
 | **P-212b** | Criar uma trava no banco para o número do contrato nunca repetir? | O número é contado; no ensaio de uso simultâneo não repetiu nem pulou, mas não há essa rede de proteção. |
 | **P-213c** | Diminuir a perda máxima de dados em caso de desastre? | A cópia de segurança é diária (a partir das 3h): o que foi lançado depois da última cópia se perde, até 24 horas. Diminuir exige cópia mais frequente, que não está construída. |
-| **P-217d** | Trocar o texto fixo de tela que cita a SAL (exemplos de e-mail com o domínio, sigla em rótulos, marca na entrada) pelo nome da empresa cadastrada? | Só importa se a plataforma for licenciada a outras empresas; para a SAL está certo como está. |
+| **P-217d** | Trocar o texto fixo de tela que cita a SAL (exemplos de e-mail com o domínio, sigla em rótulos, marca na entrada) pelo nome da empresa cadastrada? | Só importa se a plataforma for licenciada a outras empresas; para a SAL está certo como está. Também na página do fornecedor no site e em Licenciados › Regras (frente 223). |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -347,14 +347,13 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-213a** | Conferir o envio da cópia em partes contra o Dropbox de verdade antes de o banco passar de 140 MB. | Só foi testado contra Dropbox simulado. Depende de a base crescer ou de autorização do dono para um envio de teste. |
 | **P-216a** | Contabilidade: "Gerar do Financeiro" e "lançar em lote" de um mês cheio (cerca de 2.000 lançamentos) ainda podem passar de 0,5 s; medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | São gravações; as leituras ficaram abaixo de 0,3 s na máquina de desenvolvimento. Não medido em produção. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
-| **P-217a** | Imagem dos 2 capítulos do Manual sobre o site (Minha conta e Área do fornecedor): pede captura própria do site público (servidor local, bloqueio de pedidos externos, sessão de exemplo). | 298 de 300 capítulos com tela têm imagem. |
-| **P-217b** | 17 telas ainda aparecem vazias nas imagens do Manual (licenciados, migração, prorrogações, trocas, contratos a vencer, novo disparo, rateio, notificações do jurídico, NF de entrada, venda de veículos, fornecedores do site). | A legenda diz que a lista está vazia. |
-| **P-217f** | Conferidor do Manual: olhar à mão cerca de 300 diferenças pequenas de grafia entre o Manual e a tela. | O nome do Compliance foi unificado na frente 218. |
 | **P-219e** | Medir o Relatório de atendimento com mais de 6.000 atendimentos e as listas de RH, jurídico, patrimônio, compras, recibos e contabilidade com dados (a base do ensaio não os povoa); planilha completa de Faturas leva 0,61 s com 19.841 faturas. | Nada passou de 0,5 s nas listas medidas, na máquina de desenvolvimento. |
 | **P-221a** | 28 listas de tela ainda sem aviso de corte (condutores, contratos a vencer, reajustes, alienação, pedidos da Assistência, autorizações de saída, relatórios das telas do LOCAVIA, benefícios, origens de marketing, disparos; 7 delas em compras, jurídico e RH). Em contratos a vencer e fechamentos com pagamento o filtro de unidade é aplicado depois do corte: conferir e corrigir com teste. | 77 das 115 consultas da varredura avisam (frente 221); lista em docs/ENSAIO-CARGA-212.md, seção "Frente 221". |
 | **P-221b** | Medir na base grande as contagens novas (reservas, documentos, A faturar, Assistência) e criar índice se alguma passar de 0,5 s; registrar a "falha antes" de Assistência, taxas, movimentações e arquivo de notas de entrada (hoje a prova é a leitura do código); abrir no navegador as telas com aviso novo vistas só por código. | Cinco telas foram abertas no computador e no celular. |
 | **P-221c** | Procura de Conversas não ignora acento; tipos de decisão que outros módulos registram na fila das Alçadas (Marketing) não informam corte. | Só pesa com mais de 300 conversas no filtro ou 500 decisões por origem. |
 | **P-220a** | Procura sem acento nas listas de escolha do Jurídico (seletores de processo e de parte). Das 95 telas capturadas na frente 220, cerca de 12 foram olhadas à mão; as demais só por verificação automática. | As listas principais já ignoram acento; o QA de telas passa. |
+| **P-223a** | Defeitos de tela vistos nas imagens da frente 223: CNPJ e CPF sem pontuação em Notas de entrada e no Aging; palavra "audit" em Licenciados › Regras; texto de Frota › Pendências sem recall e garantia; botão Marcar origem numa linha só dele; "6 jogo" (unidade sem plural) e "Nova resposta da equipe" em solicitação aberta pela própria equipe, na conta do site. | Nenhum impede o uso; as imagens mostram a tela como está. |
+| **P-223b** | Cadastros LOCAVIA › Frota: em captura completa a foto saiu com a fila de abas rolada e, uma vez, com o conteúdo de outra aba — ver se é defeito de tela ou só da captura. Cerca de 50 imagens do Manual mostram alguns registros a menos que os dados de exemplo de hoje. | A imagem publicada está certa; legendas citam nomes, não números. |
 
 ## Resolvidas
 
@@ -526,6 +525,9 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-219b** | 24/12/2026, frente 220 (procura e período em Fleet › Medições, Rascunhos e faturas e Governança › Reuniões) | test/220-b-listas.test.js |
 | **P-219c** | 24/12/2026, frente 220 (totais de Abastecimentos, Pedágios e Custos do jurídico somados no banco quando a lista é cortada) | test/220-b-listas.test.js |
 | **P-219d** | 24/12/2026, frente 220 (procura sem acento em RH, jurídico, patrimônio, compras, Fleet, lançamentos contábeis e Qualidade) | test/220-b-listas.test.js |
+| **P-217a** | 24/12/2026, frente 223 (os 2 capítulos do Site com imagem; página servida dentro do navegador das capturas, pedidos externos bloqueados; nenhum capítulo sem imagem) | scripts/manual-capturas-roteiro.mjs; test/211-i-manual-imagens.test.js |
+| **P-217b** | 24/12/2026, frente 223 (as 17 telas vazias ganharam dado fictício e imagem nova; outras 13 refeitas; 32 abertas uma a uma) | scripts/manual-capturas-dados.mjs; docs/MANUAL-IMAGENS-217.md; test/217-manual-imagens.test.js |
+| **P-217f** | 24/12/2026, frente 223 (361 diferenças olhadas: 6 corrigidas no Manual, 96 exceções com motivo, 259 eram alarme falso do conferidor, corrigido) | scripts/manual-conferir.mjs; scripts/manual-conferir-enfase.json |
 
 ## Histórico por frente
 
@@ -970,4 +972,7 @@ Defeitos corrigidos: em A faturar, itens já faturados escondiam os que faltavam
 
 ### Frente 220 — atalho do Manual no celular e sobras (24/12/2026)
 - P-218a, P-218b, P-219b, P-219c, P-219d resolvidas; P-220a (dev).
+
+### Frente 223 — imagens do Manual (24/12/2026)
+- P-217a, P-217b, P-217f resolvidas; P-223a, P-223b (dev); P-217d (dono) ampliada.
 

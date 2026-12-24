@@ -21,7 +21,7 @@
         {
           "arquivo": "licenciados-lista.webp",
           "legenda": "Licenciados: cadastrar cada licenciado, que ganha uma empresa própria e separada dentro da plataforma. Nesta tela fica o botão Novo licenciado.",
-          "alt": "Janela Licenciados e franquias, aba Licenciados. Botão: Novo licenciado. Tabela com as colunas Licenciado, CNPJ, Situação, Plano e Território. Na imagem a lista está vazia: nenhum licenciado cadastrado."
+          "alt": "Janela Licenciados e franquias, aba Licenciados. Botão: Novo licenciado. Campos de busca por nome ou CNPJ e de situação. Tabela com as colunas Licenciado, CNPJ, Situação, Plano, Território e Contrato. Na imagem, um licenciado de exemplo na situação Ativo, com o plano, as duas cidades do território e o período do contrato."
         }
       ],
       "aba": "licenLista",
@@ -68,7 +68,7 @@
         {
           "arquivo": "licenciados-planos.webp",
           "legenda": "Planos: cadastrar os planos de licenciamento. Nesta tela fica o botão Novo plano.",
-          "alt": "Janela Licenciados e franquias, aba Planos. Botão: Novo plano. Tabela com as colunas Plano, Módulos, Usuários, Carros, Unidades, Adesão, Mensalidade, Royalty e Licenciados, com um plano de exemplo, os valores ainda a definir e os atalhos Editar e arquivar. Embaixo, os quadros O que seria devido (relatório), sem licenciado ativo na imagem, e Por mês, com o campo Mês e o botão CSV."
+          "alt": "Janela Licenciados e franquias, aba Planos. Botão: Novo plano. Tabela com as colunas Plano, Módulos, Usuários, Carros, Unidades, Adesão, Mensalidade, Royalty e Licenciados, com um plano de exemplo, os valores ainda a definir e os atalhos Editar e arquivar. Embaixo, o quadro O que seria devido (relatório), com o licenciado ativo de exemplo e os valores ainda a definir, e o começo do quadro Por mês."
         }
       ],
       "aba": "licenPlanos",
@@ -112,7 +112,7 @@
         {
           "arquivo": "licenciados-territorios.webp",
           "legenda": "Territórios: ver qual licenciado tem cada cidade e se há conflito. A lista mostra Cidade, UF e Licenciados.",
-          "alt": "Janela Licenciados e franquias, aba Territórios. Tabela com as colunas Cidade, UF e Licenciados. Na imagem a lista está vazia: nenhuma cidade cadastrada."
+          "alt": "Janela Licenciados e franquias, aba Territórios. Marca “Nenhum conflito de território”. Tabela com as colunas Cidade, UF e Licenciados. Na imagem, as duas cidades do licenciado de exemplo, cada uma com o nome dele e a marca Ativo."
         }
       ],
       "aba": "licenTerr",
@@ -155,8 +155,8 @@
       "imagens": [
         {
           "arquivo": "licenciados-indicadores.webp",
-          "legenda": "Indicadores dos licenciados: ver os números da rede: ativos, em prospecção, suspensos, conflitos e contratos vencidos. A lista mostra Licenciado, Situação, Plano, Módulos e Usuários.",
-          "alt": "Janela Licenciados e franquias, aba Indicadores. Cartões com os números da rede e tabela com as colunas Licenciado, Situação, Plano, Módulos e Usuários. Na imagem a lista está vazia: nenhum licenciado ativo ou suspenso."
+          "legenda": "Indicadores dos licenciados: ver os números da rede: ativos, em prospecção, suspensos, conflitos e contratos vencidos. A lista mostra Licenciado, Situação, Plano, Módulos, Usuários, Carros e Unidades.",
+          "alt": "Janela Licenciados e franquias, aba Indicadores. Cartões com os números da rede (Ativos, Prospecção, Suspensos, Encerrados, Planos ativos, Conflitos de território, Acima do limite e Contratos vencidos) e tabela com as colunas Licenciado, Situação, Plano, Módulos, Usuários, Carros e Unidades. Na imagem, o licenciado ativo de exemplo, com o uso comparado aos limites do plano."
         }
       ],
       "aba": "licenInd",
@@ -198,7 +198,7 @@
         {
           "arquivo": "licenciados-regras.webp",
           "legenda": "Regras do licenciamento: ligar as opções de exclusividade, suspensão e limites. Nesta tela fica o botão Salvar opções.",
-          "alt": "Janela Licenciados e franquias, aba Regras. Botão: Salvar opções. Quadro Limites do plano (plano + exceções), com a tabela de colunas Licenciado, Plano, Usuários, Carros e Unidades. Na imagem a tabela está vazia: nenhum licenciado ativo ou suspenso."
+          "alt": "Janela Licenciados e franquias, aba Regras. Campos: Sobreposição de território com licenciado ativo e Bloquear os módulos fora do plano para a equipe dos licenciados. Botão: Salvar opções. Quadro Limites do plano (plano + exceções), com a tabela de colunas Licenciado, Plano, Usuários, Carros, Unidades e Ao passar. Na imagem, o licenciado ativo de exemplo, com o uso comparado aos limites do plano e a opção Só avisar (padrão). Embaixo começa o quadro Exceções ao limite."
         }
       ],
       "aba": "licenRegras",

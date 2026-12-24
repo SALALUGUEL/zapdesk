@@ -13,7 +13,7 @@
     {
       "id": "minhas-trilhas",
       "titulo": "Minhas trilhas (meus treinamentos)",
-      "imagens": [{ "arquivo": "qualidade-minhas-trilhas.webp", "legenda": "A aba Minhas trilhas mostra os treinamentos definidos para você: o nome da trilha, se é obrigatória, quanto já foi feito, o prazo e cada material com o botão Abrir.", "alt": "Janela Qualidade e treinamento, aba Minhas trilhas: linha com o cadastro no RH, uma trilha obrigatória de exemplo ainda não iniciada, com a barra de andamento, o prazo e dois materiais, cada um com o botão Abrir." }],
+      "imagens": [{ "arquivo": "qualidade-minhas-trilhas.webp", "legenda": "A aba Minhas trilhas mostra, no alto, os procedimentos (POPs) que você ainda precisa ler e aceitar e, embaixo, os treinamentos definidos para você: o nome da trilha, se é obrigatória, quanto já foi feito, o prazo e cada material com o botão Abrir.", "alt": "Janela Qualidade e treinamento, aba Minhas trilhas: linha com o cadastro no RH, o quadro POPs para ler e aceitar, com um procedimento de exemplo e o botão Ler e aceitar, e o quadro Minhas trilhas, com uma trilha obrigatória de exemplo ainda não iniciada, com a barra de andamento, o prazo e dois materiais, cada um com o botão Abrir." }],
       "aba": "qualMine",
       "rotulo": "🧭 Minhas trilhas",
       "acesso": {

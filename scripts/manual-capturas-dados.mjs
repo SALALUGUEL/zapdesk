@@ -4,6 +4,10 @@
 // Os cadastros entram pelas mesmas rotas que a tela usa (HTTP com o cookie do administrador do banco temporário).
 
 import zlib from 'node:zlib';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 
 const DIA = 86400;
 const agora = () => Math.floor(Date.now() / 1000);
@@ -124,9 +128,11 @@ export async function semear(api, { dataDir } = {}) {
   await api.post(`/api/lion/reservations/${D.resvEmpresa}/decision`, { decision: 'aprovar', justification: 'Empresa com cadastro aprovado' });
   await api.post(`/api/lion/reservations/${D.resvCancelada}/cancel`, { justification: 'Cliente desistiu da viagem' });
   // mais dois pedidos aprovados que ainda não retiraram o carro (para o mapa e o kanban de reservas)
+  D.resvExtras = []; // 223: os dois recebem o pedido de prorrogação e o de troca de categoria (mais abaixo)
   for (const [cli, mi, quando, dias] of [[k3, 6, T0 + DIA, 3], [k4, 7, T0 + 3 * DIA, 6]]) {
     const id = await pedido(cli, m[mi]?.id || D.modelo, quando, dias);
     if (id) await api.post(`/api/lion/reservations/${id}/decision`, { decision: 'aprovar', justification: 'Cadastro conferido' });
+    D.resvExtras.push({ id, fim: quando + dias * DIA, category_id: m[mi]?.category_id });
   }
 
   // ---------------------------------------------------------------- locação completa: contrato → saída → vistoria → devolução com avaria → fechamento
@@ -379,7 +385,8 @@ export async function semear(api, { dataDir } = {}) {
   // (alçadas, governança, licitações, plano de licenciamento, marketing, riscos e LGPD, qualidade, orçamento e metas,
   // jurídico, documentos da empresa, recorrente e acordo do financeiro, segmento e restrição do CRM, pneus, plano
   // preventivo, recall e garantia da frota, tarifa de balcão, grupos de despesa e inventários). Tudo inventado.
-  // De propósito NÃO há licenciado de exemplo: cada licenciado cria outra empresa no banco e mudaria as outras imagens.
+  // O licenciado de exemplo é cadastrado mais abaixo (frente 223). Ele cria outra empresa no banco, mas a comparação de
+  // todas as imagens antes e depois mostrou que só as do próprio módulo de Licenciados mudam.
   const nivel1 = await api.post('/api/alcadas/niveis', { name: 'Gerência', user_ids: [D.usuarios?.['diego.financeiro']].filter(Boolean) });
   const nivel2 = await api.post('/api/alcadas/niveis', { name: 'Diretoria', user_ids: [eu] });
   if (nivel1.id) await api.post('/api/alcadas/regras', { tipo: 'compra', min: '0,00', max: '5.000,00', level1_id: nivel1.id, aprovacoes: 1, notes: 'Compras do dia a dia (exemplo)' });
@@ -459,6 +466,67 @@ export async function semear(api, { dataDir } = {}) {
   if (D.local) await api.post('/api/compras/inventarios', { location_id: D.local });
   await api.post('/api/patrimonio/inventarios', { title: 'Inventário geral (exemplo)' });
 
+  // ---------------------------------------------------------------- frente 223: as 17 telas que ainda apareciam vazias
+  // (prorrogação e troca de categoria aguardando decisão, contrato a vencer, disparo agendado, movimentação rateada,
+  // cliente com conta vencida e notificação, licenciado, lote de migração, NF de entrada, carro à venda e fornecedores
+  // do site) e a sessão de exemplo das duas páginas do site. Tudo inventado; nada sai do computador: o disparo fica
+  // agendado para daqui a semanas e o banco temporário é apagado no fim, sem WhatsApp nem e-mail ligados.
+  // Fica ANTES das conversas de exemplo para a lista da Auditoria continuar terminando nos mesmos registros.
+  const [extra1, extra2] = D.resvExtras || [];
+  if (extra1?.id) await api.post(`/api/rent/reservas/${extra1.id}/prorrogacoes`, { new_end_at: `${dia(extra1.fim + 2 * DIA)}T18:00`, reason: 'Cliente pediu mais dois dias para voltar da viagem (exemplo)' });
+  const maior = (D.modelos || []).find((x) => x.category_id === D.catSedan && x.category_id !== extra2?.category_id) || (D.modelos || []).find((x) => x.category_id !== extra2?.category_id);
+  if (extra2?.id && maior) await api.post(`/api/rent/reservas/${extra2.id}/trocas`, { model_id: maior.id, reason: 'Cliente pediu um carro maior para a viagem (exemplo)' });
+  // Contrato a vencer: o contrato da locação em andamento (Cliente Exemplo Dois) recebe a via assinada — só contrato
+  // aceito ou assinado entra em "A vencer". O "arquivo assinado" é o desenho de exemplo, não um documento.
+  if (D.contrato2?.id) {
+    const fAss = new FormData(); fAss.append('file', new Blob([fotoExemplo(3)], { type: 'image/png' }), 'contrato-assinado-exemplo.png');
+    await api.post(`/api/contracts/${D.contrato2.id}/signed`, fAss);
+  }
+  // Disparos: um disparo agendado (não é enviado: a data é futura e o banco temporário não tem WhatsApp ligado)
+  await api.post('/api/broadcasts', { name: 'Horário de atendimento no feriado (exemplo)', bodies: ['Olá! A Locadora Exemplo atende em horário especial no feriado. Consulte os horários antes de retirar ou devolver o carro.'], audience: { type: 'recent', days: 90 }, send_at: `${dia(agora() + 20 * DIA)}T09:00`, optout_footer: true });
+  // Financeiro › Rateio: duas saídas na conta de exemplo; a primeira já dividida entre dois centros de custo
+  const despesaCx = ((await api.get('/api/caixa/categorias')).list || []).find((c) => c.kind === 'despesa' && c.parent_id);
+  const mov1 = await api.post('/api/caixa/movimentacoes', { account_id: D.conta, direction: 'saida', amount: '840,00', description: 'Conta de energia da matriz e da oficina (exemplo)', date: dia(agora() - 2 * DIA), ...(despesaCx ? { category_id: despesaCx.id } : {}) });
+  await api.post('/api/caixa/movimentacoes', { account_id: D.conta, direction: 'saida', amount: '260,00', description: 'Material de escritório (exemplo)', date: dia(agora() - 1 * DIA), ...(despesaCx ? { category_id: despesaCx.id } : {}) });
+  if (mov1.id) await api.put(`/api/financas/rateio/${mov1.id}`, { mode: 'pct', parts: [{ cost_center: 'ADM', pct: '60' }, { cost_center: 'FROTA', pct: '40' }] });
+  // Jurídico › Notificações: mais uma conta vencida, há mais de 15 dias, do cliente que JÁ estava em atraso nos dados
+  // de exemplo (Cliente Exemplo Três — assim nenhum outro cliente passa a aparecer "em débito"), e a notificação em rascunho
+  await api.post('/api/financeiro/lancamentos', { audience: 'cliente', doc: k3.doc, name: k3.name, description: 'Avaria da locação anterior — parcela em atraso (exemplo)', amount: '480,00', due_date: dia(agora() - 34 * DIA) });
+  const modeloNotif = ((await api.get('/api/juridico/modelos')).list || [])[0]?.id;
+  if (modeloNotif) await api.post('/api/juridico/notificacoes', { doc: k3.doc, template_id: modeloNotif, pay_by: dia(agora() + 10 * DIA) });
+  // Licenciados: um licenciado ativo no plano de exemplo, com duas cidades de território
+  const planoLic = ((await api.get('/api/licenciamento/planos')).list || [])[0]?.id;
+  const licenciado = await api.post('/api/licenciamento/licenciados', { razao_social: 'Licenciado Exemplo Rondonópolis Ltda', nome_fantasia: 'Locadora Exemplo Rondonópolis', cnpj: CNPJ_FORNECEDOR, email: 'contato@licenciado-exemplo.example', telefone: '(66) 99999-0120', responsavel_nome: 'Responsável Exemplo', ...(planoLic ? { plan_id: planoLic, status: 'ativo' } : {}), contract_start: dia(agora() - 200 * DIA), contract_end: dia(agora() + 530 * DIA) });
+  if (licenciado.id) await api.post(`/api/licenciamento/licenciados/${licenciado.id}/territorios`, { uf: 'MT', cidades: ['Rondonópolis', 'Primavera do Leste'] });
+  // Migração: um lote de contratos antigos (três linhas inventadas), simulado e gravado só como histórico
+  const planilha = ['Número do contrato;Situação;CPF/CNPJ;Placa;Retirada;Devolução;Valor total;Observações',
+    `1001;encerrado;${k2.doc};${c7.plate};10/01/2025;17/01/2025;1.260,00;Contrato de exemplo do sistema antigo`,
+    `1002;encerrado;${k3.doc};${c8.plate};03/03/2025;10/03/2025;1.190,00;Contrato de exemplo do sistema antigo`,
+    `1003;cancelado;${k5.doc};${c7.plate};05/05/2025;09/05/2025;720,00;Contrato de exemplo do sistema antigo`].join('\r\n');
+  const fLote = new FormData(); fLote.append('entity', 'contratos'); fLote.append('notes', 'Contratos antigos de exemplo'); fLote.append('file', new Blob([planilha], { type: 'text/csv' }), 'contratos-antigos-exemplo.csv');
+  const lote = await api.post('/api/migracao/lotes', fLote);
+  if (lote.id) { await api.post(`/api/migracao/lotes/${lote.id}/simular`, {}); await api.post(`/api/migracao/lotes/${lote.id}/importar`, { confirmacao: 'IMPORTAR' }); }
+  // Patrimônio da frota: uma NF de entrada lançada à mão (sem gerar contas a pagar) e um carro antigo à venda, com a venda aberta
+  await api.post('/api/frota-patrimonio/nf-entrada', { entity_id: D.ent, number: '1234', series: '1', supplier_doc: CNPJ_OFICINA, supplier_name: 'Autopeças Modelo Ltda', issue_date: dia(agora() - 3 * DIA), entry_date: dia(agora() - 2 * DIA), doc_value: '2.260,00', product_type: 'produto', nature_text: 'Compra de peças para a oficina (exemplo)', items: [{ description: 'Filtro de óleo', qty: '10', unit: '52,00' }, { description: 'Óleo 5W30 (litro)', qty: '40', unit: '43,50' }] });
+  const carroVenda = await api.post('/api/frota/veiculos', { plate: 'EXE9J09', brand: 'Volkswagen', model: 'Gol', year: 2020, color: 'Prata', km: 98700, category: 'Popular', unit_id: D.un1, purchase: '52.000,00', purchase_date: '2020-03-10', renavam: '00909099887', ipva_due: `${ano + 1}-03-31`, licensing_due: `${ano + 1}-06-30`, insurance_due: `${ano + 1}-08-15` });
+  if (carroVenda.id) {
+    const desm = await api.post('/api/frota/desmobilizacao', { vehicle_id: carroVenda.id, reason: 'venda', motive: 'Carro com mais de 90 mil km: renovação da frota (exemplo)', asking: '46.000,00' });
+    if (desm.id) {
+      await api.post(`/api/frota-patrimonio/desmobilizacao/${desm.id}/liberar-venda`, { justification: 'Checagens feitas no pátio; documentos em ordem (exemplo)' });
+      await api.post('/api/frota-patrimonio/vendas', { entity_id: D.ent, customer_doc: k5.doc, customer_name: k5.name, items: [{ vehicle_id: carroVenda.id, value: '45.000,00' }] });
+    }
+  }
+  // Solicitações › Fornecedores: dois cadastros abertos pela equipe em nome do fornecedor (o mesmo formulário do site);
+  // o primeiro é aprovado (é o que entra na área do fornecedor do site), o segundo fica em análise
+  const credenciar = async (campos) => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) for (const x of [].concat(v)) f.append(k, x); return api.post('/api/portal/requests', f); };
+  await credenciar({ type: 'credenciamento', name: 'Oficina Exemplo Ltda', doc: CNPJ_OFICINA, phone: '65999990121', email: 'contato@oficina-exemplo.example', contact_name: 'Responsável Exemplo', trade_name: 'Oficina Exemplo', categories: ['Oficina mecânica', 'Elétrica e ar-condicionado'], cities: 'Cuiabá, Várzea Grande', hours: 'Segunda a sexta, das 8h às 18h', payment: 'Boleto 28 dias', details: 'Oficina de exemplo: revisão, freios e suspensão para frotas.' });
+  await credenciar({ type: 'credenciamento', name: 'Guincho Exemplo Ltda', doc: CNPJ_CLIENTE, phone: '65999990122', email: 'contato@guincho-exemplo.example', contact_name: 'Atendente Exemplo', trade_name: 'Guincho Exemplo', categories: ['Guincho e reboque'], cities: 'Cuiabá', hours: '24 horas', payment: 'PIX', details: 'Guincho de exemplo: reboque leve na região de Cuiabá.' });
+  // e um pedido de cliente (segunda via), que também aparece na Minha conta dele no site
+  await credenciar({ type: 'documentos', name: k2.name, doc: k2.doc, phone: k2.phone, email: 'dois@cliente.example', doc_kind: 'Recibo de pagamento', details: 'Peço o recibo do sinal da reserva (exemplo).' });
+  const fornecedorSite = ((await api.get('/api/portal/suppliers')).list || []).find((x) => x.cnpj === CNPJ_OFICINA);
+  if (fornecedorSite?.id) await api.put(`/api/portal/suppliers/${fornecedorSite.id}`, { status: 'aprovado' });
+  D.site = await sessoesDoSite(api, dataDir, { cliente: k2.doc, fornecedor: fornecedorSite?.id ? CNPJ_OFICINA : null });
+
   // ---------------------------------------------------------------- frente 211: conversas de exemplo (chat do site)
   // Nenhum WhatsApp é usado: as conversas entram pelo chat do site do próprio servidor temporário. O texto de boas-vindas
   // do robô e o endereço do site são trocados pelos da empresa fictícia antes (nada real na imagem).
@@ -466,6 +534,41 @@ export async function semear(api, { dataDir } = {}) {
   await api.put('/api/webchat/settings', { enabled: true, origins: ['https://www.locadora-exemplo.example'] });
   D.conversas = await conversasDeExemplo(api);
   return D;
+}
+
+/**
+ * 223 (P-217a): sessão de exemplo para as duas páginas do site (Minha conta do cliente e Área do fornecedor).
+ * O site só abre a sessão com um código mandado por WhatsApp ou e-mail, e as capturas não mandam nada para fora.
+ * Por isso a conta nasce pelo primeiro passo do próprio site (informar o CPF/CNPJ, que não envia nada) e a sessão é
+ * gravada direto no banco TEMPORÁRIO das capturas (`dataDir`), do mesmo jeito que o servidor grava. Sem `dataDir`
+ * (quem chama não informou a pasta do banco), não há sessão e as fotos do site não saem.
+ * Com a sessão, o fornecedor de exemplo lança uma requisição pela própria área dele.
+ */
+async function sessoesDoSite(api, dataDir, docs) {
+  const banco = dataDir && path.join(dataDir, 'zapdesk.db');
+  if (!banco || !fs.existsSync(banco)) return {};
+  const pub = async (url, corpo, token) => {
+    const r = await fetch(api.base + url, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(corpo) });
+    if (!r.ok) api.falhas.push(`POST ${url} → ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return r.ok;
+  };
+  for (const [audience, doc] of Object.entries(docs)) if (doc) await pub('/portal/api/login/start', { audience, doc });
+  const sha = (x) => crypto.createHash('sha256').update(String(x)).digest('hex');
+  const tokens = {};
+  let db;
+  try {
+    db = new (createRequire(import.meta.url)('better-sqlite3'))(banco);
+    const t = agora();
+    for (const [audience, doc] of Object.entries(docs)) {
+      const conta = doc && db.prepare('SELECT id FROM portal_accounts WHERE audience = ? AND doc = ?').get(audience, doc);
+      if (!conta) { if (doc) api.falhas.push(`sessão do site: a conta de exemplo (${audience}) não foi criada`); continue; }
+      const token = crypto.randomBytes(32).toString('base64url');
+      db.prepare('INSERT INTO portal_sessions (account_id, token_hash, method, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)').run(conta.id, sha(`sessao:${token}`), 'codigo', t, t, t + DIA);
+      tokens[audience] = token;
+    }
+  } catch (err) { api.falhas.push(`sessão do site: ${String(err.message).split('\n')[0]}`); } finally { db?.close(); }
+  if (tokens.fornecedor) await pub('/portal/api/me/requisicoes', { title: 'Reposição de pastilhas de freio (exemplo)', notes: 'Entrega em 3 dias; boleto 28 dias.', items: [{ description: 'Jogo de pastilhas dianteiras', qty: '6', unit: 'jogo', price: '189,00' }, { description: 'Mão de obra da troca', qty: '6', unit: 'un', price: '60,00' }] }, tokens.fornecedor);
+  return tokens;
 }
 
 /** 211: três visitantes fictícios escrevem pelo chat do site; a primeira conversa é assumida e respondida. */
