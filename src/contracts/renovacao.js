@@ -18,6 +18,8 @@ import { audit } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
 import { ValidationError, NotFoundError } from '../core/validate.js';
 import { createRequest, STATUS as RESV_STATUS } from '../lion/reservations.js';
+import { contractScopeSql } from '../core/escopo.js'; // 222 (P-221a): escopo de unidade na consulta (antes do corte)
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 222 (P-221a): a lista informa o total do filtro
 
 migration('044_contratos_renovacao', (d) => {
   if (!hasColumn('reservation_requests', 'renews_contract_id')) d.exec('ALTER TABLE reservation_requests ADD COLUMN renews_contract_id INTEGER');
@@ -46,9 +48,9 @@ function renewalReservation(companyId, contractId) {
  * em até `dias` dias — ou já vencidos há até 30 dias, sem renovação emitida.
  * O fim vem do texto congelado do contrato (quote.period.end_at).
  */
-export function expiringContracts(companyId, { dias = 15, t = now() } = {}) {
+export function expiringContracts(companyId, { dias = 15, t = now(), scope = null } = {}) { // 222: scope = unidades de quem consulta (null = todas)
   const n = Math.max(1, Math.min(365, Math.round(Number(dias) || 15)));
-  const rows = db.prepare(`SELECT k.id, k.number, k.base_number, k.renewal_seq, k.status, k.customer_id, k.reservation_id, k.total_cents,
+  const rows = comTeto(`SELECT k.id, k.number, k.base_number, k.renewal_seq, k.status, k.customer_id, k.reservation_id, k.total_cents,
       CAST(json_extract(k.data_json, '$.quote.period.end_at') AS INTEGER) AS end_at,
       CAST(json_extract(k.data_json, '$.quote.period.start_at') AS INTEGER) AS start_at,
       json_extract(k.data_json, '$.quote.vehicle') AS vehicle_json,
@@ -56,9 +58,9 @@ export function expiringContracts(companyId, { dias = 15, t = now() } = {}) {
     FROM contracts k JOIN reservation_requests rr ON rr.id = k.reservation_id LEFT JOIN customers c ON c.id = k.customer_id AND c.company_id = k.company_id
     WHERE k.company_id = ? AND k.status IN ('aceito','assinado')
       AND NOT EXISTS (SELECT 1 FROM contracts x WHERE x.company_id = k.company_id AND x.base_number = k.base_number AND x.status != 'cancelado' AND x.renewal_seq > k.renewal_seq)
-      AND CAST(json_extract(k.data_json, '$.quote.period.end_at') AS INTEGER) BETWEEN ? AND ?
-    ORDER BY end_at, k.id LIMIT 500`).all(companyId, t - VENCIDOS_DIAS * DAY, t + n * DAY);
-  return rows.map((r) => {
+      AND CAST(json_extract(k.data_json, '$.quote.period.end_at') AS INTEGER) BETWEEN ? AND ?${contractScopeSql(scope, 'k', 'rr')}
+    ORDER BY end_at, k.id`, [companyId, t - VENCIDOS_DIAS * DAY, t + n * DAY], 500);
+  return levarTeto(rows, rows.map((r) => {
     const v = parseJson(r.vehicle_json);
     const ren = renewalReservation(companyId, r.id);
     return {
@@ -70,7 +72,7 @@ export function expiringContracts(companyId, { dias = 15, t = now() } = {}) {
       days_left: Math.ceil((r.end_at - t) / DAY), vencido: r.end_at < t,
       renovacao: ren ? { reservation_id: ren.id, code: ren.code, status: ren.status, status_label: RESV_STATUS[ren.status] || ren.status } : null,
     };
-  });
+  }));
 }
 
 /** Números para o Painel: a vencer em 15 dias e vencidos sem renovação (sem pedido de renovação). */

@@ -71,7 +71,8 @@
       ],
       "regras": [
         "A origem é registrada **sozinha** quando o cliente chega pelo chat ou pelos formulários do site, ou quando a primeira mensagem do WhatsApp traz o código de uma campanha ou cupom.",
-        "Para cada cliente vale a primeira origem registrada."
+        "Para cada cliente vale a primeira origem registrada.",
+        "A lista mostra até 1.000 origens do período, as mais recentes, e a caixa de pedidos sem origem olha os 300 pedidos mais recentes do período. Quando há mais, aparece o aviso **Lista cortada**: diminua o período ou escolha o canal ou a campanha."
       ],
       "duvidas": [["Aparece “Nenhuma origem registrada no período”.", "Ninguém chegou com origem identificada nas datas escolhidas."]],
       "chaves": ["origem", "lead", "de onde veio", "canal"]

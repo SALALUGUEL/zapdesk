@@ -36,7 +36,8 @@
         "Leia o aviso **⚠️ Como evitar que o WhatsApp bloqueie o número** antes de disparar.",
         "Quem respondeu SAIR nunca mais recebe disparo.",
         "O disparo só sai com o WhatsApp da empresa conectado.",
-        "Só o administrador faz disparos."
+        "Só o administrador faz disparos.",
+        "A tela mostra até 100 disparos (os que estão enviando, pausados ou agendados primeiro) e, em **Ver lista**, até 2.000 destinatários. Quando há mais, aparece o aviso **Lista cortada**, com quantos estão na tela e quantos existem; nos destinatários, escolha a situação para ver os demais."
       ],
       "duvidas": [
         ["Várias mensagens ficaram “Puladas”.", "São números que pediram para sair, sem WhatsApp ou que não podem receber."],

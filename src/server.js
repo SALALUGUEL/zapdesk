@@ -153,6 +153,7 @@ import { listRoutes } from './core/rotas.js'; // 138: lista das rotas para a var
 import { CSP_BASE, cspHtmlRigida, cspPainel } from './core/csp.js'; // 147
 import { setorPertence } from './core/setores-empresa.js'; // 210: vínculo com setor só da própria empresa
 import { ajusteComEmpresa, dadosDeTela } from './core/dados-empresa-214.js'; // 214 (P-211c): telefone, nome e site do cadastro da empresa
+import { semAcento } from './core/sem-acento.js'; // 222 (P-221c): procura de Conversas sem acento (função crm_norm)
 
 const PORT = Number(process.env.PORT || 3000);
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -437,8 +438,12 @@ app.get('/api/chats', auth, (req, res) => {
   if (filter === 'fechadas') where.push(priv && !q ? "c.status = 'fechada' AND c.assigned_to = @me" : "c.status = 'fechada'");
   const tagId = atdc.tagParaFiltro(req.user, req.query.tag); // 112: filtro por etiqueta (só as que a pessoa vê)
   if (tagId) where.push(`EXISTS (SELECT 1 FROM chat_tags ft WHERE ft.chat_id = c.id AND ft.tag_id = ${tagId})`);
-  if (q) where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.contract LIKE @q
-    OR c.company LIKE @q OR c.email LIKE @q OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND t.name LIKE @q))`);
+  // 222 (P-221c): nome, empresa, última mensagem e etiqueta também são procurados SEM ACENTO ("joao" acha "João"); telefone, documento,
+  // contrato e e-mail continuam como eram. O trecho sem acento só roda nas conversas que o LIKE não achou.
+  if (q) { params.qn = semAcento(String(q).trim()); where.push(`(c.name LIKE @q OR c.phone LIKE @q OR c.last_message LIKE @q OR c.doc LIKE @q OR c.contract LIKE @q
+    OR c.company LIKE @q OR c.email LIKE @q OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND t.name LIKE @q)
+    OR instr(crm_norm(c.name), @qn) > 0 OR instr(crm_norm(c.company), @qn) > 0 OR instr(crm_norm(c.last_message), @qn) > 0
+    OR EXISTS (SELECT 1 FROM chat_tags ct JOIN tags t ON t.id = ct.tag_id WHERE ct.chat_id = c.id AND instr(crm_norm(t.name), @qn) > 0))`); }
   const rows = db.prepare(`
     SELECT c.*, u.name AS assigned_name, d.name AS department_name FROM chats c
     LEFT JOIN users u ON u.id = c.assigned_to LEFT JOIN departments d ON d.id = c.department_id
@@ -904,7 +909,8 @@ const bcRow = (b) => ({ ...b, bodies: JSON.parse(b.bodies), audience: JSON.parse
 app.get('/api/broadcasts', auth, admin, (req, res) => {
   const list = db.prepare(`SELECT b.*, u.name AS created_by_name FROM broadcasts b LEFT JOIN users u ON u.id = b.created_by
     ORDER BY CASE b.status WHEN 'enviando' THEN 0 WHEN 'pausado' THEN 1 WHEN 'agendado' THEN 2 ELSE 3 END, b.send_at DESC LIMIT 100`).all();
-  res.json({ list: list.map(bcRow), engine: broadcast.engineInfo(), optouts: db.prepare('SELECT COUNT(*) AS n FROM broadcast_optout').get().n });
+  const total = list.length < 100 ? list.length : db.prepare('SELECT COUNT(*) FROM broadcasts').pluck().get(); // 222 (P-221a): a lista mostra 100; quando bate no teto, conta todos
+  res.json({ list: list.map(bcRow), total, limite: 100, cortada: total > list.length, engine: broadcast.engineInfo(), optouts: db.prepare('SELECT COUNT(*) AS n FROM broadcast_optout').get().n });
 });
 app.post('/api/broadcasts/count', auth, admin, wrap(async (req, res) => {
   const aud = req.body?.audience || {};
@@ -954,8 +960,12 @@ app.delete('/api/broadcasts/:id', auth, admin, wrap((req, res) => {
 }));
 app.get('/api/broadcasts/:id/recipients', auth, admin, (req, res) => {
   const st = String(req.query.status || '');
-  res.json(db.prepare(`SELECT chat_id, name, phone, status, error, sent_at, delivered_at, read_at, (SELECT m.status FROM messages m WHERE m.id = broadcast_recipients.message_id) AS wa_status FROM broadcast_recipients
-    WHERE broadcast_id = ? AND (? = '' OR status = ?) ORDER BY sent_at DESC, rowid LIMIT 2000`).all(req.params.id, st, st));
+  const list = db.prepare(`SELECT chat_id, name, phone, status, error, sent_at, delivered_at, read_at, (SELECT m.status FROM messages m WHERE m.id = broadcast_recipients.message_id) AS wa_status FROM broadcast_recipients
+    WHERE broadcast_id = ? AND (? = '' OR status = ?) ORDER BY sent_at DESC, rowid LIMIT 2000`).all(req.params.id, st, st);
+  if (req.query.com_total !== '1') return res.json(list); // a rota devolve a lista pura, como sempre
+  // 222 (P-221a): com ?com_total=1 devolve { list, total, limite, cortada } para a tela avisar o corte dos 2.000
+  const total = list.length < 2000 ? list.length : db.prepare("SELECT COUNT(*) FROM broadcast_recipients WHERE broadcast_id = ? AND (? = '' OR status = ?)").pluck().get(req.params.id, st, st);
+  res.json({ list, total, limite: 2000, cortada: total > list.length });
 });
 // Envia um teste para um número (o seu, por exemplo) antes de disparar para todos
 app.post('/api/broadcasts/test', auth, admin, wrap(async (req, res) => {

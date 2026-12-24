@@ -128,6 +128,7 @@
         ${r.pendentes.map((p) => `<tr><td><b>${esc(p.description)}</b><br><small class="muted">${esc(p.name || p.doc)}</small></td><td>${esc(p.index_name)}</td><td>${brDate(p.apply_from)}${p.ok_12m ? '' : `<br><small class="muted">menos de 12 meses: a partir de ${brDate(p.minimo)}</small>`}</td><td class="ds-num">${brl(p.amount_cents)}</td>
           <td>${r.can_propose && p.ok_12m ? `<button class="btn small" data-rj="propor" data-id="${p.recurring_id}">✍️ Informar índice</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum recorrente chegando à data-base.</td></tr>'}</table></div>
       <h4 style="margin:10px 0 4px">📝 Propostas aguardando aprovação</h4>
+      ${window.avisoTetoHtml?.({ ...(r.propostas_corte || {}), list: r.propostas }, 'propostas', 'Aparecem as mais recentes. Decida as que aparecem para as demais entrarem na lista.') || ''}
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Recorrente</th><th>Índice</th><th>De → para</th><th>Fonte</th><th></th></tr>
         ${r.propostas.map((a) => `<tr><td><b>${esc(a.description)}</b><br><small class="muted">data-base ${brDate(a.apply_from)} · por ${esc(a.proposed_by_name || '?')}</small></td><td>${esc(a.index_name)} ${esc(a.pct_label)}${a.period ? `<br><small class="muted">${esc(a.period)}</small>` : ''}</td>
           <td class="ds-num">${brl(a.old_cents)} → <b>${brl(a.new_cents)}</b></td><td><small>${esc(a.source)}</small></td>
@@ -138,6 +139,7 @@
           <td><select name="index_kind" ${r.can_propose ? '' : 'disabled'}>${idxOpts(x.index_kind)}</select></td><td><input name="index_label" value="${esc(x.index_label || '')}" maxlength="60" ${r.can_propose ? '' : 'disabled'} /></td>
           <td><select name="base_month" ${r.can_propose ? '' : 'disabled'}>${mOpts(x.base_month)}</select></td><td>${r.can_propose ? `<button class="btn small" data-rj="indice" data-id="${x.id}">💾</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum recorrente ativo.</td></tr>'}</table></div>
       <h4 style="margin:10px 0 4px">📜 Histórico</h4>
+      ${window.avisoTetoHtml?.({ ...(r.historico_corte || {}), list: r.historico }, 'reajustes decididos', 'Aparecem os mais recentes.') || ''}
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Recorrente</th><th>Data-base</th><th>Índice</th><th>Valor anterior → novo</th><th>Situação</th></tr>
         ${r.historico.map((a) => `<tr><td>${esc(a.description)}</td><td>${brDate(a.apply_from)}</td><td>${esc(a.index_name)} ${esc(a.pct_label)}</td><td class="ds-num">${brl(a.old_cents)} → ${brl(a.new_cents)}</td><td>${esc(a.status_label)}${a.decided_by_name ? `<br><small class="muted">${esc(a.decided_by_name)}${a.decision_note ? ` — ${esc(a.decision_note)}` : ''}</small>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nada ainda.</td></tr>'}</table></div>`;
     $('#frRjOpt')?.addEventListener('change', (e) => setOpt(e.target.checked));

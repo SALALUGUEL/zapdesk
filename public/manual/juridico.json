@@ -53,7 +53,8 @@
       "regras": [
         "Não há integração com tribunais: andamentos, audiências e prazos são lançados à mão.",
         "Os dados do Jurídico são reservados a quem tem a permissão.",
-        "**Lista grande:** a aba mostra até 2.000 processos, os ativos primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por objeto, parte, número ou comarca olha **todos** e não diferencia acento nem maiúsculas."
+        "**Lista grande:** a aba mostra até 2.000 processos, os ativos primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por objeto, parte, número ou comarca olha **todos** e não diferencia acento nem maiúsculas.",
+        "Ao escolher o cliente ou o colaborador de um processo, a procura pelo nome ignora acento e maiúsculas (\"joao\" acha \"João\")."
       ],
       "duvidas": [
         [
@@ -99,7 +100,8 @@
         }
       ],
       "regras": [
-        "O cálculo de dias úteis considera feriados nacionais, sábados, domingos e o recesso forense. **Confira sempre o prazo com o advogado.**"
+        "O cálculo de dias úteis considera feriados nacionais, sábados, domingos e o recesso forense. **Confira sempre o prazo com o advogado.**",
+        "Os feriados e suspensões locais aparecem até 1.000, pela data. Quando há mais, aparece o aviso **Lista cortada**: arquive os que não valem mais para os demais aparecerem."
       ],
       "duvidas": [
         [
@@ -285,7 +287,8 @@
         "A notificação parte das contas de clientes vencidas e em aberto no Financeiro.",
         "O texto vem de um modelo da aba **📝 Modelos**.",
         "O sistema gera o documento; o envio formal (cartório, correio) é feito por uma pessoa.",
-        "**Lista grande:** a lista mostra as 1.000 notificações mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação."
+        "**Lista grande:** a lista mostra as 1.000 notificações mais recentes. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação.",
+        "A lista de clientes com contas vencidas mostra até 1.000, os de conta vencida há mais tempo primeiro. Quando há mais, aparece o aviso **Lista cortada**: aumente o número de dias de atraso para ver menos de cada vez."
       ],
       "duvidas": [
         [

@@ -142,10 +142,11 @@
   }
   async function loadCandidates() {
     try {
-      const { list: rows } = await api(`/api/juridico/notificacoes/candidatos?dias=${encodeURIComponent(el('jgNDias').value)}`);
+      const r222 = await api(`/api/juridico/notificacoes/candidatos?dias=${encodeURIComponent(el('jgNDias').value)}`); const rows = r222.list; // 222 (P-221a)
       el('jgCand').innerHTML = rows.length ? `<tr><th>Cliente</th><th>Contas</th><th>Total vencido</th><th>Mais antiga</th><th>Última notificação</th><th></th></tr>${rows.map((r) => `<tr><td>${esc(r.name || '—')}<br><small>${esc(r.doc_fmt)}</small></td><td>${r.qty}</td><td>${brl(r.total_cents)}</td><td>${brDate(r.oldest_due)} <small class="muted">(${r.days_overdue} dias)</small></td>
         <td>${r.last_notice ? `${esc(r.last_notice.code)} ${tag(r.last_notice.status, r.last_notice.status_label)}` : '—'}</td><td><button type="button" class="btn small" data-jg-ngerar="${esc(r.doc)}" data-nome="${esc(r.name || r.doc_fmt)}">📝 Gerar notificação</button></td></tr>`).join('')}`
         : '<tr><td class="muted">Nenhum cliente com contas vencidas nesse prazo.</td></tr>';
+      window.avisoTeto?.(el('jgCand'), r222, 'clientes', 'Vêm primeiro os de conta vencida há mais tempo. Para ver menos de cada vez, aumente o número de dias de atraso.'); // 222 (P-221a)
     } catch (err) { el('jgCand').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
   }
   function noticeForm(doc, name) {

@@ -327,12 +327,14 @@
     let m, cfg, rc, cond;
     try { [m, cfg] = await Promise.all([pMeta(), api('/api/crm/pessoas/config')]); } catch (err) { return toastErr(err); }
     try { rc = await api('/api/rent/rac/config'); } catch { rc = null; }
-    try { cond = (await api('/api/crm/pessoas/condutores')).list; } catch { cond = []; }
+    let condR = null; // 222 (P-221a): a resposta inteira, para o aviso de corte
+    try { condR = await api('/api/crm/pessoas/condutores'); cond = condR.list; } catch { cond = []; }
     const all = (await api('/api/crm/pessoas/tabelas?all=1').catch(() => ({ list: [] }))).list;
     const d = formDlg({ titulo: '🗂️ Tabelas e regras (cadastro de pessoas e locação)', largo: true, corpo: `
       ${Object.entries(m.aux_kinds).map(([k, l]) => `<div class="c169-aux"><h4 class="ds-section-title">${E(l)}</h4><ul class="com-hist">${all.filter((x) => x.kind === k).map((x) => `<li>${x.active ? E(x.name) : `<s>${E(x.name)}</s>`} <button type="button" class="link" data-c169-auxtg="${x.id}" data-on="${x.active ? 0 : 1}">${x.active ? 'desativar' : 'reativar'}</button></li>`).join('') || '<li class="muted">vazio</li>'}</ul>
         <button type="button" class="btn small" data-c169-auxnew="${k}">➕ Incluir</button></div>`).join('')}
       <div class="ds-full"><h4 class="ds-section-title">Condutores (ligados a clientes e sem cadastro de cliente)</h4>
+        ${cond.length > 80 || condR?.cortada ? `<p class="ds-hint aviso-teto"><span class="ds-badge warn">Lista cortada</span> Mostrando os primeiros <b>80</b>${condR?.total != null ? ` de <b>${Number(condR.total).toLocaleString('pt-BR')}</b>` : ''} condutores, em ordem alfabética. Para achar um condutor, use CRM › Clientes › 🪪 Anexos dos condutores, que tem procura.</p>` : ''}
         <ul class="com-hist">${cond.slice(0, 80).map((x) => `<li>${E(x.name)} · ${E(x.cpf || x.passport || '')} · ${x.origem === 'avulso' ? (x.customer_id ? 'virou cliente' : `sem cadastro de cliente <button type="button" class="link" data-c169-gcli="${x.id}">gerar cliente</button>`) : `condutor de ${E(x.customer_name)}`}</li>`).join('') || '<li class="muted">Nenhum.</li>'}</ul>
         <button type="button" class="btn small" data-c169-novocond>➕ Condutor sem cadastro de cliente</button></div>
       <div class="ds-full"><h4 class="ds-section-title">Regras da empresa (decididas pelo dono em 21/12/2026)</h4>

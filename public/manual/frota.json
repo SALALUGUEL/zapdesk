@@ -793,7 +793,8 @@
         "Não há integração com guincho ou seguradora: o prestador é chamado por telefone e registrado aqui.",
         "Ligar o chamado ao cadastro do cliente é opcional: sem o vínculo o chamado abre do mesmo jeito, porque é socorro.",
         "Quem é restrito à própria carteira não liga o chamado a cliente de outra carteira: o sistema recusa e diz de quem é a carteira. Se o carro estiver com cliente de outra carteira, o chamado abre sem o vínculo e a gerência liga depois.",
-        "A lista mostra até 500 chamados, os em aberto primeiro, pelo prazo. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura por placa, cliente ou local olha **todos**. Quem é restrito às suas unidades vê os chamados dos carros das suas unidades."
+        "A lista mostra até 500 chamados, os em aberto primeiro, pelo prazo. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura por placa, cliente ou local olha **todos**. Quem é restrito às suas unidades vê os chamados dos carros das suas unidades.",
+        "A caixa **Pedidos de assistência ainda sem chamado** mostra até 100 pedidos do site e 50 pedidos de manutenção do WhatsApp, os mais antigos primeiro. Quando há mais, aparece o aviso **Lista cortada** e o cartão **Pedidos sem chamado** conta todos."
       ],
       "duvidas": [
         [

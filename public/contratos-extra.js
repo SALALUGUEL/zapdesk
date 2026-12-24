@@ -57,6 +57,7 @@
             ${!x.renovacao && canRenew ? `<button type="button" class="btn small primary" data-ctx-renew="${x.id}">🔁 Renovar</button>` : ''}
             <button type="button" class="btn small" data-tk-new data-tk-type="contrato" data-tk-ref="${esc(x.number)}" data-tk-title="Renovação do contrato ${esc(x.number)}: ">📋 Tarefa</button></td>
         </tr>`).join('') || `<tr><td colspan="7" class="muted">Nenhum contrato ativo terminando em até ${ctx.dias} dias.</td></tr>`);
+      window.avisoTeto?.(tbl, r, 'contratos', 'Vêm primeiro os que terminam antes (os já vencidos no alto). Para ver menos de cada vez, escolha um prazo menor.'); // 222 (P-221a)
       tbl.onclick = async (e) => {
         const o = e.target.closest('[data-ctx-open]');
         if (o) { e.preventDefault(); openComDetail(Number(o.dataset.ctxOpen)); return; }

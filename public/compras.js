@@ -343,10 +343,11 @@
       <p class="muted small-note">Notas de 1 a 5 dadas ao receber pedidos de compra e ao concluir OS de manutenção (oficina). A média só conta as avaliações válidas (as anuladas ficam no histórico).</p>`;
     const load = async () => {
       try {
-        const { list } = await api(`/api/compras/fornecedores?q=${encodeURIComponent($('#ceSupQ').value)}`);
+        const r222 = await api(`/api/compras/fornecedores?q=${encodeURIComponent($('#ceSupQ').value)}`); const { list } = r222; // 222 (P-221a)
         $('#ceSupTable').innerHTML = list.length ? `<tr><th>Fornecedor</th><th>Média</th><th>Prazo</th><th>Qualidade</th><th>Preço</th><th>Atendimento</th><th>Avaliações</th></tr>${list.map((x) => `
           <tr class="fr-row" data-ce-sup="${esc(x.key)}"><td><b>${esc(x.name)}</b>${x.doc ? `<br><small class="muted">${esc(x.doc)}</small>` : ''}${x.registered ? '' : ' <small class="muted">(sem cadastro)</small>'}${x.status === 'bloqueado' ? ' <small class="muted">(bloqueado)</small>' : ''}</td>
           <td>${stars(x.media)}</td><td>${x.prazo ?? '—'}</td><td>${x.qualidade ?? '—'}</td><td>${x.preco ?? '—'}</td><td>${x.atendimento ?? '—'}</td><td>${x.avaliacoes}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhum fornecedor.</td></tr>';
+        window.avisoTeto?.('#ceSupTable', r222, 'fornecedores', 'Foram lidos os primeiros cadastrados em ordem alfabética. Para achar os demais, procure pelo nome ou pelo CNPJ — a procura olha todos.'); // 222 (P-221a)
       } catch (err) { $('#ceSupTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
     };
     $('#ceSupQ').oninput = debounce(load);

@@ -52,7 +52,7 @@ import './frota/ordens.js';                 // ordens de serviço (047)
 import { checkAlcada, registrarReprovacao } from './alcadas.js'; // 067: alçadas de aprovação (sem regra = como antes)
 import { scopeOf, unitInScope, unitClause, recordUnitFor, selectableUnits, vehicleInScope, keepInScope } from './core/escopo.js'; // 072
 import * as RT from './estoque-rastreio.js'; // 110: lote/validade/série e custo médio por local (opção desligada por padrão)
-import { contemSemAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
+import { contemSemAcento, semAcento } from './core/sem-acento.js'; // 220 (P-219d): procura sem acento (função crm_norm)
 
 migration('049_compras_estoque', (d) => {
   d.exec(`
@@ -1464,15 +1464,19 @@ export function listSupplierRatings(cid, actor, { q = '' } = {}) {
       CASE WHEN supplier_id IS NOT NULL THEN 's:' || supplier_id WHEN supplier_doc IS NOT NULL THEN 'd:' || supplier_doc ELSE 'n:' || lower(supplier_name) END AS k
     FROM supplier_ratings WHERE company_id = ? AND voided_at IS NULL GROUP BY k`).all(cid);
   const byKey = new Map(rows.map((r) => [r.k, r]));
-  const out = db.prepare('SELECT id, name, cnpj, status FROM suppliers WHERE company_id = ? ORDER BY name LIMIT 3000').all(cid).map((s) => {
+  // 222 (P-221a): a procura entra na consulta (antes do corte de 3.000 — antes, fornecedor atrás dos 3.000 primeiros nomes não era
+  // achado) e ignora acento; a lista diz quando cortou
+  const s = semAcento(String(q || '').trim());
+  const digitsQ = s.replace(/\D/g, '');
+  const sups = comTeto(`SELECT id, name, cnpj, status FROM suppliers WHERE company_id = ?${s ? " AND (instr(crm_norm(name), ?) > 0 OR (? >= 3 AND instr(IFNULL(cnpj, ''), ?) > 0))" : ''} ORDER BY name`, s ? [cid, s, digitsQ.length, digitsQ] : [cid], 3000);
+  const out = sups.map((s) => {
     const a = byKey.get(`s:${s.id}`); byKey.delete(`s:${s.id}`);
     return { key: `s:${s.id}`, supplier_id: s.id, name: s.name, doc: s.cnpj, status: s.status, registered: true, ...aggShape(a) };
   });
   for (const a of byKey.values()) out.push({ key: a.k, supplier_id: a.supplier_id || null, name: a.supplier_name || '(sem nome)', doc: a.supplier_doc, status: null, registered: false, ...aggShape(a) });
-  const s = String(q || '').trim().toLowerCase();
-  const digitsQ = s.replace(/\D/g, '');
-  return out.filter((x) => !s || String(x.name).toLowerCase().includes(s) || (digitsQ.length >= 3 && String(x.doc || '').includes(digitsQ)))
+  const todos = out.filter((x) => !s || semAcento(x.name).includes(s) || (digitsQ.length >= 3 && String(x.doc || '').includes(digitsQ)))
     .sort((x, y) => (y.media ?? -1) - (x.media ?? -1) || String(x.name).localeCompare(String(y.name), 'pt-BR'));
+  return levarTeto(sups, todos); // cortou e a lista ganhou os avaliados sem cadastro: "existem mais" (sem total)
 }
 
 /** Ficha de avaliações de um fornecedor: médias por critério e histórico (inclusive as anuladas, marcadas). key: s:<id> | d:<cnpj> | n:<nome> */
@@ -1557,7 +1561,7 @@ export function comprasRouter({ auth }) {
   r.get('/os/:id/avaliacao', auth, wrap((req) => workOrderRating(cid(req), actor(req), req.params.id)));
   r.post('/os/:id/avaliacao', auth, wrap((req) => rateWorkOrder(cid(req), actor(req), req.params.id, b(req))));
   r.post('/avaliacoes/:id/anular', auth, wrap((req) => voidRating(cid(req), actor(req), req.params.id, b(req))));
-  r.get('/fornecedores', auth, wrap((req) => ({ list: listSupplierRatings(cid(req), actor(req), qs(req)), criteria: RATING_CRITERIA })));
+  r.get('/fornecedores', auth, wrap((req) => comLista(listSupplierRatings(cid(req), actor(req), qs(req)), { criteria: RATING_CRITERIA }))); // 222 (P-221a): leva total/limite/cortada
   r.get('/fornecedores/avaliacoes', auth, wrap((req) => supplierRatings(cid(req), actor(req), String(req.query.key || ''))));
   r.post('/pedidos/:id/cancelar', auth, wrap((req) => cancel(cid(req), actor(req), req.params.id, b(req))));
   r.post('/pedidos/:id/anexos', auth, upload.single('file'), wrap((req) => addFile(cid(req), actor(req), req.params.id, req.file, b(req))));

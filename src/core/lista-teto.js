@@ -77,3 +77,29 @@ export function marcarFila(lista, origens, limite, extra = {}) {
   const o = [...new Set(origens)];
   return marcar(lista, o.length ? { total: null, limite, cortada: true, origens: o, ...extra } : { total: lista.length, limite, cortada: false });
 }
+
+// ---------------------------------------------------------------------------
+// Frente 222 (P-221a) — duas pequenas ajudas para as últimas listas com teto.
+//   juntarTeto(lista, a, b)        lista montada de DUAS (ou mais) consultas com comTeto, cada uma com o seu teto
+//                                  (condutores de clientes + condutores avulsos): o total é a soma dos totais.
+//   filtrarComTeto(sql, args, teto, manter)
+//                                  quando ainda há filtro em JavaScript que não dá para escrever na consulta (ex.: placa
+//                                  digitada pelo cliente → carro → unidade): lê tudo, filtra e SÓ ENTÃO corta. O total é
+//                                  exato (o do que a pessoa enxerga). Sem `manter`, é o comTeto de sempre. Só para
+//                                  consultas de conjunto pequeno por natureza (pedidos ainda sem chamado, etc.).
+// ---------------------------------------------------------------------------
+export function juntarTeto(lista, ...partes) {
+  const infos = partes.map((p) => p?.[MARCA]).filter(Boolean);
+  if (!infos.length) return lista;
+  const cortada = infos.some((i) => i.cortada);
+  const semTotal = infos.some((i) => i.total == null);
+  const limite = infos.reduce((s, i) => s + (Number(i.limite) || 0), 0) || null;
+  return marcar(lista, { total: cortada && semTotal ? null : infos.reduce((s, i) => s + (Number(i.total) || 0), 0), limite, cortada });
+}
+export function filtrarComTeto(sql, args, teto, manter = null) {
+  if (!manter) return comTeto(sql, args, teto);
+  const todas = db.prepare(sql).all(...args).filter(manter);
+  const n = Math.floor(Number(teto));
+  if (!(n > 0)) return marcar(todas, { total: todas.length, limite: null, cortada: false });
+  return marcar(todas.slice(0, n), { total: todas.length, limite: n, cortada: todas.length > n });
+}

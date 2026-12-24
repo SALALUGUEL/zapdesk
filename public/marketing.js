@@ -160,7 +160,8 @@
         <select id="mkOMe">${opt(m.methods, mk.orig.method, 'Automática e manual')}</select>
         ${m.can_mark ? '<button type="button" class="btn primary" data-mk="buscar">🧭 Marcar origem</button>' : ''}</div>
       <div id="mkMark"></div>
-      ${pend ? card(`<b>Pedidos de reserva do período sem origem (${r.pending_reservations.length})</b><ul style="margin:6px 0 0 18px">${pend}</ul>`) : ''}
+      ${pend ? card(`<b>Pedidos de reserva do período sem origem (${r.pending_reservations.length})</b>${r.pending_corte?.cortada ? `<p class="ds-hint aviso-teto"><span class="ds-badge warn">Lista cortada</span> Foram olhados os <b>${Number(r.pending_corte.olhados).toLocaleString('pt-BR')}</b> pedidos mais recentes de <b>${Number(r.pending_corte.pedidos_no_periodo).toLocaleString('pt-BR')}</b> do período. Para olhar os demais, diminua o período.</p>` : ''}<ul style="margin:6px 0 0 18px">${pend}</ul>`) : r.pending_corte?.cortada ? `<p class="ds-hint aviso-teto"><span class="ds-badge warn">Lista cortada</span> Pedidos sem origem: foram olhados os <b>${Number(r.pending_corte.olhados).toLocaleString('pt-BR')}</b> pedidos mais recentes de <b>${Number(r.pending_corte.pedidos_no_periodo).toLocaleString('pt-BR')}</b> do período. Para olhar os demais, diminua o período.</p>` : ''}
+      ${window.avisoTetoHtml?.(r, 'origens', 'Aparecem as mais recentes do período. Para ver as demais, diminua o período ou escolha o canal, a campanha ou a forma de registro.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Chegou em</th><th>Lead</th><th>Origem</th><th>Como foi registrada</th><th></th></tr>
       ${rows || '<tr><td colspan="5" class="muted">Nenhuma origem registrada no período.</td></tr>'}</table></div>
       <p class="muted">${r.list.length} registro(s)</p>`;

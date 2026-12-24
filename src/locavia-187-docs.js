@@ -13,6 +13,7 @@ import { audit } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
 import { scopeOf, vehicleInScope, notFound, unitClause } from './core/escopo.js';
 import { localDate } from './core/horas-uteis.js';
+import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 222 (P-221a): o relatório de medições informa o corte
 import { buildPdf } from './ged/pdf.js';
 import { marcaPdf } from './core/marca.js';
 import { nomeDaEmpresa } from './core/email-empresa-203.js'; // 204: {{empresa}} com o nome que o cliente conhece
@@ -168,13 +169,20 @@ export function customerComparativeFile(cid, actor, f = {}) {
 }
 export const MEASUREMENT_STATUS = { gerada: 'Aguardando o cliente', aprovada: 'Aprovada pelo cliente', reprovada: 'Reprovada pelo cliente', sem_validade: 'Sem validade (rascunho alterado depois)' };
 /** Medições geradas no Faturamento (demonstrativos enviados para o cliente aprovar). f: { from, to, status, doc }. */
-export function measurements(cid, actor, f = {}) {
+export function measurements(cid, actor, f = {}, teto = 2000) { // 222: teto 0 = todas (arquivo)
   finViewer(actor);
   const [a, b] = period(f.from, f.to, 'Período');
   const st = MEASUREMENT_STATUS[f.status] ? f.status : '';
   const doc = digits(f.doc);
   const rows = [];
-  for (const r of db.prepare('SELECT id FROM invoice_drafts WHERE company_id = ? AND measurement_number IS NOT NULL ORDER BY measurement_number DESC LIMIT 2000').all(cid)) {
+  // 222 (P-221a): período, situação e CPF/CNPJ entram na consulta — antes o corte pegava as 2.000 medições de número mais alto da
+  // empresa e só depois aplicava o filtro (medição antiga, ou de um cliente, sumia atrás delas). O período vai com um dia de folga
+  // de cada lado (fuso) e o JavaScript abaixo confere o dia exato, como sempre.
+  const where = ['company_id = ?', 'measurement_number IS NOT NULL', 'measurement_at BETWEEN ? AND ?']; const args = [cid, Date.parse(`${a}T00:00:00Z`) / 1000 - 86400, Date.parse(`${b}T00:00:00Z`) / 1000 + 2 * 86400];
+  if (st === 'sem_validade') where.push("(measurement_status IS NULL OR measurement_status = '')"); else if (st) { where.push('measurement_status = ?'); args.push(st); }
+  if (doc) { where.push('customer_doc = ?'); args.push(doc); }
+  const brutas = comTeto(`SELECT id FROM invoice_drafts WHERE ${where.join(' AND ')} ORDER BY measurement_number DESC`, args, teto);
+  for (const r of brutas) {
     let d; try { d = draftDetail(cid, r.id, actor); } catch { continue; } // fora da unidade de quem consulta
     const day = d.measurement_at ? localDate(d.measurement_at) : null;
     const status = d.measurement_status || 'sem_validade';
@@ -183,12 +191,13 @@ export function measurements(cid, actor, f = {}) {
       competence: d.competence, total_cents: d.total_cents, reason: d.measurement_reason, draft_status: d.status_label, invoice_number: d.invoice?.number ?? null, invoice_status: d.invoice?.status ?? null });
   }
   const by = (s) => rows.filter((x) => x.status === s);
-  return { period: { from: a, to: b }, rows, statuses: MEASUREMENT_STATUS,
+  const corte = tetoDe(levarTeto(brutas, rows)); // restrito à unidade (filtro em JavaScript): cortada sem total
+  return { period: { from: a, to: b }, rows, ...corte, statuses: MEASUREMENT_STATUS,
     totals: Object.fromEntries(Object.keys(MEASUREMENT_STATUS).map((s) => [s, { n: by(s).length, total_cents: by(s).reduce((t, x) => t + x.total_cents, 0) }])) };
 }
 const MEAS_COLS = [['number', 'Medição nº'], ['date', 'Data'], ['status_label', 'Situação'], ['customer_name', 'Cliente'], ['customer_doc', 'CPF/CNPJ'], ['plate', 'Placa'], ['contract_number', 'Contrato'], ['competence', 'Competência'], ['total', 'Valor'], ['invoice', 'Fatura'], ['reason', 'Motivo (reprovação)']];
 export function measurementsFile(cid, actor, f = {}) {
-  const d = measurements(cid, actor, f);
+  const d = measurements(cid, actor, f, 0); // 222: o arquivo leva todas as do filtro
   const rows = d.rows.map((x) => ({ ...x, date: br(x.date), total: brl(x.total_cents), invoice: x.invoice_number ? `${x.invoice_number} (${x.invoice_status})` : '' }));
   audit(cid, who(actor), 'faturamento.medicoes_exportado', 'invoice_draft', null, { periodo: d.period, formato: f.format === 'pdf' ? 'pdf' : 'csv' });
   if (f.format === 'pdf') return pdfFile(cid, 'relatorio-de-medicoes', 'Relatório de medições', `Período: ${br(d.period.from)} a ${br(d.period.to)} · ${d.rows.length} medição(ões)`, MEAS_COLS, rows);

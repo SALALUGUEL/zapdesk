@@ -27,7 +27,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from '../db.js';
-import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
+import { comTeto, levarTeto, comLista, tetoDe, filtrarComTeto } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { ValidationError } from '../core/validate.js';
@@ -455,19 +455,21 @@ export function pendingRequests(cid, actor) {
   const sc = scopeOf(actor, cid);
   const okPlate = (plate) => !sc || vehicleInScope(cid, sc, plate ? db.prepare('SELECT id FROM fleet_vehicles WHERE plate = ? AND company_id = ?').pluck().get(frota.normPlate(plate), cid) : null);
   const sla = slaMinutes(cid); const t = now();
-  const site = db.prepare(`SELECT id, protocol, name, phone, plate, summary, data, status, created_at FROM portal_requests
+  // 222 (P-221a): o filtro de unidade (placa → carro → unidade) roda ANTES do corte de 100/50, e a resposta diz quantos pedidos existem
+  const siteBrutas = filtrarComTeto(`SELECT id, protocol, name, phone, plate, summary, data, status, created_at FROM portal_requests
     WHERE company_id = ? AND type = 'assistencia' AND status IN ('nova','em_andamento','aguardando_cliente')
-      AND id NOT IN (SELECT portal_request_id FROM ass_calls WHERE portal_request_id IS NOT NULL) ORDER BY created_at LIMIT 100`).all(cid)
-    .filter((r) => okPlate(r.plate)).map((r) => {
+      AND id NOT IN (SELECT portal_request_id FROM ass_calls WHERE portal_request_id IS NOT NULL) ORDER BY created_at`, [cid], 100, sc ? (r) => okPlate(r.plate) : null);
+  const site = siteBrutas.map((r) => {
       let d = {}; try { d = JSON.parse(r.data || '{}'); } catch { d = {}; }
       const due = r.created_at + sla * 60;
       return { origin: 'site', id: r.id, protocol: r.protocol, name: r.name, phone: r.phone, plate: r.plate, problem: d.problem || null, location: d.location || null, can_drive: d.can_drive || null, created_at: r.created_at, due_at: due, late: due < t };
     });
-  const wa = cid === 1 && has('maintenance_requests') ? db.prepare(`SELECT id, protocol, customer_name, contact_phone, category, problem, can_drive, plate, location, created_at FROM maintenance_requests
-      WHERE created_at >= ? AND chat_id <> 'anonimizado' AND id NOT IN (SELECT maintenance_request_id FROM ass_calls WHERE maintenance_request_id IS NOT NULL) ORDER BY created_at LIMIT 50`).all(t - 72 * 3600)
-    .filter((r) => okPlate(r.plate)).map((r) => ({ origin: 'whatsapp', id: r.id, protocol: r.protocol, name: r.customer_name, phone: r.contact_phone, plate: r.plate, problem: r.category || r.problem, location: r.location, can_drive: r.can_drive == null ? null : r.can_drive ? 'Sim' : 'Não', created_at: r.created_at, due_at: r.created_at + sla * 60, late: r.created_at + sla * 60 < t }))
+  const waBrutas = cid === 1 && has('maintenance_requests') ? filtrarComTeto(`SELECT id, protocol, customer_name, contact_phone, category, problem, can_drive, plate, location, created_at FROM maintenance_requests
+      WHERE created_at >= ? AND chat_id <> 'anonimizado' AND id NOT IN (SELECT maintenance_request_id FROM ass_calls WHERE maintenance_request_id IS NOT NULL) ORDER BY created_at`, [t - 72 * 3600], 50, sc ? (r) => okPlate(r.plate) : null) : null;
+  const wa = waBrutas ? waBrutas.map((r) => ({ origin: 'whatsapp', id: r.id, protocol: r.protocol, name: r.customer_name, phone: r.contact_phone, plate: r.plate, problem: r.category || r.problem, location: r.location, can_drive: r.can_drive == null ? null : r.can_drive ? 'Sim' : 'Não', created_at: r.created_at, due_at: r.created_at + sla * 60, late: r.created_at + sla * 60 < t }))
     : [];
-  return { site, whatsapp: wa };
+  const cs = tetoDe(siteBrutas); const cw = waBrutas ? tetoDe(waBrutas) : { total: 0, limite: 50, cortada: false };
+  return { site, whatsapp: wa, total: cs.total + cw.total, limite: cs.limite + cw.limite, cortada: cs.cortada || cw.cortada }; // 222: os campos de sempre + a contagem
 }
 /** Abre o chamado a partir da solicitação do site (o prazo conta desde o envio pelo cliente). */
 export async function openFromPortal(cid, actor, requestId, b = {}) {
@@ -837,7 +839,7 @@ export function summary(cid, actor) {
     sem_resposta: list.filter((c) => c.status === 'aberto').length,
     estourados: list.filter((c) => c.sla.state === 'estourado').length, vencendo: list.filter((c) => c.sla.state === 'vencendo').length,
     a_caminho: list.filter((c) => c.status === 'prestador_a_caminho').length,
-    solicitacoes_sem_chamado: pend.site.length + pend.whatsapp.length,
+    solicitacoes_sem_chamado: pend.total, // 222 (P-221a): todos os pedidos sem chamado, não só os 100 + 50 que a lista mostra
     sla_minutes: slaMinutes(cid),
   };
 }

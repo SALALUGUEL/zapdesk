@@ -34,6 +34,7 @@ import { audit, companyOf, companySetting, setCompanySetting } from './core/tena
 import { setorPertence } from './core/setores-empresa.js'; // 210
 import { PermissionError, can } from './core/permissions.js';
 import { unitInScope, unitClause, outOfScope } from './core/escopo.js';
+import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 222 (P-221a): ciclos, escala e férias coletivas informam o corte
 import { _rh, today, addDays, addYears, addMonths, daysBetween, startBlockReason, hourRules, assertMonthOpen, ASO_KINDS, LEAVE_KINDS, BONDS } from './rh.js';
 import './rh-pessoal.js'; // hr_positions (089) e aso_months (104_rh_cargos_aso)
 import { closeMonth, reopenMonth, listClosings, monthStatus } from './rh-fechamento.js';
@@ -215,9 +216,10 @@ const cycleRow = (cid, id) => { const c = db.prepare('SELECT * FROM hr_review_cy
 export function listCycles(cid, actor) {
   viewer(actor);
   const uc = unitClause(sc(actor, cid), 'e.unit_id');
-  return { list: db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM hr_reviews r JOIN hr_employees e ON e.id = r.employee_id WHERE r.cycle_id = c.id AND r.canceled_at IS NULL${uc.sql}) AS total,
+  const list = comTeto(`SELECT c.*, (SELECT COUNT(*) FROM hr_reviews r JOIN hr_employees e ON e.id = r.employee_id WHERE r.cycle_id = c.id AND r.canceled_at IS NULL${uc.sql}) AS total,
     (SELECT COUNT(*) FROM hr_reviews r JOIN hr_employees e ON e.id = r.employee_id WHERE r.cycle_id = c.id AND r.canceled_at IS NULL AND r.manager_submitted_at IS NOT NULL${uc.sql}) AS avaliados
-    FROM hr_review_cycles c WHERE c.company_id = ? ORDER BY c.status, c.period_end DESC, c.id DESC LIMIT 100`).all(...uc.args, ...uc.args, cid), note: RESULT_NOTE };
+    FROM hr_review_cycles c WHERE c.company_id = ? ORDER BY c.status, c.period_end DESC, c.id DESC`, [...uc.args, ...uc.args, cid], 100); // 222 (P-221a)
+  return { list, ...tetoDe(list), note: RESULT_NOTE };
 }
 function addReviews(cid, actor, u, c, b) {
   const scope = sc(actor, cid);
@@ -635,7 +637,7 @@ export function scheduleView(cid, actor, { unit_id = '', from = '', to = '', emp
   if (unit_id) { if (!unitInScope(scope, Number(unit_id))) throw fail('NAO_ENCONTRADO', 'Unidade não encontrada', 404); where.push('unit_id = ?'); args.push(Number(unit_id)); }
   if (employee_id) { where.push('id = ?'); args.push(Number(employee_id)); }
   const uc = unitClause(scope, 'unit_id');
-  const emps = db.prepare(`SELECT * FROM hr_employees WHERE ${where.join(' AND ')}${uc.sql} ORDER BY name LIMIT 500`).all(...args, ...uc.args);
+  const emps = comTeto(`SELECT * FROM hr_employees WHERE ${where.join(' AND ')}${uc.sql} ORDER BY name`, [...args, ...uc.args], 500); // 222 (P-221a): a grade mostra até 500 pessoas e diz quando há mais
   const rules = scheduleRules(cid);
   const rows = []; const issues = [];
   const perDay = Object.fromEntries(dates.map((d) => [d, { turno: 0, folga: 0, sem_escala: 0 }]));
@@ -656,7 +658,7 @@ export function scheduleView(cid, actor, { unit_id = '', from = '', to = '', emp
     rows.push({ employee_id: e.id, name: e.name, role_title: e.role_title, unit_id: e.unit_id, cells, issues: iss, minutes: dates.reduce((s, d) => s + (cells[d]?.kind === 'turno' && cells[d].start_time ? shiftMinutes(cells[d]) : 0), 0) });
     for (const x of iss) issues.push({ ...x, employee_id: e.id, name: e.name });
   }
-  return { from: f, to: t, dates, rows, issues, per_day: perDay, rules, note: SCHEDULE_NOTE, leave_kinds: LEAVE_KINDS, can_edit: can(actor, 'rh.gerenciar') || can(actor, 'rh.escalas') };
+  return { from: f, to: t, dates, rows, ...tetoDe(emps), issues, per_day: perDay, rules, note: SCHEDULE_NOTE, leave_kinds: LEAVE_KINDS, can_edit: can(actor, 'rh.gerenciar') || can(actor, 'rh.escalas') };
 }
 /** Minha escala (próximos 31 dias): o colaborador ligado ao usuário, sem permissão de RH. */
 export function mySchedule(cid, actor) {
@@ -779,7 +781,8 @@ function collShape(cid, actor, c) {
 }
 export function listCollective(cid, actor) {
   viewer(actor);
-  return { list: db.prepare('SELECT c.*, (SELECT COUNT(*) FROM hr_collective_members m WHERE m.collective_id = c.id) AS members FROM hr_collective_vacations c WHERE c.company_id = ? ORDER BY c.start_date DESC, c.id DESC LIMIT 100').all(cid).map((c) => ({ ...c, status_label: COLL_STATUS[c.status] })), refs: COLLECTIVE_REFS, can_manage: can(actor, 'rh.gerenciar'), can_confirm: can(actor, 'rh.aprovar_ferias') };
+  const rows = comTeto('SELECT c.*, (SELECT COUNT(*) FROM hr_collective_members m WHERE m.collective_id = c.id) AS members FROM hr_collective_vacations c WHERE c.company_id = ? ORDER BY c.start_date DESC, c.id DESC', [cid], 100); // 222 (P-221a)
+  return { list: rows.map((c) => ({ ...c, status_label: COLL_STATUS[c.status] })), ...tetoDe(rows), refs: COLLECTIVE_REFS, can_manage: can(actor, 'rh.gerenciar'), can_confirm: can(actor, 'rh.aprovar_ferias') };
 }
 export function getCollective(cid, actor, id) { viewer(actor); return collShape(cid, actor, collRow(cid, id)); }
 export function simulateCollective(cid, actor, b = {}) {

@@ -22,7 +22,8 @@ import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
-import { scopeOf, vehicleInScope } from '../core/escopo.js';
+import { scopeOf, vehicleInScope, vehicleRecordScopeSql } from '../core/escopo.js';
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 222 (P-221a)
 import { docOf } from '../financeiro.js';
 import * as os from './ordens.js';
 import * as compras from '../compras.js';
@@ -409,8 +410,9 @@ export function createExitAuth(cid, actor, b = {}) {
 export function listExitAuths(cid, actor, { vehicle_id = '' } = {}) {
   if (!can(actor, 'manutencao.ver') && !can(actor, 'frota.ver')) throw new PermissionError('Sem permissão');
   const scope = scopeOf(actor, cid);
-  return db.prepare(`SELECT * FROM p170_exit_authorizations WHERE company_id = ? ${vehicle_id ? 'AND vehicle_id = ?' : ''} ORDER BY id DESC LIMIT 500`).all(...(vehicle_id ? [cid, Number(vehicle_id)] : [cid]))
-    .filter((x) => vehicleInScope(cid, scope, x.vehicle_id)).map((x) => ({ ...x, motive_label: EXIT_MOTIVES[x.motive] }));
+  // 222 (P-221a): escopo de unidade na consulta (antes do corte de 500); a contagem viaja com a lista
+  const rows = comTeto(`SELECT * FROM p170_exit_authorizations WHERE company_id = ? ${vehicle_id ? 'AND vehicle_id = ?' : ''}${vehicleRecordScopeSql(scope, 'p170_exit_authorizations')} ORDER BY id DESC`, vehicle_id ? [cid, Number(vehicle_id)] : [cid], 500);
+  return levarTeto(rows, rows.filter((x) => vehicleInScope(cid, scope, x.vehicle_id)).map((x) => ({ ...x, motive_label: EXIT_MOTIVES[x.motive] })));
 }
 /**
  * 195 (P-192e): busca da OS pelo que a pessoa conhece — o NÚMERO da OS ("OS-00012", "os 12" ou "12") ou a PLACA do carro

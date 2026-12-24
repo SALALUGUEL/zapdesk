@@ -33,7 +33,8 @@ import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
 import { digits, isCpf, isCnpj, isEmail, isoDate, fmtDoc } from './core/validate.js';
-import { scopeOf, reservationVisible, vehicleInScope, visibleVehicleIds, unitClause, notFound } from './core/escopo.js';
+import { scopeOf, reservationVisible, vehicleInScope, visibleVehicleIds, unitClause, notFound, reservationScopeSql } from './core/escopo.js';
+import { comTeto, levarTeto, tetoDe, comLista } from './core/lista-teto.js'; // 222 (P-221a): as listas das telas do LOCAVIA informam o total
 import { calendarFor, localDate } from './core/horas-uteis.js';
 import { createCustomer, STAGES } from './crm/customers.js';
 import { SITUATIONS } from './crm/pessoas-locavia.js'; // 205: situação do cliente com nome de tela no relatório de pessoas
@@ -213,21 +214,26 @@ export function saveReservationExtra(cid, actor, rid, b = {}) {
 
 // ---------------------------------------------------------------- ocorrências negativas
 export const OCC_KINDS = { cancelamento: 'Cancelamento', desistencia: 'Desistência', sem_veiculo: 'Sem veículo disponível', preco: 'Preço', outro: 'Outro' };
-function occQuery(cid, actor, f = {}) {
+function occQuery(cid, actor, f = {}, teto = 5000) { // 222: teto 0 = todas (arquivo)
   requirePerm(actor, 'reservas.ver');
   const from = dateOrNull(f.from, 'De') || `${today().slice(0, 8)}01`;
   const to = dateOrNull(f.to, 'Até') || today();
   if (from > to) throw fail('PERIODO', 'O período termina antes de começar');
   const scope = scopeOf(actor, cid);
-  let list = db.prepare(`SELECT o.*, l.name AS reason_name, r.code AS request_code, u.name AS created_by_name FROM lv186_occurrences o
+  // 222 (P-221a): o escopo de unidade entra na consulta (antes do corte de 5.000); o arquivo leva todas; "por motivo" conta todas as do filtro
+  const base = `FROM lv186_occurrences o
     JOIN lv186_lookups l ON l.id = o.reason_id LEFT JOIN reservation_requests r ON r.id = o.request_id LEFT JOIN users u ON u.id = o.created_by
-    WHERE o.company_id = ? AND o.occurred_on BETWEEN ? AND ? AND (? = '' OR o.kind = ?) AND (? = 0 OR o.reason_id = ?) ORDER BY o.occurred_on DESC, o.id DESC LIMIT 5000`)
-    .all(cid, from, to, f.kind || '', f.kind || '', Number(f.reason_id) || 0, Number(f.reason_id) || 0);
+    WHERE o.company_id = ? AND o.occurred_on BETWEEN ? AND ? AND (? = '' OR o.kind = ?) AND (? = 0 OR o.reason_id = ?)${scope ? ` AND (o.request_id IS NULL OR o.request_id = 0 OR (1${reservationScopeSql(scope, 'r')}))` : ''}`;
+  const args = [cid, from, to, f.kind || '', f.kind || '', Number(f.reason_id) || 0, Number(f.reason_id) || 0];
+  const brutas = comTeto(`SELECT o.*, l.name AS reason_name, r.code AS request_code, u.name AS created_by_name ${base} ORDER BY o.occurred_on DESC, o.id DESC`, args, teto);
+  let list = brutas;
   if (scope) list = list.filter((o) => !o.request_id || reservationVisible(cid, scope, o.request_id)); // restrito: só as das unidades dele (e as sem reserva)
-  list = list.map((o) => ({ ...o, kind_label: OCC_KINDS[o.kind] || o.kind }));
-  const by = new Map();
-  for (const o of list) by.set(o.reason_name, (by.get(o.reason_name) || 0) + 1);
-  return { from, to, list, by_reason: [...by].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total), kinds: OCC_KINDS };
+  list = levarTeto(brutas, list.map((o) => ({ ...o, kind_label: OCC_KINDS[o.kind] || o.kind })));
+  const corte = tetoDe(list);
+  let by_reason;
+  if (corte.cortada && corte.total != null) by_reason = db.prepare(`SELECT l.name AS name, COUNT(*) AS total ${base} GROUP BY l.name ORDER BY total DESC`).all(...args);
+  else { const by = new Map(); for (const o of list) by.set(o.reason_name, (by.get(o.reason_name) || 0) + 1); by_reason = [...by].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total); }
+  return { from, to, list, ...corte, by_reason, kinds: OCC_KINDS };
 }
 export const listOccurrences = occQuery;
 export function createOccurrence(cid, actor, b = {}) {
@@ -249,7 +255,7 @@ export function createOccurrence(cid, actor, b = {}) {
 const OCC_COLS = [['data', 'Data'], ['kind_label', 'Tipo'], ['reason_name', 'Motivo'], ['request_code', 'Reserva'], ['customer_name', 'Cliente'], ['notes', 'Observação'], ['created_by_name', 'Registrado por']];
 export function occurrencesFile(cid, actor, f = {}, fmt = 'csv') {
   person(actor);
-  const r = occQuery(cid, actor, f);
+  const r = occQuery(cid, actor, f, 0); // 222: o arquivo leva todas as do filtro (a tela mostra até 5.000)
   const rows = r.list.map((o) => ({ ...o, data: br(o.occurred_on) }));
   audit(cid, actor, 'locavia186.relatorio_exportado', 'report', null, { relatorio: 'ocorrencias_negativas', formato: fmt, linhas: rows.length });
   return fmt === 'pdf' ? pdfFile(cid, `ocorrencias-negativas-${r.from}-a-${r.to}`, 'Ocorrências negativas', `Período: ${br(r.from)} a ${br(r.to)} · ${rows.length} registro(s)`, OCC_COLS, rows)
@@ -394,7 +400,7 @@ export function peopleFile(cid, actor, f = {}, fmt = 'csv') {
 export function listInfractions(cid, actor, { q = '' } = {}) {
   requirePerm(actor, 'frota.ver');
   const like = `%${(txt(q, 60) || '').toLowerCase()}%`;
-  return db.prepare('SELECT id, code, description, severity, points, amount_cents, active FROM lv186_infractions WHERE company_id = ? AND (lower(code) LIKE ? OR lower(description) LIKE ?) ORDER BY active DESC, code LIMIT 2000').all(cid, like, like);
+  return comTeto('SELECT id, code, description, severity, points, amount_cents, active FROM lv186_infractions WHERE company_id = ? AND (lower(code) LIKE ? OR lower(description) LIKE ?) ORDER BY active DESC, code', [cid, like, like], 2000); // 222 (P-221a)
 }
 export const SEVERITIES = { leve: 'Leve', media: 'Média', grave: 'Grave', gravissima: 'Gravíssima' };
 /** Tabela de infrações da empresa. Os valores são os que a empresa digita (o sistema não traz a tabela do CTB). */
@@ -580,7 +586,7 @@ export function saveContractItem(cid, actor, contractId, id, b = {}) {
 }
 export function listThirdContracts(cid, actor) {
   requirePerm(actor, 'juridico.ver');
-  return db.prepare("SELECT c.id, c.number, c.counterparty, c.object, c.status, (SELECT COUNT(*) FROM lv186_supplier_contract_items i WHERE i.contract_id = c.id AND i.active = 1) AS items FROM legal_third_contracts c WHERE c.company_id = ? ORDER BY c.id DESC LIMIT 500").all(cid);
+  return comTeto("SELECT c.id, c.number, c.counterparty, c.object, c.status, (SELECT COUNT(*) FROM lv186_supplier_contract_items i WHERE i.contract_id = c.id AND i.active = 1) AS items FROM legal_third_contracts c WHERE c.company_id = ? ORDER BY c.id DESC", [cid], 500); // 222 (P-221a)
 }
 
 // ---------------------------------------------------------------- relatório: pagamentos abertos por fornecedor
@@ -770,7 +776,7 @@ export function locavia186Router({ auth }) {
   r.post('/fornecedores/:id/gerar-cliente', auth, wrap((req) => supplierToCustomer(...A(req), req.params.id)));
   r.get('/pessoas', auth, wrap((req) => peopleReport(...A(req), req.query || {})));
   r.get('/pessoas.:fmt', auth, file((req, fmt) => peopleFile(...A(req), req.query || {}, fmt)));
-  r.get('/infracoes', auth, wrap((req) => listInfractions(...A(req), req.query || {})));
+  r.get('/infracoes', auth, wrap((req) => { const list = listInfractions(...A(req), req.query || {}); return req.query.com_total === '1' ? comLista(list) : list; })); // 222 (P-221a): ?com_total=1 → { list, total, limite, cortada }
   r.post('/infracoes', auth, wrap((req) => saveInfraction(...A(req), null, req.body || {})));
   r.put('/infracoes/:id', auth, wrap((req) => saveInfraction(...A(req), req.params.id, req.body || {})));
   r.get('/multas/:id', auth, wrap((req) => fineExtra(...A(req), req.params.id)));
@@ -781,7 +787,7 @@ export function locavia186Router({ auth }) {
   r.get('/frota/carros/:id/km', auth, wrap((req) => kmHistory(...A(req), req.params.id)));
   r.post('/frota/km-lote', auth, wrap((req) => kmBatch(...A(req), req.body || {})));
   r.post('/frota/restricao-lote', auth, wrap((req) => restrictBatch(...A(req), req.body || {})));
-  r.get('/contratos-fornecedor', auth, wrap((req) => listThirdContracts(...A(req))));
+  r.get('/contratos-fornecedor', auth, wrap((req) => { const list = listThirdContracts(...A(req)); return req.query.com_total === '1' ? comLista(list) : list; })); // 222 (P-221a)
   r.get('/contratos-fornecedor/:id/itens', auth, wrap((req) => contractItems(...A(req), req.params.id)));
   r.post('/contratos-fornecedor/:id/itens', auth, wrap((req) => saveContractItem(...A(req), req.params.id, null, req.body || {})));
   r.put('/contratos-fornecedor/:id/itens/:iid', auth, wrap((req) => saveContractItem(...A(req), req.params.id, req.params.iid, req.body || {})));

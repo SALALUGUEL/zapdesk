@@ -227,7 +227,8 @@
         "O **mapa de cotação** só cria as cotações nas requisições. Escolher a cotação, enviar para aprovação, aprovar e emitir o pedido continuam sendo feitos aqui, por pessoas.",
         "A requisição que nasce de uma **solicitação de fornecedor** aceita é uma requisição comum: o preço informado pelo fornecedor entra só como estimativa e ela segue o mesmo caminho das outras.",
         "O PDF da requisição que ainda não virou pedido é um documento interno: **não autoriza o fornecedor a entregar**.",
-        "**Lista grande:** a aba mostra até 500 compras, as que aguardam aprovação primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por título, fornecedor ou número olha **todas** e não diferencia acento nem maiúsculas."
+        "**Lista grande:** a aba mostra até 500 compras, as que aguardam aprovação primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por título, fornecedor ou número olha **todas** e não diferencia acento nem maiúsculas.",
+        "Em **Avaliação de fornecedores**, a lista mostra até 3.000 fornecedores em ordem alfabética. Quando há mais, aparece o aviso **Lista cortada**; a procura por nome ou CNPJ olha todos e ignora acento."
       ],
       "duvidas": [
         [

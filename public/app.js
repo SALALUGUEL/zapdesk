@@ -3170,7 +3170,7 @@ async function openBroadcasts() {
 async function bcRefresh() {
   try {
     const r = await api('/api/broadcasts');
-    bc.list = r.list;
+    bc.list = r.list; bc.corte = r; // 222 (P-221a): total/limite/cortada da lista de disparos
     const e = r.engine; bc.engine = e;
     const running = r.list.some((b) => b.status === 'enviando');
     $('#bcEngine').innerHTML = `WhatsApp: <b>${e.whatsapp === 'conectado' ? '🟢 conectado' : '🔴 ' + esc(WA_SITUACAO[e.whatsapp] || String(e.whatsapp || 'desconectado').replace(/_/g, ' '))}</b> · Enviadas hoje: <b>${e.sent_today}</b>`
@@ -3181,7 +3181,7 @@ async function bcRefresh() {
   } catch (err) { toast(err.message); }
 }
 function renderBcList() {
-  $('#bcList').innerHTML = bc.list.length ? bc.list.map((b) => {
+  $('#bcList').innerHTML = bc.list.length ? avisoTetoHtml(bc.corte, 'disparos', 'Os que estão enviando, pausados ou agendados vêm primeiro; depois os mais recentes. Apague os antigos que não servem mais para os demais aparecerem.') + bc.list.map((b) => { // 222 (P-221a)
     const s = b.stats; const [label, cls] = BC_STATUS[b.status] || [b.status, ''];
     const total = s.total || 0; const pct = total ? Math.round(((s.enviada + s.falhou + s.pulada) / total) * 100) : 0;
     const acts = [];
@@ -3227,10 +3227,11 @@ $('#bcList').addEventListener('click', async (e) => {
   } catch (err) { dsToast(err.message, 'danger'); }
 });
 async function renderBcDetail() {
-  const rows = await api(`/api/broadcasts/${bc.detail}/recipients?status=${bc.recStatus}`);
+  const r222 = await api(`/api/broadcasts/${bc.detail}/recipients?status=${bc.recStatus}&com_total=1`); const rows = r222.list; // 222 (P-221a)
   const ST = { pendente: '⏳ na fila', enviando: '📤 enviando', enviada: '✅ enviada', falhou: '⚠️ falhou', pulada: '⏭️ pulada' };
   $('#bcRecTable').innerHTML = '<tr><th>Cliente</th><th>Telefone</th><th>Situação</th><th>Quando</th></tr>'
     + (rows.map((r) => `<tr><td>${esc(r.name || '—')}</td><td>${esc(fmtTel(r.phone))}</td><td>${r.status === 'enviada' ? (r.read_at ? '👁️ lida' : r.delivered_at ? '📬 entregue' : (r.wa_status || 0) >= 2 ? '✅ aceita pelo WhatsApp' : '❓ sem confirmação do WhatsApp') : (ST[r.status] || r.status)}${r.error ? `<br><small class="muted">${esc(r.error)}</small>` : ''}</td><td>${r.sent_at ? fmtWhen(r.sent_at) : '—'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Ninguém aqui.</td></tr>');
+  avisoTeto('#bcRecTable', r222, 'destinatários', 'Aparecem os de envio mais recente. Para ver os demais, escolha a situação (na fila, enviadas, falharam, puladas).'); // 222 (P-221a)
 }
 $('#bcRecTabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-rst]'); if (!b) return;

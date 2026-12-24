@@ -96,6 +96,7 @@
         <label>Tipo <select name="kind">${opts(occ.kinds, f.kind, 'Todos')}</select></label><label>Motivo <select name="reason_id">${rowOpts(motivos, f.reason_id, 'Todos')}</select></label><button class="btn">Filtrar</button>
         ${baixar('ocorrencias', qs({ from: occ.from, to: occ.to, kind: f.kind, reason_id: f.reason_id }))}</form>
       ${occ.by_reason.length ? `<p class="ds-hint">Por motivo: ${occ.by_reason.map((m) => `<b>${e(m.name)}</b> ${m.total}`).join(' · ')}</p>` : ''}
+      ${window.avisoTetoHtml?.(occ, 'ocorrências', 'Aparecem as mais recentes do período; a contagem por motivo acima e o arquivo (CSV ou PDF) levam todas. Para ver as demais na tela, diminua o período ou escolha o tipo ou o motivo.') || ''}
       ${table(['Data', 'Tipo', 'Motivo', 'Reserva', 'Cliente', 'Observação', 'Registrado por'], occ.list.map((o) => `<tr><td>${d8(o.occurred_on)}</td><td>${e(o.kind_label)}</td><td>${e(o.reason_name)}</td><td>${e(o.request_code || '—')}</td><td>${e(o.customer_name || '—')}</td><td>${e(o.notes || '')}</td><td>${e(o.created_by_name || '')}</td></tr>`), 'Nenhuma ocorrência no período.')}
       ${can('reservas.criar') ? `<form class="ds-form" id="lv186ON">${dsFormSecao('Registrar ocorrência')}
         ${campo('Tipo', `<select name="kind" required>${opts(occ.kinds)}</select>`, { obrigatorio: true })}${campo('Motivo', `<select name="reason_id" required>${rowOpts(motivos.filter((m) => m.active))}</select>`, { obrigatorio: true, dica: motivos.some((m) => m.active) ? '' : 'Cadastre os motivos na aba Tabelas.' })}
@@ -168,7 +169,8 @@
   async function tabMul(q = '') {
     const el = body();
     if (!can('frota.ver')) return sem(el, 'Esta aba precisa de "Ver a frota".');
-    const [inf, multas, venc] = await Promise.all([api(`${API}/infracoes`), api(`/api/frota/multas?q=${encodeURIComponent(q)}`).catch(() => ({ list: [] })), api(`${API}/multas-a-vencer`)]);
+    const [rInf, multas, venc] = await Promise.all([api(`${API}/infracoes?com_total=1`), api(`/api/frota/multas?q=${encodeURIComponent(q)}`).catch(() => ({ list: [] })), api(`${API}/multas-a-vencer`)]);
+    const inf = rInf.list; // 222 (P-221a): a resposta leva total/limite/cortada
     const fines = (multas.list || multas.fines || []).slice(0, 100);
     const edita = can('frota.editar');
     const cartao = `${dsFormSecao('Pagamentos nos próximos 5 dias', 'Multas ainda não pagas ao órgão, com vencimento até ' + d8(venc.to) + ' (as vencidas também aparecem).')}
@@ -178,6 +180,7 @@
       <form class="ds-toolbar" id="lv186MQ"><label>Placa, AIT ou cliente <input name="q" value="${e(q)}"></label><button class="btn">Buscar</button></form>
       ${table(['Placa', 'AIT', 'Data', 'Órgão', 'Situação', ''], fines.map((m) => `<tr><td>${e(m.plate)}</td><td>${e(m.ait || '—')}</td><td>${d8(m.infraction_date)}</td><td>${e(m.organ || '—')}</td><td>${e(m.status_label || m.status)}</td><td><button type="button" class="btn small ghost" data-fine="${m.id}">Recurso e órgão</button></td></tr>`), 'Nenhuma multa encontrada.')}<div id="lv186MX"></div>
       ${dsFormSecao('Tabela de infrações', 'Código, descrição, pontos e valor de referência digitados pela empresa. A multa acha a infração pelo código.')}
+      ${window.avisoTetoHtml?.(rInf, 'infrações', 'As ativas vêm primeiro, pelo código.') || ''}
       ${table(['Código', 'Descrição', 'Gravidade', 'Pontos', 'Valor', 'Ativa', ''], inf.map((i) => `<tr><td>${e(i.code)}</td><td>${e(i.description)}</td><td>${e(S.meta.severities[i.severity] || '—')}</td><td>${i.points ?? '—'}</td><td>${i.amount_cents == null ? '—' : dsMoney(i.amount_cents)}</td><td>${i.active ? 'Sim' : 'Não'}</td><td>${edita ? `<button type="button" class="btn small ghost" data-inf="${i.id}">Editar</button>` : ''}</td></tr>`), 'Nenhuma infração cadastrada.')}
       ${edita ? `<form class="ds-form" id="lv186IF">${dsFormSecao('Incluir infração')}<input type="hidden" name="__id">${campo('Código', inp('code'), { obrigatorio: true })}${campo('Descrição', inp('description'), { obrigatorio: true, cheio: true })}
         ${campo('Gravidade', `<select name="severity">${opts(S.meta.severities, '', '—')}</select>`)}${campo('Pontos', inp('points', { mode: 'numeric' }))}${campo('Valor (R$)', inp('amount', { mode: 'decimal', ph: '0,00' }))}${campo('Ativa', '<input type="checkbox" name="active" value="1" checked>')}
@@ -257,12 +260,14 @@
     const el = body();
     const verJur = can('juridico.ver'); const verFin = can('financeiro.ver');
     if (!verJur && !verFin) return sem(el, 'Esta aba precisa de "Ver o Jurídico" (contratos) ou "Ver o financeiro" (pagamentos).');
-    const [contratos, pag] = await Promise.all([verJur ? api(`${API}/contratos-fornecedor`) : [], verFin ? api(`${API}/pagamentos-abertos?${qs(f)}`) : null]);
+    const [rCt, pag] = await Promise.all([verJur ? api(`${API}/contratos-fornecedor?com_total=1`) : { list: [] }, verFin ? api(`${API}/pagamentos-abertos?${qs(f)}`) : null]);
+    const contratos = rCt.list; // 222 (P-221a)
     el.innerHTML = `${verFin ? `${dsFormSecao('Pagamentos abertos por fornecedor', 'Contas a pagar em aberto, somadas por fornecedor.')}
       <form class="ds-toolbar" id="lv186PG"><label>Fornecedor <input name="q" value="${e(f.q)}"></label><label>Vencimento de <input type="date" name="from" value="${e(f.from)}"></label><label>até <input type="date" name="to" value="${e(f.to)}"></label><button class="btn">Filtrar</button> ${baixar('pagamentos-abertos', qs(f))}</form>
       <p class="ds-hint">Total em aberto: <b>${dsMoney(pag.total_cents)}</b> em ${pag.list.length} conta(s).</p>
       ${table(['Fornecedor', 'CPF/CNPJ', 'Contas', 'Em aberto', 'Vencido'], pag.suppliers.map((s) => `<tr><td>${e(s.fornecedor)}</td><td>${e(s.documento)}</td><td>${s.entries}</td><td>${dsMoney(s.open_cents)}</td><td>${s.overdue_cents ? dsBadge(dsMoney(s.overdue_cents), 'danger') : '—'}</td></tr>`), 'Nenhuma conta a pagar em aberto.')}` : ''}
       ${verJur ? `${dsFormSecao('Itens do contrato com fornecedor', 'Material ou serviço, quantidade e valor unitário combinados no contrato (cadastrado em Jurídico › Contratos).')}
+      ${window.avisoTetoHtml?.(rCt, 'contratos', 'Aparecem os cadastrados mais recentemente. Os demais estão em Jurídico › Contratos, que tem procura.') || ''}
       ${table(['Nº', 'Contraparte', 'Objeto', 'Situação', 'Itens', ''], contratos.map((c) => `<tr><td>${e(c.number)}</td><td>${e(c.counterparty)}</td><td>${e(c.object)}</td><td>${e(c.status)}</td><td>${c.items}</td><td><button type="button" class="btn small ghost" data-ct="${c.id}">Itens</button></td></tr>`), 'Nenhum contrato com terceiros cadastrado no Jurídico.')}<div id="lv186CX"></div>` : ''}`;
     const pg = el.querySelector('#lv186PG');
     if (pg) pg.onsubmit = (ev) => { ev.preventDefault(); tabCom(read(pg)).catch(err); };
