@@ -7,6 +7,7 @@ import express from 'express';
 import multer from 'multer';
 import { companyOf } from '../core/tenancy.js';
 import * as g from './store.js';
+import { comLista } from '../core/lista-teto.js'; // 221 (P-219a)
 import { searchAll, expiringAll, sourcesInfo } from './indice.js';
 import { configView, saveConfig, runNow } from './avisos.js'; // 106: aviso automático de vencimento
 
@@ -55,7 +56,7 @@ export function gedRouter({ auth }) {
   r.get('/acesso', auth, wrap((req) => ({ list: g.listAccess(cid(req), actor(req)) })));
   r.put('/acesso/:userId', auth, wrap((req) => ({ list: g.setAccess(cid(req), actor(req), req.params.userId, b(req)) })));
   // documentos
-  r.get('/documentos', auth, wrap((req) => ({ list: g.listDocuments(cid(req), actor(req), qs(req)) })));
+  r.get('/documentos', auth, wrap((req) => comLista(g.listDocuments(cid(req), actor(req), qs(req)))));
   r.post('/documentos', auth, up, wrap((req) => g.createDocument(cid(req), actor(req), b(req), req.file)));
   r.get('/documentos/:id', auth, wrap((req) => g.documentDetail(cid(req), actor(req), req.params.id, req.ip)));
   r.put('/documentos/:id', auth, wrap((req) => g.updateDocument(cid(req), actor(req), req.params.id, b(req))));

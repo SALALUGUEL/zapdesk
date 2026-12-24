@@ -280,6 +280,7 @@
     box.innerHTML = `<p class="muted small-note">O inventário lista os bens ativos da unidade no momento da abertura. Marque cada um como conferido ou não encontrado (com data). Ao encerrar, o resultado vai para o histórico de cada bem.</p>
       ${manage() ? `<form id="patInvNew" class="row wrap" style="gap:6px;margin:6px 0"><select name="unit_id">${optList(px.meta.units, '', px.meta.restricted ? null : 'Todas as unidades')}</select><input name="title" placeholder="Título (opcional)" style="max-width:240px" /><button class="btn primary">📋 Abrir inventário</button></form>` : ''}
       <div id="patInvDetail"></div>
+      ${window.avisoTetoHtml?.(r, 'inventários', 'Aparecem os abertos mais recentemente.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Inventário</th><th>Unidade</th><th>Início</th><th>Situação</th><th>Conferidos</th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhum inventário.</td></tr>'}</table></div>`;
     if (px.inv) showInv(px.inv);
   }

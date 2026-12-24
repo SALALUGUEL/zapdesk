@@ -23,7 +23,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from './db.js';
-import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
+import { comTeto, levarTeto, comLista, tetoDe, ateTeto, observarCortes, marcarFila } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total; 221: fila de decisões
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, isoDate } from './core/validate.js';
@@ -217,44 +217,44 @@ const reqs = (list) => [...new Set((list || []).map(Number).filter(Boolean))];
 
 /** Itens pendentes de cada tipo na empresa (sem filtrar por pessoa). `desde` = quando o pedido chegou para decisão. */
 const PENDENTES = {
-  os: (cid, actor) => (has('fleet_work_orders') ? db.prepare(`SELECT id, number, plate, total_cents, created_by, submitted_at, updated_at FROM fleet_work_orders
-    WHERE company_id = ? AND status = 'orcamento'${vehicleScopeSql(scopeOf(actor, cid), 'vehicle_id')} ORDER BY id LIMIT 500`).all(cid)
+  os: (cid, actor) => (has('fleet_work_orders') ? ateTeto(500, db.prepare(`SELECT id, number, plate, total_cents, created_by, submitted_at, updated_at FROM fleet_work_orders
+    WHERE company_id = ? AND status = 'orcamento'${vehicleScopeSql(scopeOf(actor, cid), 'vehicle_id')} ORDER BY id LIMIT 500`).all(cid))
     .map((w) => ({ ref_id: w.id, label: `OS-${String(w.number).padStart(5, '0')}${w.plate ? ` · ${w.plate}` : ''}`, valor_cents: w.total_cents, desde: w.submitted_at || w.updated_at, requesters: reqs([w.created_by]) })) : []),
-  compra: (cid) => (has('purchases') ? db.prepare(`SELECT p.id, p.number, p.title, p.created_by, p.submitted_by, p.submitted_at, p.updated_at,
+  compra: (cid) => (has('purchases') ? ateTeto(500, db.prepare(`SELECT p.id, p.number, p.title, p.created_by, p.submitted_by, p.submitted_at, p.updated_at,
     (SELECT COALESCE(SUM(total_cents), 0) FROM purchase_items i WHERE i.purchase_id = p.id AND i.removed_at IS NULL) AS total
-    FROM purchases p WHERE p.company_id = ? AND p.status = 'aguardando_aprovacao' ORDER BY p.id LIMIT 500`).all(cid)
+    FROM purchases p WHERE p.company_id = ? AND p.status = 'aguardando_aprovacao' ORDER BY p.id LIMIT 500`).all(cid))
     .map((p) => ({ ref_id: p.id, label: `RQ-${String(p.number).padStart(5, '0')} · ${p.title}`, valor_cents: p.total, desde: p.submitted_at || p.updated_at, requesters: reqs([p.created_by, p.submitted_by]) })) : []),
-  orcamento: (cid) => (has('budgets') ? db.prepare(`SELECT b.id, b.year, b.version, b.name, b.created_by, b.updated_at,
+  orcamento: (cid) => (has('budgets') ? ateTeto(200, db.prepare(`SELECT b.id, b.year, b.version, b.name, b.created_by, b.updated_at,
     (SELECT COALESCE(SUM(l.amount_cents), 0) FROM budget_lines l JOIN fin_categories c ON c.id = l.category_id WHERE l.budget_id = b.id AND c.kind IN ('receita','despesa')) AS total
-    FROM budgets b WHERE b.company_id = ? AND b.status = 'rascunho' ORDER BY b.id LIMIT 200`).all(cid).filter((b) => b.total > 0)
+    FROM budgets b WHERE b.company_id = ? AND b.status = 'rascunho' ORDER BY b.id LIMIT 200`).all(cid)).filter((b) => b.total > 0)
     .map((b) => ({ ref_id: b.id, label: `Orçamento ${b.year} v${b.version} · ${b.name}`, valor_cents: b.total, desde: b.updated_at, requesters: reqs([b.created_by]) })) : []),
-  preco: (cid) => (has('price_suggestions') ? db.prepare(`SELECT s.id, s.current_daily_cents, s.suggested_daily_cents, s.created_by, s.created_at, c.name FROM price_suggestions s
-    JOIN vehicle_categories c ON c.id = s.category_id WHERE s.company_id = ? AND s.status = 'pendente' ORDER BY s.id LIMIT 200`).all(cid)
+  preco: (cid) => (has('price_suggestions') ? ateTeto(200, db.prepare(`SELECT s.id, s.current_daily_cents, s.suggested_daily_cents, s.created_by, s.created_at, c.name FROM price_suggestions s
+    JOIN vehicle_categories c ON c.id = s.category_id WHERE s.company_id = ? AND s.status = 'pendente' ORDER BY s.id LIMIT 200`).all(cid))
     .map((s) => ({ ref_id: s.id, label: `Diária de ${s.name}: ${brl(s.current_daily_cents) || '—'} → ${brl(s.suggested_daily_cents)}`, valor_cents: Math.abs((s.suggested_daily_cents || 0) - (s.current_daily_cents || 0)), desde: s.created_at, requesters: reqs([s.created_by]) })) : []),
   ferias: (cid, actor) => {
     if (!has('hr_leaves')) return [];
     const scope = scopeOf(actor, cid);
     const unitSql = scope ? (scope.length ? ` AND e.unit_id IN (${scope.map(Number).filter(Boolean).join(',') || 0})` : ' AND 0') : '';
-    return db.prepare(`SELECT l.id, l.start_date, l.end_date, l.days, l.created_by, l.created_at, e.name, e.user_id FROM hr_leaves l JOIN hr_employees e ON e.id = l.employee_id
-      WHERE l.company_id = ? AND l.kind = 'ferias' AND l.status = 'solicitada'${unitSql} ORDER BY l.id LIMIT 500`).all(cid)
+    return ateTeto(500, db.prepare(`SELECT l.id, l.start_date, l.end_date, l.days, l.created_by, l.created_at, e.name, e.user_id FROM hr_leaves l JOIN hr_employees e ON e.id = l.employee_id
+      WHERE l.company_id = ? AND l.kind = 'ferias' AND l.status = 'solicitada'${unitSql} ORDER BY l.id LIMIT 500`).all(cid))
       .map((l) => ({ ref_id: l.id, label: `Férias de ${l.name}: ${brDate(l.start_date)} a ${brDate(l.end_date)} (${l.days} dias)`, valor_cents: null, desde: l.created_at, requesters: reqs([l.created_by, l.user_id]), own_user: l.user_id || null }));
   },
-  reserva: (cid) => (has('reservation_requests') ? db.prepare(`SELECT id, code, customer_name, total_cents, created_by_type, created_by_id, created_at FROM reservation_requests
-    WHERE company_id = ? AND status IN ('solicitada','em_analise') ORDER BY id LIMIT 500`).all(cid)
+  reserva: (cid) => (has('reservation_requests') ? ateTeto(500, db.prepare(`SELECT id, code, customer_name, total_cents, created_by_type, created_by_id, created_at FROM reservation_requests
+    WHERE company_id = ? AND status IN ('solicitada','em_analise') ORDER BY id LIMIT 500`).all(cid))
     .map((r) => ({ ref_id: r.id, label: `${r.code} · ${r.customer_name}`, valor_cents: r.total_cents, desde: r.created_at, requesters: r.created_by_type === 'user' ? reqs([r.created_by_id]) : [] })) : []),
-  documento: (cid) => (has('customer_documents') ? db.prepare(`SELECT d.id, d.type, d.created_at, d.uploaded_by, c.name FROM customer_documents d JOIN customers c ON c.id = d.customer_id
-    WHERE d.company_id = ? AND d.status IN ('recebido','em_validacao') AND d.file IS NOT NULL ORDER BY d.id LIMIT 500`).all(cid)
+  documento: (cid) => (has('customer_documents') ? ateTeto(500, db.prepare(`SELECT d.id, d.type, d.created_at, d.uploaded_by, c.name FROM customer_documents d JOIN customers c ON c.id = d.customer_id
+    WHERE d.company_id = ? AND d.status IN ('recebido','em_validacao') AND d.file IS NOT NULL ORDER BY d.id LIMIT 500`).all(cid))
     .map((x) => ({ ref_id: x.id, label: `${x.type} · ${x.name}`, valor_cents: null, desde: x.created_at, requesters: reqs([x.uploaded_by]) })) : []),
-  fornecedor: (cid) => (has('suppliers') ? db.prepare("SELECT id, name, created_at FROM suppliers WHERE company_id = ? AND status = 'em_analise' ORDER BY id LIMIT 500").all(cid)
+  fornecedor: (cid) => (has('suppliers') ? ateTeto(500, db.prepare("SELECT id, name, created_at FROM suppliers WHERE company_id = ? AND status = 'em_analise' ORDER BY id LIMIT 500").all(cid))
     .map((s) => ({ ref_id: s.id, label: s.name, valor_cents: null, desde: s.created_at, requesters: [] })) : []),
   // 122: chegou para decisão no último envio (pedido) ou no envio da prestação de contas
-  despesa_equipe: (cid) => (has('fin_expense_requests') ? db.prepare(`SELECT r.id, r.number, r.kind, r.purpose, r.status, r.amount_cents, r.prestacao_cents, r.user_id, r.created_by, r.updated_at, r.prestacao_sent_at,
+  despesa_equipe: (cid) => (has('fin_expense_requests') ? ateTeto(500, db.prepare(`SELECT r.id, r.number, r.kind, r.purpose, r.status, r.amount_cents, r.prestacao_cents, r.user_id, r.created_by, r.updated_at, r.prestacao_sent_at,
     (SELECT MAX(a.at) FROM audit_log a WHERE a.company_id = r.company_id AND a.entity = 'fin_expense_request' AND a.entity_id = CAST(r.id AS TEXT) AND a.action = 'despesas.enviada') AS enviada_at
-    FROM fin_expense_requests r WHERE r.company_id = ? AND r.status IN ('solicitado','prestacao') ORDER BY r.id LIMIT 500`).all(cid)
+    FROM fin_expense_requests r WHERE r.company_id = ? AND r.status IN ('solicitado','prestacao') ORDER BY r.id LIMIT 500`).all(cid))
     .map((x) => ({ ref_id: x.id, label: `${x.number} · ${x.status === 'prestacao' ? 'Prestação de contas' : x.kind === 'adiantamento' ? 'Adiantamento' : 'Reembolso'} · ${x.purpose}`.slice(0, 160),
       valor_cents: x.status === 'prestacao' ? x.prestacao_cents : x.amount_cents, desde: x.status === 'prestacao' ? x.prestacao_sent_at || x.updated_at : x.enviada_at || x.updated_at,
       requesters: reqs([x.user_id, x.created_by]), own_user: x.user_id })) : []),
-  autoaprovacao: (cid, actor) => (has('alc_decisions') ? listAutoaprovacoes(cid, actor, { pendentes: true, limit: 500 })
+  autoaprovacao: (cid, actor) => (has('alc_decisions') ? ateTeto(500, listAutoaprovacoes(cid, actor, { pendentes: true, limit: 500 }))
     .map((a) => ({ ref_id: a.id, label: `${a.tipo_label}: ${a.label || `#${a.ref_id}`} (${a.user_name || '—'})`, valor_cents: a.valor_cents, desde: a.at, requesters: reqs([a.user_id]) })) : []),
 };
 
@@ -310,14 +310,15 @@ export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
   const cal = Object.keys(sla).length || Object.keys(faixas).length ? slaCal(cid) : null;
   const admin = isAdmin(u);
   let fila = null; // myQueue das alçadas, calculada uma vez
-  const queueKeys = () => { if (!fila) { try { fila = new Set(myQueue(cid, actor).map((q) => `${q.tipo}:${q.ref_id}`)); } catch { fila = new Set(); } } return fila; };
+  const cortadas = []; // 221 (P-219a): tipos cuja consulta de pendentes veio cheia (teto por origem)
+  const queueKeys = () => { if (!fila) { try { const mq = myQueue(cid, actor); fila = new Set(mq.map((q) => `${q.tipo}:${q.ref_id}`)); fila.tipos = tetoDe(mq).tipos || []; } catch { fila = new Set(); } } return fila; };
   const t = now();
   const out = [];
   for (const [k, T] of Object.entries(DEC_TIPOS)) {
     if (tipo && tipo !== k) continue;
     if (!permOk(actor, T.perm)) continue;
     let itens = [];
-    try { itens = PENDENTES[k](cid, actor) || []; } catch (err) { console.error(`Governança (decisões/${k}):`, err.message); continue; }
+    try { const o = observarCortes(() => PENDENTES[k](cid, actor) || []); itens = o.valor; if (o.cortes.length) cortadas.push(T.label); } catch (err) { console.error(`Governança (decisões/${k}):`, err.message); continue; }
     for (const it of itens) {
       const voce = it.requesters.includes(Number(u.id));
       if (T.alcada) {
@@ -336,7 +337,8 @@ export function minhasDecisoes(cid, actor, { tipo = '' } = {}) {
   }
   const ord = { estourado: 0, vencendo: 1, no_prazo: 2, sem_sla: 3 };
   out.sort((a, b) => ord[a.sla_status] - ord[b.sla_status] || (a.desde || 0) - (b.desde || 0));
-  return out;
+  // 221 (P-219a): cada origem traz no máximo 500 pendentes (os mais antigos); se alguma veio cheia, a fila pode estar incompleta
+  return marcarFila(out, [...cortadas, ...(fila?.tipos || []).filter((k) => !tipo || k === tipo).map((k) => DEC_TIPOS[k]?.label || k)], 500);
 }
 
 // ========================================================================== 2) SLA DAS APROVAÇÕES
@@ -998,7 +1000,7 @@ export function governancaRouter({ auth }) {
   const q = (req) => Object.fromEntries(Object.entries(req.query || {}).map(([k, v]) => [k, String(v ?? '')]));
   r.get('/meta', auth, wrap((req) => meta(cid(req), actor(req))));
   r.get('/resumo', auth, wrap((req) => resumo(cid(req), actor(req))));
-  r.get('/decisoes', auth, wrap((req) => ({ list: minhasDecisoes(cid(req), actor(req), q(req)) })));
+  r.get('/decisoes', auth, wrap((req) => comLista(minhasDecisoes(cid(req), actor(req), q(req)))));
   r.get('/sla', auth, wrap((req) => slaIndicadores(cid(req), actor(req), q(req))));
   r.put('/sla', auth, wrap((req) => salvarSla(cid(req), actor(req), b(req))));
   r.get('/reunioes', auth, wrap((req) => comLista(listMeetings(cid(req), actor(req), q(req))))); // 219: { list, total, limite, cortada }

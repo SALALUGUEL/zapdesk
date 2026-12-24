@@ -433,8 +433,9 @@ function closeTools() {
 }
 
 async function loadChats() {
-  const { chats, counts } = await api(`/api/chats?filter=${state.filter}&q=${encodeURIComponent($('#search').value)}${window.atdTagFilter?.() ? `&tag=${window.atdTagFilter()}` : ''}`); // 112: filtro por etiqueta
+  const { chats, counts, total, cortada } = await api(`/api/chats?filter=${state.filter}&q=${encodeURIComponent($('#search').value)}${window.atdTagFilter?.() ? `&tag=${window.atdTagFilter()}` : ''}`); // 112: filtro por etiqueta
   state.chats = chats;
+  state.chatsTeto = cortada ? { total, vieram: chats.length } : null; // 221 (P-219a): a lista veio cortada pelo teto do servidor
   for (const [k, v] of Object.entries(counts)) {
     const el = $(`[data-count="${k}"]`);
     if (el) el.textContent = v ? (v > 99 ? '99+' : v) : '';
@@ -487,6 +488,8 @@ function renderList() {
         ${c.company ? `<div class="client-meta">${esc(c.company)}</div>` : ''}
       </div>
     </li>`).join('') || '<li class="muted none">Nenhuma conversa</li>';
+  // 221 (P-219a): fim da lista cortada — diz quantas conversas o filtro tem e como achar as demais (não é item clicável: sem data-id)
+  if (state.chatsTeto) $('#chatList').insertAdjacentHTML('beforeend', `<li class="muted none aviso-teto" style="white-space:normal"><span class="ds-badge warn">Lista cortada</span> Mostrando as <b>${Number(state.chatsTeto.vieram).toLocaleString('pt-BR')}</b> conversas de movimento mais recente, de <b>${Number(state.chatsTeto.total).toLocaleString('pt-BR')}</b>. Para achar as demais, procure pelo nome, telefone, documento ou etiqueta — a procura olha todas.</li>`);
 }
 $('#chatList').addEventListener('click', (e) => {
   const li = e.target.closest('li[data-id]');

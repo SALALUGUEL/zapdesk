@@ -444,6 +444,9 @@ app.get('/api/chats', auth, (req, res) => {
     LEFT JOIN users u ON u.id = c.assigned_to LEFT JOIN departments d ON d.id = c.department_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY c.last_at DESC LIMIT 300`).all(params).map(withTags).map((c) => privacy.viewFor(req.user, c));
+  // 221 (P-219a): a caixa de entrada mostra as 300 de movimento mais recente; quando bate no teto, conta todas as do mesmo filtro
+  const teto = rows.length < 300 ? { total: rows.length, limite: 300, cortada: false }
+    : ((total) => ({ total, limite: 300, cortada: total > rows.length }))(db.prepare(`SELECT COUNT(*) FROM chats c ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).pluck().get(params));
   const me = String(Number(req.user.id));
   const counts = db.prepare(`
     SELECT
@@ -451,7 +454,7 @@ app.get('/api/chats', auth, (req, res) => {
       SUM((c.status = 'atendimento' AND c.assigned_to = ${me}) OR ${isMember.replace('@me', me)}) AS minhas,
       SUM(${priv ? mineOrQueue.replaceAll('@me', me) : `(c.status != 'fechada' OR ${isMember.replace('@me', me)})`}) AS todas
     FROM chats c WHERE ${groupFilter}`).get();
-  res.json({ chats: rows, counts });
+  res.json({ chats: rows, counts, ...teto });
 });
 
 // Modo privado: bloqueia abrir/mexer em conversa de outra pessoa (exceto pedir acesso)

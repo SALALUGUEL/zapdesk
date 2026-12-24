@@ -17,6 +17,8 @@
 //    O carro físico é trocado na Frota (devolução + nova saída), como sempre.
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
+import { reservationScopeSql } from '../core/escopo.js'; // 221: escopo de unidade na consulta (antes do corte)
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
@@ -124,10 +126,10 @@ const view = (c) => c && ({ ...c, calc: parse(c.calc_json), calc_json: undefined
   from_category: catName(c.company_id, c.from_category_id), to_category: catName(c.company_id, c.to_category_id),
   requested_by_name: uname(c.requested_by), decided_by_name: uname(c.decided_by) });
 
-export function listChanges(companyId, { reservationId = null, status = '' } = {}) {
-  return db.prepare(`SELECT c.*, r.code AS reservation_code, r.customer_name FROM rent_category_changes c JOIN reservation_requests r ON r.id = c.reservation_id
-      WHERE c.company_id = ? AND (? IS NULL OR c.reservation_id = ?) AND (? = '' OR c.status = ?) ORDER BY c.id DESC LIMIT 300`)
-    .all(companyId, reservationId, reservationId, status, status).map((c) => ({ ...view(c), reservation_code: c.reservation_code, customer_name: c.customer_name }));
+export function listChanges(companyId, { reservationId = null, status = '', scope = null } = {}) {
+  const rows = comTeto(`SELECT c.*, r.code AS reservation_code, r.customer_name FROM rent_category_changes c JOIN reservation_requests r ON r.id = c.reservation_id
+      WHERE c.company_id = ? AND (? IS NULL OR c.reservation_id = ?) AND (? = '' OR c.status = ?)${reservationScopeSql(scope, 'r')} ORDER BY c.id DESC`, [companyId, reservationId, reservationId, status, status], 300);
+  return levarTeto(rows, rows.map((c) => ({ ...view(c), reservation_code: c.reservation_code, customer_name: c.customer_name })));
 }
 
 /** Simula (sem gravar) ou pede a troca. Funcionário com reservas.criar. */

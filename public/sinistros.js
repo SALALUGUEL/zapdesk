@@ -84,7 +84,8 @@
   async function loadClaims() {
     const q = new URLSearchParams({ status: $('#snStatus').value, q: $('#snQ').value });
     try {
-      const { list } = await api(`/api/sinistros/sinistros?${q}`);
+      const r = await api(`/api/sinistros/sinistros?${q}`); const { list } = r;
+      window.avisoTeto?.('#snTable', r, 'sinistros', 'Os em aberto vêm primeiro. Para achar os demais, escolha a situação ou procure pela placa, número, cliente ou boletim — a procura olha todos.'); // 221 (P-219a)
       $('#snTable').innerHTML = list.length ? `<tr><th>Nº</th><th>Veículo</th><th>Tipo</th><th>Data</th><th>Cliente / condutor</th><th>Situação</th><th>Valores</th></tr>${list.map((c) => `
         <tr class="fr-row" data-sn-id="${c.id}"><td><b>${esc(c.code)}</b></td><td><b>${esc(c.plate)}</b> <small class="muted">${esc(c.vehicle_label)}</small>${c.vehicle_blocked ? '<br><span class="fr-st fr-st-sinistrado">Sinistrado</span>' : ''}</td>
         <td>${esc(c.kind_label)}</td><td>${brDate(c.occurred_date)}</td><td>${esc(c.customer_name || c.driver_name || '—')}</td><td>${badge(c)}</td>
@@ -98,7 +99,8 @@
   async function loadPolicies() {
     const q = new URLSearchParams({ vigencia: $('#apVig').value, q: $('#apQ').value });
     try {
-      const { list } = await api(`/api/sinistros/apolices?${q}`);
+      const r = await api(`/api/sinistros/apolices?${q}`); const { list } = r;
+      window.avisoTeto?.('#apTable', r, 'apólices', 'Aparecem as de vencimento mais próximo. Para achar as demais, escolha a vigência ou procure pelo número, seguradora ou placa — a procura olha todas.'); // 221 (P-219a)
       $('#apTable').innerHTML = list.length ? polHead + list.map(polRow).join('') : '<tr><td class="muted">Nenhuma apólice com esse filtro.</td></tr>';
     } catch (err) { $('#apTable').innerHTML = `<tr><td>${esc(err.message)}</td></tr>`; }
   }

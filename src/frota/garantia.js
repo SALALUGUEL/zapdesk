@@ -13,11 +13,12 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from '../db.js';
+import { comTeto, levarTeto, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): a lista informa o total do filtro
 import { migration } from '../core/migrate.js';
 import { audit, companyOf } from '../core/tenancy.js';
 import { isoDate } from '../core/validate.js';
 import { can, requirePerm, PermissionError } from '../core/permissions.js';
-import { scopeOf, assertVehicleInScope, keepInScope, scopeGuard } from '../core/escopo.js';
+import { scopeOf, assertVehicleInScope, keepInScope, scopeGuard, vehicleScopeSql } from '../core/escopo.js';
 import * as f from './store.js';
 import { osNumber } from './ordens.js'; // 047 (ordens de serviço) antes desta migração
 
@@ -277,14 +278,19 @@ export function pendingAlerts(cid) {
 
 export function listWarranties(cid, actor, { status = 'vigentes', vehicle_id = '' } = {}) {
   viewer(actor);
-  const rows = db.prepare(`SELECT x.*, v.plate, v.brand, v.model FROM fleet_warranties x JOIN fleet_vehicles v ON v.id = x.vehicle_id WHERE x.company_id = ? AND (? = '' OR x.vehicle_id = ?) ORDER BY x.start_date DESC, x.id DESC LIMIT 1000`)
-    .all(cid, String(vehicle_id || ''), Number(vehicle_id) || 0).map((x) => ({ ...view(x), plate: x.plate, car: [x.brand, x.model].filter(Boolean).join(' ') }));
-  const scoped = keepInScope(cid, scopeOf(actor, cid), rows);
+  // 221 (P-219a): o escopo de unidade e a parte "cancelada ou não" do filtro vão NA CONSULTA. Vigente × vencida depende do
+  // km do carro e continua em JavaScript: lista cortada e filtrada sai sem total ("existem mais").
+  const sc = scopeOf(actor, cid);
+  const stSql = status === 'todas' ? '' : status === 'canceladas' ? " AND x.status = 'cancelada'" : " AND x.status <> 'cancelada'";
+  const brutas = comTeto(`SELECT x.*, v.plate, v.brand, v.model FROM fleet_warranties x JOIN fleet_vehicles v ON v.id = x.vehicle_id WHERE x.company_id = ? AND (? = '' OR x.vehicle_id = ?)${stSql}${vehicleScopeSql(sc, 'x.vehicle_id')} ORDER BY x.start_date DESC, x.id DESC`,
+    [cid, String(vehicle_id || ''), Number(vehicle_id) || 0], 1000);
+  const rows = brutas.map((x) => ({ ...view(x), plate: x.plate, car: [x.brand, x.model].filter(Boolean).join(' ') }));
+  const scoped = keepInScope(cid, sc, rows);
   const list = status === 'todas' ? scoped : scoped.filter((x) => (status === 'vencidas' ? x.validity === 'vencida' : status === 'canceladas' ? x.validity === 'cancelada' : x.validity === 'vigente'));
   const acionadas = db.prepare(`SELECT c.*, x.description, x.vehicle_id, x.supplier_name, w.number, w.plate FROM fleet_warranty_claims c JOIN fleet_warranties x ON x.id = c.warranty_id JOIN fleet_work_orders w ON w.id = c.work_order_id
     WHERE c.company_id = ? AND c.status = 'acionada' ORDER BY c.created_at`).all(cid).map((c) => ({ ...c, os_code: osNumber(c.number), status_label: CLAIM_STATUS[c.status] }));
   return {
-    list, alerts: keepInScope(cid, scopeOf(actor, cid), pendingAlerts(cid)), claims_open: keepInScope(cid, scopeOf(actor, cid), acionadas),
+    list, ...tetoDe(levarTeto(brutas, list)), alerts: keepInScope(cid, scopeOf(actor, cid), pendingAlerts(cid)), claims_open: keepInScope(cid, scopeOf(actor, cid), acionadas),
     summary: { vigentes: scoped.filter((x) => x.validity === 'vigente').length },
     categories: Object.fromEntries(Object.entries(CATEGORIES).map(([k, c]) => [k, c.label])), kinds: KINDS, can_edit: can(actor, 'manutencao.editar'),
   };

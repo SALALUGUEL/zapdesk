@@ -54,3 +54,26 @@ export function levarTeto(de, para) {
 export const tetoDe = (lista) => (lista?.[MARCA] ? { ...lista[MARCA] } : {});
 /** Resposta padrão de rota: { list, total, limite, cortada } (os três últimos só quando a lista veio de comTeto). */
 export const comLista = (lista, extra = {}) => ({ list: lista, ...tetoDe(lista), ...extra });
+
+// ---------------------------------------------------------------------------
+// Frente 221 (P-219a) — FILAS montadas de VÁRIAS origens, cada uma com o seu teto, e filtradas por pessoa em JavaScript
+// (fila de decisões da Governança e das Alçadas, A faturar). Não há um "total" que valha para a fila inteira: quando
+// alguma origem bate no teto dela, a fila sai marcada `cortada` com `total: null` e o nome das origens (`origens`).
+//   const o = observarCortes(() => consultaDaOrigem());   // dentro dela: ateTeto(500, db.prepare('... LIMIT 500').all(cid))
+//   if (o.cortes.length) origens.push('Ordens de serviço');
+//   return marcarFila(lista, origens, 500);
+// ---------------------------------------------------------------------------
+const observadores = [];
+/** Anota (para quem estiver observando) que uma consulta de origem devolveu o teto inteiro. Devolve as mesmas linhas. */
+export function ateTeto(teto, rows) { if (rows.length >= teto) for (const o of observadores) o.push(teto); return rows; }
+/** Roda `fn` e devolve { valor, cortes } — `cortes` = tetos das consultas de origem que vieram cheias durante `fn`. */
+export function observarCortes(fn) {
+  const cortes = [];
+  observadores.push(cortes);
+  try { return { valor: fn(), cortes }; } finally { observadores.splice(observadores.lastIndexOf(cortes), 1); }
+}
+/** Pendura na fila a informação de corte: nenhuma origem cheia = fila inteira (total = tamanho); senão, sem total. */
+export function marcarFila(lista, origens, limite, extra = {}) {
+  const o = [...new Set(origens)];
+  return marcar(lista, o.length ? { total: null, limite, cortada: true, origens: o, ...extra } : { total: lista.length, limite, cortada: false });
+}

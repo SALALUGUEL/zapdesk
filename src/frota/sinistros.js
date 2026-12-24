@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
+import { comTeto, levarTeto, comLista } from '../core/lista-teto.js'; // 221 (P-219a): sinistros e apólices informam o total do filtro
 import { migration } from '../core/migrate.js';
 import { audit, companyOf } from '../core/tenancy.js';
 import { isoDate, ValidationError } from '../core/validate.js';
@@ -290,7 +291,11 @@ export function listPolicies(cid, actor, { vigencia = 'ativas', vehicle_id = '',
       WHERE pv.policy_id = p.id AND pv.removed_at IS NULL AND v.plate LIKE ?))`);
     args.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`);
   }
-  return policiesInScope(cid, actor, db.prepare(`SELECT p.* FROM fleet_insurance_policies p WHERE ${where.join(' AND ')} ORDER BY p.status = 'cancelada', p.end_date LIMIT 500`).all(...args).map((p) => decoratePolicy(p, day)));
+  // 221 (P-219a): para o restrito, a regra de policiesInScope vai NA CONSULTA (antes: cortava 500 da empresa e só depois tirava as de outra unidade)
+  const sc = scopeOf(actor, cid);
+  if (sc) where.push(`EXISTS (SELECT 1 FROM fleet_insurance_policy_vehicles spv WHERE spv.policy_id = p.id AND spv.removed_at IS NULL${vehicleScopeSql(sc, 'spv.vehicle_id')})`);
+  const rows = comTeto(`SELECT p.* FROM fleet_insurance_policies p WHERE ${where.join(' AND ')} ORDER BY p.status = 'cancelada', p.end_date`, args, 500);
+  return levarTeto(rows, policiesInScope(cid, actor, rows.map((p) => decoratePolicy(p, day))));
 }
 
 export function policyDetail(cid, actor, id) {
@@ -560,9 +565,11 @@ export function listClaims(cid, actor, { status = 'abertos', vehicle_id = '', q 
     where.push('(c.plate LIKE ? OR c.description LIKE ? OR c.customer_name LIKE ? OR c.police_report LIKE ? OR c.insurer_claim_number LIKE ? OR c.number = ?)');
     args.push(`%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`, Number.isFinite(n) && n ? n : -1);
   }
-  const rows = db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
-    ORDER BY CASE c.status WHEN 'aberto' THEN 0 WHEN 'em_analise' THEN 1 WHEN 'aguardando_seguradora' THEN 2 WHEN 'aprovado' THEN 3 WHEN 'negado' THEN 4 WHEN 'indenizado' THEN 5 ELSE 6 END, c.number DESC LIMIT 500`).all(...args);
-  return keepInScope(cid, scopeOf(actor, cid), rows).map(decorateClaim);
+  // 221 (P-219a): o escopo de unidade vai NA CONSULTA (antes: cortava 500 da empresa e só depois tirava os de outra unidade)
+  const sc = scopeOf(actor, cid);
+  const rows = comTeto(`${SELECT} WHERE ${where.join(' AND ')}${vehicleScopeSql(sc, 'c.vehicle_id')}
+    ORDER BY CASE c.status WHEN 'aberto' THEN 0 WHEN 'em_analise' THEN 1 WHEN 'aguardando_seguradora' THEN 2 WHEN 'aprovado' THEN 3 WHEN 'negado' THEN 4 WHEN 'indenizado' THEN 5 ELSE 6 END, c.number DESC`, args, 500);
+  return levarTeto(rows, keepInScope(cid, sc, rows).map(decorateClaim));
 }
 
 export function claimDetail(cid, actor, id) {
@@ -926,7 +933,7 @@ export function sinistrosRouter({ auth }) {
   r.get('/vencendo', auth, wrap((req) => { viewer(actor(req)); return { list: policiesInScope(cid(req), actor(req), expiringPolicies(cid(req))) }; }));
   r.get('/sugestao', auth, wrap((req) => suggest(cid(req), actor(req), req.query.vehicle_id, String(req.query.date || ''))));
   // apólices
-  r.get('/apolices', auth, wrap((req) => ({ list: listPolicies(cid(req), actor(req), { vigencia: String(req.query.vigencia ?? 'ativas'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }) })));
+  r.get('/apolices', auth, wrap((req) => comLista(listPolicies(cid(req), actor(req), { vigencia: String(req.query.vigencia ?? 'ativas'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }))));
   r.post('/apolices', auth, wrap((req) => createPolicy(cid(req), actor(req), b(req))));
   r.get('/apolices/:id', auth, wrap((req) => policyDetail(cid(req), actor(req), req.params.id)));
   r.put('/apolices/:id', auth, wrap((req) => updatePolicy(cid(req), actor(req), req.params.id, b(req))));
@@ -935,7 +942,7 @@ export function sinistrosRouter({ auth }) {
   r.post('/apolices/:id/anexos', auth, upload.single('file'), wrap((req) => addFile(cid(req), actor(req), 'apolice', req.params.id, req.file, b(req).kind)));
   r.get('/apolices/:id/anexos/:fileId', auth, sendFile('apolice'));
   // sinistros
-  r.get('/sinistros', auth, wrap((req) => ({ list: listClaims(cid(req), actor(req), { status: String(req.query.status ?? 'abertos'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }) })));
+  r.get('/sinistros', auth, wrap((req) => comLista(listClaims(cid(req), actor(req), { status: String(req.query.status ?? 'abertos'), vehicle_id: String(req.query.vehicle_id || ''), q: String(req.query.q || '') }))));
   r.post('/sinistros', auth, wrap((req) => createClaim(cid(req), actor(req), b(req))));
   r.get('/sinistros/:id', auth, wrap((req) => claimDetail(cid(req), actor(req), req.params.id)));
   r.put('/sinistros/:id', auth, wrap((req) => updateClaim(cid(req), actor(req), req.params.id, b(req))));

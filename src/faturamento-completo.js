@@ -12,7 +12,7 @@ import { createCompanyHoliday, archiveCompanyHoliday } from './horas-uteis.js'; 
 import { scopeOf, unitInScope, unitOfPlate } from './core/escopo.js';
 import { customerDoc, plateOf as plateOfReservation } from './rent/locacoes.js';
 import { situacaoInadimplencia, motivoTexto, toleranciaDias, setToleranciaDias } from './core/inadimplencia.js'; // 171: conceito único de inadimplente
-import { comTotal } from './core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto
+import { comTotal, comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 215 (P-212c): total do filtro nas listas com teto; 221 (P-219a): A faturar e demais listas
 import { assertDesconto, baseDescontoBp, setBaseDescontoBp } from './desconto-alcada.js'; // 171: tipo comum de alçada de desconto
 
 // ---------------------------------------------------------------------------
@@ -1232,8 +1232,15 @@ export function pendingToBill(cid, actor, q = {}) {
   const origem = ['rac', 'multa', 'os', 'cobranca'].includes(q.origem) ? q.origem : 'rac';
   const locked = (type, id) => !!db.prepare("SELECT 1 FROM billing_origin_locks WHERE company_id = ? AND origin_type = ? AND origin_id = ? AND status = 'ativa'").get(cid, type, id);
   const out = [];
+  // 221 (P-219a): o que já está em rascunho ou fatura sai NA CONSULTA (antes saía depois do corte: com 300 locações fechadas
+  // e já faturadas mais novas, a locação antiga ainda por faturar sumia da lista). As conferências em JavaScript continuam.
+  const livre = (tipo, col) => ` AND NOT EXISTS (SELECT 1 FROM billing_origin_locks bl WHERE bl.company_id = ${Number(cid)} AND bl.origin_type = '${tipo}' AND bl.origin_id = ${col} AND bl.status = 'ativa')`;
+  let rows = [];
   if (origem === 'rac' && tableExists('rent_closings')) {
-    for (const c of db.prepare("SELECT c.reservation_id FROM rent_closings c WHERE c.company_id = ? AND c.status = 'fechado' ORDER BY c.closed_at DESC LIMIT 300").all(cid)) {
+    rows = comTeto(`SELECT c.reservation_id FROM rent_closings c WHERE c.company_id = ? AND c.status = 'fechado'${livre('rac', 'c.reservation_id')}
+      AND NOT EXISTS (SELECT 1 FROM invoices i JOIN invoice_ext x ON x.invoice_id = i.id WHERE i.company_id = c.company_id AND i.reservation_id = c.reservation_id AND i.status <> 'cancelada' AND x.meio = 'rac_final')
+      ORDER BY c.closed_at DESC`, [cid], 300);
+    for (const c of rows) {
       if (locked('rac', c.reservation_id)) continue;
       let p; try { p = racComposition(cid, c.reservation_id); } catch { continue; }
       if (p.blocking.some((m) => /já tem a fatura de encerramento|já está na fatura/.test(m))) continue;
@@ -1242,7 +1249,8 @@ export function pendingToBill(cid, actor, q = {}) {
         inicio: p.reservation.start_at, fim: p.reservation.end_at, total_cents: p.total_cents, deducoes_cents: p.deductions_cents, bloqueios: p.blocking, avisos: p.warnings });
     }
   } else if (origem === 'multa') {
-    for (const f of db.prepare("SELECT id, plate FROM fleet_fines WHERE company_id = ? AND charge = 'cobrar' ORDER BY payment_due, id LIMIT 500").all(cid)) {
+    rows = comTeto(`SELECT f.id, f.plate FROM fleet_fines f WHERE f.company_id = ? AND f.charge = 'cobrar'${livre('multa', 'f.id')} ORDER BY f.payment_due, f.id`, [cid], 500);
+    for (const f of rows) {
       if (locked('multa', f.id) || !plateVisible(cid, sc, f.plate)) continue;
       const p = fineComposition(cid, f.id);
       out.push({ origem, id: f.id, ref: p.fine.ait || `#${f.id}`, cliente: p.customer_name, doc: p.customer_doc, placa: f.plate, data: p.fine.infraction_date, vencimento: p.due_date || p.fine.payment_due,
@@ -1250,8 +1258,9 @@ export function pendingToBill(cid, actor, q = {}) {
     }
   } else if (origem === 'os') {
     const released = OS170.on() // 171: OS liberada na própria OS (170) também aparece no "a faturar"
-      ? db.prepare("SELECT work_order_id FROM (SELECT work_order_id, released_at AS at FROM os_billing WHERE company_id = ? AND released_at IS NOT NULL UNION SELECT id, billing_released_at FROM fleet_work_orders WHERE company_id = ? AND billing_released_at IS NOT NULL AND status = 'concluida') GROUP BY work_order_id ORDER BY MAX(at) DESC LIMIT 500").all(cid, cid)
-      : db.prepare("SELECT work_order_id FROM os_billing WHERE company_id = ? AND released_at IS NOT NULL ORDER BY released_at DESC LIMIT 500").all(cid);
+      ? comTeto(`SELECT work_order_id FROM (SELECT work_order_id, released_at AS at FROM os_billing WHERE company_id = ? AND released_at IS NOT NULL UNION SELECT id, billing_released_at FROM fleet_work_orders WHERE company_id = ? AND billing_released_at IS NOT NULL AND status = 'concluida') s WHERE 1${livre('os', 's.work_order_id')} GROUP BY work_order_id ORDER BY MAX(at) DESC`, [cid, cid], 500)
+      : comTeto(`SELECT ob.work_order_id FROM os_billing ob WHERE ob.company_id = ? AND ob.released_at IS NOT NULL${livre('os', 'ob.work_order_id')} ORDER BY ob.released_at DESC`, [cid], 500);
+    rows = released;
     for (const ob of released) {
       if (locked('os', ob.work_order_id)) continue;
       const p = osComposition(cid, ob.work_order_id);
@@ -1259,13 +1268,15 @@ export function pendingToBill(cid, actor, q = {}) {
       out.push({ origem, id: p.os.id, ref: p.os.number, cliente: p.customer_name, doc: p.customer_doc, placa: p.plate, contrato: p.contract_number, total_cents: p.total_cents, bloqueios: p.blocking });
     }
   } else {
-    for (const c of db.prepare("SELECT id, plate FROM billing_charges WHERE company_id = ? AND status = 'pendente' ORDER BY id DESC LIMIT 500").all(cid)) {
+    rows = comTeto(`SELECT c.id, c.plate FROM billing_charges c WHERE c.company_id = ? AND c.status = 'pendente'${livre('cobranca', 'c.id')} ORDER BY c.id DESC`, [cid], 500);
+    for (const c of rows) {
       if (locked('cobranca', c.id) || !plateVisible(cid, sc, c.plate)) continue;
       const p = chargeComposition(cid, c.id);
       out.push({ origem, id: c.id, ref: `${CHARGE_KINDS[p.charge.kind]} #${c.id}`, cliente: p.customer_name, doc: p.customer_doc, placa: c.plate, contrato: p.contract_number, total_cents: p.total_cents, bloqueios: p.blocking });
     }
   }
-  return { origem, list: out };
+  // total do filtro quando nada saiu depois do banco; lista cortada e ainda filtrada em JavaScript (unidade, conferências): sem total
+  return { origem, list: out, ...tetoDe(levarTeto(rows, out)) };
 }
 function compose(cid, origem, id) {
   if (origem === 'rac') { const p = racComposition(cid, id); return { ...p, origins: [{ type: 'rac', id: p.reservation.id, label: p.reservation.code }], reservation_id: p.reservation.id, contract_number: p.contract?.number || null, meio: 'rac_final' }; }

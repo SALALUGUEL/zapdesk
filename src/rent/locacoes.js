@@ -18,6 +18,8 @@
 //    vaga. Ninguém é avisado sozinho e a conversão vira pedido com aprovação normal.
 // ---------------------------------------------------------------------------
 import { db } from '../db.js';
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
+import { reservationScopeSql } from '../core/escopo.js'; // 221: escopo de unidade na consulta (antes do corte)
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, can, PermissionError } from '../core/permissions.js';
@@ -160,9 +162,9 @@ export function saveRule(companyId, actor, categoryId, b = {}) {
 
 // ======================================================================= bloqueios
 export function listBlocks(companyId, { all = false } = {}) {
-  return db.prepare(`SELECT b.*, c.name AS category_name, u.name AS created_by_name FROM rent_blocks b
+  return comTeto(`SELECT b.*, c.name AS category_name, u.name AS created_by_name FROM rent_blocks b
       LEFT JOIN vehicle_categories c ON c.id = b.category_id LEFT JOIN users u ON u.id = b.created_by
-      WHERE b.company_id = ? AND (? = 1 OR (b.status = 'ativo' AND b.end_at >= ?)) ORDER BY b.start_at LIMIT 500`).all(companyId, all ? 1 : 0, now() - 86400);
+      WHERE b.company_id = ? AND (? = 1 OR (b.status = 'ativo' AND b.end_at >= ?)) ORDER BY b.start_at`, [companyId, all ? 1 : 0, now() - 86400], 500);
 }
 export function createBlock(companyId, actor, b = {}) {
   userOnly(actor);
@@ -361,10 +363,10 @@ const extView = (e) => e && ({ ...e, calc: parse(e.calc_json), calc_json: undefi
   requested_by_name: e.requested_by ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(e.requested_by) : null,
   decided_by_name: e.decided_by ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(e.decided_by) : null });
 
-export function listExtensions(companyId, { reservationId = null, status = '' } = {}) {
-  return db.prepare(`SELECT e.*, r.code AS reservation_code, r.customer_name FROM rent_extensions e JOIN reservation_requests r ON r.id = e.reservation_id
-      WHERE e.company_id = ? AND (? IS NULL OR e.reservation_id = ?) AND (? = '' OR e.status = ?) ORDER BY e.id DESC LIMIT 300`)
-    .all(companyId, reservationId, reservationId, status, status).map(extView);
+export function listExtensions(companyId, { reservationId = null, status = '', scope = null } = {}) {
+  const rows = comTeto(`SELECT e.*, r.code AS reservation_code, r.customer_name FROM rent_extensions e JOIN reservation_requests r ON r.id = e.reservation_id
+      WHERE e.company_id = ? AND (? IS NULL OR e.reservation_id = ?) AND (? = '' OR e.status = ?)${reservationScopeSql(scope, 'r')} ORDER BY e.id DESC`, [companyId, reservationId, reservationId, status, status], 300);
+  return levarTeto(rows, rows.map(extView));
 }
 
 /** Simula (sem gravar) ou pede a prorrogação. Funcionário com reservas.criar. */
@@ -493,14 +495,14 @@ export function plateOf(companyId, reservationId) {
 export const WAIT_STATUS = { aguardando: 'Aguardando vaga', avisado: 'Cliente avisado', convertido: 'Virou pedido de reserva', desistiu: 'Desistiu / encerrado' };
 export function listWaitlist(companyId, { status = 'abertos' } = {}) {
   resv.sweepExpired();
-  const rows = db.prepare(`SELECT w.*, c.name AS category_name, r.code AS reservation_code FROM rent_waitlist w LEFT JOIN vehicle_categories c ON c.id = w.category_id
+  const rows = comTeto(`SELECT w.*, c.name AS category_name, r.code AS reservation_code FROM rent_waitlist w LEFT JOIN vehicle_categories c ON c.id = w.category_id
       LEFT JOIN reservation_requests r ON r.id = w.reservation_id
-      WHERE w.company_id = ? AND (? = '' OR (? = 'abertos' AND w.status IN ('aguardando','avisado')) OR w.status = ?) ORDER BY w.start_at LIMIT 500`).all(companyId, status, status, status);
-  return rows.map((w) => {
+      WHERE w.company_id = ? AND (? = '' OR (? = 'abertos' AND w.status IN ('aguardando','avisado')) OR w.status = ?) ORDER BY w.start_at`, [companyId, status, status, status], 500);
+  return levarTeto(rows, rows.map((w) => {
     const open = ['aguardando', 'avisado'].includes(w.status);
     const av = open ? resv.availability(companyId, { categoryId: w.category_id, startAt: w.start_at, endAt: w.end_at }) : null;
     return { ...w, status_label: WAIT_STATUS[w.status], has_room: !!av?.ok, availability: av, past: w.end_at < now() };
-  });
+  }));
 }
 export function addWaitlist(companyId, actor, b = {}) {
   userOnly(actor);

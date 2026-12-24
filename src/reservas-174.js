@@ -23,7 +23,8 @@ import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { requirePerm, can, PermissionError } from './core/permissions.js';
 import { isoDate } from './core/validate.js';
-import { scopeOf, keepReservationsInScope, reservationVisible, visibleVehicleIds } from './core/escopo.js';
+import { scopeOf, keepReservationsInScope, reservationVisible, visibleVehicleIds, reservationScopeSql } from './core/escopo.js';
+import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): o mapa e a lista dizem quando o período tem mais reservas que o teto
 import { fleetMatches, getRules } from './precificacao.js';
 import { buildPdf } from './ged/pdf.js';
 import { marcaPdf } from './core/marca.js';
@@ -87,7 +88,8 @@ function viewer(actor) {
  *   from, to (AAAA-MM-DD; período que toca a reserva), entity_id, category_id, model_id, vehicle_id, unit_id, status, q, campo }
  * campo: 'periodo' (padrão: reservas que tocam o período), 'retirada' (retirada no período) ou 'devolucao'.
  */
-export function queryReservations(cid, actor, f = {}) {
+/** 221: `teto` = máximo de reservas devolvidas (0 = todas, para a exportação); a resposta leva { total, limite, cortada }. */
+export function queryReservations(cid, actor, f = {}, { teto = 3000 } = {}) {
   viewer(actor);
   const from = isoDate(f.from) || todayIso();
   const to = isoDate(f.to) || addDays(from, 30);
@@ -112,7 +114,16 @@ export function queryReservations(cid, actor, f = {}) {
   if (f.status && Object.hasOwn(STATUS_LABEL, String(f.status))) { where.push('r.status = @st'); p.st = String(f.status); }
   const q = String(f.q || '').trim().slice(0, 80);
   if (q) { where.push('(r.code LIKE @q OR r.customer_name LIKE @q OR r.customer_phone LIKE @q)'); p.q = `%${q}%`; }
-  const rows = db.prepare(`SELECT x.*, v.plate, v.brand AS v_brand, v.model AS v_model, v.category AS v_category, v.unit_id AS v_unit,
+  // 221 (P-219a): unidade da pessoa, carro, empresa e unidade escolhidos vão NA CONSULTA (antes eram tirados depois do
+  // corte de 3.000: num período cheio a pessoa restrita ou o filtro por carro recebiam menos do que existe, sem aviso).
+  const scope = scopeOf(actor, cid);
+  const vid = posInt(f.vehicle_id); const ent = posInt(f.entity_id); const unit = posInt(f.unit_id);
+  if (scope) where.push(`1${reservationScopeSql(scope, 'r')}`);
+  const fora = [];
+  if (vid) { fora.push('(x.use_vehicle_id = @vid OR x.chosen_vehicle_id = @vid)'); p.vid = vid; }
+  if (ent) { fora.push('COALESCE(u.entity_id, vu.entity_id) = @ent'); p.ent = ent; }
+  if (unit) { fora.push('x.unit_id = @unit'); p.unit = unit; }
+  const rows = comTeto(`SELECT x.*, v.plate, v.brand AS v_brand, v.model AS v_model, v.category AS v_category, v.unit_id AS v_unit,
         c.name AS category_name, m.brand AS m_brand, m.model AS m_model,
         u.name AS unit_name, COALESCE(u.entity_id, vu.entity_id) AS entity_id, e.razao AS entity_razao, e.fantasia AS entity_fantasia, e.cnpj AS entity_cnpj
       FROM (SELECT r.id, r.code, r.status, r.origin, r.customer_name, r.customer_phone, r.start_at, r.end_at, r.category_id, r.model_id, r.total_cents,
@@ -126,15 +137,15 @@ export function queryReservations(cid, actor, f = {}) {
       LEFT JOIN units u ON u.id = x.unit_id AND u.company_id = @cid
       LEFT JOIN units vu ON vu.id = v.unit_id AND vu.company_id = @cid
       LEFT JOIN legal_entities e ON e.id = COALESCE(u.entity_id, vu.entity_id) AND e.company_id = @cid
-      ORDER BY x.start_at, x.id LIMIT 3000`).all(p);
-  const vid = posInt(f.vehicle_id); const ent = posInt(f.entity_id); const unit = posInt(f.unit_id);
-  const scope = scopeOf(actor, cid);
+      ${fora.length ? `WHERE ${fora.join(' AND ')}` : ''}
+      ORDER BY x.start_at, x.id`, [p], teto);
   const vis = visibleVehicleIds(cid, scope);
   const list = rows.filter((x) => (!vid || x.use_vehicle_id === vid || x.chosen_vehicle_id === vid)
     && (!ent || x.entity_id === ent) && (!unit || x.unit_id === unit))
     .map(decorate);
   // restrito: pedidos das suas unidades (e os sem unidade); a placa de carro de outra unidade não aparece
-  return { from, to, campo, list: keepReservationsInScope(cid, scope, list, (x) => x.id).map((x) => (vis && x.vehicle_id && !vis.has(x.vehicle_id) ? { ...x, plate: null, vehicle_id: null, vehicle_label: null } : x)) };
+  const visiveis = keepReservationsInScope(cid, scope, list, (x) => x.id);
+  return { from, to, campo, list: visiveis.map((x) => (vis && x.vehicle_id && !vis.has(x.vehicle_id) ? { ...x, plate: null, vehicle_id: null, vehicle_label: null } : x)), ...tetoDe(levarTeto(rows, visiveis)) };
 }
 
 function stageOf(x, t = now()) {
@@ -197,7 +208,7 @@ export function reservationMap(cid, actor, f = {}) {
     const its = [...l.items].sort((p, q) => p.start_at - q.start_at);
     for (let i = 1; i < its.length; i++) if (its[i].start_at < its[i - 1].end_at && !CANCELADAS.includes(its[i].status) && !CANCELADAS.includes(its[i - 1].status)) { its[i].conflito = true; its[i - 1].conflito = true; }
   }
-  return { from, to, days, dates, lanes: list, total: items.length };
+  return { from, to, days, dates, lanes: list, total: items.length, ...(r.cortada ? { lista_cortada: true, lista_total: r.total, lista_limite: r.limite } : {}) }; // 221: `total` já era a quantidade desenhada
 }
 
 // ------------------------------------------------------------------ kanban
@@ -216,7 +227,7 @@ export function reservationKanban(cid, actor, f = {}) {
     const late = queryReservations(cid, actor, { ...f, from: addDays(from, -180), to: addDays(from, -1), campo: 'devolucao' });
     for (const x of late.list) if (x.stage_devolucao === 'previstas' && !seen.has(x.id)) byKey.previstas.items.unshift(x);
   }
-  return { filtro, from, to, columns: cols, filtros: { entregas: KANBAN.entregas, devolucoes: KANBAN.devolucoes } };
+  return { filtro, from, to, columns: cols, filtros: { entregas: KANBAN.entregas, devolucoes: KANBAN.devolucoes }, ...(r.cortada ? { lista_cortada: true, lista_total: r.total, lista_limite: r.limite } : {}) };
 }
 
 // ------------------------------------------------------------------ exportação
@@ -226,7 +237,7 @@ const COLS = [
   ['etapa', 'Etapa'], ['total', 'Total'],
 ];
 function exportRows(cid, actor, f) {
-  const r = queryReservations(cid, actor, f);
+  const r = queryReservations(cid, actor, f, { teto: 0 }); // 221: a planilha e o PDF levam todas as reservas do filtro
   const stageLabel = (x) => [x.stage_entrega ? KANBAN.entregas[x.stage_entrega] : null, x.stage_devolucao ? KANBAN.devolucoes[x.stage_devolucao] : null].filter(Boolean).join(' / ');
   return { ...r, rows: r.list.map((x) => ({ ...x, start: brDT(x.start_at), end: brDT(x.end_at), etapa: x.em_analise ? 'Em análise' : stageLabel(x), total: brl(x.total_cents) })) };
 }

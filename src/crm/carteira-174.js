@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import express from 'express';
+import { comTeto, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a)
 import multer from 'multer';
 import { db, DATA_DIR } from '../db.js';
 import { migration } from '../core/migrate.js';
@@ -93,17 +94,18 @@ export function portfolio(cid, actor, q = {}) {
     owner_active: r.owner_id ? !!name.get(r.owner_id)?.active : null, clientes: r.clientes, ativos: r.ativos || 0, ultimo: r.ultimo,
     oportunidades: oppOf.get(r.owner_id ?? 0)?.n || 0, oportunidades_cents: oppOf.get(r.owner_id ?? 0)?.v || 0,
   })).sort((a, b) => (a.owner_id == null) - (b.owner_id == null) || b.clientes - a.clientes);
-  let clientes = null;
+  let clientes = null; let clientesTeto = null; // 221 (P-219a): a lista de clientes do responsável diz quando passou do teto
   if (q.owner !== undefined && q.owner !== '') {
     const sem = q.owner === 'sem' || q.owner === '0';
     const ownerId = sem ? null : Number(q.owner);
     if (!sem && !(Number.isInteger(ownerId) && ownerId > 0)) throw fail('RESPONSAVEL', 'Responsável inválido');
     const term = txt(q.q, 80);
-    clientes = db.prepare(`SELECT id, name, trade_name, doc, phone, email, city, stage, owner_id, updated_at FROM customers
+    clientes = comTeto(`SELECT id, name, trade_name, doc, phone, email, city, stage, owner_id, updated_at FROM customers
       WHERE company_id = ? AND anonymized_at IS NULL AND ${sem ? 'owner_id IS NULL' : 'owner_id = ?'} ${term ? 'AND (name LIKE ? OR doc LIKE ? OR phone LIKE ?)' : ''}${sqlCarteira(uid197)}
-      ORDER BY name LIMIT 2000`).all(cid, ...(sem ? [] : [ownerId]), ...(term ? [`%${term}%`, `%${term.replace(/\D/g, '') || term}%`, `%${term}%`] : []));
+      ORDER BY name`, [cid, ...(sem ? [] : [ownerId]), ...(term ? [`%${term}%`, `%${term.replace(/\D/g, '') || term}%`, `%${term}%`] : [])], 2000);
+    clientesTeto = tetoDe(clientes);
   }
-  return { resumo, clientes, usuarios: users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })), total: resumo.reduce((s, r) => s + r.clientes, 0) };
+  return { resumo, clientes, ...(clientesTeto ? { clientes_teto: clientesTeto } : {}), usuarios: users.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })), total: resumo.reduce((s, r) => s + r.clientes, 0) };
 }
 
 /**

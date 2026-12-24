@@ -30,6 +30,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, ateTeto, observarCortes, marcarFila } from './core/lista-teto.js'; // 221 (P-219a): fila e histórico informam o corte
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError } from './core/validate.js';
@@ -407,32 +408,35 @@ export function alcadaStatus(companyId, tipo, refId, valorCents, versao = '') {
 // ---------- fila e histórico ----------
 /** Itens aguardando aprovação em cada módulo (só leitura; tabela ausente = módulo não carregado). */
 const PENDENTES = {
-  os: (cid) => (tableExists('fleet_work_orders') ? db.prepare("SELECT id, number, plate, total_cents, created_by FROM fleet_work_orders WHERE company_id = ? AND status = 'orcamento' ORDER BY id LIMIT 500").all(cid)
+  os: (cid) => (tableExists('fleet_work_orders') ? ateTeto(500, db.prepare("SELECT id, number, plate, total_cents, created_by FROM fleet_work_orders WHERE company_id = ? AND status = 'orcamento' ORDER BY id LIMIT 500").all(cid))
     .map((w) => ({ ref_id: w.id, label: `OS-${String(w.number).padStart(5, '0')}${w.plate ? ` · ${w.plate}` : ''}`, valor_cents: w.total_cents, versao: '', requesters: [w.created_by] })) : []),
-  compra: (cid) => (tableExists('purchases') ? db.prepare(`SELECT p.id, p.number, p.title, p.rev, p.created_by, p.submitted_by, (SELECT COALESCE(SUM(total_cents), 0) FROM purchase_items i WHERE i.purchase_id = p.id AND i.removed_at IS NULL) AS total
-    FROM purchases p WHERE p.company_id = ? AND p.status = 'aguardando_aprovacao' ORDER BY p.id LIMIT 500`).all(cid)
+  compra: (cid) => (tableExists('purchases') ? ateTeto(500, db.prepare(`SELECT p.id, p.number, p.title, p.rev, p.created_by, p.submitted_by, (SELECT COALESCE(SUM(total_cents), 0) FROM purchase_items i WHERE i.purchase_id = p.id AND i.removed_at IS NULL) AS total
+    FROM purchases p WHERE p.company_id = ? AND p.status = 'aguardando_aprovacao' ORDER BY p.id LIMIT 500`).all(cid))
     .map((p) => ({ ref_id: p.id, label: `RQ-${String(p.number).padStart(5, '0')} · ${p.title}`, valor_cents: p.total, versao: String(p.rev), requesters: [p.created_by, p.submitted_by] })) : []),
-  orcamento: (cid) => (tableExists('budgets') ? db.prepare(`SELECT b.id, b.year, b.version, b.name, b.created_by,
+  orcamento: (cid) => (tableExists('budgets') ? ateTeto(200, db.prepare(`SELECT b.id, b.year, b.version, b.name, b.created_by,
     (SELECT COALESCE(SUM(l.amount_cents), 0) FROM budget_lines l JOIN fin_categories c ON c.id = l.category_id WHERE l.budget_id = b.id AND c.kind IN ('receita','despesa')) AS total
-    FROM budgets b WHERE b.company_id = ? AND b.status = 'rascunho' ORDER BY b.id LIMIT 200`).all(cid).filter((b) => b.total > 0)
+    FROM budgets b WHERE b.company_id = ? AND b.status = 'rascunho' ORDER BY b.id LIMIT 200`).all(cid)).filter((b) => b.total > 0)
     .map((b) => ({ ref_id: b.id, label: `Orçamento ${b.year} v${b.version} · ${b.name}`, valor_cents: b.total, versao: '', requesters: [b.created_by] })) : []),
-  preco: (cid) => (tableExists('price_suggestions') ? db.prepare(`SELECT s.id, s.current_daily_cents, s.suggested_daily_cents, s.created_by, c.name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id
-    WHERE s.company_id = ? AND s.status = 'pendente' ORDER BY s.id LIMIT 200`).all(cid)
+  preco: (cid) => (tableExists('price_suggestions') ? ateTeto(200, db.prepare(`SELECT s.id, s.current_daily_cents, s.suggested_daily_cents, s.created_by, c.name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id
+    WHERE s.company_id = ? AND s.status = 'pendente' ORDER BY s.id LIMIT 200`).all(cid))
     .map((s) => ({ ref_id: s.id, label: `Diária de ${s.name}: ${brl(s.current_daily_cents)} → ${brl(s.suggested_daily_cents)}`, valor_cents: Math.abs((s.suggested_daily_cents || 0) - (s.current_daily_cents || 0)), versao: '', requesters: [s.created_by] })) : []),
-  inventario: (cid) => (tableExists('stock_counts') ? db.prepare("SELECT id, number, rev, gain_cents, loss_cents, created_by, submitted_by FROM stock_counts WHERE company_id = ? AND status = 'aguardando_aprovacao' ORDER BY id LIMIT 200").all(cid)
+  inventario: (cid) => (tableExists('stock_counts') ? ateTeto(200, db.prepare("SELECT id, number, rev, gain_cents, loss_cents, created_by, submitted_by FROM stock_counts WHERE company_id = ? AND status = 'aguardando_aprovacao' ORDER BY id LIMIT 200").all(cid))
     .map((x) => ({ ref_id: x.id, label: `INV-${String(x.number).padStart(5, '0')}`, valor_cents: x.gain_cents + x.loss_cents, versao: String(x.rev), requesters: [x.created_by, x.submitted_by] })) : []), // 094
 };
 // 103: despesas da equipe aguardando (pedido ou prestação de contas)
-PENDENTES.despesa_equipe = (cid) => (tableExists('fin_expense_requests') ? db.prepare("SELECT id, number, kind, purpose, status, rev, amount_cents, prestacao_cents, user_id, created_by FROM fin_expense_requests WHERE company_id = ? AND status IN ('solicitado','prestacao') ORDER BY id LIMIT 500").all(cid)
+PENDENTES.despesa_equipe = (cid) => (tableExists('fin_expense_requests') ? ateTeto(500, db.prepare("SELECT id, number, kind, purpose, status, rev, amount_cents, prestacao_cents, user_id, created_by FROM fin_expense_requests WHERE company_id = ? AND status IN ('solicitado','prestacao') ORDER BY id LIMIT 500").all(cid))
   .map((x) => ({ ref_id: x.id, label: `${x.number} · ${x.status === 'prestacao' ? 'Prestação de contas' : x.kind === 'adiantamento' ? 'Adiantamento' : 'Reembolso'} · ${x.purpose}`.slice(0, 160), valor_cents: x.status === 'prestacao' ? x.prestacao_cents : x.amount_cents, versao: `${x.status === 'prestacao' ? 'pc' : 'sol'}:${x.rev}`, requesters: [x.user_id, x.created_by] })) : []);
 
 /** Fila "Aguardando minha aprovação": itens com regra em que a próxima etapa é de um nível meu e eu posso aprovar. */
 export function myQueue(cid, actor) {
   const u = human(actor);
   const out = [];
+  const cortadas = []; // 221 (P-219a): tipos cuja consulta de pendentes veio cheia
   for (const [tipo, fn] of Object.entries(PENDENTES)) {
     if (!can(actor, TIPOS[tipo].perm)) continue;
-    for (const it of fn(cid)) {
+    const o = observarCortes(() => fn(cid));
+    if (o.cortes.length) cortadas.push(tipo);
+    for (const it of o.valor) {
       const rule = ruleFor(cid, tipo, it.valor_cents);
       if (!rule) {
         // Segregação sem regra: o solicitante não administrador é o único com a permissão → vai para o administrador.
@@ -457,7 +461,7 @@ export function myQueue(cid, actor) {
         aprovacoes: st.done.map((a) => ({ step: a.step, level_name: a.level_name, user_name: userName(a.user_id), at: a.at })) });
     }
   }
-  return out;
+  return marcarFila(out, cortadas.map((k) => TIPOS[k].label), 500, { tipos: cortadas });
 }
 
 /** Histórico de decisões (quem, nível, quando, decisão, comentário), só dos tipos que a pessoa pode ver. */
@@ -469,8 +473,8 @@ export function history(cid, actor, { tipo = '', ref_id = '' } = {}) {
   const tipos = tipo ? [tipo] : vis;
   const where = [`d.company_id = ?`, `d.tipo IN (${tipos.map(() => '?').join(',')})`], args = [cid, ...tipos];
   if (ref_id) { where.push('d.ref_id = ?'); args.push(Number(ref_id)); }
-  return db.prepare(`SELECT d.*, u.name AS user_name FROM alc_decisions d LEFT JOIN users u ON u.id = d.user_id WHERE ${where.join(' AND ')} ORDER BY d.id DESC LIMIT 500`).all(...args)
-    .map((d) => ({ ...d, tipo_label: TIPOS[d.tipo]?.label || d.tipo, valido: d.closed_reason !== 'item_mudou' }));
+  const rows = comTeto(`SELECT d.*, u.name AS user_name FROM alc_decisions d LEFT JOIN users u ON u.id = d.user_id WHERE ${where.join(' AND ')} ORDER BY d.id DESC`, args, 500);
+  return levarTeto(rows, rows.map((d) => ({ ...d, tipo_label: TIPOS[d.tipo]?.label || d.tipo, valido: d.closed_reason !== 'item_mudou' })));
 }
 
 // ---------- autoaprovações (conferência posterior pela Diretoria) ----------
@@ -553,10 +557,10 @@ export function alcadasRouter({ auth }) {
   r.get('/regras', auth, wrap((req) => ({ list: listRules(cid(req), actor(req)) })));
   r.post('/regras', auth, wrap((req) => createRule(cid(req), actor(req), b(req))));
   r.put('/regras/:id', auth, wrap((req) => updateRule(cid(req), actor(req), req.params.id, b(req))));
-  r.get('/fila', auth, wrap((req) => ({ list: myQueue(cid(req), actor(req)) })));
+  r.get('/fila', auth, wrap((req) => comLista(myQueue(cid(req), actor(req)))));
   r.get('/autoaprovacoes', auth, wrap((req) => ({ list: listAutoaprovacoes(cid(req), actor(req), { pendentes: req.query.pendentes === '1' }) })));
   r.post('/autoaprovacoes/:id/conferir', auth, wrap((req) => conferirAutoaprovacao(cid(req), actor(req), req.params.id, b(req))));
-  r.get('/historico', auth, wrap((req) => ({ list: history(cid(req), actor(req), { tipo: String(req.query.tipo || ''), ref_id: String(req.query.ref_id || '') }) })));
+  r.get('/historico', auth, wrap((req) => comLista(history(cid(req), actor(req), { tipo: String(req.query.tipo || ''), ref_id: String(req.query.ref_id || '') }))));
   return r;
 }
 

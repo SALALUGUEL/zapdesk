@@ -65,6 +65,7 @@
     $('#fcAFatBox').innerHTML = '';
     const r = await api(`${API}/a-faturar?origem=${S.origem}`);
     const t = $('#fcAFatTable');
+    window.avisoTeto?.(t, r, 'itens a faturar', S.origem === 'multa' ? 'Aparecem as de vencimento mais próximo. Fature (ou lance no Financeiro) as que aparecem para as seguintes entrarem na lista.' : 'Aparecem os mais recentes. Fature os que aparecem para os demais entrarem na lista.'); // 221 (P-219a)
     if (!r.list.length) { t.innerHTML = ''; return dsEmpty(t, { icone: '✅', titulo: 'Nada a faturar nesta origem' }); }
     const head = { rac: '<th>Pedido</th><th>Contrato</th><th>Cliente</th><th>Placa</th><th>Período</th><th class="ds-num">Abatido</th><th class="ds-num">A faturar</th>',
       multa: '<th>AIT</th><th>Placa</th><th>Cliente</th><th>Infração</th><th class="ds-num">Valor</th><th class="ds-num">Desconto</th><th class="ds-num">Taxa adm.</th><th class="ds-num">A receber</th><th>Venc.</th><th></th>',

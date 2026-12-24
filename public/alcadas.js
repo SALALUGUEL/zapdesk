@@ -48,6 +48,7 @@
       <td>${brl(q.valor_cents)}</td><td>etapa ${q.etapa} de ${q.etapas}: <b>${esc(q.nivel)}</b><br><small class="muted">faixa ${esc(q.faixa)}</small></td>
       <td><small>${q.aprovacoes.map((a) => `✅ ${esc(a.level_name)}: ${esc(a.user_name)} (${dt(a.at)})`).join('<br>') || '—'}</small></td></tr>`).join('');
     box.innerHTML = `<p class="muted small-note">Itens que aguardam a SUA aprovação pelas regras de alçada desta empresa. A aprovação continua sendo feita no próprio módulo (o botão Aprovar de sempre); aqui você vê o que falta. Itens que você mesmo pediu não aparecem (exceto para administrador, ou quando a regra permite autoaprovação).</p>
+      ${window.avisoTetoHtml?.(r, 'itens', `A fila olha os 500 pedidos mais antigos de cada tipo, e há mais do que isso em: ${(r.origens || []).join(', ')}. Aprove os que aparecem (ou os mais antigos, no módulo) para os seguintes entrarem na fila.`) || ''}
       ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Tipo</th><th>Item</th><th>Valor</th><th>Sua etapa</th><th>Já aprovaram</th></tr>${rows}</table></div>` : '<p>Nada aguardando a sua aprovação. 🎉</p>'}`;
   }
 
@@ -62,6 +63,7 @@
       <td>${d.decision === 'aprovado' ? tag(true, 'Aprovado') : tag(false, 'Reprovado')}${d.autoaprovada ? '<br><small title="Quem pediu também aprovou (segregação de funções: conferir na Diretoria)">✍️ autoaprovada</small>' : ''}</td><td>${d.step ? `etapa ${d.step}: ` : ''}${esc(d.level_name || '—')}</td>
       <td>${esc(d.user_name || '—')}</td><td>${brl(d.valor_cents)}</td><td><small>${esc(d.comment || '')}</small></td><td><small class="muted">${d.closed_reason ? esc(reasons[d.closed_reason] || d.closed_reason) : 'em andamento'}</small></td></tr>`).join('');
     box.innerHTML = `<div class="row wrap" style="gap:6px;margin:6px 0"><select id="alcHistTipo">${optTipos(ax.histTipo, 'Todos os tipos que posso ver')}</select></div>
+      ${window.avisoTetoHtml?.(r, 'decisões', 'Aparecem as mais recentes. Para ver as demais, escolha o tipo.') || ''}
       ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Quando</th><th>Item</th><th>Decisão</th><th>Nível</th><th>Quem</th><th>Valor</th><th>Comentário</th><th>Rodada</th></tr>${rows}</table></div>` : '<p class="muted">Nenhuma decisão registrada pelas alçadas ainda.</p>'}`;
     el('alcHistTipo').onchange = (e) => { ax.histTipo = e.target.value; renderHist(); };
   }

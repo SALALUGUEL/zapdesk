@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from '../db.js';
+import { comTeto, levarTeto, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): a lista informa o total do filtro
 import { migration } from '../core/migrate.js';
 import { audit, companyOf } from '../core/tenancy.js';
 import { isoDate } from '../core/validate.js';
@@ -402,11 +403,15 @@ export function listTires(cid, actor, { status = '', q = '' } = {}) {
   viewer(actor);
   const vis = visibleVehicleIds(cid, scopeOf(actor, cid));
   const s = txt(q, 60);
-  const rows = db.prepare(`${SEL} WHERE t.company_id = ? AND (? = '' OR t.status = ?) AND (? IS NULL OR upper(t.code || ' ' || COALESCE(t.brand,'') || ' ' || COALESCE(t.model,'') || ' ' || COALESCE(t.size,'') || ' ' || COALESCE(v.plate,'')) LIKE upper(?))
-    ORDER BY t.status = 'descartado', t.status <> 'montado', v.plate, t.position, t.code LIMIT 1000`).all(cid, status, status, s, s ? `%${s}%` : null)
-    .filter((t) => !vis || !t.vehicle_id || vis.has(t.vehicle_id)).map(tireView);
+  // 221 (P-219a): o escopo de unidade vai NA CONSULTA (pneu sem carro continua visível), para o corte e o total serem só do que a pessoa enxerga
+  const sc = scopeOf(actor, cid);
+  const ids = sc ? sc.map(Number).filter((n) => Number.isInteger(n) && n > 0) : null;
+  const escopo = !sc ? '' : ` AND (t.vehicle_id IS NULL${ids.length ? ` OR t.vehicle_id IN (SELECT sv.id FROM fleet_vehicles sv WHERE sv.company_id = t.company_id AND sv.unit_id IN (${ids.join(',')}))` : ''})`;
+  const brutas = comTeto(`${SEL} WHERE t.company_id = ? AND (? = '' OR t.status = ?) AND (? IS NULL OR upper(t.code || ' ' || COALESCE(t.brand,'') || ' ' || COALESCE(t.model,'') || ' ' || COALESCE(t.size,'') || ' ' || COALESCE(v.plate,'')) LIKE upper(?))${escopo}
+    ORDER BY t.status = 'descartado', t.status <> 'montado', v.plate, t.position, t.code`, [cid, status, status, s, s ? `%${s}%` : null], 1000);
+  const rows = brutas.filter((t) => !vis || !t.vehicle_id || vis.has(t.vehicle_id)).map(tireView);
   return {
-    list: rows,
+    list: rows, ...tetoDe(levarTeto(brutas, rows)),
     summary: {
       montados: rows.filter((t) => t.status === 'montado').length, estoque: rows.filter((t) => t.status === 'estoque').length,
       recapagem: rows.filter((t) => t.status === 'recapagem').length, no_limite: rows.filter((t) => t.level === 'vencido').length, chegando: rows.filter((t) => t.level === 'proximo').length,
