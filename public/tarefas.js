@@ -43,7 +43,8 @@
   async function load() {
     const q = new URLSearchParams({ scope: $('#tkScope').value, status: $('#tkStatus').value, q: $('#tkSearch').value, department_id: $('#tkDept').value });
     try {
-      const [{ list }] = await Promise.all([api(`/api/tarefas?${q}`), cards()]);
+      const [r] = await Promise.all([api(`/api/tarefas?${q}`), cards()]); const { list } = r;
+      window.avisoTeto?.('#tkTable', r, 'tarefas', 'As abertas vêm primeiro, pela prioridade e pelo prazo. Para achar as demais, escolha a situação ou o setor, ou procure pelo título — a procura olha todas.'); // 221 (P-219a)
       showEmpty($('#tkTable'), list.length ? null : { icone: '📋', titulo: 'Nenhuma tarefa aqui', texto: $('#tkSearch').value ? 'Nada encontrado com essa busca. Tente outra palavra ou mude os filtros.' : 'Quando houver tarefas neste filtro, elas aparecem aqui.', acao: { rotulo: '➕ Nova tarefa', onClick: () => $('#tkNew')?.click() } });
       $('#tkTable').innerHTML = '<tr><th></th><th>Tarefa</th><th>Responsável</th><th>Setor</th><th>Prazo</th><th>Situação</th></tr>'
         + (list.map((t) => `<tr class="clickable${t.late ? ' tk-late' : ''}" data-tk="${t.id}">

@@ -78,6 +78,7 @@
       ${id === 'dpMinhas' ? `<p class="muted small-note"><b>Reembolso</b>: inclua cada gasto com a foto/PDF do comprovante e envie. <b>Adiantamento</b>: peça o valor antes de gastar; depois do pagamento, preste contas com os comprovantes — o saldo é devolvido ou complementado. Uma pessoa aprova (nunca você mesmo) e o financeiro paga.</p>
         <div class="row" style="gap:6px;margin-bottom:8px"><button type="button" class="btn primary" data-new="reembolso">➕ Pedir reembolso</button><button type="button" class="btn" data-new="adiantamento">➕ Pedir adiantamento</button></div>` : ''}
       <div id="${id}Form"></div>
+      ${window.avisoTetoHtml?.(d, 'pedidos', 'Aparecem os mais recentes. Os números do alto contam só os que aparecem.') || ''}
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Nº</th>${todas ? '<th>Pessoa</th>' : ''}<th>Tipo</th><th>Finalidade</th><th class="ds-num">Valor</th><th>Situação</th><th></th></tr>
         ${d.list.map((r) => `<tr><td><b>${esc(r.number)}</b></td>${todas ? `<td>${esc(r.user_name)}</td>` : ''}<td>${esc(r.kind_label)}</td><td>${esc(r.purpose)}</td>
           <td class="ds-num">${brl(r.amount_cents)}${r.prestacao_cents != null && r.kind === 'adiantamento' ? `<br><small class="muted">gasto ${brl(r.prestacao_cents)}</small>` : ''}</td>

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR, getSetting, setSetting } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { anonymizeHooks } from '../crm/hooks.js';
@@ -698,8 +699,7 @@ export function listRequests(companyId, userId, f = {}) {
     args.push(q, q, `%${normPlate(f.q)}%`, q, q, ...(d.length >= 4 ? [`%${d}%`, `%${d}%`] : []));
   }
   const order = "CASE priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END";
-  return db.prepare(`SELECT * FROM portal_requests WHERE ${where.join(' AND ')} ORDER BY CASE WHEN status IN ('resolvida','cancelada') THEN 1 ELSE 0 END, ${order}, COALESCE(due_at, created_at) LIMIT 300`)
-    .all(...args).map(listRow);
+  return ((brutas) => levarTeto(brutas, brutas.map(listRow)))(comTeto(`SELECT * FROM portal_requests WHERE ${where.join(' AND ')} ORDER BY CASE WHEN status IN ('resolvida','cancelada') THEN 1 ELSE 0 END, ${order}, COALESCE(due_at, created_at)`, args, 300));
 }
 
 /** Contadores para o painel e o selo do botão. */
@@ -873,8 +873,8 @@ export function listSuppliers(companyId, f = {}) {
   if (f.status && SUPPLIER_STATUSES[f.status]) { where.push('status = ?'); args.push(f.status); }
   if (f.category) { where.push('categories LIKE ?'); args.push(`%${JSON.stringify(String(f.category)).slice(1, -1)}%`); }
   if (f.q) { const q = `%${String(f.q).trim().slice(0, 60)}%`; where.push('(name LIKE ? OR cnpj LIKE ? OR cities LIKE ? OR contact_name LIKE ?)'); args.push(q, `%${digits(f.q) || '#'}%`, q, q); }
-  return db.prepare(`SELECT s.*, (SELECT COUNT(*) FROM portal_requests r WHERE r.supplier_id = s.id) AS requests FROM suppliers s WHERE ${where.join(' AND ')}
-    ORDER BY CASE status WHEN 'em_analise' THEN 0 WHEN 'aprovado' THEN 1 ELSE 2 END, name LIMIT 500`).all(...args).map(supplierRow);
+  return ((brutas) => levarTeto(brutas, brutas.map(supplierRow)))(comTeto(`SELECT s.*, (SELECT COUNT(*) FROM portal_requests r WHERE r.supplier_id = s.id) AS requests FROM suppliers s WHERE ${where.join(' AND ')}
+    ORDER BY CASE status WHEN 'em_analise' THEN 0 WHEN 'aprovado' THEN 1 ELSE 2 END, name`, args, 500));
 }
 
 export function supplierDetail(companyId, id) {

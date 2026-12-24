@@ -39,6 +39,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { PERMISSIONS, HUMAN_ONLY, userPermissions, requirePerm, PermissionError } from './core/permissions.js';
@@ -655,8 +656,8 @@ export function lgpdList(companyId, actor, q = {}) {
   else if (LGPD_STATUS[q.status]) { w.push('q.status = ?'); args.push(q.status); }
   if (LGPD_TIPOS[q.tipo]) { w.push('q.tipo = ?'); args.push(q.tipo); }
   if (txt(q.q, 60)) { w.push('(q.titular_nome LIKE ? OR q.code LIKE ?)'); args.push(`%${txt(q.q, 60)}%`, `%${txt(q.q, 60)}%`); }
-  return db.prepare(`SELECT q.*, u.name AS responsavel_nome FROM lgpd_requests q LEFT JOIN users u ON u.id = q.responsavel_id WHERE ${w.join(' AND ')}
-    ORDER BY (q.status IN ('atendido','indeferido','cancelado')), q.prazo, q.id DESC LIMIT 500`).all(...args).map(lgpdView);
+  return ((brutas) => levarTeto(brutas, brutas.map(lgpdView)))(comTeto(`SELECT q.*, u.name AS responsavel_nome FROM lgpd_requests q LEFT JOIN users u ON u.id = q.responsavel_id WHERE ${w.join(' AND ')}
+    ORDER BY (q.status IN ('atendido','indeferido','cancelado')), q.prazo, q.id DESC`, args, 500));
 }
 export function lgpdSummary(companyId, actor) {
   needPerm(actor, 'lgpd.atender');
@@ -947,7 +948,7 @@ export function segurancaRouter({ auth }) {
 
   // --- LGPD: pedidos do titular ---
   r.get('/lgpd/meta', auth, wrap((req) => lgpdMeta(cid(req), actor(req))));
-  r.get('/lgpd/pedidos', auth, wrap((req) => ({ list: lgpdList(cid(req), actor(req), q(req)), resumo: lgpdSummary(cid(req), actor(req)) })));
+  r.get('/lgpd/pedidos', auth, wrap((req) => comLista(lgpdList(cid(req), actor(req), q(req)), { resumo: lgpdSummary(cid(req), actor(req)) })));
   r.post('/lgpd/pedidos', auth, wrap((req) => lgpdCreate(cid(req), actor(req), b(req))));
   r.get('/lgpd/pedidos/:id', auth, wrap((req) => lgpdGet(cid(req), actor(req), req.params.id)));
   r.put('/lgpd/pedidos/:id', auth, wrap((req) => lgpdUpdate(cid(req), actor(req), req.params.id, b(req))));

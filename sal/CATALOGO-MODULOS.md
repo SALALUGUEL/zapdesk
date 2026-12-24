@@ -1318,3 +1318,14 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Cadastros LOCAVIA | Situação do carro com nome de tela | ✅ | src/locavia-186.js; src/locavia-187-frota.js; test/218-c-situacao-carro.test.js |
 | Financeiro, Faturamento | Barra de abas presa abaixo do cabeçalho ao rolar; campos e colunas espremidos corrigidos em Indicadores, Compliance, Precificação, Fleet, RH e Patrimônio | ✅ | public/caixa.js; public/css/financeiro.css; test/218-b |
 
+## Frente 221 — aviso de corte nas listas que crescem (24/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Plataforma | Listas de tela com teto avisam "Mostrando X de Y": 77 de 115 consultas da varredura; 28 ainda sem aviso | 🟡 | test/221-a; test/221-b; docs/ENSAIO-CARGA-212.md; P-221a |
+| Atendimento | Conversas: aviso de lista cortada no fim da caixa de entrada | ✅ | test/221-a-listas-prioritarias.test.js |
+| Comercial | Fechamentos, A fechar, Prorrogações e Mapa de reservas: unidade e filtros na consulta; planilha de reservas leva todas | ✅ | test/221-a |
+| Faturamento | A faturar: itens já em rascunho ou fatura não escondem os que faltam | ✅ | test/221-a |
+| Documentos | Filtro de validade vale para todos os documentos | ✅ | test/221-a |
+| Frota | Sinistros, Apólices, Garantias, Assistência 24h, taxas e movimentações: pessoa restrita vê todos os da sua unidade; arquivo de notas de entrada completo | ✅ | test/221-a; test/221-b-demais-listas.test.js |
+

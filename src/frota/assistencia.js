@@ -27,6 +27,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from '../core/tenancy.js';
 import { ValidationError } from '../core/validate.js';
@@ -38,7 +39,7 @@ import { TYPES as PORTAL_TYPES, staffMessage } from '../portal/store.js'; // sol
 import { createOrder, osNumber } from './ordens.js';                     // OS (047)
 import { createClaim } from './sinistros.js';                            // sinistros (048)
 import { createLogTask } from './logistica.js';                          // entregas e retiradas (054)
-import { scopeOf, scopeGuard, keepInScope, vehicleInScope, unitScope, outOfScope } from '../core/escopo.js';
+import { scopeOf, scopeGuard, keepInScope, vehicleInScope, unitScope, outOfScope, vehicleScopeSql } from '../core/escopo.js';
 import { comNomeDaEmpresa } from '../core/dados-empresa-214.js'; // 214 (P-211c)
 import '../manutencao.js';                                               // maintenance_requests (015)
 import '../patrimonio.js';                                               // pat_categories (064), para a parte do Patrimônio da 073
@@ -277,10 +278,11 @@ export function listCalls(cid, actor, { status = 'abertos', q = '', mine = '' } 
     where.push('(plate LIKE ? OR customer_name LIKE ? OR location LIKE ? OR description LIKE ? OR number = ?)');
     args.push(`%${s.toUpperCase().replace(/[^A-Z0-9]/g, '')}%`, `%${s}%`, `%${s}%`, `%${s}%`, Number.isFinite(n) && n ? n : -1);
   }
-  const rows = db.prepare(`SELECT * FROM ass_calls WHERE ${where.join(' AND ')}
-    ORDER BY CASE status WHEN 'aberto' THEN 0 WHEN 'em_atendimento' THEN 1 WHEN 'prestador_a_caminho' THEN 2 WHEN 'resolvido_local' THEN 3 WHEN 'rebocado' THEN 3 WHEN 'substituido' THEN 3 ELSE 4 END, due_at, number DESC LIMIT 500`).all(...args);
+  const sc = scopeOf(actor, cid); // 221 (P-219a): escopo de unidade na consulta (antes: cortava 500 da empresa e só depois tirava os de outra unidade)
+  const rows = comTeto(`SELECT * FROM ass_calls WHERE ${where.join(' AND ')}${vehicleScopeSql(sc, 'vehicle_id')}
+    ORDER BY CASE status WHEN 'aberto' THEN 0 WHEN 'em_atendimento' THEN 1 WHEN 'prestador_a_caminho' THEN 2 WHEN 'resolvido_local' THEN 3 WHEN 'rebocado' THEN 3 WHEN 'substituido' THEN 3 ELSE 4 END, due_at, number DESC`, args, 500);
   const t = now();
-  return keepInScope(cid, scopeOf(actor, cid), rows).map((c) => shape(c, t));
+  return levarTeto(rows, keepInScope(cid, sc, rows).map((c) => shape(c, t)));
 }
 export function callDetail(cid, actor, id) {
   viewer(actor);
@@ -885,7 +887,7 @@ export function assistenciaRouter({ auth }) {
   r.get('/prestadores', auth, wrap((req) => ({ list: providers(cid(req), actor(req), String(req.query.service || '')) })));
   r.post('/solicitacao/:id', auth, wrap((req) => openFromPortal(cid(req), actor(req), req.params.id, b(req))));
   r.post('/whatsapp/:id', auth, wrap((req) => openFromWhatsapp(cid(req), actor(req), req.params.id, b(req))));
-  r.get('/chamados', auth, wrap((req) => ({ list: listCalls(cid(req), actor(req), qs(req)) })));
+  r.get('/chamados', auth, wrap((req) => comLista(listCalls(cid(req), actor(req), qs(req)))));
   r.post('/chamados', auth, wrap((req) => createCall(cid(req), actor(req), b(req))));
   r.get('/chamados/:id', auth, wrap((req) => callDetail(cid(req), actor(req), req.params.id)));
   r.put('/chamados/:id', auth, wrap((req) => updateCall(cid(req), actor(req), req.params.id, b(req))));

@@ -17,6 +17,7 @@
 // Permissões: compras.* (já existentes) e compras.nf_entrada (HUMAN_ONLY). Documentação: docs/PATRIMONIO-FROTA-170.md
 // ---------------------------------------------------------------------------
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit } from './core/tenancy.js';
 import { can, requirePerm, PermissionError } from './core/permissions.js';
@@ -262,15 +263,16 @@ export function nfDetail(cid, actor, id) {
     can_edit: can(actor, 'compras.nf_entrada'),
   };
 }
-export function listNf(cid, actor, { status = '', q = '', from = '', to = '' } = {}) {
+/** 221 (P-219a): `teto` = máximo de notas (0 = todas, para o arquivo exportado); a lista leva a contagem (tetoDe). */
+export function listNf(cid, actor, { status = '', q = '', from = '', to = '', teto = 1000 } = {}) {
   nfViewer(actor);
   const where = ['company_id = ?']; const args = [cid];
   if (NF_STATUS[status]) { where.push('status = ?'); args.push(status); }
   if (q) { where.push('(number LIKE ? OR supplier_name LIKE ? OR supplier_doc LIKE ? OR access_key LIKE ?)'); const s = `%${String(q).slice(0, 60)}%`; args.push(s, s, s, s); }
   if (from) { where.push('entry_date >= ?'); args.push(date(from, 'De')); }
   if (to) { where.push('entry_date <= ?'); args.push(date(to, 'Até')); }
-  return db.prepare(`SELECT id, status, number, series, supplier_name, supplier_doc, entry_date, issue_date, doc_cents, taxes_cents, access_key, purchase_id FROM p170_nf_entries WHERE ${where.join(' AND ')} ORDER BY entry_date DESC, id DESC LIMIT 1000`).all(...args)
-    .map((n) => ({ ...n, status_label: NF_STATUS[n.status] }));
+  return ((brutas) => levarTeto(brutas, brutas
+    .map((n) => ({ ...n, status_label: NF_STATUS[n.status] }))))(comTeto(`SELECT id, status, number, series, supplier_name, supplier_doc, entry_date, issue_date, doc_cents, taxes_cents, access_key, purchase_id FROM p170_nf_entries WHERE ${where.join(' AND ')} ORDER BY entry_date DESC, id DESC`, args, teto));
 }
 function cleanItems(cid, list, splitDiscount, headerDiscount) {
   if (!Array.isArray(list) || !list.length) throw fail('SEM_ITENS', 'Inclua ao menos um item na nota');

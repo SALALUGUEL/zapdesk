@@ -115,7 +115,8 @@
       ],
       "regras": [
         "A transferência exige motivo e fica registrada cliente a cliente, em **Transferências feitas**.",
-        "Só pessoas com esta permissão transferem carteira. O Lion nunca transfere."
+        "Só pessoas com esta permissão transferem carteira. O Lion nunca transfere.",
+        "A lista mostra até 2.000 clientes da carteira escolhida. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os números do alto da carteira continuam contando todos."
       ],
       "duvidas": [
         ["Não vejo o botão 💼 Carteira de vendedores.", "Você não tem a permissão de transferir carteira."]
@@ -295,7 +296,8 @@
       "regras": [
         "Classificação e restrição são **avisos internos**: nada é negado automaticamente por causa delas. A restrição aprovada aparece como aviso ⚠️ no pedido de reserva.",
         "**Quem propõe a restrição não decide a própria proposta.**",
-        "Não pode haver duas restrições da mesma categoria abertas para o mesmo cliente."
+        "Não pode haver duas restrições da mesma categoria abertas para o mesmo cliente.",
+        "As listas de restrições (até 300) e de mesclagens (até 200) avisam com **Lista cortada** quando há mais registros do que aparecem. Para ver os de um cliente, abra a ficha dele."
       ],
       "duvidas": [
         ["Qual a diferença entre restrição e bloqueio?", "A restrição só avisa. O bloqueio (cliente em débito ou bloqueado) impede aprovar reserva e emitir contrato."]

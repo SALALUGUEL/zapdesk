@@ -86,11 +86,11 @@
     try { r = await api('/api/rent/fechamentos'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
     body.innerHTML = `<p class="muted small-note">Pedidos com o carro já devolvido na Frota e sem fechamento. A conferência soma atraso (com a tolerância das Regras), km excedente, combustível e avarias da vistoria;
       o que não tem valor cadastrado fica "a informar". Confirmar lança <b>uma conta a receber em aberto</b> no Financeiro (nada é cobrado nem enviado ao cliente).</p>
-      <h4>A fechar</h4><div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Devolução prevista</th><th>Devolvido</th><th>Placa</th><th></th></tr>
+      <h4>A fechar</h4>${window.avisoTetoHtml?.({ ...r.a_fechar_teto, list: r.a_fechar }, 'locações a fechar', 'Aparecem as de devolução prevista mais antiga. Feche as que aparecem para as seguintes entrarem na lista.') || ''}<div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Devolução prevista</th><th>Devolvido</th><th>Placa</th><th></th></tr>
       ${r.a_fechar.map((x) => `<tr><td><a href="#" data-ro="${x.id}">${esc(x.code)}</a></td><td>${esc(x.customer_name)}</td><td>${fmtDT2(x.end_at)}</td><td>${brDay(x.returned_day)}</td><td>${esc(x.plate || '')}</td>
         <td><button type="button" class="btn small primary" data-rf="${x.id}">🧾 Conferir e fechar</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nada a fechar.</td></tr>'}</table></div>
       <div id="rfForm"></div>
-      <h4>Fechamentos</h4><div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Diárias</th><th>Cobranças</th><th>Créditos</th><th>Financeiro</th><th>Fechado</th><th></th></tr>
+      <h4>Fechamentos</h4>${window.avisoTetoHtml?.(r, 'fechamentos', 'Aparecem os fechados mais recentemente. Os anteriores estão na ficha de cada pedido (cartão Locação).') || ''}<div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Diárias</th><th>Cobranças</th><th>Créditos</th><th>Financeiro</th><th>Fechado</th><th></th></tr>
       ${r.list.map((c) => `<tr class="${c.status === 'cancelado' ? 'inactive' : ''}"><td><a href="#" data-ro="${c.reservation_id}">${esc(c.reservation_code)}</a></td><td>${esc(c.customer_name)}</td><td>${c.days_charged}/${c.days_contracted}</td>
         <td>${money(c.charges_cents)}</td><td>${money(c.credits_cents)}</td><td>${c.fin_entry_id ? esc(c.fin_status || '') : '—'}</td><td>${fmtDT2(c.closed_at)}<br><small class="muted">${esc(c.closed_by_name || '')}${c.status === 'cancelado' ? ' · CANCELADO' : ''}</small></td>
         <td>${c.status === 'fechado' && st.meta.perms.fechar ? `${window.lv187FormaPagamento ? `<button type="button" class="btn small" data-rp="${c.id}" title="Registrar como o cliente pagou (ou vai pagar) este fechamento. Só registro: não cobra nem dá baixa.">💳 Forma de pagamento</button> ` : ''}<button type="button" class="btn small danger" data-rc="${c.id}">Cancelar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nenhum fechamento.</td></tr>'}</table></div>
@@ -204,6 +204,7 @@
     let r;
     try { r = await api('/api/rent/prorrogacoes?status=pendente'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
     body.innerHTML = `<p class="muted small-note">Pedidos de prorrogação feitos no cartão "🗓️ Locação" do pedido. O valor dos dias a mais usa os preços congelados da proposta aprovada. Aprovar muda a devolução prevista do pedido e da saída do carro.</p>
+      ${window.avisoTetoHtml?.(r, 'prorrogações aguardando decisão', 'Aparecem as pedidas mais recentemente. Decida as que aparecem para as demais entrarem na lista.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Devolução</th><th>Valor</th><th>Pedido por</th><th></th></tr>
       ${r.list.map((e) => `<tr><td><a href="#" data-ro="${e.reservation_id}">${esc(e.reservation_code)}</a></td><td>${esc(e.customer_name)}</td><td>${fmtDT2(e.old_end_at)} → <b>${fmtDT2(e.new_end_at)}</b><br><small class="muted">${e.old_days} → ${e.new_days} diárias</small></td>
         <td>${money(e.amount_cents)}</td><td>${esc(e.requested_by_name || '')}${e.reason ? `<br><small class="muted">${esc(e.reason)}</small>` : ''}</td>
@@ -245,6 +246,7 @@
     let r;
     try { r = await api('/api/rent/trocas?status=pendente'); } catch (err) { body.innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
     body.innerHTML = `<p class="muted small-note">Trocas de categoria pedidas no cartão "🗓️ Locação" do pedido. A diferença usa os preços congelados da proposta e os da Tabela para o veículo novo, proporcional às diárias que faltam. Quem aprova reservas decide o valor (0 = cortesia); nada é cobrado nem devolvido sozinho.</p>
+      ${window.avisoTetoHtml?.(r, 'trocas aguardando decisão', 'Aparecem as pedidas mais recentemente. Decida as que aparecem para as demais entrarem na lista.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Cliente</th><th>Troca</th><th>Diferença</th><th>Pedido por</th><th></th></tr>
       ${r.list.map((c) => `<tr><td><a href="#" data-ro="${c.reservation_id}">${esc(c.reservation_code)}</a></td><td>${esc(c.customer_name)}</td><td>${esc(c.from_category)} → <b>${esc(c.to_category)}</b><br><small class="muted">a partir de ${fmtDT2(c.effective_at)} · ${c.remaining_days}/${c.total_days} diárias</small></td>
         <td>${esc(c.kind_label)}<br>${money(Math.abs(c.diff_cents))}</td><td>${esc(c.requested_by_name || '')}${c.reason ? `<br><small class="muted">${esc(c.reason)}</small>` : ''}</td>
@@ -281,6 +283,7 @@
         <label>Cliente <input name="customer_name" required></label><label>WhatsApp <input name="customer_phone"></label><label>CPF/CNPJ <input name="customer_doc"></label>
         <label>Obs. <input name="notes"></label><button class="btn primary">➕ Incluir na espera</button></form>` : ''}
       <p class="muted small-note">Ninguém é avisado sozinho: quando aparecer <b>✅ vaga</b>, avise o cliente e marque "Avisado"; "Converter" cria um pedido de reserva que passa pela aprovação normal.</p>
+      ${window.avisoTetoHtml?.(r, 'pessoas na lista de espera', 'Aparecem as de retirada mais próxima. Encerre (Desistiu ou Converter) as que já passaram para as seguintes aparecerem.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Cliente</th><th>Categoria</th><th>Período</th><th>Situação</th><th></th></tr>
       ${r.list.map((w) => `<tr><td>${esc(w.customer_name)}${w.customer_phone ? `<br><small class="muted">${esc(fmtTel(w.customer_phone))}</small>` : ''}</td><td>${esc(w.category_name || '')}</td>
         <td>${fmtDT2(w.start_at)} → ${fmtDT2(w.end_at)}${w.past ? ' <small class="error">(passou)</small>' : ''}</td>
@@ -316,6 +319,7 @@
         <label>Carros <input type="number" name="qty" min="1" value="1" style="width:5em"></label><label style="flex:1">Motivo <input name="reason" required minlength="5" placeholder="ex.: revisão programada, evento, carro separado para licitação"></label>
         <button class="btn primary">⛔ Bloquear</button></form>` : '<p class="muted small-note">Só quem tem a permissão "Locações: bloquear" cria ou remove bloqueios.</p>'}
       <p class="muted small-note">O bloqueio tira vagas da categoria no período: a aprovação de pedidos e o Lion passam a considerar menos carros. Reservas já aprovadas não são canceladas; se faltar carro, o mapa mostra overbooking.</p>
+      ${window.avisoTetoHtml?.(r, 'bloqueios ativos', 'Aparecem os de início mais próximo.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Categoria</th><th>Período</th><th>Carros</th><th>Motivo</th><th>Por</th><th></th></tr>
       ${r.list.map((b) => `<tr><td>${esc(b.category_name || '')}</td><td>${fmtDT2(b.start_at)} → ${fmtDT2(b.end_at)}</td><td>${b.qty}</td><td>${esc(b.reason)}</td><td>${esc(b.created_by_name || '')}</td>
         <td>${can ? `<button type="button" class="btn small danger" data-rbx="${b.id}">Remover</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum bloqueio ativo.</td></tr>'}</table></div>`;

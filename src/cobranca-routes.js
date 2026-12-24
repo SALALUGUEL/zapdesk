@@ -1,4 +1,5 @@
 import express from 'express';
+import { comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a)
 import { companyOf } from './core/tenancy.js';
 import { requirePerm, can } from './core/permissions.js';
 import { scopeOf, denyRestricted } from './core/escopo.js';
@@ -49,7 +50,7 @@ export function cobrancaRouter({ auth }) {
   r.put('/encargos', auth, todaEmpresa, negociar, wrap((req) => c.saveLateRules(cid(req), actor(req), req.body || {})));
 
   // acordos
-  r.get('/acordos', auth, todaEmpresa, ver, wrap((req) => ({ list: c.listAgreements(cid(req), { status: String(req.query.status || ''), doc: String(req.query.doc || '') }) })));
+  r.get('/acordos', auth, todaEmpresa, ver, wrap((req) => comLista(c.listAgreements(cid(req), { status: String(req.query.status || ''), doc: String(req.query.doc || '') }))));
   r.post('/acordos/simular', auth, todaEmpresa, editar, wrap((req) => c.simulate(cid(req), req.body || {})));
   r.post('/acordos', auth, todaEmpresa, editar, wrap((req) => c.proposeAgreement(cid(req), actor(req), req.body || {})));
   r.get('/acordos/:id', auth, todaEmpresa, ver, wrap((req) => { const a = c.getAgreement(cid(req), req.params.id); return { ...a, termo: c.agreementText(a) }; }));

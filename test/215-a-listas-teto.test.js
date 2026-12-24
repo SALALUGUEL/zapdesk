@@ -9,7 +9,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { subir, ok, nowS, isoDay, DAY } from './e2e-servidor.js';
-import { comTotal, soTotal } from '../src/core/lista-teto.js';
+// 221: lista-teto.js abre o banco ao ser importado; importado aqui em cima (antes de subir() apontar o DATA_DIR para a pasta
+// temporária) ele criava a pasta data/ na raiz do repositório. Passa a ser importado dentro do before, depois de subir().
+let comTotal, soTotal;
 
 let S, adm, semNada;
 const hoje = isoDay(nowS());
@@ -20,6 +22,7 @@ const corte = (r) => [r.list.length, r.total, r.limite, r.cortada];
 
 before(async () => {
   S = await subir('215-a');
+  ({ comTotal, soTotal } = await import('../src/core/lista-teto.js'));
   S.user('semnada', { perms: ['crm.ver'] });
   S.empresa(2, 'Outra Locadora 215');
   adm = await S.login('admin', 'admin123');

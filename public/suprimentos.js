@@ -33,7 +33,8 @@
   }
   async function loadCounts() {
     try {
-      const { list } = await api(`/api/compras/inventarios?status=${encodeURIComponent($('#sxInvSt').value)}`);
+      const r = await api(`/api/compras/inventarios?status=${encodeURIComponent($('#sxInvSt').value)}`); const { list } = r;
+      window.avisoTeto?.('#sxInvTable', r, 'inventários', 'Os que aguardam aprovação e os em contagem vêm primeiro. Para ver os demais, escolha a situação.'); // 221 (P-219a)
       const { brl, brDT } = X();
       $('#sxInvTable').innerHTML = list.length ? `<tr><th>Inventário</th><th>Local</th><th>Contados</th><th>Sobras</th><th>Faltas</th><th>Situação</th><th>Aberto</th></tr>${list.map((c) => `
         <tr class="fr-row" data-sx-inv="${c.id}"><td><b>${esc(c.code)}</b>${c.blind ? ' <small class="muted">às cegas</small>' : ''}</td><td>${esc(c.location_name)}</td><td>${c.counted}/${c.lines}</td>
@@ -129,7 +130,7 @@
     $('#sxDivSt').onchange = () => renderDivergences($('#sxDivSt').value);
     try {
       const d = await api(`/api/compras/divergencias?status=${encodeURIComponent(status)}`);
-      $('#sxDivBody').innerHTML = `${d.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Fornecedor</th><th>Tipo</th><th>Item</th><th>Qtd / valor</th><th>Descrição</th><th>Situação</th><th>Quando</th></tr>${d.list.map((x) => `
+      $('#sxDivBody').innerHTML = `${window.avisoTetoHtml?.(d, 'divergências', 'As abertas vêm primeiro, das mais recentes para as mais antigas. Para ver as demais, escolha a situação. O quadro por fornecedor conta todas.') || ''}${d.list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>Pedido</th><th>Fornecedor</th><th>Tipo</th><th>Item</th><th>Qtd / valor</th><th>Descrição</th><th>Situação</th><th>Quando</th></tr>${d.list.map((x) => `
         <tr class="fr-row" data-ce-p="${x.purchase_id}"><td><b>${esc(x.po_code || x.code)}</b></td><td>${esc(x.supplier_name || '—')}</td><td>${esc(x.kind_label)}</td><td>${esc(x.item_description || '—')}</td>
         <td>${x.qty != null ? qt(x.qty) : ''}${x.amount_cents != null ? ` ${brl(x.amount_cents)}` : ''}</td><td><small>${esc(x.description)}</small></td>
         <td>${x.status === 'resolvida' ? `✅ ${esc(x.resolution_label)}` : '<span class="fr-al fr-al-soon">aberta</span>'}</td><td><small>${brDT(x.created_at)}</small></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma divergência.</p>'}

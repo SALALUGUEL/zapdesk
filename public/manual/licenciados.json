@@ -221,7 +221,8 @@
       ],
       "regras": [
         "As opções vêm desligadas. O modelo comercial depende da decisão da direção.",
-        "As regras nunca afetam a empresa principal nem o atendimento."
+        "As regras nunca afetam a empresa principal nem o atendimento.",
+        "A lista mostra até 500 exceções de limite, as em vigor primeiro. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [

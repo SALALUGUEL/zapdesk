@@ -69,7 +69,7 @@
         <label style="grid-column:1/-1">Mensagem* <small class="muted">(Primeiro nome — {primeiro_nome} · Nome completo — {nome})</small><textarea name="bodies" rows="4" required></textarea></label>
         <div style="grid-column:1/-1" class="row wrap"><button type="button" class="btn" data-me="previa">Quantos recebem?</button> <button class="btn primary">Agendar envio</button> <span id="mePrev" class="muted"></span></div></form>`) : '<p class="muted">Só administradores agendam envios em massa.</p>'}
       ${camps.length ? '' : '<p class="muted">Cadastre uma campanha ativa na aba 📣 Campanhas.</p>'}
-      <div class="table-wrap"><table class="table com-table"><tr><th>Campanha</th><th>Disparo</th><th>Enviadas / entregues / lidas</th><th>Responderam</th><th>SAIR</th><th>Pedidos / contratos</th><th>Faturado</th></tr>${rows || '<tr><td colspan="7" class="muted">Nenhum envio de campanha.</td></tr>'}</table></div>`;
+      ${window.avisoTetoHtml?.(r, 'envios de campanha', 'Aparecem os mais recentes.') || ''}<div class="table-wrap"><table class="table com-table"><tr><th>Campanha</th><th>Disparo</th><th>Enviadas / entregues / lidas</th><th>Responderam</th><th>SAIR</th><th>Pedidos / contratos</th><th>Faturado</th></tr>${rows || '<tr><td colspan="7" class="muted">Nenhum envio de campanha.</td></tr>'}</table></div>`;
   }
 
   // ======================================================== INDICAÇÕES
@@ -95,7 +95,7 @@
       ${st.sum.can_attend ? card(`<form id="miCode" class="row wrap" style="gap:6px"><b>Código do cliente:</b> <input name="q" placeholder="nome do cliente" required /> <button class="btn">Buscar</button></form><div id="miCodeOut"></div>`) + card(`<form id="miNew" ${grid}><b style="grid-column:1/-1">Registrar indicação</b>
         <label>Código do indicador*<input name="code" placeholder="IND-XXXXX" required /></label><label>Nome do indicado*<input name="referred_name" required /></label>
         <label>WhatsApp do indicado*<input name="referred_phone" required placeholder="(65) 99999-9999" /></label><label>Observação<input name="note" /></label><div><button class="btn primary">Registrar</button></div></form>`) : ''}
-      <div class="table-wrap"><table class="table com-table"><tr><th>Indicador</th><th>Indicado</th><th>Situação</th><th>Benefício</th><th></th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhuma indicação.</td></tr>'}</table></div>
+      ${window.avisoTetoHtml?.(r, 'indicações', 'Aparecem as mais recentes.') || ''}<div class="table-wrap"><table class="table com-table"><tr><th>Indicador</th><th>Indicado</th><th>Situação</th><th>Benefício</th><th></th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhuma indicação.</td></tr>'}</table></div>
       ${r.ranking.length ? `<p><b>Quem mais indica:</b> ${r.ranking.map((x) => `${esc(x.name || '')} (${x.convertidas}/${x.indicacoes})`).join(' · ')}</p>` : ''}`;
   }
 
@@ -119,7 +119,7 @@
         <label style="grid-column:1/-1"><input type="checkbox" name="capture_reply" value="1"${s.capture_reply ? ' checked' : ''}/> Gravar a nota respondida na conversa do WhatsApp <small class="muted">(até ${s.janela_resposta_h || 72} h depois do convite)</small></label>
         <label style="grid-column:1/-1">Mensagem <small class="muted">(Primeiro nome — {primeiro_nome} · Endereço onde o cliente dá a nota — {link}, obrigatório · Número do contrato — {contrato})</small><textarea name="message" rows="3">${esc(s.message)}</textarea></label>
         <div><button class="btn primary">Salvar</button></div></form>`) : ''}
-      <div class="table-wrap"><table class="table com-table"><tr><th>Contrato</th><th>Cliente</th><th>Convite</th><th>Quando</th><th>Nota</th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhum convite ainda.</td></tr>'}</table></div>`;
+      ${window.avisoTetoHtml?.(r, 'convites de pesquisa', 'Aparecem os mais recentes. Os números acima contam só os que aparecem.') || ''}<div class="table-wrap"><table class="table com-table"><tr><th>Contrato</th><th>Cliente</th><th>Convite</th><th>Quando</th><th>Nota</th></tr>${rows || '<tr><td colspan="5" class="muted">Nenhum convite ainda.</td></tr>'}</table></div>`;
   }
 
   // ======================================================== CALENDÁRIO

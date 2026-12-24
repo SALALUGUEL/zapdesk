@@ -229,9 +229,9 @@
   }
   async function loadSug() {
     try {
-      const { list } = await api(`/api/precificacao/sugestoes?${qs({ status: $('#pxSugSt').value })}`);
+      const r221 = await api(`/api/precificacao/sugestoes?${qs({ status: $('#pxSugSt').value })}`); const { list } = r221; // 221 (P-219a)
       const can = px.data.can_approve;
-      $('#pxSugList').innerHTML = list.length ? `<div class="table-wrap"><table class="table com-table"><tr><th>#</th><th>Categoria</th><th>Atual → sugerida</th><th>Semanal · mensal</th><th>Piso</th><th>Impacto/mês (estim.)</th><th>Situação</th><th></th></tr>${list.map((s) => `<tr>
+      $('#pxSugList').innerHTML = list.length ? `${window.avisoTetoHtml?.(r221, 'sugestões de preço', 'Aparecem as mais recentes. Para ver as demais, escolha a situação.') || ''}<div class="table-wrap"><table class="table com-table"><tr><th>#</th><th>Categoria</th><th>Atual → sugerida</th><th>Semanal · mensal</th><th>Piso</th><th>Impacto/mês (estim.)</th><th>Situação</th><th></th></tr>${list.map((s) => `<tr>
         <td>${s.id}<br><small class="muted">${dt(s.created_at)}</small></td><td>${esc(s.category_name)}</td><td><b>${brl(s.current_daily_cents)} → ${brl(s.suggested_daily_cents)}</b></td>
         <td>${brl(s.suggested_weekly_cents)} · ${brl(s.suggested_monthly_cents)}</td><td>${brl(s.floor_cents)}</td><td>${s.impact_month_cents == null ? '—' : brl(s.impact_month_cents)}</td>
         <td><span class="fr-al ${ST[s.status] || ''}">${esc(s.status_label)}</span>${s.decided_by_name ? `<br><small class="muted">${esc(s.decided_by_name)} · ${dt(s.decided_at)}${s.decision_reason ? ` · ${esc(s.decision_reason)}` : ''}</small>` : ''}</td>

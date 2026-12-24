@@ -115,6 +115,7 @@
           <button class="btn">Conferir</button>
         </form><div id="mkValOut"></div>`)}
       <h4>Usos registrados</h4>
+      ${window.avisoTetoHtml?.(uses, 'usos de cupom', 'Aparecem os mais recentes.') || ''}
       <div class="table-wrap"><table class="table com-table"><tr><th>Quando</th><th>Cupom</th><th>Pedido / cliente</th><th>Desconto sugerido</th><th>Situação</th><th></th></tr>
       ${urows || '<tr><td colspan="6" class="muted">Nenhum uso registrado.</td></tr>'}</table></div>`;
   }

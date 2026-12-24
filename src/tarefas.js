@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 221 (P-219a): a lista de tarefas informa o total do filtro
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -393,10 +394,11 @@ export function listTasks(companyId, actor, { scope = 'minhas', status = 'aberta
   if (link_type && LINKS[link_type]) { where.push('t.link_type = ?'); args.push(link_type); if (link_ref) { where.push('t.link_ref = ?'); args.push(link_type === 'placa' ? String(link_ref).toUpperCase().replace(/[^A-Z0-9]/g, '') : String(link_ref)); } }
   const s = txt(q, 80);
   if (s) { where.push('(t.title LIKE ? OR t.description LIKE ? OR t.link_ref LIKE ?)'); args.push(`%${s}%`, `%${s}%`, `%${s}%`); }
-  return db.prepare(`${SELECT} WHERE ${where.join(' AND ')}
+  const rows = comTeto(`${SELECT} WHERE ${where.join(' AND ')}
     ORDER BY CASE WHEN t.status IN ('concluida','cancelada') THEN 1 ELSE 0 END,
       CASE t.priority WHEN 'urgente' THEN 0 WHEN 'alta' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
-      COALESCE(t.due_date, '9999-12-31'), t.id DESC LIMIT 500`).all(...args).map((t) => decorate(t, u, day));
+      COALESCE(t.due_date, '9999-12-31'), t.id DESC`, args, 500); // 221 (P-219a): total do filtro quando passa de 500
+  return levarTeto(rows, rows.map((t) => decorate(t, u, day)));
 }
 
 /** Contadores para o botão do menu e o painel. */
@@ -437,7 +439,7 @@ export function tarefasRouter({ auth }) {
   };
   r.get('/meta', auth, wrap((req) => ({ ...meta(cid(req)), my_departments: deptsOf(req.user.id), me: req.user.id })));
   r.get('/resumo', auth, wrap((req) => summary(cid(req), actor(req))));
-  r.get('/', auth, wrap((req) => ({ list: listTasks(cid(req), actor(req), Object.fromEntries(['scope', 'status', 'q', 'department_id', 'link_type', 'link_ref'].filter((k) => req.query[k] !== undefined).map((k) => [k, String(req.query[k])]))) })));
+  r.get('/', auth, wrap((req) => comLista(listTasks(cid(req), actor(req), Object.fromEntries(['scope', 'status', 'q', 'department_id', 'link_type', 'link_ref'].filter((k) => req.query[k] !== undefined).map((k) => [k, String(req.query[k])]))))));
   r.post('/', auth, wrap((req) => createTask(cid(req), actor(req), req.body || {})));
   r.get('/:id', auth, wrap((req) => taskDetail(cid(req), actor(req), req.params.id)));
   r.put('/:id', auth, wrap((req) => updateTask(cid(req), actor(req), req.params.id, req.body || {})));

@@ -25,6 +25,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import express from 'express';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { can } from './core/permissions.js';
@@ -294,10 +295,10 @@ export function rotateSecret(cid, actor, id) {
 
 export function listDeliveries(cid, actor, { endpoint_id, status } = {}) {
   manager(actor);
-  const rows = db.prepare(`SELECT d.id, d.endpoint_id, e.name AS endpoint, d.event, d.event_id, d.status, d.attempts, d.next_at, d.last_http, d.last_error,
+  const rows = comTeto(`SELECT d.id, d.endpoint_id, e.name AS endpoint, d.event, d.event_id, d.status, d.attempts, d.next_at, d.last_http, d.last_error,
       d.created_at, d.delivered_at FROM wh_deliveries d JOIN wh_endpoints e ON e.id = d.endpoint_id
     WHERE d.company_id = @cid AND (@ep IS NULL OR d.endpoint_id = @ep) AND (@st IS NULL OR d.status = @st)
-    ORDER BY d.id DESC LIMIT 200`).all({ cid, ep: endpoint_id ? Number(endpoint_id) : null, st: status ? String(status) : null });
+    ORDER BY d.id DESC`, [{ cid, ep: endpoint_id ? Number(endpoint_id) : null, st: status ? String(status) : null }], 200);
   return rows;
 }
 
@@ -464,7 +465,7 @@ export function webhooksRouter({ auth }) {
   r.put('/destinos/:id', auth, wrap((req) => updateEndpoint(cid(req), actor(req), req.params.id, req.body || {})));
   r.post('/destinos/:id/segredo', auth, wrap((req) => rotateSecret(cid(req), actor(req), req.params.id)));
   r.post('/destinos/:id/testar', auth, wrap((req) => sendTest(cid(req), actor(req), req.params.id)));
-  r.get('/entregas', auth, wrap((req) => ({ list: listDeliveries(cid(req), actor(req), req.query) })));
+  r.get('/entregas', auth, wrap((req) => comLista(listDeliveries(cid(req), actor(req), req.query))));
   r.post('/entregas/:id/reenviar', auth, wrap((req) => retryDelivery(cid(req), actor(req), req.params.id)));
   return r;
 }

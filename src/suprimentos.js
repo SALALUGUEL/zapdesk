@@ -25,6 +25,7 @@
 import express from 'express';
 import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): inventários e divergências informam o total do filtro
 import { audit, companyOf } from './core/tenancy.js';
 import { PermissionError, can } from './core/permissions.js';
 import { unitInScope, unitClause } from './core/escopo.js';
@@ -79,12 +80,12 @@ export function listCounts(cid, actor, { status = '' } = {}) {
   if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   if (status === 'abertos') { where.push("c.status IN ('contando','aguardando_aprovacao')"); }
   else if (COUNT_STATUS[status]) { where.push('c.status = ?'); args.push(status); }
-  return db.prepare(`SELECT c.*, l.name AS location_name, uc.name AS created_by_name,
+  const rows = comTeto(`SELECT c.*, l.name AS location_name, uc.name AS created_by_name,
       (SELECT COUNT(*) FROM stock_count_lines x WHERE x.count_id = c.id) AS lines,
       (SELECT COUNT(*) FROM stock_count_lines x WHERE x.count_id = c.id AND x.counted_milli IS NOT NULL) AS counted
     FROM stock_counts c JOIN stock_locations l ON l.id = c.location_id LEFT JOIN users uc ON uc.id = c.created_by
-    WHERE ${where.join(' AND ')} ORDER BY CASE c.status WHEN 'aguardando_aprovacao' THEN 0 WHEN 'contando' THEN 1 ELSE 2 END, c.number DESC LIMIT 300`).all(...args)
-    .map((c) => ({ ...c, code: invCode(c.number), status_label: COUNT_STATUS[c.status] || c.status }));
+    WHERE ${where.join(' AND ')} ORDER BY CASE c.status WHEN 'aguardando_aprovacao' THEN 0 WHEN 'contando' THEN 1 ELSE 2 END, c.number DESC`, args, 300);
+  return levarTeto(rows, rows.map((c) => ({ ...c, code: invCode(c.number), status_label: COUNT_STATUS[c.status] || c.status })));
 }
 
 export function countDetail(cid, actor, id) {
@@ -354,10 +355,11 @@ export function listDivergences(cid, actor, { status = 'aberta' } = {}) {
   const uc = unitClause(sc(actor, cid), 'COALESCE(p.unit_id, (SELECT unit_id FROM stock_locations WHERE id = p.location_id))');
   if (uc.sql) { where.push(uc.sql.replace(/^ AND /, '')); args.push(...uc.args); }
   const byStatus = ['aberta', 'resolvida'].includes(status) ? { sql: ' AND d.status = ?', args: [status] } : { sql: '', args: [] };
-  const list = db.prepare(`${DIV_SELECT} WHERE ${where.join(' AND ')}${byStatus.sql} ORDER BY d.status = 'resolvida', d.id DESC LIMIT 500`).all(...args, ...byStatus.args).map(decorateDiv);
+  const brutas = comTeto(`${DIV_SELECT} WHERE ${where.join(' AND ')}${byStatus.sql} ORDER BY d.status = 'resolvida', d.id DESC`, [...args, ...byStatus.args], 500);
+  const list = brutas.map(decorateDiv);
   const all = db.prepare(`SELECT p.supplier_id, p.supplier_name, p.supplier_doc, COUNT(*) AS total, SUM(d.status = 'aberta') AS abertas FROM purchase_divergences d JOIN purchases p ON p.id = d.purchase_id
     WHERE ${where.join(' AND ')} GROUP BY COALESCE('s' || p.supplier_id, 'd' || p.supplier_doc, 'n' || p.supplier_name) ORDER BY total DESC`).all(...args);
-  return { list, por_fornecedor: all, kinds: DIV_KINDS, resolutions: DIV_RESOLUTIONS, can_resolve: can(actor, 'compras.gerenciar') };
+  return { list, ...tetoDe(brutas), por_fornecedor: all, kinds: DIV_KINDS, resolutions: DIV_RESOLUTIONS, can_resolve: can(actor, 'compras.gerenciar') };
 }
 
 // ========================================================================== 3. SUGESTÃO DE REPOSIÇÃO
@@ -560,7 +562,7 @@ export function suprimentosRouter({ auth }) {
   const b = (req) => req.body || {};
   r.get('/suprimentos/meta', auth, wrap(() => meta()));
   // inventário
-  r.get('/inventarios', auth, wrap((req) => ({ list: listCounts(cid(req), actor(req), { status: String(req.query.status || '') }) })));
+  r.get('/inventarios', auth, wrap((req) => comLista(listCounts(cid(req), actor(req), { status: String(req.query.status || '') }))));
   r.post('/inventarios', auth, wrap((req) => createCount(cid(req), actor(req), b(req))));
   r.get('/inventarios/:id', auth, wrap((req) => countDetail(cid(req), actor(req), req.params.id)));
   r.get('/inventarios/:id/folha', auth, doc((req) => countSheetHtml(cid(req), actor(req), req.params.id)));

@@ -38,7 +38,8 @@
         }
       ],
       "regras": [
-        "Esta lista não aprova nada: ela só leva você ao lugar certo."
+        "Esta lista não aprova nada: ela só leva você ao lugar certo.",
+        "Cada origem traz até 500 itens (200 nas menos volumosas). Quando alguma passa disso, aparece o aviso **Lista cortada** com o nome das origens que têm mais itens esperando: decida os que aparecem para os demais entrarem na lista."
       ],
       "duvidas": [
         [
@@ -258,7 +259,8 @@
       ],
       "regras": [
         "**Só o comitê de ética lê os relatos.** Nem o Lion nem os demais usuários têm acesso.",
-        "O comitê trata os relatos em **🛡️ Relatos recebidos (comitê)** (permissão do canal de ética)."
+        "O comitê trata os relatos em **🛡️ Relatos recebidos (comitê)** (permissão do canal de ética).",
+        "A lista mostra até 500 relatos, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver os demais, escolha a situação."
       ],
       "duvidas": [
         [

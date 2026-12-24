@@ -27,11 +27,12 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from '../core/migrate.js';
 import { audit, companyOf } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
 import { isoDate, digits, isCnpj, isCpf } from '../core/validate.js';
-import { scopeOf, vehicleInScope, outOfScope, keepInScope } from '../core/escopo.js';
+import { scopeOf, vehicleInScope, outOfScope, keepInScope, vehicleScopeSql } from '../core/escopo.js';
 import { createEntry, updateEntry, getEntry } from '../financeiro.js';
 import * as f from './store.js';
 import { recusarOutraCarteira } from '../crm/carteira-197.js'; // 199 (P-197c)
@@ -314,11 +315,11 @@ export function initialEntry(companyId, actor, vehicleId, b = {}) {
 export function listMovements(companyId, actor, { vehicle_id = '', from = '', to = '', kind = '' } = {}) {
   requirePerm(actor, 'frota.ver');
   const a = isoDate(from) || '0000-01-01'; const z = isoDate(to) || '9999-12-31';
-  const rows = db.prepare(`SELECT m.*, v.plate, v.brand, v.model, u.name AS created_by_name FROM fleet_movements m JOIN fleet_vehicles v ON v.id = m.vehicle_id LEFT JOIN users u ON u.id = m.created_by
-    WHERE m.company_id = ? AND (? = 0 OR m.vehicle_id = ?) AND m.at_date >= ? AND m.at_date <= ? AND (? = '' OR m.kind = ?)
-    ORDER BY m.at_date DESC, COALESCE(m.at_time, '') DESC, m.id DESC LIMIT 500`).all(companyId, Number(vehicle_id) || 0, Number(vehicle_id) || 0, a, z, kind, kind);
-  return keepInScope(companyId, scopeOf(actor, companyId), rows).map((m) => ({ ...m, kind_label: m.kind === 'entrada' ? 'Entrada' : 'Saída', reason_label: EXIT_REASONS[m.reason] || (m.reason === 'entrada_inicial' ? 'Entrada inicial' : m.reason),
-    fuel_label: m.fuel_level == null ? null : FUEL_LEVELS[m.fuel_level], status_before_label: f.STATUS[m.status_before] || m.status_before, status_after_label: f.STATUS[m.status_after] || m.status_after }));
+  const rows = comTeto(`SELECT m.*, v.plate, v.brand, v.model, u.name AS created_by_name FROM fleet_movements m JOIN fleet_vehicles v ON v.id = m.vehicle_id LEFT JOIN users u ON u.id = m.created_by
+    WHERE m.company_id = ? AND (? = 0 OR m.vehicle_id = ?) AND m.at_date >= ? AND m.at_date <= ? AND (? = '' OR m.kind = ?)${vehicleScopeSql(scopeOf(actor, companyId), 'm.vehicle_id')}
+    ORDER BY m.at_date DESC, COALESCE(m.at_time, '') DESC, m.id DESC`, [companyId, Number(vehicle_id) || 0, Number(vehicle_id) || 0, a, z, kind, kind], 500);
+  return levarTeto(rows, keepInScope(companyId, scopeOf(actor, companyId), rows).map((m) => ({ ...m, kind_label: m.kind === 'entrada' ? 'Entrada' : 'Saída', reason_label: EXIT_REASONS[m.reason] || (m.reason === 'entrada_inicial' ? 'Entrada inicial' : m.reason),
+    fuel_label: m.fuel_level == null ? null : FUEL_LEVELS[m.fuel_level], status_before_label: f.STATUS[m.status_before] || m.status_before, status_after_label: f.STATUS[m.status_after] || m.status_after })));
 }
 
 // ------------------------------------------------------------------ autorização de saída
@@ -358,9 +359,9 @@ const exitAuthRow = (companyId, id) => {
 };
 export function listExitAuths(companyId, actor, { status = '', vehicle_id = '' } = {}) {
   requirePerm(actor, 'frota.ver');
-  const rows = db.prepare(`SELECT a.*, v.plate FROM fleet_exit_auths a JOIN fleet_vehicles v ON v.id = a.vehicle_id WHERE a.company_id = ? AND (? = '' OR a.status = ?) AND (? = 0 OR a.vehicle_id = ?)
-    ORDER BY a.id DESC LIMIT 300`).all(companyId, status, status, Number(vehicle_id) || 0, Number(vehicle_id) || 0);
-  return keepInScope(companyId, scopeOf(actor, companyId), rows).map((a) => ({ ...a, reason_label: EXIT_REASONS[a.reason] || a.reason }));
+  const rows = comTeto(`SELECT a.*, v.plate FROM fleet_exit_auths a JOIN fleet_vehicles v ON v.id = a.vehicle_id WHERE a.company_id = ? AND (? = '' OR a.status = ?) AND (? = 0 OR a.vehicle_id = ?)${vehicleScopeSql(scopeOf(actor, companyId), 'a.vehicle_id')}
+    ORDER BY a.id DESC`, [companyId, status, status, Number(vehicle_id) || 0, Number(vehicle_id) || 0], 300);
+  return levarTeto(rows, keepInScope(companyId, scopeOf(actor, companyId), rows).map((a) => ({ ...a, reason_label: EXIT_REASONS[a.reason] || a.reason })));
 }
 export function cancelExitAuth(companyId, actor, id, reason) {
   humano(actor);
@@ -440,11 +441,11 @@ export function taxDetail(companyId, actor, id) {
 }
 export function listTaxes(companyId, actor, { vehicle_id = '', year = '', status = '', due_until = '' } = {}) {
   requirePerm(actor, 'frota.ver');
-  const rows = db.prepare(`SELECT tv.*, t.vehicle_id, t.exercise_year, t.issue_date, v.plate, tt.name AS type_name, tt.kind AS type_kind, fe.status AS fin_status FROM fleet_tax_values tv
+  const rows = comTeto(`SELECT tv.*, t.vehicle_id, t.exercise_year, t.issue_date, v.plate, tt.name AS type_name, tt.kind AS type_kind, fe.status AS fin_status FROM fleet_tax_values tv
       JOIN fleet_taxes t ON t.id = tv.tax_id JOIN fleet_vehicles v ON v.id = t.vehicle_id JOIN fleet_tax_types tt ON tt.id = tv.type_id LEFT JOIN fin_entries fe ON fe.id = tv.fin_entry_id
-    WHERE tv.company_id = ? AND t.status = 'ativa' AND (? = 0 OR t.vehicle_id = ?) AND (? = 0 OR t.exercise_year = ?) AND (? = '' OR tv.status = ?) AND (? = '' OR tv.due_date <= ?)
-    ORDER BY tv.due_date, v.plate LIMIT 1000`).all(companyId, Number(vehicle_id) || 0, Number(vehicle_id) || 0, Number(year) || 0, Number(year) || 0, status, status, isoDate(due_until) || '', isoDate(due_until) || '');
-  return keepInScope(companyId, scopeOf(actor, companyId), rows).map((x) => ({ ...x, status_label: TAX_VALUE_STATUS[x.status] || x.status, kind_label: TAX_KINDS[x.type_kind] || x.type_kind }));
+    WHERE tv.company_id = ? AND t.status = 'ativa' AND (? = 0 OR t.vehicle_id = ?) AND (? = 0 OR t.exercise_year = ?) AND (? = '' OR tv.status = ?) AND (? = '' OR tv.due_date <= ?)${vehicleScopeSql(scopeOf(actor, companyId), 't.vehicle_id')}
+    ORDER BY tv.due_date, v.plate`, [companyId, Number(vehicle_id) || 0, Number(vehicle_id) || 0, Number(year) || 0, Number(year) || 0, status, status, isoDate(due_until) || '', isoDate(due_until) || ''], 1000);
+  return levarTeto(rows, keepInScope(companyId, scopeOf(actor, companyId), rows).map((x) => ({ ...x, status_label: TAX_VALUE_STATUS[x.status] || x.status, kind_label: TAX_KINDS[x.type_kind] || x.type_kind })));
 }
 export function createTax(companyId, actor, b = {}) {
   humano(actor); requirePerm(actor, 'frota.editar');
@@ -634,8 +635,8 @@ export function cadastroFrotaRouter({ auth }) {
   r.put('/cadastro/grupos/:id', auth, wrap((req) => saveCategoryExtra(cid(req), actor(req), req.params.id, b(req))));
   r.put('/cadastro/modelos/:id', auth, wrap((req) => saveModelExtra(cid(req), actor(req), req.params.id, b(req))));
   r.post('/veiculos/:id/entrada-inicial', auth, wrap((req) => initialEntry(cid(req), actor(req), req.params.id, b(req))));
-  r.get('/movimentacoes', auth, wrap((req) => ({ list: listMovements(cid(req), actor(req), req.query || {}) })));
-  r.get('/autorizacoes-saida', auth, wrap((req) => ({ list: listExitAuths(cid(req), actor(req), req.query || {}) })));
+  r.get('/movimentacoes', auth, wrap((req) => comLista(listMovements(cid(req), actor(req), req.query || {}))));
+  r.get('/autorizacoes-saida', auth, wrap((req) => comLista(listExitAuths(cid(req), actor(req), req.query || {}))));
   r.post('/autorizacoes-saida', auth, wrap((req) => createExitAuth(cid(req), actor(req), b(req))));
   r.post('/autorizacoes-saida/:id/cancelar', auth, wrap((req) => cancelExitAuth(cid(req), actor(req), req.params.id, b(req).reason)));
   r.get('/taxas/tipos', auth, wrap((req) => ({ list: listTaxTypes(cid(req), actor(req), { all: req.query.all === '1' }) })));
@@ -643,7 +644,7 @@ export function cadastroFrotaRouter({ auth }) {
   r.put('/taxas/tipos/:id', auth, wrap((req) => saveTaxType(cid(req), actor(req), req.params.id, b(req))));
   r.get('/taxas/uf', auth, wrap((req) => ({ list: listTaxUf(cid(req), actor(req)) })));
   r.put('/taxas/uf', auth, wrap((req) => ({ list: saveTaxUf(cid(req), actor(req), b(req)) })));
-  r.get('/taxas', auth, wrap((req) => ({ list: listTaxes(cid(req), actor(req), req.query || {}) })));
+  r.get('/taxas', auth, wrap((req) => comLista(listTaxes(cid(req), actor(req), req.query || {}))));
   r.post('/taxas', auth, wrap((req) => createTax(cid(req), actor(req), b(req))));
   r.post('/taxas/valores/gerar-pagamento', auth, wrap((req) => generatePayables(cid(req), actor(req), b(req))));
   r.put('/taxas/valores/:id', auth, wrap((req) => updateTaxValue(cid(req), actor(req), req.params.id, b(req))));

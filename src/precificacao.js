@@ -26,6 +26,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate } from './core/validate.js';
@@ -567,7 +568,7 @@ export function listSuggestions(cid, actor, { status = '', category_id = '' } = 
   const where = ['s.company_id = ?'], args = [cid];
   if (status) { where.push('s.status = ?'); args.push(String(status)); }
   if (category_id) { where.push('s.category_id = ?'); args.push(Number(category_id)); }
-  return db.prepare(`SELECT s.*, c.name AS category_name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id WHERE ${where.join(' AND ')} ORDER BY s.id DESC LIMIT 200`).all(...args).map(sugOut);
+  return ((brutas) => levarTeto(brutas, brutas.map(sugOut)))(comTeto(`SELECT s.*, c.name AS category_name FROM price_suggestions s JOIN vehicle_categories c ON c.id = s.category_id WHERE ${where.join(' AND ')} ORDER BY s.id DESC`, args, 200));
 }
 export function getSuggestion(cid, actor, id) {
   viewer(actor);
@@ -696,7 +697,7 @@ export function precificacaoRouter({ auth }) {
   r.post('/temporadas', auth, wrap((req) => createSeason(cid(req), actor(req), b(req))));
   r.put('/temporadas/:id', auth, wrap((req) => updateSeason(cid(req), actor(req), req.params.id, b(req))));
   r.post('/simular', auth, wrap((req) => simulate(cid(req), actor(req), b(req))));
-  r.get('/sugestoes', auth, wrap((req) => ({ list: listSuggestions(cid(req), actor(req), q(req)) })));
+  r.get('/sugestoes', auth, wrap((req) => comLista(listSuggestions(cid(req), actor(req), q(req)))));
   r.post('/sugestoes/gerar', auth, wrap((req) => generateSuggestions(cid(req), actor(req), b(req))));
   r.get('/sugestoes/:id', auth, wrap((req) => getSuggestion(cid(req), actor(req), req.params.id)));
   r.post('/sugestoes/:id/aceitar', auth, wrap((req) => acceptSuggestion(cid(req), actor(req), req.params.id, b(req))));

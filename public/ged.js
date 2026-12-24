@@ -69,6 +69,7 @@
         ${manage() ? '<button type="button" class="btn primary" data-gd="novo">➕ Novo documento</button>' : ''}
       </div>
       <div id="gedForm"></div><div id="gedDetail"></div>
+      ${window.avisoTetoHtml?.(r, 'documentos', 'Aparecem os de vencimento mais próximo. Para achar os demais, escolha a pasta, o tipo ou a validade, ou procure pelo título, número ou fornecedor — a procura olha todos.') || ''}
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Documento</th><th>Tipo / pasta</th><th>Validade</th><th>Etiqueta</th><th>Arquivo</th><th>Responsável</th></tr>
       ${rows || '<tr><td colspan="6" class="muted">Nenhum documento aqui.</td></tr>'}</table></div>`;
     $('#gedQ').onchange = () => { f.q = $('#gedQ').value; renderRepo(); };

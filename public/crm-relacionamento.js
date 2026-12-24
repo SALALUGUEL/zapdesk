@@ -113,7 +113,7 @@
 
   async function restricoes(m) {
     let r; try { r = await api('/api/crm/relacionamento/restricoes'); } catch (err) { body().innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
-    body().innerHTML = `<div class="table-wrap"><table class="table com-table"><thead><tr><th>Cliente</th><th>Categoria</th><th>Motivo</th><th>Situação</th><th>Quem</th><th></th></tr></thead><tbody>
+    body().innerHTML = `${window.avisoTetoHtml?.(r, 'restrições', 'As propostas vêm primeiro, depois as ativas. Para ver as de um cliente, abra a ficha dele.') || ''}<div class="table-wrap"><table class="table com-table"><thead><tr><th>Cliente</th><th>Categoria</th><th>Motivo</th><th>Situação</th><th>Quem</th><th></th></tr></thead><tbody>
       ${r.list.map((x) => `<tr><td><a href="#" data-cid="${x.customer_id}">${esc(x.customer_name)}</a></td><td>${esc(x.category_label)}</td><td><small>${esc(x.reason)}</small></td><td>${esc(x.status_label)}</td>
         <td><small>proposta: ${esc(x.proposed_by_name)} ${dDate(x.proposed_at)}${x.decided_by ? `<br>decisão: ${esc(x.decided_by_name)} ${dDate(x.decided_at)}` : ''}${x.lifted_by ? `<br>encerrada: ${esc(x.lifted_by_name)} — ${esc(x.lift_reason)}` : ''}</small></td>
         <td class="nowrap">${m.allowed.decidir && x.status === 'proposta' ? `<button class="btn small" data-ok="${x.id}">✅</button> <button class="btn small" data-no="${x.id}">✖</button>` : ''}${m.allowed.decidir && x.status === 'ativa' ? `<button class="btn small" data-lift="${x.id}">Encerrar</button>` : ''}</td></tr>`).join('')
@@ -155,7 +155,7 @@
 
   async function mesclagens() {
     let r; try { r = await api('/api/crm/relacionamento/mesclagens'); } catch (err) { body().innerHTML = `<p class="error">${esc(err.message)}</p>`; return; }
-    body().innerHTML = `<div class="table-wrap"><table class="table com-table"><thead><tr><th>Quando</th><th>Principal</th><th>Cadastro unido</th><th>Transferido</th><th>Quem</th></tr></thead><tbody>
+    body().innerHTML = `${window.avisoTetoHtml?.(r, 'mesclagens', 'Aparecem as mais recentes. Para ver as de um cliente, abra a ficha dele.') || ''}<div class="table-wrap"><table class="table com-table"><thead><tr><th>Quando</th><th>Principal</th><th>Cadastro unido</th><th>Transferido</th><th>Quem</th></tr></thead><tbody>
       ${r.list.map((x) => `<tr><td>${fmtDT2(x.at)}</td><td>${x.into_name ? `<a href="#" data-cid="${x.into_id}">${esc(x.into_name)}</a>` : `#${x.into_id}`}</td><td>#${x.from_id} ${esc(x.from_name || '')} ${esc(fmtDocJs(x.from_doc))}</td>
         <td><small>${Object.entries(x.moved).map(([k, n]) => `${esc(k.split('.')[0])}: ${n}`).join(' · ') || '—'}</small></td><td>${esc(x.by || '—')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma mesclagem registrada.</td></tr>'}</tbody></table></div>`;
     openCli();

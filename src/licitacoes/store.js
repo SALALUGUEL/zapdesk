@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { isoDate } from '../core/validate.js';
@@ -282,11 +283,10 @@ const bidRow = (x) => ({ ...x, status_label: BID_STATUS[x.status] || x.status, a
 
 export function listBids(companyId, { q = '', status = '' } = {}) {
   const like = `%${String(q).trim().toUpperCase()}%`;
-  return db.prepare(`SELECT * FROM gov_bids WHERE company_id = ?
+  return ((brutas) => levarTeto(brutas, brutas.map(bidRow)))(comTeto(`SELECT * FROM gov_bids WHERE company_id = ?
       AND (? = '' OR (? = 'abertas' AND status IN (${BID_OPEN.map(() => '?').join(',')})) OR status = ?)
       AND (? = '%%' OR upper(organ || ' ' || COALESCE(number,'') || ' ' || COALESCE(process,'') || ' ' || COALESCE(object,'') || ' ' || COALESCE(platform,'')) LIKE ?)
-    ORDER BY CASE WHEN status IN (${BID_OPEN.map(() => '?').join(',')}) THEN 0 ELSE 1 END, COALESCE(session_at, '9999') , id DESC LIMIT 500`)
-    .all(companyId, status, status, ...BID_OPEN, status, like, like, ...BID_OPEN).map(bidRow);
+    ORDER BY CASE WHEN status IN (${BID_OPEN.map(() => '?').join(',')}) THEN 0 ELSE 1 END, COALESCE(session_at, '9999') , id DESC`, [companyId, status, status, ...BID_OPEN, status, like, like, ...BID_OPEN], 500));
 }
 export function getBid(companyId, id) {
   const x = db.prepare('SELECT * FROM gov_bids WHERE id = ? AND company_id = ?').get(Number(id), companyId);
@@ -376,9 +376,9 @@ function contractRow(c) {
 }
 export function listContracts(companyId, { q = '', status = '' } = {}) {
   const like = `%${String(q).trim().toUpperCase()}%`;
-  return db.prepare(`SELECT * FROM gov_contracts WHERE company_id = ? AND (? = '' OR status = ?)
+  return ((brutas) => levarTeto(brutas, brutas.map(contractRow)))(comTeto(`SELECT * FROM gov_contracts WHERE company_id = ? AND (? = '' OR status = ?)
       AND (? = '%%' OR upper(organ || ' ' || COALESCE(number,'') || ' ' || COALESCE(object,'') || ' ' || COALESCE(commitment,'')) LIKE ?)
-    ORDER BY CASE status WHEN 'vigente' THEN 0 ELSE 1 END, COALESCE(end_date, '9999'), id DESC LIMIT 500`).all(companyId, status, status, like, like).map(contractRow);
+    ORDER BY CASE status WHEN 'vigente' THEN 0 ELSE 1 END, COALESCE(end_date, '9999'), id DESC`, [companyId, status, status, like, like], 500));
 }
 export function getContract(companyId, id) {
   const c = db.prepare('SELECT * FROM gov_contracts WHERE id = ? AND company_id = ?').get(Number(id), companyId);

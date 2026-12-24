@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 19 |
-| Resolvidas | 158 |
-| **Total de pendências** | **349** |
+| Abertas — desenvolvimento | 21 |
+| Resolvidas | 159 |
+| **Total de pendências** | **352** |
 
 Dentro de "dependem do dono":
 
@@ -350,13 +350,15 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-217a** | Imagem dos 2 capítulos do Manual sobre o site (Minha conta e Área do fornecedor): pede captura própria do site público (servidor local, bloqueio de pedidos externos, sessão de exemplo). | 298 de 300 capítulos com tela têm imagem. |
 | **P-217b** | 17 telas ainda aparecem vazias nas imagens do Manual (licenciados, migração, prorrogações, trocas, contratos a vencer, novo disparo, rateio, notificações do jurídico, NF de entrada, venda de veículos, fornecedores do site). | A legenda diz que a lista está vazia. |
 | **P-217f** | Conferidor do Manual: olhar à mão cerca de 300 diferenças pequenas de grafia entre o Manual e a tela. | O nome do Compliance foi unificado na frente 218. |
-| **P-219a** | Pôr total e aviso nas listas de tela que continuam com teto fixo (117 consultas classificadas em docs/ENSAIO-CARGA-212.md, sem conferência tela a tela) e em Conversas (300). Começar por: fila de decisões, A faturar, Fechamentos, Mapa de reservas, Carteira, Tarefas, Documentos. | 34 listas já avisam (frentes 212, 214, 215 e 219). |
 | **P-219b** | Fleet › Medições e Rascunhos e Governança › Reuniões não têm filtro nem procura na tela: além do teto, o aviso informa mas a pessoa não chega aos demais. | Só pesa acima de 500 registros. |
 | **P-219c** | Abastecimentos, Pedágios e Custos do jurídico somam os totais do alto só do que está na tela quando a lista é cortada (o aviso diz). Somar no banco. | Só pesa acima de 1.000 a 2.000 registros no filtro. |
 | **P-219d** | Procura sem acento nas listas de RH, jurídico, patrimônio, compras, Fleet, lançamentos contábeis e treinamentos externos. | Clientes, Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios já ignoram acento. |
 | **P-219e** | Medir o Relatório de atendimento com mais de 6.000 atendimentos e as listas de RH, jurídico, patrimônio, compras, recibos e contabilidade com dados (a base do ensaio não os povoa); planilha completa de Faturas leva 0,61 s com 19.841 faturas. | Nada passou de 0,5 s nas listas medidas, na máquina de desenvolvimento. |
 | **P-218a** | "Abrir esta tela" do Manual no celular: falha em Ajustes quando a janela já estava numa seção, e cai na aba errada em Cadastros LOCAVIA › Frota. | Visto nas capturas da frente 218; não corrigido. |
 | **P-218b** | Conferir na tela os cinco quadros de ligação que mudaram de classe (contrato público, ordem de serviço, venda de veículo), as janelas financeiras roladas e Contabilidade › Fechamento; nomes técnicos que sobraram ("fleet.faturar" em Fleet › Faturar e `{{multa.ait}}` na ficha da multa). | Corrigidos pela mesma causa; só a multa e o Faturamento foram olhados. O QA de telas passa. |
+| **P-221a** | 28 listas de tela ainda sem aviso de corte (condutores, contratos a vencer, reajustes, alienação, pedidos da Assistência, autorizações de saída, relatórios das telas do LOCAVIA, benefícios, origens de marketing, disparos; 7 delas em compras, jurídico e RH). Em contratos a vencer e fechamentos com pagamento o filtro de unidade é aplicado depois do corte: conferir e corrigir com teste. | 77 das 115 consultas da varredura avisam (frente 221); lista em docs/ENSAIO-CARGA-212.md, seção "Frente 221". |
+| **P-221b** | Medir na base grande as contagens novas (reservas, documentos, A faturar, Assistência) e criar índice se alguma passar de 0,5 s; registrar a "falha antes" de Assistência, taxas, movimentações e arquivo de notas de entrada (hoje a prova é a leitura do código); abrir no navegador as telas com aviso novo vistas só por código. | Cinco telas foram abertas no computador e no celular. |
+| **P-221c** | Procura de Conversas não ignora acento; tipos de decisão que outros módulos registram na fila das Alçadas (Marketing) não informam corte. | Só pesa com mais de 300 conversas no filtro ou 500 decisões por origem. |
 
 ## Resolvidas
 
@@ -522,6 +524,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-215c** | 23/12/2026, frente 219 (procura sem acento em Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios) | test/219-a |
 | **P-215d** | 23/12/2026, frente 219 (medido com a base grande: nada acima de 0,5 s; nenhum índice necessário) | docs/ENSAIO-CARGA-212.md, seção "Frente 219" |
 | **P-217c** | 24/12/2026, frente 218 (13 defeitos de tela corrigidos e 2 confirmados como efeito da captura; o 16º era o nome do Compliance no Manual, também acertado) | test/218-a, 218-b, 218-c; docs/MANUAL-IMAGENS-217.md |
+| **P-219a** | 24/12/2026, frente 221 (Conversas, fila de decisões, A faturar, Fechamentos, Mapa de reservas, Carteira, Tarefas, Documentos e outras: 77 de 115 consultas avisam, 7 são painel por desenho, 3 não têm tela; as 28 que sobraram viraram P-221a) | test/221-a-listas-prioritarias.test.js; test/221-b-demais-listas.test.js |
 
 ## Histórico por frente
 
@@ -959,4 +962,8 @@ Defeito corrigido: pessoa restrita às suas unidades via a lista vazia ou incomp
 ### Frente 218 — defeitos de tela (24/12/2026)
 - P-217c resolvida; P-217f reduzida à conferência de grafia.
 - P-218a, P-218b (dev): atalho do Manual no celular; telas corrigidas pela mesma causa e não olhadas, nomes técnicos que sobraram.
+
+### Frente 221 — aviso de corte nas listas que crescem (24/12/2026)
+Defeitos corrigidos: em A faturar, itens já faturados escondiam os que faltavam; pessoa restrita via 0 em Fechamentos, A fechar, Prorrogações, Reservas, Sinistros, Apólices e Garantias quando a empresa passava do teto; filtro de validade dos Documentos aplicado depois do corte; planilha de reservas parava no teto.
+- P-219a resolvida; P-221a a P-221c (dev).
 

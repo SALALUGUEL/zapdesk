@@ -84,7 +84,7 @@
         ${x.col_start > 0 ? `<td colspan="${x.col_start}"></td>` : ''}<td colspan="${x.col_end - x.col_start + 1}"><button type="button" class="f174-bar ${cls}${x.conflito ? ' conflito' : ''}" data-resv="${x.id}" title="${E(tip)}">${x.starts_before ? '◀ ' : ''}${E(x.code)} · ${E(x.customer_name)}${x.conflito ? ' ⚠️' : ''}${x.ends_after ? ' ▶' : ''}</button></td>
         ${x.col_end < m.days - 1 ? `<td colspan="${m.days - 1 - x.col_end}"></td>` : ''}</tr>`;
     }).join('')).join('');
-    out.innerHTML = `<p class="muted small-note">${m.total} reserva(s). Linha por carro (o separado na reserva ou o que saiu na Frota); sem carro, por grupo. Clique na barra para abrir o pedido. ⚠️ = duas reservas no mesmo carro ao mesmo tempo.</p>
+    out.innerHTML = `${m.lista_cortada ? window.avisoTetoHtml?.({ cortada: true, total: m.lista_total, list: { length: m.lista_limite } }, 'reservas do período', 'O mapa desenha as de retirada mais antiga. Diminua o período ou filtre por empresa, grupo, modelo ou carro para ver as demais.') || '' : ''}<p class="muted small-note">${m.total} reserva(s). Linha por carro (o separado na reserva ou o que saiu na Frota); sem carro, por grupo. Clique na barra para abrir o pedido. ⚠️ = duas reservas no mesmo carro ao mesmo tempo.</p>
       <div class="ds-table-wrap f174-mapa"><table class="ds-table">${head}${rows}</table></div>
       <p class="f174-legenda"><span class="f174-bar reserva">Reserva</span> <span class="f174-bar uso">Com o cliente</span> <span class="f174-bar analise">Em análise</span> <span class="f174-bar cancelada">Cancelada</span></p>`;
     out.onclick = (e) => { const b = e.target.closest('[data-resv]'); if (b) openResv(b.dataset.resv); };
@@ -107,7 +107,7 @@
       <strong>${E(x.code)}</strong> ${(st.filtro === 'entregas' ? x.atrasada_entrega : x.atrasada_devolucao) ? dsBadge('atrasada', 'danger') : ''}<span>${E(x.customer_name)}</span>
       <small class="muted">${st.filtro === 'entregas' ? `Retirada ${brDT(x.start_at)}` : `Devolução ${brDT(x.end_at)}`}</small>
       <small>${E(x.plate || x.category_name || 'sem carro definido')}${x.unit_name ? ` · ${E(x.unit_name)}` : ''}</small></button>`;
-    out.innerHTML = `<p class="muted small-note">${st.filtro === 'entregas' ? 'Pela data de retirada.' : 'Pela data de devolução prevista (carro com o cliente e atrasado aparece mesmo antes do período).'} O quadro só mostra: as ações continuam no pedido, na Frota (saída/devolução) e no 🧾 Fechamento.</p>
+    out.innerHTML = `${k.lista_cortada ? window.avisoTetoHtml?.({ cortada: true, total: k.lista_total, list: { length: k.lista_limite } }, 'reservas do período', 'O quadro mostra as de data mais antiga. Diminua o período ou use os filtros para ver as demais.') || '' : ''}<p class="muted small-note">${st.filtro === 'entregas' ? 'Pela data de retirada.' : 'Pela data de devolução prevista (carro com o cliente e atrasado aparece mesmo antes do período).'} O quadro só mostra: as ações continuam no pedido, na Frota (saída/devolução) e no 🧾 Fechamento.</p>
       <div class="f174-kanban">${k.columns.map((c) => `<section class="f174-kcol" aria-label="${E(c.label)}"><h4 class="ds-section-title">${E(c.label)} <span class="ds-badge muted">${c.items.length}</span></h4>
         ${c.items.map(card).join('') || '<p class="muted small-note">Nada aqui.</p>'}</section>`).join('')}</div>`;
     out.onclick = (e) => { const b = e.target.closest('[data-resv]'); if (b) openResv(b.dataset.resv); };
@@ -129,7 +129,7 @@
     let r;
     try { r = await api(`/api/reservas-174/lista?${q}`); } catch (err) { return dsError(out, err, () => lista(body)); }
     if (!r.list.length) return dsEmpty(out, { icone: '📄', titulo: 'Nenhuma reserva no período', texto: 'Mude o período ou os filtros.' });
-    out.innerHTML = `<div class="ds-table-wrap"><table class="ds-table"><tr><th>Código</th><th>Situação</th><th>Cliente</th><th>Retirada</th><th>Devolução</th><th>Grupo / modelo</th><th>Placa</th><th>Unidade / empresa</th><th class="ds-num">Total</th></tr>
+    out.innerHTML = `${window.avisoTetoHtml?.(r, 'reservas', 'Aparecem as de retirada mais antiga do período. Diminua o período ou use os filtros; os botões Excel e PDF levam todas.') || ''}<div class="ds-table-wrap"><table class="ds-table"><tr><th>Código</th><th>Situação</th><th>Cliente</th><th>Retirada</th><th>Devolução</th><th>Grupo / modelo</th><th>Placa</th><th>Unidade / empresa</th><th class="ds-num">Total</th></tr>
       ${r.list.map((x) => `<tr><td><button type="button" class="link" data-resv="${x.id}">${E(x.code)}</button></td><td>${E(x.status_label)}</td><td>${E(x.customer_name)}</td><td>${brDT(x.start_at)}</td><td>${brDT(x.end_at)}</td>
         <td>${E(x.category_name || '')}${x.model_label ? `<br><small class="muted">${E(x.model_label)}</small>` : ''}</td><td>${E(x.plate || '—')}</td><td>${E(x.unit_name || '—')}${x.entity_label ? `<br><small class="muted">${E(x.entity_label)}</small>` : ''}</td><td class="ds-num">${money(x.total_cents)}</td></tr>`).join('')}</table></div>`;
     out.onclick = (e) => { const b = e.target.closest('[data-resv]'); if (b) openResv(b.dataset.resv); };
@@ -268,7 +268,8 @@
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Responsável</th><th class="ds-num">Clientes</th><th class="ds-num">Clientes ativos</th><th class="ds-num">Oportunidades em aberto</th><th></th></tr>
         ${p.resumo.map((r) => `<tr class="${String(owner) === String(r.owner_id ?? 'sem') ? 'f174-sel' : ''}"><td>${E(r.owner_name)}${r.owner_active === false ? ` ${dsBadge('inativo', 'warn')}` : ''}</td><td class="ds-num">${r.clientes}</td><td class="ds-num">${r.ativos}</td><td class="ds-num">${r.oportunidades} · ${money(r.oportunidades_cents)}</td>
           <td><button type="button" class="btn small" data-own="${r.owner_id ?? 'sem'}">Ver clientes</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum cliente.</td></tr>'}</table></div>
-      ${p.clientes ? `<h4 class="ds-section-title">Clientes de ${E(p.resumo.find((r) => String(r.owner_id ?? 'sem') === String(owner))?.owner_name || '')} (${p.clientes.length})</h4>
+      ${p.clientes ? `<h4 class="ds-section-title">Clientes de ${E(p.resumo.find((r) => String(r.owner_id ?? 'sem') === String(owner))?.owner_name || '')} (${(p.clientes_teto?.total ?? p.clientes.length).toLocaleString('pt-BR')})</h4>
+        ${window.avisoTetoHtml?.({ ...p.clientes_teto, list: p.clientes }, 'clientes desta carteira', 'Aparecem em ordem de nome. Transferir sem marcar ninguém leva TODOS os clientes do responsável, inclusive os que não aparecem.') || ''}
         <div class="ds-table-wrap f174-cli"><table class="ds-table"><tr><th><input type="checkbox" id="f174All" aria-label="Marcar todos"></th><th>Cliente</th><th>CPF/CNPJ</th><th>Cidade</th><th>Situação</th></tr>
           ${p.clientes.map((c) => `<tr><td><input type="checkbox" name="cli" value="${c.id}" aria-label="Escolher ${E(c.name)}"></td><td>${E(c.name)}</td><td>${E(c.doc || '—')}</td><td>${E(c.city || '—')}</td><td>${E(c.stage)}</td></tr>`).join('')}</table></div>
         <div class="ds-form"><label class="ds-field"><span>Transferir para <span class="ds-req">*</span></span><select name="to"><option value="">—</option>${users.filter((u) => String(u.id) !== String(owner)).map((u) => `<option value="${u.id}">${E(u.name)}</option>`).join('')}</select></label>

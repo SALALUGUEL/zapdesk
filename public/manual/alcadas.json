@@ -44,7 +44,8 @@
       ],
       "regras": [
         "A aprovação continua sendo feita no próprio módulo; aqui você só vê o que falta.",
-        "Itens que você mesmo pediu não aparecem: ninguém aprova o próprio pedido."
+        "Itens que você mesmo pediu não aparecem: ninguém aprova o próprio pedido.",
+        "A fila busca até 500 itens de cada origem (200 nas menos volumosas). Quando alguma origem passa disso, aparece o aviso **Lista cortada** com o nome das origens que têm mais itens: decida os que aparecem para os demais entrarem na fila."
       ],
       "duvidas": [
         [
@@ -87,7 +88,8 @@
         }
       ],
       "regras": [
-        "O histórico não pode ser alterado."
+        "O histórico não pode ser alterado.",
+        "A lista mostra até 500 decisões, as mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [

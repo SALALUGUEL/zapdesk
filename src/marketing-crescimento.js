@@ -39,6 +39,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { db, getSetting } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
 import { ValidationError, normPhone, phoneVariants, isoDate } from './core/validate.js';
@@ -445,9 +446,9 @@ function sendView(cid, s) {
 export function listSends(cid, actor, { campaign_id = '' } = {}) {
   viewer(actor);
   const rows = campaign_id
-    ? db.prepare('SELECT * FROM mkt_sends WHERE company_id = ? AND campaign_id = ? ORDER BY id DESC LIMIT 100').all(cid, Number(campaign_id))
-    : db.prepare('SELECT * FROM mkt_sends WHERE company_id = ? ORDER BY id DESC LIMIT 100').all(cid);
-  return { list: rows.map((s) => sendView(cid, s)), safe: SAFE };
+    ? comTeto('SELECT * FROM mkt_sends WHERE company_id = ? AND campaign_id = ? ORDER BY id DESC', [cid, Number(campaign_id)], 100)
+    : comTeto('SELECT * FROM mkt_sends WHERE company_id = ? ORDER BY id DESC', [cid], 100);
+  return { list: rows.map((s) => sendView(cid, s)), ...tetoDe(rows), safe: SAFE };
 }
 
 // ========================================================================== INDICAÇÃO
@@ -614,13 +615,14 @@ export function listReferrals(cid, actor, { status = '' } = {}) {
   viewer(actor);
   syncReferrals(cid);
   const rows = status
-    ? db.prepare('SELECT * FROM mkt_referrals WHERE company_id = ? AND status = ? ORDER BY id DESC LIMIT 500').all(cid, status)
-    : db.prepare('SELECT * FROM mkt_referrals WHERE company_id = ? ORDER BY id DESC LIMIT 500').all(cid);
+    ? comTeto('SELECT * FROM mkt_referrals WHERE company_id = ? AND status = ? ORDER BY id DESC', [cid, status], 500)
+    : comTeto('SELECT * FROM mkt_referrals WHERE company_id = ? ORDER BY id DESC', [cid], 500);
   const ranking = db.prepare(`SELECT referrer_customer_id AS id, COUNT(*) AS indicacoes, SUM(status IN ('convertido','beneficio_aprovado','beneficio_concedido')) AS convertidas
     FROM mkt_referrals WHERE company_id = ? AND status != 'cancelado' GROUP BY referrer_customer_id ORDER BY convertidas DESC, indicacoes DESC LIMIT 20`).all(cid)
     .filter((x) => veCliente(cid, actor, x.id)) // 199 (P-197c): ranking sem indicador de outra carteira
     .map((x) => ({ ...x, name: custName(cid, x.id) }));
-  return { list: rows.filter((r) => ladosVisiveis(cid, actor, r).linha).map((r) => referralView(cid, r, actor)), ranking, status: REFERRAL_STATUS, program: getProgram(cid, actor) };
+  const list = levarTeto(rows, rows.filter((r) => ladosVisiveis(cid, actor, r).linha).map((r) => referralView(cid, r, actor))); // 221 (P-219a)
+  return { list, ...tetoDe(list), ranking, status: REFERRAL_STATUS, program: getProgram(cid, actor) };
 }
 function referralOf(cid, id, actor = null) {
   const r = db.prepare('SELECT * FROM mkt_referrals WHERE id = ? AND company_id = ?').get(Number(id), cid);
@@ -822,13 +824,13 @@ setInterval(() => { npsTick().catch((err) => console.error('Marketing (NPS autom
 export function listNpsInvites(cid, actor) {
   viewer(actor);
   const u55 = clausulaP55(actor, cid, '(SELECT COALESCE(k2.unit_id, r2.unit_id, r2.pickup_unit_id) FROM contracts k2 LEFT JOIN reservation_requests r2 ON r2.id = k2.reservation_id WHERE k2.id = i.contract_id)'); // 172 (P-55)
-  const rows = db.prepare(`SELECT i.*, k.number AS contract_number FROM mkt_nps_invites i LEFT JOIN contracts k ON k.id = i.contract_id
-    WHERE i.company_id = ?${u55.sql} ORDER BY i.id DESC LIMIT 300`).all(cid, ...u55.args);
+  const rows = comTeto(`SELECT i.*, k.number AS contract_number FROM mkt_nps_invites i LEFT JOIN contracts k ON k.id = i.contract_id
+    WHERE i.company_id = ?${u55.sql} ORDER BY i.id DESC`, [cid, ...u55.args], 300);
   const answered = hasTable('crm_nps') ? new Map(db.prepare('SELECT contract_id, score FROM crm_nps WHERE company_id = ? AND contract_id IS NOT NULL').all(cid).map((r) => [r.contract_id, r.score])) : new Map();
   const list = rows.map((r) => ({ id: r.id, contract_id: r.contract_id, contract_number: r.contract_number, customer_name: custName(cid, r.customer_id), status: r.status, reason: r.reason, sent_at: r.sent_at, created_at: r.created_at, nota: answered.has(r.contract_id) ? answered.get(r.contract_id) : null, respondido_no_whatsapp: !!r.answered_at, respondido_em: r.answered_at || null }));
   const enviados = list.filter((x) => x.status === 'enviado');
   const respondidos = enviados.filter((x) => x.nota != null).length;
-  return { list, count: { enviados: enviados.length, respondidos, taxa_resposta_pct: enviados.length ? Math.round((respondidos / enviados.length) * 100) : null, pulados: list.filter((x) => x.status === 'pulado').length, falhas: list.filter((x) => x.status === 'falhou').length, aguardando: npsCandidates(cid).length }, settings: getNpsSettings(cid, actor) };
+  return { list, ...tetoDe(rows), count: { enviados: enviados.length, respondidos, taxa_resposta_pct: enviados.length ? Math.round((respondidos / enviados.length) * 100) : null, pulados: list.filter((x) => x.status === 'pulado').length, falhas: list.filter((x) => x.status === 'falhou').length, aguardando: npsCandidates(cid).length }, settings: getNpsSettings(cid, actor) };
 }
 
 // ========================================================================== NPS: NOTA RESPONDIDA NO WHATSAPP (109)

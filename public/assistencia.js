@@ -75,7 +75,8 @@
   async function loadList() {
     const q = new URLSearchParams({ status: as.filter, q: as.q, mine: $('#assMine')?.checked ? '1' : '' });
     try {
-      const [{ list }] = await Promise.all([api(`/api/assistencia/chamados?${q}`), cards()]);
+      const [r221] = await Promise.all([api(`/api/assistencia/chamados?${q}`), cards()]); const { list } = r221;
+      window.avisoTeto?.('#assTable', r221, 'chamados', 'Os em aberto vêm primeiro, pelo prazo. Para achar os demais, escolha a situação ou procure pela placa, cliente ou local — a procura olha todos.'); // 221 (P-219a)
       $('#assTable').innerHTML = list.length ? `<tr><th>Chamado</th><th>Prazo</th><th>Situação</th><th>Tipo</th><th>Carro</th><th>Local</th><th>Plantonista</th><th>Pedido</th></tr>${list.map((c) => `
         <tr class="fr-row" data-as-id="${c.id}"><td><b>${esc(c.code)}</b><br><small class="muted">${esc(c.source_label)}</small></td><td>${slaTxt(c.sla)}</td><td>${badge(c)}</td>
         <td>${esc(c.kind_label.split(' (')[0])}</td><td>${c.plate ? `<b>${esc(c.plate)}</b> <small class="muted">${esc(c.vehicle_label || '')}</small>` : '<small class="muted">a confirmar</small>'}<br><small>${esc(c.customer_name || '')}</small></td>

@@ -137,7 +137,8 @@
         }
       ],
       "regras": [
-        "Só pedido aprovado pode ser pago."
+        "Só pedido aprovado pode ser pago.",
+        "A lista mostra até 500 pedidos, os mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Os números do alto contam só os que aparecem."
       ],
       "duvidas": [
         [

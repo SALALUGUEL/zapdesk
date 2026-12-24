@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, setCompanySetting } from './core/tenancy.js';
 import { isoDate } from './core/validate.js';
@@ -44,7 +45,7 @@ const EXP_LABEL = { 1: 'Expediente e prazos do Jurídico', 2: 'Só expediente' }
 const holidayRow = (h) => ({ id: h.id, date: h.date, end_date: h.end_date, description: h.description, source: h.source, expediente: h.expediente, vale_para: EXP_LABEL[h.expediente] || 'Só Jurídico', archived_at: h.archived_at });
 
 export function listCompanyHolidays(cid, { arquivados = '' } = {}) {
-  return db.prepare(`SELECT * FROM legal_holidays WHERE company_id = ? AND expediente IN (1, 2) ${truthy(arquivados) ? '' : 'AND archived_at IS NULL'} ORDER BY date, id LIMIT 1000`).all(cid).map(holidayRow);
+  return ((brutas) => levarTeto(brutas, brutas.map(holidayRow)))(comTeto(`SELECT * FROM legal_holidays WHERE company_id = ? AND expediente IN (1, 2) ${truthy(arquivados) ? '' : 'AND archived_at IS NULL'} ORDER BY date, id`, [cid], 1000));
 }
 
 export function overview(cid, actor) {
@@ -148,7 +149,7 @@ export function horasUteisRouter({ auth }) {
   r.get('/', auth, wrap((req) => overview(cid(req), actor(req))));
   r.put('/expediente', auth, wrap((req) => saveConfig(cid(req), actor(req), req.body || {})));
   r.put('/opcoes', auth, wrap((req) => saveOptions(cid(req), actor(req), req.body || {})));
-  r.get('/feriados', auth, wrap((req) => { human(actor(req)); return { list: listCompanyHolidays(cid(req), q(req)) }; }));
+  r.get('/feriados', auth, wrap((req) => { human(actor(req)); return comLista(listCompanyHolidays(cid(req), q(req))); }));
   r.post('/feriados', auth, wrap((req) => createCompanyHoliday(cid(req), actor(req), req.body || {})));
   r.post('/feriados/:id/arquivar', auth, wrap((req) => archiveCompanyHoliday(cid(req), actor(req), req.params.id, req.body || {})));
   r.get('/simular', auth, wrap((req) => simulate(cid(req), actor(req), q(req))));

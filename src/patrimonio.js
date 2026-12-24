@@ -889,7 +889,8 @@ const invShape = (i) => { const c = invCounts(i.id); return { ...i, unit_name: i
 export function listInventories(cid, actor) {
   viewer(actor);
   const sc = scopeSql(assetScope(cid, actor));
-  return db.prepare(`SELECT * FROM pat_inventories WHERE company_id = ?${sc.sql} ORDER BY id DESC LIMIT 200`).all(cid, ...sc.args).map(invShape);
+  const rows = comTeto(`SELECT * FROM pat_inventories WHERE company_id = ?${sc.sql} ORDER BY id DESC`, [cid, ...sc.args], 200); // 221 (P-219a)
+  return levarTeto(rows, rows.map(invShape));
 }
 /** Abre um inventário: a lista conferível são os bens ativos da unidade (ou de todas) neste momento. */
 export function createInventory(cid, actor, b = {}) {
@@ -1148,7 +1149,7 @@ export function patrimonioRouter({ auth }) {
   r.get('/depreciacao', auth, wrap((req) => depreciationReport(cid(req), actor(req), qs(req))));
   r.post('/depreciacao/gerar', auth, wrap((req) => generateEntries(cid(req), actor(req), b(req))));
   // inventário
-  r.get('/inventarios', auth, wrap((req) => ({ list: listInventories(cid(req), actor(req)) })));
+  r.get('/inventarios', auth, wrap((req) => comLista(listInventories(cid(req), actor(req)))));
   r.post('/inventarios', auth, wrap((req) => createInventory(cid(req), actor(req), b(req))));
   r.get('/inventarios/:id', auth, wrap((req) => inventoryDetail(cid(req), actor(req), req.params.id)));
   r.post('/inventarios/:id/itens/:assetId', auth, wrap((req) => checkItem(cid(req), actor(req), req.params.id, req.params.assetId, b(req))));

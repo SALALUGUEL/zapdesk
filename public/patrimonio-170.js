@@ -70,6 +70,7 @@
     el.innerHTML = `<p class="ds-hint">Contas a pagar e a receber geradas por alienação, NF de entrada, ordem de compra, OS, venda de veículo e sinistro ficam aqui como <b>rascunho</b>. Nada entra no Financeiro sem a aprovação de uma pessoa com "Financeiro: aprovar rascunhos".</p>
       <div class="ds-toolbar"><label>Situação <select id="p170DrSt">${opts(P.meta.draft_status, status, 'Todas')}</select></label>
       ${aprova ? '<button class="btn" type="button" id="p170DrOk">Aprovar selecionados</button><button class="btn ghost" type="button" id="p170DrNo">Descartar selecionados</button>' : ''}</div>
+      ${window.avisoTetoHtml?.(res, 'rascunhos financeiros', 'Vêm pela data de vencimento. Aprove ou descarte os que aparecem, ou escolha a situação, para os demais entrarem na lista.') || ''}
       ${table(['', 'Origem', 'Parcela', 'Para/de', 'Vencimento', 'Valor', 'Situação'], list.map((d) => `<tr><td>${d.status === 'rascunho' && aprova ? `<input type="checkbox" data-dr="${d.id}" aria-label="Selecionar">` : ''}</td>
         <td>${esc(P.meta.origins[d.origin] || d.origin)} #${d.origin_id}</td><td>${esc(d.label || '')}<br><small class="ds-muted">${esc(d.description || '')}</small></td>
         <td>${esc(d.name || '')}<br><small class="ds-muted">${esc(fmtDocJs(d.doc))} · ${d.audience === 'cliente' ? 'a receber' : 'a pagar'}</small></td><td>${d8(d.due_date)}</td><td class="ds-num">${money(d.amount_cents)}</td>
@@ -221,8 +222,9 @@
   async function renderNf() {
     const el = body();
     if (!can('compras.nf_entrada') && !can('compras.gerenciar') && !can('financeiro.ver')) { dsEmpty(el, { icone: '🔒', titulo: 'Sem acesso' }); return; }
-    const list = await api(`${API}/nf-entrada`);
+    const rNf = await api(`${API}/nf-entrada?com_total=1`); const list = rNf.list; // 221 (P-219a)
     el.innerHTML = `${can('compras.nf_entrada') ? `<form class="ds-toolbar" id="p170NfX"><label>Importar XML da NF-e <input type="file" name="file" accept=".xml,text/xml" required></label><button class="btn">Importar</button><button class="btn ghost" type="button" id="p170NfNew">+ Lançar manualmente</button></form>` : ''}
+      ${window.avisoTetoHtml?.(rNf, 'notas de entrada', 'Aparecem as de entrada mais recente. O arquivo de Impressos (Cadastros LOCAVIA) leva todas.') || ''}
       ${table(['Nº/Série', 'Fornecedor', 'Entrada', 'Valor', 'Impostos', 'Situação', ''], list.map((n) => `<tr><td>${esc(n.number)}-${esc(n.series)}</td><td>${esc(n.supplier_name)}<br><small class="ds-muted">${esc(n.supplier_doc)}</small></td><td>${d8(n.entry_date)}</td><td class="ds-num">${money(n.doc_cents)}</td><td class="ds-num">${money(n.taxes_cents)}</td><td>${dsBadge(n.status_label, n.status === 'lancada' ? 'ok' : n.status === 'cancelada' ? 'muted' : 'warn')}</td><td><button class="btn small" type="button" data-nf="${n.id}">Abrir</button></td></tr>`), 'Nenhuma nota.')}`;
     const fx = el.querySelector('#p170NfX');
     if (fx) {

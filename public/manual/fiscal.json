@@ -46,7 +46,8 @@
       ],
       "regras": [
         "Tudo aqui é **estimativa para conferência com o contador**. O sistema não gera guia, não paga imposto e não transmite nada ao governo.",
-        "O cálculo usa as faturas do mês e as tabelas da aba **📚 Tabelas**. Use **🏷️ Tipos dos itens das faturas** para dizer que tipo de receita é cada item."
+        "O cálculo usa as faturas do mês e as tabelas da aba **📚 Tabelas**. Use **🏷️ Tipos dos itens das faturas** para dizer que tipo de receita é cada item.",
+        "A lista mostra até 300 apurações salvas, as de período mais recente. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [
@@ -93,7 +94,8 @@
         }
       ],
       "regras": [
-        "O sistema **não gera nem paga guias**: só guarda o registro e o comprovante para comparar com a estimativa."
+        "O sistema **não gera nem paga guias**: só guarda o registro e o comprovante para comparar com a estimativa.",
+        "A lista mostra até 500 guias pagas, as de competência mais recente. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha o CNPJ."
       ],
       "duvidas": [
         [
@@ -233,7 +235,8 @@
         }
       ],
       "regras": [
-        "É um calendário de apoio: confira os prazos com o contador."
+        "É um calendário de apoio: confira os prazos com o contador.",
+        "A lista mostra até 200 obrigações cumpridas, as marcadas mais recentemente. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem."
       ],
       "duvidas": [
         [
@@ -280,7 +283,8 @@
         }
       ],
       "regras": [
-        "Tudo aqui é **estimativa para conferência com o contador**. O sistema não gera guia, não paga imposto e não transmite nada ao governo."
+        "Tudo aqui é **estimativa para conferência com o contador**. O sistema não gera guia, não paga imposto e não transmite nada ao governo.",
+        "A lista mostra até 500 notas de serviço, as de emissão mais recente. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para achar as demais, escolha o CNPJ, a competência ou a situação."
       ],
       "duvidas": [
         [

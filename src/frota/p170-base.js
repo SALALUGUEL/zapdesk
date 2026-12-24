@@ -10,6 +10,7 @@
 // Documentação: docs/PATRIMONIO-FROTA-170.md
 // ---------------------------------------------------------------------------
 import { db, DATA_DIR } from '../db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { can, requirePerm, PermissionError } from '../core/permissions.js';
@@ -323,9 +324,9 @@ export function listDrafts(cid, actor, { status = 'rascunho', origin = '' } = {}
   const where = ['company_id = ?']; const args = [cid];
   if (status && DRAFT_STATUS[status]) { where.push('status = ?'); args.push(status); }
   if (origin && ORIGINS[origin]) { where.push('origin = ?'); args.push(origin); }
-  const list = db.prepare(`SELECT * FROM p170_fin_drafts WHERE ${where.join(' AND ')} ORDER BY due_date, id LIMIT 1000`).all(...args)
-    .map((d) => ({ ...d, origin_label: ORIGINS[d.origin], status_label: DRAFT_STATUS[d.status] }));
-  return { list, total_cents: list.reduce((a, d) => a + d.amount_cents, 0) };
+  const list = ((brutas) => levarTeto(brutas, brutas
+    .map((d) => ({ ...d, origin_label: ORIGINS[d.origin], status_label: DRAFT_STATUS[d.status] }))))(comTeto(`SELECT * FROM p170_fin_drafts WHERE ${where.join(' AND ')} ORDER BY due_date, id`, args, 1000));
+  return { list, ...tetoDe(list), total_cents: list.reduce((a, d) => a + d.amount_cents, 0) };
 }
 /** Aprovação humana: cada rascunho vira um lançamento em aberto no Financeiro (fonte p170_<origem>). */
 /** Ganchos por origem, chamados na mesma transação depois que um rascunho vira lançamento (ex.: venda liga a desmobilização). */

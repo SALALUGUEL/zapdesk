@@ -65,6 +65,7 @@
     $('#fcAFatBox').innerHTML = '';
     const r = await api(`${API}/a-faturar?origem=${S.origem}`);
     const t = $('#fcAFatTable');
+    window.avisoTeto?.(t, r, 'itens a faturar', S.origem === 'multa' ? 'Aparecem as de vencimento mais próximo. Fature (ou lance no Financeiro) as que aparecem para as seguintes entrarem na lista.' : 'Aparecem os mais recentes. Fature os que aparecem para os demais entrarem na lista.'); // 221 (P-219a)
     if (!r.list.length) { t.innerHTML = ''; return dsEmpty(t, { icone: '✅', titulo: 'Nada a faturar nesta origem' }); }
     const head = { rac: '<th>Pedido</th><th>Contrato</th><th>Cliente</th><th>Placa</th><th>Período</th><th class="ds-num">Abatido</th><th class="ds-num">A faturar</th>',
       multa: '<th>AIT</th><th>Placa</th><th>Cliente</th><th>Infração</th><th class="ds-num">Valor</th><th class="ds-num">Desconto</th><th class="ds-num">Taxa adm.</th><th class="ds-num">A receber</th><th>Venc.</th><th></th>',
@@ -190,7 +191,7 @@
   async function prepOsList() {
     const r = await api(`${API}/os-a-preparar`);
     const box = $('#fcAFatBox');
-    box.innerHTML = `<div class="ds-card fin-card fc-card"><h4>🔧 OS concluídas para preparar o reembolso</h4>${r.list.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>OS</th><th>Placa</th><th>Concluída</th><th class="ds-num">Total</th><th>Cliente</th><th></th></tr>
+    box.innerHTML = `<div class="ds-card fin-card fc-card"><h4>🔧 OS concluídas para preparar o reembolso</h4>${window.avisoTetoHtml?.(r, 'ordens de serviço', 'Aparecem as concluídas mais recentemente. Prepare as que aparecem para as demais entrarem na lista.') || ''}${r.list.length ? `<div class="ds-table-wrap"><table class="ds-table"><tr><th>OS</th><th>Placa</th><th>Concluída</th><th class="ds-num">Total</th><th>Cliente</th><th></th></tr>
       ${r.list.map((o) => `<tr><td>OS-${String(o.number).padStart(5, '0')}</td><td>${esc(o.plate)}</td><td>${day(o.finished_date)}</td><td class="ds-num">${money(o.total_cents)}</td><td>${esc(o.customer_name || '—')}</td><td><button type="button" class="btn small" data-fc-os="${o.id}">Preparar</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma OS concluída pendente.</p>'}</div>`;
     box.onclick = async (e) => { const b = e.target.closest('[data-fc-os]'); if (b) { box.onclick = null; try { osForm(await api(`${API}/os/${b.dataset.fcOs}/faturamento`)); } catch (err) { fail(err); } } };
   }
@@ -226,12 +227,14 @@
     $('#fcDraftDetail').innerHTML = '';
     const r = await api(`${API}/rascunhos?status=${$('#fcDraftSt').value}`);
     const t = $('#fcDraftTable');
+    window.avisoTeto?.(t, r, 'rascunhos', 'Aparecem os mais recentes. Para ver os demais, escolha a situação.'); // 221 (P-219a)
     if (!r.list.length) { t.innerHTML = ''; dsEmpty(t, { icone: '📝', titulo: 'Nenhum rascunho nesta situação' }); } else {
       t.innerHTML = `<tr><th>#</th><th>Origem</th><th>Documento</th><th>Cliente</th><th>Medição</th><th class="ds-num">Total</th><th>Fatura</th></tr>${r.list.map((d) => `<tr data-fc-draft="${d.id}" class="clickable"><td>${d.id}</td><td>${esc(d.origin_label)}</td><td>${esc(d.doc_type_label)}</td><td>${esc(d.customer_name)}</td><td>${d.measurement_number ? `nº ${d.measurement_number} · ${esc(d.measurement_status || '—')}` : d.requires_measurement ? '<span class="ds-badge warn">exigida</span>' : '—'}</td><td class="ds-num">${money(d.total_cents)}</td><td>${d.invoice ? `nº ${d.invoice.number}` : '—'}</td></tr>`).join('')}`;
       t.onclick = async (e) => { const tr = e.target.closest('[data-fc-draft]'); if (tr) { try { draftDetail(await api(`${API}/rascunhos/${tr.dataset.fcDraft}`)); } catch (err) { fail(err); } } };
     }
     const p = await api(`${API}/contas-pagar-multas?status=rascunho`);
     const pt = $('#fcPayTable');
+    window.avisoTeto?.(pt, p, 'contas a pagar de multa em rascunho', 'Aparecem as mais recentes. Confirme ou descarte as que aparecem para as demais entrarem na lista.'); // 221 (P-219a)
     pt.innerHTML = p.list.length ? `<tr><th>AIT</th><th>Placa</th><th>Órgão</th><th class="ds-num">Valor</th><th>Venc.</th><th></th></tr>${p.list.map((x) => `<tr><td>${esc(x.ait || '—')}</td><td>${esc(x.plate)}</td><td>${esc(x.organ_name || '—')}${x.organ_doc ? `<br><small>${esc(x.organ_doc)}</small>` : ''}</td><td class="ds-num">${money(x.amount_cents)}</td><td>${day(x.due_date)}</td><td>${m.can_fin ? `<button type="button" class="btn small" data-fc-payok="${x.id}">Confirmar no Financeiro</button>` : ''} ${m.can_emit ? `<button type="button" class="btn small" data-fc-paydel="${x.id}">Descartar</button>` : ''}</td></tr>`).join('')}` : '<tr><td class="muted">Nenhuma conta a pagar de multa em rascunho.</td></tr>';
     pt.onclick = async (e) => {
       const ok = e.target.closest('[data-fc-payok]'); const del = e.target.closest('[data-fc-paydel]');
@@ -248,7 +251,7 @@
     let r; try { r = await api(`${API}/multas-sem-conta-pagar`); } catch { box.innerHTML = ''; return; }
     const faltam = r.list.filter((x) => !x.rascunho_id);
     if (!faltam.length) { box.innerHTML = ''; return; }
-    box.innerHTML = `<h4>Multas já cobradas do cliente sem conta a pagar ao órgão (${faltam.length})</h4>
+    box.innerHTML = `<h4>Multas já cobradas do cliente sem conta a pagar ao órgão (${faltam.length})</h4>${window.avisoTetoHtml?.(r, 'multas', 'Aparecem as de infração mais recente. Gere a conta das que aparecem para as demais entrarem na lista.') || ''}
       <p class="ds-hint">O repasse já foi cobrado do cliente, mas a conta a pagar ao órgão não foi gerada. Clique em <b>Gerar rascunho</b>: a conta aparece no quadro acima, e só entra no Financeiro quando uma pessoa clica em <b>Confirmar no Financeiro</b> e informa o CNPJ do órgão.</p>
       <div class="table-wrap"><table class="ds-table fc-table" id="fcSemContaTable"><tr><th>AIT</th><th>Placa</th><th>Órgão</th><th>Cliente</th><th>Data</th><th class="ds-num">Valor da multa</th><th></th></tr>${faltam.map((x) => `<tr><td>${esc(x.ait || '—')}</td><td>${esc(x.plate)}</td><td>${esc(x.organ || '—')}</td><td>${esc(x.customer_name || '—')}</td><td>${day(x.infraction_date)}</td><td class="ds-num">${money(x.amount_cents)}</td><td>${r.can_draft ? `<button type="button" class="btn small" data-fc-semconta="${x.id}">📄 Gerar rascunho</button>` : '<small class="muted">peça a quem prepara faturas</small>'}</td></tr>`).join('')}</table></div>`;
     $('#fcSemContaTable').onclick = async (e) => {
@@ -362,6 +365,7 @@
         <ul>${hol.list.map((h) => `<li>${day(h.date)} — ${esc(h.name)} ${can ? `<button type="button" class="btn small" data-fc-holdel="${h.id}">arquivar</button>` : ''}</li>`).join('') || '<li class="muted">Nenhum feriado local cadastrado.</li>'}</ul>
         ${can ? '<form id="fcHolForm" class="ds-form"><label>Data <input type="date" name="date" required></label><label>Nome <input name="name" required maxlength="120"></label><div class="ds-form-actions"><button class="btn">➕ Adicionar</button></div></form>' : ''}</div>
       <div class="ds-card fin-card fc-card"><h4>Parâmetros por cliente</h4>
+        ${window.avisoTetoHtml?.(cl, 'clientes com parâmetro próprio', 'Vêm por ordem de nome.') || ''}
         <div class="ds-table-wrap"><table class="ds-table"><tr><th>Cliente</th><th>Pagamento</th><th>Venc.</th><th>Taxa adm.</th><th>Medição</th><th></th></tr>
         ${cl.list.map((p) => `<tr><td>${esc(p.name || '')}<br><small>${esc(p.doc)}</small></td><td>${esc(m.methods[p.payment_method] || '—')} ${p.installments ? `${p.installments}x/${p.interval_days || '?'}d` : ''}</td><td>${p.due_day ? `dia ${p.due_day}` : p.payment_term_days != null ? `${p.payment_term_days} dias` : '—'}</td><td>${p.admin_fee_mode ? `${esc(m.fee_modes[p.admin_fee_mode])} ${p.admin_fee_mode === 'percentual' ? `${pct(p.admin_fee_bp)}%` : p.admin_fee_mode === 'valor' ? money(p.admin_fee_cents) : ''}` : 'da empresa'}</td><td>${p.generate_measurement ? 'sim' : 'não'}</td><td>${can ? `<button type="button" class="btn small" data-fc-cp="${esc(p.doc)}">editar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum cliente com parâmetro próprio.</td></tr>'}</table></div>
         ${can ? '<p><button type="button" class="btn" id="fcCpNew">➕ Parâmetros de um cliente</button></p>' : ''}<div id="fcCpBox"></div></div>

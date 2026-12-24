@@ -72,6 +72,7 @@
       <td><button class="btn small" data-gov-abrir="${esc(q.btn)}" title="${esc(q.onde)}">Abrir no módulo ↗</button><br><small class="muted">${esc(q.onde)}</small></td></tr>`).join('');
     box('govDec').innerHTML = `<p class="muted small-note">Tudo o que aguarda a <b>sua</b> decisão, de todos os módulos, num lugar só. Esta lista <b>não aprova nada</b>: clique em "Abrir no módulo" e decida lá, com as conferências e as alçadas de sempre. Itens com regra de alçada só aparecem quando a etapa da vez é sua; o que você mesmo pediu não aparece (administrador vê, marcado). O Lion nunca decide.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0"><select id="govDecTipo">${opts(tipos, gx.filtros.dec, 'Todos os tipos')}</select><button class="btn small" data-gov-reload>↻ Atualizar</button></div>
+      ${window.avisoTetoHtml?.(r, 'itens', `A fila olha os 500 pedidos mais antigos de cada tipo, e há mais do que isso em: ${(r.origens || []).join(', ')}. Decida os que aparecem (ou os mais antigos, no módulo) para os seguintes entrarem na fila.`) || ''}
       ${r.list.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Prazo</th><th>Tipo</th><th>Item</th><th>Valor</th><th>Desde</th><th></th></tr>${rows}</table></div>` : '<div class="ds-empty"><div class="ds-empty-icon" aria-hidden="true">🎉</div><div class="ds-empty-title">Nada aguardando a sua decisão</div><div>Quando algum módulo precisar da sua aprovação, o item aparece aqui com o prazo.</div></div>'}`;
     box('govDec').querySelector('#govDecTipo').onchange = (e) => { gx.filtros.dec = e.target.value; renderDec(); };
     return null;
@@ -251,16 +252,17 @@
   async function renderEtica() {
     if (gx.caso) return renderCaso(gx.caso);
     loading('govEtica');
-    let meus = []; let casos = null; let em;
+    let meus = []; let casos = null; let casosR = null; let em;
     try {
       em = await api('/api/governanca/etica/meta');
       meus = (await api('/api/governanca/etica/meus')).list;
-      if (em.pode_tratar) casos = (await api(`/api/governanca/etica/casos?status=${gx.filtros.etica}`)).list;
+      if (em.pode_tratar) { casosR = await api(`/api/governanca/etica/casos?status=${gx.filtros.etica}`); casos = casosR.list; } // 221 (P-219a)
     } catch (err) { return errBox('govEtica', err); }
     gx.etica = em;
     const chave = gx.novaChave ? card(`<b>✅ Relato recebido.</b> Guarde estes dados — eles <b>não aparecem de novo</b>:<p style="font-size:1.2em">Protocolo: <code>${esc(gx.novaChave.protocol)}</code><br>Chave: <code>${esc(gx.novaChave.chave)}</code></p>
       <button class="btn small" data-gov-etica-baixar>⬇️ Baixar .txt</button> <button class="btn small" data-gov-etica-ok>Já guardei</button>`) : '';
     const casosHtml = casos ? `<h4>🛡️ Relatos recebidos (comitê)</h4><div class="row wrap" style="gap:6px;margin:6px 0"><select id="govEticaSt">${opts({ abertos: 'Em aberto', ...em.status, todos: 'Todos' }, gx.filtros.etica)}</select></div>
+      ${window.avisoTetoHtml?.(casosR, 'relatos', 'Aparecem os mais recentes. Para ver os demais, escolha a situação.') || ''}
       ${casos.length ? `<div class="table-wrap ds-table-wrap"><table class="table com-table ds-table"><tr><th>Protocolo</th><th>Assunto</th><th>Quem relatou</th><th>Recebido</th><th>Situação</th><th>Responsável</th><th></th></tr>${casos.map((c) => `<tr><td><b>${esc(c.protocol)}</b></td><td>${esc(c.category_label)}${c.subject ? `<br><small>${esc(c.subject)}</small>` : ''}</td>
         <td>${c.anonymous ? '<i>anônimo</i>' : esc(c.reporter_name || '—')}</td><td>${dia(c.created_at)}</td><td>${esc(c.status_label)}${c.mensagens_novas ? `<br>${tag('#fff4e5', '#8a5300', `${c.mensagens_novas} mensagem(ns) nova(s)`)}` : ''}</td><td>${esc(c.assignee_name || '—')}</td>
         <td><button class="btn small" data-gov-caso="${c.id}">Abrir</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhum relato neste filtro.</p>'}

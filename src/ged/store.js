@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 221 (P-219a): a lista de documentos informa o total do filtro
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { ValidationError, isoDate } from '../core/validate.js';
@@ -458,10 +459,23 @@ export function listDocuments(cid, actor, q = {}) {
     args.push(like, like, like, like, like); if (num) args.push(Number(num[2]));
   }
   const day = today();
-  let rows = db.prepare(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY COALESCE(d.expires_at, '9999-12-31'), d.number DESC LIMIT 1000`).all(...args)
-    .filter((x) => canSeeDoc(actor, x)).map((x) => decorate(x, day));
+  // 221 (P-219a): o filtro de validade vai NA CONSULTA, com a mesma regra de expiryStatus (antes era aplicado depois do corte
+  // de 1.000 por ordem de vencimento: "Sem validade" e "Em dia" ficavam no fim e sumiam). O filtro em JavaScript continua.
+  const limiteAlerta = "date(?, '+' || COALESCE(d.alert_days, 30) || ' days')";
+  const VENC = {
+    sem_validade: ["(d.expires_at IS NULL OR d.expires_at = '')", []],
+    vencido: ["(d.expires_at <> '' AND d.expires_at < ?)", [day]],
+    vencendo: [`(d.expires_at >= ? AND d.expires_at <= ${limiteAlerta})`, [day, day]],
+    alerta: [`(d.expires_at <> '' AND d.expires_at <= ${limiteAlerta})`, [day]],
+    ok: [`(d.expires_at > ${limiteAlerta})`, [day]],
+  }[q.vencimento];
+  if (VENC) { where.push(VENC[0]); args.push(...VENC[1]); }
+  // Total do filtro quando passa de 1.000. O sigilo (canSeeDoc) continua em JavaScript depois do banco: se tirar algum
+  // documento de uma lista cortada, ela sai sem total ("existem mais").
+  const brutas = comTeto(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY COALESCE(d.expires_at, '9999-12-31'), d.number DESC`, args, 1000);
+  let rows = brutas.filter((x) => canSeeDoc(actor, x)).map((x) => decorate(x, day));
   if (q.vencimento) rows = rows.filter((x) => (q.vencimento === 'alerta' ? ['vencido', 'vencendo'].includes(x.expiry) : x.expiry === q.vencimento));
-  return rows;
+  return levarTeto(brutas, rows);
 }
 
 export function documentDetail(cid, actor, id, ip = null) {

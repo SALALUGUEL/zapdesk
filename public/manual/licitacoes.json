@@ -44,7 +44,8 @@
       ],
       "regras": [
         "Os prazos cadastrados aparecem na aba **📅 Agenda** e em **⚠️ Pendências**.",
-        "Sempre confira os prazos no edital: o sistema só lembra o que foi digitado."
+        "Sempre confira os prazos no edital: o sistema só lembra o que foi digitado.",
+        "A lista mostra até 500 licitações. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura olha **todas**."
       ],
       "duvidas": [["Aparece “Nenhuma licitação com esse filtro”.", "Troque o filtro de situação ou cadastre a licitação."]],
       "chaves": ["licitação", "edital", "pregão", "proposta", "sessão", "impugnação", "recurso"]
@@ -66,7 +67,8 @@
       ],
       "regras": [
         "O pedido de reserva de um contrato público usa a **diária contratada**, sem desconto.",
-        "O sistema avisa do fim da vigência, do reajuste anual e do vencimento da garantia."
+        "O sistema avisa do fim da vigência, do reajuste anual e do vencimento da garantia.",
+        "A lista mostra até 500 contratos. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A procura olha **todos**."
       ],
       "duvidas": [["Onde lanço a nota fiscal do contrato?", "Dentro do contrato, na parte das notas fiscais. Nota com pagamento atrasado aparece em **⚠️ Pendências**."]],
       "chaves": ["contrato público", "empenho", "vigência", "reajuste", "garantia", "fiscal do contrato", "órgão"]

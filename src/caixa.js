@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, isoDate } from './core/validate.js';
@@ -681,15 +682,15 @@ export function listStatement(cid, actor, f = {}) {
   const uc = unitClause(sc, 'a.unit_id');
   const st = f.status === undefined ? 'pendente' : String(f.status);
   if (st && LINE_STATUS[st]) { where.push('l.status = ?'); args.push(st); }
-  const list = db.prepare(`SELECT l.*, a.name AS account_name FROM fin_statement_lines l JOIN fin_accounts a ON a.id = l.account_id WHERE ${where.join(' AND ')}${uc.sql}
-    ORDER BY l.date DESC, l.id DESC LIMIT 500`).all(...args, ...uc.args)
-    .map((l) => ({ ...l, status_label: LINE_STATUS[l.status], suggestions: l.status === 'pendente' ? suggestionsFor(cid, l, sc) : [] }));
+  const list = ((brutas) => levarTeto(brutas, brutas
+    .map((l) => ({ ...l, status_label: LINE_STATUS[l.status], suggestions: l.status === 'pendente' ? suggestionsFor(cid, l, sc) : [] }))))(comTeto(`SELECT l.*, a.name AS account_name FROM fin_statement_lines l JOIN fin_accounts a ON a.id = l.account_id WHERE ${where.join(' AND ')}${uc.sql}
+    ORDER BY l.date DESC, l.id DESC`, [...args, ...uc.args], 500));
   const counts = Object.fromEntries(Object.keys(LINE_STATUS).map((k) => [k, 0]));
   const countSql = sc
     ? `SELECT l.status, COUNT(*) AS n FROM fin_statement_lines l JOIN fin_accounts a ON a.id = l.account_id WHERE l.company_id = ? ${f.account_id ? 'AND l.account_id = ?' : ''}${uc.sql} GROUP BY l.status`
     : `SELECT status, COUNT(*) AS n FROM fin_statement_lines WHERE company_id = ? ${f.account_id ? 'AND account_id = ?' : ''} GROUP BY status`;
   for (const r of db.prepare(countSql).all(...(f.account_id ? [cid, Number(f.account_id)] : [cid]), ...(sc ? uc.args : []))) counts[r.status] = r.n;
-  return { list, counts };
+  return { list, ...tetoDe(list), counts };
 }
 
 /**

@@ -20,6 +20,8 @@
 // ---------------------------------------------------------------------------
 import crypto from 'node:crypto';
 import { db } from '../db.js';
+import { comTeto, levarTeto } from '../core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
+import { reservationScopeSql } from '../core/escopo.js'; // 221: escopo de unidade na consulta (antes do corte)
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
@@ -293,24 +295,24 @@ export function closingDetail(companyId, id) {
     intact: crypto.createHash('sha256').update(c.lines_json).digest('hex') === c.sha256 };
 }
 
-export function listClosings(companyId, { status = '' } = {}) {
-  return db.prepare(`SELECT c.id, c.reservation_id, c.status, c.returned_at, c.days_contracted, c.days_charged, c.charges_cents, c.credits_cents, c.net_cents, c.fin_entry_id, c.closed_at,
+export function listClosings(companyId, { status = '', scope = null } = {}) {
+  return comTeto(`SELECT c.id, c.reservation_id, c.status, c.returned_at, c.days_contracted, c.days_charged, c.charges_cents, c.credits_cents, c.net_cents, c.fin_entry_id, c.closed_at,
       r.code AS reservation_code, r.customer_name, u.name AS closed_by_name, f.status AS fin_status FROM rent_closings c
       JOIN reservation_requests r ON r.id = c.reservation_id LEFT JOIN users u ON u.id = c.closed_by LEFT JOIN fin_entries f ON f.id = c.fin_entry_id
-      WHERE c.company_id = ? AND (? = '' OR c.status = ?) ORDER BY c.closed_at DESC LIMIT 300`).all(companyId, status, status);
+      WHERE c.company_id = ? AND (? = '' OR c.status = ?)${reservationScopeSql(scope, 'r')} ORDER BY c.closed_at DESC`, [companyId, status, status], 300);
 }
 
 /** Pedidos com carro já devolvido e sem fechamento (fila "A fechar"). */
-export function toClose(companyId) {
-  return db.prepare(`SELECT r.id, r.code, r.customer_name, r.start_at, r.end_at, r.status,
+export function toClose(companyId, { scope = null } = {}) {
+  return comTeto(`SELECT r.id, r.code, r.customer_name, r.start_at, r.end_at, r.status,
       (SELECT MAX(u.returned_at) FROM fleet_uses u WHERE u.reservation_id = r.id AND u.kind IN ('locacao','substituto')) AS returned_day,
       (SELECT v.plate FROM fleet_uses u JOIN fleet_vehicles v ON v.id = u.vehicle_id WHERE u.reservation_id = r.id AND u.kind IN ('locacao','substituto') ORDER BY u.id DESC LIMIT 1) AS plate
     FROM reservation_requests r
     WHERE r.company_id = ? AND r.status IN ('aprovada','aguardando_pagamento','confirmada')
       AND EXISTS (SELECT 1 FROM fleet_uses u WHERE u.reservation_id = r.id AND u.kind IN ('locacao','substituto'))
       AND NOT EXISTS (SELECT 1 FROM fleet_uses u WHERE u.reservation_id = r.id AND u.kind IN ('locacao','substituto') AND u.returned_at IS NULL)
-      AND NOT EXISTS (SELECT 1 FROM rent_closings c WHERE c.reservation_id = r.id AND c.status = 'fechado')
-    ORDER BY r.end_at LIMIT 300`).all(companyId);
+      AND NOT EXISTS (SELECT 1 FROM rent_closings c WHERE c.reservation_id = r.id AND c.status = 'fechado')${reservationScopeSql(scope, 'r')}
+    ORDER BY r.end_at`, [companyId], 300);
 }
 
 /** Cancela o fechamento (para refazer). A conta a receber em aberto é cancelada; se já foi paga, não cancela. */

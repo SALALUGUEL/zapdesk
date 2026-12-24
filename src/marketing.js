@@ -32,6 +32,7 @@
 // ---------------------------------------------------------------------------
 import express from 'express';
 import { db } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, normPhone, ValidationError } from './core/validate.js';
@@ -439,9 +440,9 @@ export function listUses(cid, actor, { coupon_id = '' } = {}) {
   viewer(actor);
   const u55 = clausulaP55(actor, cid, '(SELECT COALESCE(r.unit_id, r.pickup_unit_id) FROM reservation_requests r WHERE r.id = mkt_coupon_uses.reservation_id AND r.company_id = mkt_coupon_uses.company_id)'); // 172 (P-55): restrito vê só os usos de pedidos das suas unidades
   const rows = coupon_id
-    ? db.prepare(`SELECT * FROM mkt_coupon_uses WHERE company_id = ? AND coupon_id = ?${u55.sql} ORDER BY id DESC LIMIT 500`).all(cid, Number(coupon_id), ...u55.args)
-    : db.prepare(`SELECT * FROM mkt_coupon_uses WHERE company_id = ?${u55.sql} ORDER BY id DESC LIMIT 500`).all(cid, ...u55.args);
-  return rows.map((x) => useView(cid, x));
+    ? comTeto(`SELECT * FROM mkt_coupon_uses WHERE company_id = ? AND coupon_id = ?${u55.sql} ORDER BY id DESC`, [cid, Number(coupon_id), ...u55.args], 500)
+    : comTeto(`SELECT * FROM mkt_coupon_uses WHERE company_id = ?${u55.sql} ORDER BY id DESC`, [cid, ...u55.args], 500);
+  return levarTeto(rows, rows.map((x) => useView(cid, x))); // 221 (P-219a)
 }
 /**
  * A equipe decide o uso: "aplicado" (desconto aprovado e lançado onde couber) ou "cancelado" (libera o limite).
@@ -946,7 +947,7 @@ export function marketingRouter({ auth }) {
   r.post('/cupons', auth, wrap((req) => createCoupon(cid(req), actor(req), b(req))));
   r.put('/cupons/:id', auth, wrap((req) => updateCoupon(cid(req), actor(req), req.params.id, b(req))));
   r.post('/cupons/validar', auth, wrap((req) => validateCoupon(cid(req), actor(req), b(req))));
-  r.get('/usos', auth, wrap((req) => ({ list: listUses(cid(req), actor(req), qs(req)) })));
+  r.get('/usos', auth, wrap((req) => comLista(listUses(cid(req), actor(req), qs(req)))));
   r.post('/usos', auth, wrap((req) => registerUse(cid(req), actor(req), b(req))));
   r.post('/usos/:id/decidir', auth, wrap((req) => decideUse(cid(req), actor(req), req.params.id, b(req))));
   r.get('/usos/:id/alcada', auth, wrap((req) => useApproval(cid(req), actor(req), req.params.id)));

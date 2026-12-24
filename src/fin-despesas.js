@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit } from './core/tenancy.js';
 import { ValidationError } from './core/validate.js';
@@ -234,8 +235,8 @@ export function listRequests(cid, actor, f = {}) {
   if (!all) { where.push('user_id = ?'); args.push(u.id); }
   if (f.status && REQ_STATUS[f.status]) { where.push('status = ?'); args.push(f.status); }
   if (f.kind && KINDS[f.kind]) { where.push('kind = ?'); args.push(f.kind); }
-  const list = db.prepare(`SELECT * FROM fin_expense_requests WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 500`).all(...args).map((r) => reqView(cid, r, actor));
-  return { list, todas: all };
+  const list = ((brutas) => levarTeto(brutas, brutas.map((r) => reqView(cid, r, actor))))(comTeto(`SELECT * FROM fin_expense_requests WHERE ${where.join(' AND ')} ORDER BY id DESC`, args, 500));
+  return { list, ...tetoDe(list), todas: all };
 }
 export function getRequest(cid, actor, id) { return reqView(cid, visibleReq(cid, actor, id), actor); }
 
