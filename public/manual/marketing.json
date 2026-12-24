@@ -58,7 +58,7 @@
     },
     {
       "id": "origem", "titulo": "Origem dos leads",
-        "imagens": [{ "arquivo": "marketing-origem.webp", "legenda": "Origem dos leads: saber de onde veio cada cliente novo: site, anúncio, indicação, campanha ou cupom. Nesta tela fica o botão Marcar origem.", "alt": "Janela Marketing, aba Origem dos leads. Campos: De e Até. Botão: Marcar origem." }],
+        "imagens": [{ "arquivo": "marketing-origem.webp", "legenda": "Origem dos leads: saber de onde veio cada cliente novo: site, anúncio, indicação, campanha ou cupom. Nesta tela fica o botão Marcar origem.", "alt": "Janela Marketing, aba Origem dos leads. Campos: De, Até e as escolhas de canal, de campanha e de origem automática ou manual. Botão: Marcar origem. Embaixo, o quadro Pedidos de reserva do período sem origem, com pedidos de exemplo e o botão marcar origem em cada um." }],
         "rotulo": "🧭 Origem dos leads", "aba": "mktOrig",
       "acesso": { "perms": ["marketing.ver"], "nota": "Marcar a origem à mão exige a permissão de gerenciar o Marketing." },
       "serve": "Saber de onde veio cada cliente novo: site, anúncio, indicação, campanha ou cupom.",

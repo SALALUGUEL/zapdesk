@@ -16,10 +16,11 @@ const modulos = fs.readdirSync(PASTA).filter((f) => f.endsWith('.json') && f !==
   .map((f) => ({ id: f.replace(/\.json$/, ''), j: JSON.parse(fs.readFileSync(path.join(PASTA, f), 'utf8')) }));
 const imagensDe = (c) => [...(c.imagens || []), ...(c.tarefas || []).flatMap((t) => t.imagens || [])];
 
-test('211: só os dois capítulos do Site ficam sem imagem', () => {
+// 223 (P-217a): os dois capítulos do Site (Minha conta e Área do fornecedor) ganharam imagem; nenhum capítulo fica sem.
+test('211/223: todo capítulo tem imagem, inclusive os dois do Site', () => {
   const sem = [];
   for (const { id, j } of modulos) for (const c of j.capitulos || []) if (!imagensDe(c).length) sem.push(`${id}/${c.id}`);
-  assert.deepEqual(sem.sort(), ['site/area-do-fornecedor', 'site/minha-conta']);
+  assert.deepEqual(sem.sort(), []);
 });
 
 test('211: legenda e alt não citam contador nem data do dia da foto, e nenhum alt é genérico', () => {

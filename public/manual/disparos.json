@@ -10,7 +10,7 @@
   "capitulos": [
     {
       "id": "novo-disparo", "titulo": "Fazer um disparo",
-        "imagens": [{ "arquivo": "disparos-novo-disparo.webp", "legenda": "Fazer um disparo: mandar a mesma mensagem para muitos clientes, aos poucos e com segurança. Nesta tela ficam os botões Pediram para sair e Novo disparo.", "alt": "Janela Disparos. Botões: Pediram para sair e Novo disparo. Na imagem ainda não há nenhum disparo na lista." }],
+        "imagens": [{ "arquivo": "disparos-novo-disparo.webp", "legenda": "Fazer um disparo: mandar a mesma mensagem para muitos clientes, aos poucos e com segurança. Nesta tela ficam os botões Pediram para sair e Novo disparo; cada disparo da lista mostra a situação, quando começa e para quem vai.", "alt": "Janela Disparos. No alto, a situação do WhatsApp e os botões Pediram para sair e Novo disparo. Na lista, um disparo de exemplo com a marca Agendado, quando começa, para quem vai e o texto da mensagem, e os botões Pausar, Editar, Duplicar e Cancelar." }],
       "acesso": { "admin": true },
       "serve": "Mandar a mesma mensagem para muitos clientes, aos poucos e com segurança.",
       "tarefas": [

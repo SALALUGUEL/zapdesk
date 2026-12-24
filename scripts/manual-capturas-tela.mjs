@@ -113,7 +113,7 @@ export async function novaPagina(browser, { base, cookies, UA, viewport = { widt
 
 /**
  * Fotografa cada item do roteiro. Item: { arquivo, ir: async (A, dados) => {…}, alvo?: seletor do recorte,
- * margem?: px em volta, inteira?: true para a tela toda }. Sem "alvo", o recorte é a janela aberta por último
+ * margem?: px em volta, inteira?: true para a tela toda, propria?: async ({ browser, base, UA, dados }) => PNG }. Sem "alvo", o recorte é a janela aberta por último
  * (a área útil do módulo); sem janela aberta, a tela inteira.
  */
 export async function capturar({ browser, base, cookies, dados, api, roteiro, gravar, UA }) {
@@ -130,6 +130,11 @@ export async function capturar({ browser, base, cookies, dados, api, roteiro, gr
         if (item.ir) await item.ir(apoio(p2, base), dados);
         await gravar(item.arquivo, await p2.screenshot({ type: 'png', animations: 'disabled' }));
         await c2.close(); ok.push(item.arquivo); process.stdout.write('.');
+        continue;
+      }
+      if (item.propria) { // 223: a foto não é do painel (página do site): o item abre o que precisa e devolve a imagem
+        await gravar(item.arquivo, await item.propria({ browser, base, UA, dados }));
+        ok.push(item.arquivo); process.stdout.write('.');
         continue;
       }
       await item.ir(A, dados);

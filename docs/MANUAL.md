@@ -154,9 +154,17 @@ alto da janela (540 px: abas, filtros, botões e as primeiras linhas). O arquivo
   que roda logo depois da foto e desfaz a mudança, para não vazar para a foto seguinte.
 - (frente 211) Legenda e alt citam **nomes** (cartões, botões, colunas), nunca números que mudam com o dado de exemplo
   ("0 Processos ativos") nem datas ("ter 22/12"). Lista vazia na foto: o texto diz que está vazia.
-- (frente 211) Seguem sem imagem só os dois capítulos do Site (`site/minha-conta` e `site/area-do-fornecedor`): as
-  páginas ficam fora do painel (`site-aluguenasal/`), com a marca e o telefone de verdade e chamando o servidor de
-  produção — fora do alcance da captura com dados fictícios.
+- (frente 223) Os dois capítulos do Site (`site/minha-conta` e `site/area-do-fornecedor`) têm imagem: nenhum capítulo
+  fica sem. As páginas ficam fora do painel (`site-aluguenasal/`), então o item do roteiro usa `propria: async
+  ({ browser, base, UA, dados }) => PNG` em vez de `ir`: a função `paginaDoSite` (em `manual-capturas-roteiro.mjs`)
+  serve os arquivos do site dentro do navegador das capturas, no endereço do servidor temporário, aponta a página para
+  o portal desse servidor, **bloqueia todo pedido para fora de 127.0.0.1** e recorta só a área da conta (o cabeçalho e
+  o rodapé do site, com a marca e os contatos de verdade, ficam fora). A sessão de exemplo vem de `sessoesDoSite`
+  (em `manual-capturas-dados.mjs`), que grava a sessão direto no banco temporário — o site só abre sessão com código
+  enviado por WhatsApp ou e-mail, e a captura não envia nada. Mudou a página do site? Rode
+  `node scripts/manual-capturas.mjs site-`.
+- (frente 223) As 17 telas que apareciam vazias têm dado fictício no bloco "frente 223" de `manual-capturas-dados.mjs`.
+  O bloco fica antes das conversas de exemplo para a foto da Auditoria continuar terminando nos mesmos registros.
 - `test/206-manual.test.js` cobra **pelo menos 200 capítulos com imagem** e legenda/alt que não se repetem.
 
 Mudou uma tela? Rode o script para as imagens daquele módulo e confira o resultado antes de enviar. Tirou uma
@@ -325,6 +333,15 @@ node scripts/manual-fluxos.mjs --lista                # lista os fluxos
   `manual` (é o título de um módulo ou capítulo do próprio Manual), `regra` (ênfase de regra, não é nome de tela —
   veja abaixo) e `falta` (não foi achado em lugar nenhum). `quase` e `falta` são para olhar à mão: ou o Manual está
   errado, ou a tela mudou.
+- **Ordem da classificação (frente 223, P-217f).** O nome escrito **igual** vale mais que o parecido: primeiro o
+  conferidor procura o nome igual na tela do capítulo, depois em outra tela, no código das telas e no site; só quando
+  não há igual em lugar nenhum é que acusa o parecido (`quase` e as variações `trecho-quase`, `outra-quase`,
+  `codigo-quase`). Antes, um rótulo parecido da própria tela ("RH") ganhava do nome igual de outra tela ("👥 RH", o
+  botão da tela inicial), e o relatório trazia cerca de 300 alarmes falsos. Quando o nome é igual ao de outra tela e
+  parecido com um rótulo desta, o relatório lista em "conferir à mão" com a anotação `nesta tela há "…"`.
+- **Ênfase que vale em qualquer capítulo (frente 223).** A chave `"_geral"` de `scripts/manual-conferir-enfase.json`
+  guarda as frases que são ênfase em todo capítulo — o título **Lista grande:** da regra das listas com teto e as
+  palavras "todas"/"todos" dessa regra. Entra ali só o que se repete igual em dezenas de capítulos.
 - **Negrito que não é nome de tela (frente 217, P-214b).** O Manual também usa negrito para destacar uma regra
   ("**Quem pediu não aprova a própria requisição.**"), uma ação na nota de acesso ou uma orientação. O conferidor
   não adivinha: essas frases ficam em `scripts/manual-conferir-enfase.json`, por capítulo (`"modulo/capitulo":

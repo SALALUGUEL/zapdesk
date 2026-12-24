@@ -167,7 +167,7 @@
         {
           "arquivo": "patfrota-venda.webp",
           "legenda": "Venda de veículos: aprovar a venda dos carros que estão “à venda” e gerar as contas a receber. A lista mostra Placa, Veículo, Km, Desconto técnico e Valor de venda.",
-          "alt": "Janela Patrimônio da frota, OS e compras, OS e compras, aba Venda de veículos. Quadros: Carros à venda e Vendas. Tabela com as colunas Placa, Veículo, Km, Desconto técnico e Valor de venda. Na imagem os dois quadros estão vazios: nenhum carro à venda e nenhuma venda."
+          "alt": "Janela Patrimônio da frota, OS e compras, OS e compras, aba Venda de veículos. Quadro Carros à venda, com a tabela Placa, Veículo, Km, Desconto técnico e Valor de venda e um carro de exemplo com a caixa de marcar. Embaixo, o quadro Nova venda com os carros marcados, com os campos CPF/CNPJ do cliente, Cliente, Nome fantasia, Data da venda, Valor de juros e Natureza da receita."
         }
       ],
       "aba": "venda",
@@ -209,7 +209,7 @@
         {
           "arquivo": "patfrota-nf-entrada.webp",
           "legenda": "NF de entrada: registrar a nota fiscal de compra (de carro, peça ou serviço) para gerar a conta a pagar. Nesta tela ficam os botões Importar e + Lançar manualmente.",
-          "alt": "Janela Patrimônio da frota, OS e compras, OS e compras, aba NF de entrada. Campo: Importar XML da NF-e. Botões: Importar e + Lançar manualmente. Tabela com as colunas Nº/Série, Fornecedor, Entrada, Valor e Impostos. Na imagem a lista está vazia: nenhuma nota."
+          "alt": "Janela Patrimônio da frota, OS e compras, OS e compras, aba NF de entrada. Campo: Importar XML da NF-e. Botões: Importar e + Lançar manualmente. Tabela com as colunas Nº/Série, Fornecedor, Entrada, Valor, Impostos e Situação. Na imagem, uma nota de exemplo de compra de peças, na situação Lançada, com o botão Abrir."
         }
       ],
       "aba": "nf",
