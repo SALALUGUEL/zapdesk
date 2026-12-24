@@ -976,7 +976,7 @@ function buildReport(spec, headers, mapping, results, opens) {
     divergencias: [...groups.entries()].map(([k, n]) => ({ tipo: k.split('|')[0], motivo: k.split('|').slice(1).join('|'), linhas: n })).sort((a, b) => b.linhas - a.linhas).slice(0, 50),
     colunas_sem_par: headers.map((h, i) => ({ coluna: h, preenchidas: filled[i] })).filter((c, i) => !mapping[i] && c.preenchidas > 0),
     campos_obrigatorios: spec.fields.filter((f) => f.req).map((f) => f.label),
-    nota: 'Colunas sem par NÃO se perdem: a linha inteira fica nos "Dados de origem" do registro (migr_raw), além da observação.',
+    nota: 'Colunas sem par NÃO se perdem: a linha inteira fica nos "Dados de origem" do registro, além da observação.',
   };
 }
 

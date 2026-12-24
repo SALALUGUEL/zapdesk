@@ -33,6 +33,7 @@ import { scopeOf, vehicleScopeSql } from './core/escopo.js';
 import { calendarIfOn } from './core/horas-uteis.js'; // 108: SLA das aprovações em horas úteis (opção, desligada por padrão)
 import { createTask, today as hoje } from './tarefas.js';
 import { myQueue, ruleFor, isAdmin, listAutoaprovacoes } from './alcadas.js';
+import { DOC_TYPES } from './crm/documents.js'; // a fila mostra o nome do tipo de documento, não o código
 import { eticaRoutes, eticaResumo, companySummary as eticaSummary } from './etica.js';
 import { govAvisosRoutes } from './governanca-avisos.js'; // 109: avisos ativos de obrigações e ações vencendo
 
@@ -245,7 +246,7 @@ const PENDENTES = {
     .map((r) => ({ ref_id: r.id, label: `${r.code} · ${r.customer_name}`, valor_cents: r.total_cents, desde: r.created_at, requesters: r.created_by_type === 'user' ? reqs([r.created_by_id]) : [] })) : []),
   documento: (cid) => (has('customer_documents') ? ateTeto(500, db.prepare(`SELECT d.id, d.type, d.created_at, d.uploaded_by, c.name FROM customer_documents d JOIN customers c ON c.id = d.customer_id
     WHERE d.company_id = ? AND d.status IN ('recebido','em_validacao') AND d.file IS NOT NULL ORDER BY d.id LIMIT 500`).all(cid))
-    .map((x) => ({ ref_id: x.id, label: `${x.type} · ${x.name}`, valor_cents: null, desde: x.created_at, requesters: reqs([x.uploaded_by]) })) : []),
+    .map((x) => ({ ref_id: x.id, label: `${DOC_TYPES[x.type] || 'Documento'} · ${x.name}`, valor_cents: null, desde: x.created_at, requesters: reqs([x.uploaded_by]) })) : []),
   fornecedor: (cid) => (has('suppliers') ? ateTeto(500, db.prepare("SELECT id, name, created_at FROM suppliers WHERE company_id = ? AND status = 'em_analise' ORDER BY id LIMIT 500").all(cid))
     .map((s) => ({ ref_id: s.id, label: s.name, valor_cents: null, desde: s.created_at, requesters: [] })) : []),
   // 122: chegou para decisão no último envio (pedido) ou no envio da prestação de contas
