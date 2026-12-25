@@ -11,6 +11,7 @@
 import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
+import { requirePerm, PermissionError } from '../core/permissions.js'; // 228 (P-227a)
 import * as f from './store.js';
 
 export const PATRIMONIAL = { a_venda: 'À venda', roubado: 'Roubado / furtado', perda_total: 'Perda total' };
@@ -33,6 +34,9 @@ export function marcarSituacao(cid, vehicleId, status, { origem, ref = null, act
 }
 /** Volta ao status anterior se o carro ainda está na situação indicada. */
 export function desfazerSituacao(cid, vehicleId, status, { origem, ref = null, actor = null } = {}) {
+  // 228 (P-227a): com autor, só PESSOA com "Frota: editar" (o que as duas operações que chamam — cancelar e reabrir a
+  // desmobilização — já exigem). Sem autor: como antes.
+  if (actor) { if (actor.type !== 'user' || !actor.user?.id) throw new PermissionError('Só uma pessoa da equipe muda a situação do carro (o Lion e as automações não).'); requirePerm(actor, 'frota.editar'); }
   const v = db.prepare('SELECT id, status, patrimonio_prev_status FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), Number(cid));
   if (!v || v.status !== status) return false;
   const back = v.patrimonio_prev_status && !PATRIMONIAL[v.patrimonio_prev_status] ? v.patrimonio_prev_status : 'disponivel';

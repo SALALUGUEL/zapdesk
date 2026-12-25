@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 140 |
+| Abertas — dependem do dono | 141 |
 | Abertas — dependem de terceiros | 33 |
 | Abertas — desenvolvimento | 10 |
-| Resolvidas | 181 |
-| **Total de pendências** | **364** |
+| Resolvidas | 182 |
+| **Total de pendências** | **366** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 85 |
+| Decisões do dono | 86 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 15 |
@@ -214,6 +214,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-213c** | Diminuir a perda máxima de dados em caso de desastre? | A cópia de segurança é diária (a partir das 3h): o que foi lançado depois da última cópia se perde, até 24 horas. Diminuir exige cópia mais frequente, que não está construída. |
 | **P-217d** | Trocar o texto fixo de tela que cita a SAL (exemplos de e-mail com o domínio, sigla em rótulos, marca na entrada) pelo nome da empresa cadastrada? | Só importa se a plataforma for licenciada a outras empresas; para a SAL está certo como está. Também na página do fornecedor no site e em Licenciados › Regras (frente 223). |
 | **P-226a** | Rever o que foi decidido por padrão no reajuste da tarifa base em lote (frente 226): quem propõe é quem gerencia ou aprova preços; desconto abaixo de 100% e acréscimo até 100%; arredondamento em R$ 1, 5 ou 10; não mexe em carro com diária própria nem em tarifa semanal e mensal. E decidir se o plano de manutenção deve usar a data da compra como base quando o carro não tem histórico (falta o km da compra no cadastro). | O lote só cria propostas; a diária só muda quando quem aprova preços aceita. O plano hoje não usa a data da compra. |
+| **P-228b** | Rever três pontos de acesso: (1) a CNH de motorista de cliente passou a respeitar a restrição por carteira (frente 227); (2) o Lion continua lendo, por decisão registrada, os resumos de Licenciamento, Marketing, Patrimônio e Qualidade e as listas de bens e de materiais; (3) marcar a situação patrimonial de um veículo não confere o autor por dentro, porque conferir mudaria o que pessoas conseguem fazer hoje. | Tudo isso continua protegido pela conferência da rota. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -348,7 +349,7 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-216a** | Medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | A parte de desenvolvimento foi feita na frente 225: "Gerar do Financeiro" de um mês cheio caiu de cerca de 50 s para menos de 1 s e "lançar em lote" de 1.000 para 0,2 s, com os mesmos lançamentos linha a linha. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-225a** | "Gerar do Financeiro" passa de 0,5 s quando há dezenas de milhares de lançamentos (0,98 s com 69 mil), porque a conferência de divergências confere todos os lançamentos da empresa a cada geração. Reduzir exige decidir o que conferir (por exemplo, só o período): decisão de regra, do dono com o contador. | Segue conferindo todos. |
-| **P-227a** | Refazer as imagens do Manual de Frota e Patrimônio da frota que listam carros e vendas (os dados de exemplo ganharam dois carros vendidos); rótulos do eixo do gráfico encostados no celular; examinar uma a uma as 48 funções da lista fechada que deixam o pedido passar sem conferir o autor por dentro (auxiliares e leituras que o Lion tem por decisão, vistas por amostra). A foto da CNH de motorista passou a respeitar a restrição por carteira (frente 227): o dono pode rever. | Legendas citam nomes, não números; a lista fechada caiu de 186 para 172 nas frentes 225 e 227. |
+| **P-228a** | Examinar uma a uma as 117 funções da lista fechada de acesso que recusam o pedido por validação antes de olhar o autor (entre elas iniciar e encerrar uso de veículo); 42 imagens do Manual diferem da tela só na data; a ordem das linhas em duas capturas (Pedidos e Minhas decisões) pode variar entre rodadas. | A lista fechada caiu de 186 para 166 nas frentes 225, 227 e 228; as 55 de maior risco foram examinadas (docs/ACESSO-FUNCOES-228.md). |
 
 ## Resolvidas
 
@@ -537,6 +538,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-226b** | 25/12/2026, frente 227 (cinco relatórios e quadro de faturas abertos no computador e no celular; corrigido o valor do gráfico de seminovos, que saía dividido por 100, a coluna Total cortada e o detalhe da linha no celular; o QA de telas passou a abrir essas telas; duas imagens no Manual) | test/227-c-telas.test.js; scripts/qa-telas/roteiro.mjs |
 | **P-225b** | 25/12/2026, frente 227 (arquivo de medições de 2,3 s para 0,33 s; lista de lotes contábeis de 7,6 s para 0,01 s; inventários e avaliações medidos com volume; 60 de 60 respostas idênticas byte a byte) | test/227-b-desempenho.test.js; docs/DESEMPENHO-216.md |
 | **P-210d** | 25/12/2026, frentes 225 e 227 (14 funções com dado ou arquivo restrito conferem pessoa e permissão por dentro; lista fechada de 186 para 172; o exame das demais ficou na P-227a) | test/225-a-acesso.test.js; test/227-a-acesso.test.js |
+| **P-227a** | 25/12/2026, frente 228 (163 das 305 imagens do Manual refeitas; eixo do gráfico de barras mostra só as marcas que cabem no celular; 55 funções de acesso examinadas uma a uma e nove passaram a conferir pessoa e permissão por dentro; o que sobrou foi para P-228a e P-228b) | test/228-a-acesso.test.js; test/228-b-grafico.test.js; test/228-c-manual.test.js; docs/ACESSO-FUNCOES-228.md |
 
 ## Histórico por frente
 
@@ -1002,4 +1004,7 @@ Comparativo: 221 Coberto, 13 Parcial, 0 Falta, 4 Não confirmado, 36 Depende de 
 
 ### Frente 227 — sobras das frentes 225 e 226 (25/12/2026)
 - P-226b, P-225b, P-210d resolvidas; P-227a (dev).
+
+### Frente 228 — imagens do Manual, gráfico no celular e funções de acesso (25/12/2026)
+- P-227a resolvida; P-228a (dev); P-228b (dono).
 

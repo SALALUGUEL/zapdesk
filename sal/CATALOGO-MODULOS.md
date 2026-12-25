@@ -1389,3 +1389,11 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Faturamento, Contabilidade | Relatório e arquivo de medições lidos em blocos; lista de lotes contábeis sem ler o arquivo de cada lote | ✅ | src/core/indices-227.js; test/227-b-desempenho.test.js |
 | Compliance | Mais sete funções com dado ou arquivo restrito conferem pessoa e permissão por dentro | ✅ | test/227-a-acesso.test.js |
 
+## Frente 228 — imagens do Manual, gráfico no celular e funções de acesso (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Manual | 163 das 305 imagens refeitas com a tela e os dados de exemplo de 25/12/2026 | ✅ | docs/MANUAL-IMAGENS-217.md; test/228-c-manual.test.js |
+| Indicadores | Eixo do gráfico de barras mostra só as marcas que cabem em tela estreita; valor de barra negativa com lugar próprio | ✅ | public/ds-chart.js; test/228-b-grafico.test.js |
+| Compliance | 55 funções de acesso examinadas uma a uma; nove passaram a conferir pessoa e permissão por dentro | ✅ | docs/ACESSO-FUNCOES-228.md; test/228-a-acesso.test.js |
+

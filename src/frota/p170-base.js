@@ -307,6 +307,9 @@ export const draftsOf = (cid, origin, originId) => db.prepare('SELECT * FROM p17
 export const liveDrafts = (cid, origin, originId) => db.prepare("SELECT * FROM p170_fin_drafts WHERE company_id = ? AND origin = ? AND origin_id = ? AND status != 'descartado' ORDER BY seq").all(cid, origin, Number(originId));
 /** Descarta os rascunhos pendentes de uma origem. Se algum já foi aprovado, recusa (cancele antes no Financeiro). */
 export function discardOrigin(cid, actor, origin, originId, reason, { allowApproved = false } = {}) {
+  // 228 (P-227a): com autor, só PESSOA descarta rascunho financeiro (o Lion e as rotinas não). A permissão é a do módulo que
+  // chama (estorno da compra, da nota, da alienação, devolução da venda) e já foi conferida lá. Sem autor: como antes.
+  if (actor && (actor.type !== 'user' || !actor.user?.id)) throw new PermissionError('Só uma pessoa da equipe descarta rascunhos financeiros (o Lion e as automações não).');
   const approved = db.prepare(`SELECT d.id, d.label, d.fin_entry_id, e.status AS fin_status FROM p170_fin_drafts d LEFT JOIN fin_entries e ON e.id = d.fin_entry_id
     WHERE d.company_id = ? AND d.origin = ? AND d.origin_id = ? AND d.status = 'aprovado'`).all(cid, origin, Number(originId));
   const alive = approved.filter((a) => a.fin_status !== 'cancelado');

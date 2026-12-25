@@ -4,7 +4,7 @@ import { audit } from '../core/tenancy.js';
 import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError, NotFoundError } from '../core/validate.js';
 import { anonymizeHooks } from './hooks.js';
 import { veCliente, nomeDoDono } from './carteira-197.js'; // 197: restrição por carteira (leitura)
-import { requirePerm } from '../core/permissions.js'; // 214 (P-210d)
+import { requirePerm, PermissionError } from '../core/permissions.js'; // 214 (P-210d)
 
 // ---------------------------------------------------------------------------
 // CRM — cadastro unificado de clientes (pessoa física e jurídica).
@@ -222,6 +222,16 @@ export function findByIdentity(companyId, channel, value) {
 }
 
 /**
+ * 228 (P-227a): quem pode abrir a ficha de quem escreveu ou ligar o pedido ao cadastro — a pessoa (com a permissão, conferida
+ * em customerForChat), o Lion (só pelo pedido de reserva que ele abre) e a rotina do sistema (robô e atendimento da LGPD),
+ * como registrado em test/210-d-lion-automacoes.test.js (item 3). Gateway, cliente do link, portal, automação, fluxo e
+ * autor vazio nunca chamam isto: recusados. Chamada sem autor (null): como antes.
+ */
+function autorDoVinculo(actor) {
+  if (actor && !['user', 'lion', 'system'].includes(actor.type)) throw new PermissionError('Só a equipe, o Lion (pelo pedido de reserva) e o atendimento automático abrem cadastro de cliente a partir de uma conversa.');
+}
+
+/**
  * Acha ou cria o cliente de uma conversa do WhatsApp (sem duplicar).
  * Procura por: número do WhatsApp → CPF/CNPJ da ficha → e-mail da ficha. Se não achar, cria.
  */
@@ -229,6 +239,7 @@ export function customerForChat(companyId, actor, chat) {
   // 214 (P-210d): quando é uma pessoa, precisa poder editar clientes (a rota já exige). O robô e o atendimento da LGPD
   // chamam como rotina do sistema para abrir a ficha de quem escreveu — isso continua valendo.
   if (actor?.type === 'user') requirePerm(actor, 'crm.editar', 'Sem permissão: criar cliente a partir da conversa (precisa de "editar clientes")');
+  autorDoVinculo(actor); // 228 (P-227a)
   if (!chat || String(chat.id).endsWith('@g.us')) throw new ValidationError('CONVERSA_INVALIDA', 'Grupos não viram clientes');
   if (String(chat.id).endsWith('@web')) return customerForWebChat(companyId, actor, chat);
   const jidPhone = String(chat.id).endsWith('@s.whatsapp.net') ? String(chat.id).split('@')[0] : null; // @lid não é telefone
@@ -538,6 +549,7 @@ function anonymizeNow(companyId, actor, id, reason) {
  * Usa a conversa do WhatsApp do pedido; sem conversa, usa telefone/CPF/e-mail do pedido.
  */
 export function linkReservation(companyId, actor, reservationId) {
+  autorDoVinculo(actor); // 228 (P-227a): antes de ler o pedido
   const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(reservationId), companyId);
   if (!r || r.customer_id) return r?.customer_id || null;
   const chat = r.chat_id && !String(r.chat_id).endsWith('@g.us') ? db.prepare('SELECT * FROM chats WHERE id = ?').get(r.chat_id) : null;

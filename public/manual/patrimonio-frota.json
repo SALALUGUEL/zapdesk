@@ -24,8 +24,8 @@
       "imagens": [
         {
           "arquivo": "patfrota-rascunhos.webp",
-          "legenda": "Os rascunhos financeiros: cada parcela gerada por um financiamento, nota de entrada ou OS fica aqui esperando. Marque as linhas e clique em Aprovar selecionados para elas entrarem no Financeiro.",
-          "alt": "Aba Rascunhos financeiros com a lista de parcelas de um contrato de alienação aguardando aprovação e os botões Aprovar e Descartar selecionados."
+          "legenda": "Os rascunhos financeiros: cada conta gerada por um financiamento, nota de entrada, OS ou venda de veículo fica aqui esperando. Marque as linhas e clique em Aprovar selecionados para elas entrarem no Financeiro.",
+          "alt": "Aba Rascunhos financeiros com a lista de rascunhos aguardando aprovação (duas vendas de veículo de exemplo e as parcelas de um contrato de alienação) e os botões Aprovar e Descartar selecionados."
         }
       ],
       "aba": "rasc",
