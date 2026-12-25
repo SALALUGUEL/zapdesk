@@ -120,43 +120,97 @@ export function inForce(x, date, km) {
 }
 
 /** O texto da OS nova bate com a garantia? Devolve o motivo (ou null). */
-export function defectMatch(x, text) {
-  const t = norm(text);
+export function defectMatch(x, text) { return bate(x, norm(text)); }
+
+// ---- 224 (P-222a): cruzamento garantias × ordens de serviço com TETO e sem consulta nova a cada par ----
+// O que derrubou o servidor de ensaio (1.003 garantias × 606 OS no mesmo carro, mais de 7 GB): para CADA par que batia
+// o código preparava quatro consultas novas (`db.prepare`) e montava a garantia completa (`view`). Consulta preparada
+// é memória do SQLite, fora da memória que o Node vigia: centenas de milhares delas acumulam antes de serem soltas.
+// Agora: (1) as consultas são preparadas uma vez (`q`); (2) o texto da OS é normalizado uma vez e as palavras de cada
+// garantia também; (3) as decisões da OS vêm numa consulta só; (4) só os primeiros TETO_HITS pares viram garantia
+// completa — o resto é só contado (`total`, `cortada`). Para volumes normais o resultado é o mesmo, na mesma ordem
+// (test/224-a-garantia-cruzamento.test.js compara com o cálculo antigo).
+export const TETO_HITS = 50; // garantias mostradas por OS
+export const TETO_OS_CARRO = 200; // OS em aberto conferidas por carro na pendência da frota
+export const TETO_ALERTAS = 500; // linhas de "defeito que voltou" na aba Garantias
+const preparadas = new Map();
+/** Consulta preparada uma vez só (pluck = devolve só a primeira coluna). */
+function q(sql, pluck = false) {
+  const k = pluck ? `\u0001${sql}` : sql;
+  let s = preparadas.get(k);
+  if (!s) { s = db.prepare(sql); if (pluck) s.pluck(); preparadas.set(k, s); }
+  return s;
+}
+const palavrasDe = new WeakMap(); // garantia (linha lida do banco) → palavras que identificam a peça
+function bate(x, t) {
   const cat = CATEGORIES[x.category];
   if (cat && x.category !== 'outro') {
     const w = cat.words.find((word) => t.includes(` ${word}`));
     if (w) return `mesmo sistema (${cat.label}: "${w}")`;
   }
-  const words = norm(`${x.description} ${x.keywords || ''}`).trim().split(' ').filter((w) => w.length >= 4 && !STOP.has(w));
+  let words = palavrasDe.get(x);
+  if (!words) { words = norm(`${x.description} ${x.keywords || ''}`).trim().split(' ').filter((w) => w.length >= 4 && !STOP.has(w)); palavrasDe.set(x, words); }
   const hit = words.find((w) => t.includes(` ${w}`));
   return hit ? `mesma peça/serviço ("${hit}")` : null;
 }
 
-const osText = (w) => [w.problem, ...db.prepare('SELECT description FROM fleet_work_order_items WHERE work_order_id = ? AND removed_at IS NULL').pluck().all(w.id)].join(' ');
+const osText = (w) => [w.problem, ...q('SELECT description FROM fleet_work_order_items WHERE work_order_id = ? AND removed_at IS NULL', true).all(w.id)].join(' ');
+/** Garantias ativas do carro, na ordem de sempre. `memo` (Map) evita reler a cada OS do mesmo carro. */
+function ativasDoCarro(cid, vehicleId, memo) {
+  const k = `${cid}:${vehicleId}`;
+  let rows = memo?.get(k);
+  if (!rows) { rows = q("SELECT * FROM fleet_warranties WHERE company_id = ? AND vehicle_id = ? AND status = 'ativa'").all(cid, vehicleId); memo?.set(k, rows); }
+  return rows;
+}
+/**
+ * Percorre, em fluxo, as garantias vigentes do carro que batem com a OS (exceto as registradas nela mesma) e chama
+ * `cada({ x, reason, claim })` para cada uma; se `cada` devolver false, as seguintes só são contadas. Devolve o total.
+ * `semDecisao`: só as que a equipe ainda não decidiu nesta OS.
+ */
+function cruzar(cid, w, cada, { semDecisao = false, memo = null } = {}) {
+  const ativas = ativasDoCarro(cid, w.vehicle_id, memo);
+  if (!ativas.length) return 0;
+  const t = norm(osText(w));
+  let decisoes = null; // Map(garantia → decisão desta OS), lido só quando a primeira garantia bate
+  let total = 0; let segue = true;
+  for (const x of ativas) {
+    if ((x.work_order_id || 0) === w.id || !inForce(x, w.opened_date, w.km)) continue;
+    const reason = bate(x, t);
+    if (!reason) continue;
+    if (!decisoes) decisoes = new Map(q('SELECT * FROM fleet_warranty_claims WHERE work_order_id = ?').all(w.id).map((c) => [c.warranty_id, c]));
+    const claim = decisoes.get(x.id) || null;
+    if (semDecisao && claim) continue;
+    total += 1;
+    if (segue) segue = cada({ x, reason, claim }) !== false;
+  }
+  return total;
+}
 
-/** Garantias vigentes do carro que batem com esta OS (exceto as registradas nela mesma). */
-export function hitsForOrder(cid, w) {
-  const text = osText(w);
-  return db.prepare("SELECT * FROM fleet_warranties WHERE company_id = ? AND vehicle_id = ? AND status = 'ativa' AND COALESCE(work_order_id, 0) <> ?").all(cid, w.vehicle_id, w.id)
-    .filter((x) => inForce(x, w.opened_date, w.km))
-    .map((x) => {
-      const reason = defectMatch(x, text);
-      if (!reason) return null;
-      const claim = db.prepare('SELECT * FROM fleet_warranty_claims WHERE warranty_id = ? AND work_order_id = ?').get(x.id, w.id) || null;
-      return { warranty: view(x), reason, claim: claim ? { ...claim, status_label: CLAIM_STATUS[claim.status] } : null };
-    }).filter(Boolean);
+/**
+ * Garantias vigentes do carro que batem com esta OS (exceto as registradas nela mesma) — no máximo `teto`
+ * (TETO_HITS). A lista devolvida leva `.total` (quantas batem) e `.cortada` (há mais do que as devolvidas).
+ */
+export function hitsForOrder(cid, w, { teto = TETO_HITS, semDecisao = false, memo = null } = {}) {
+  const out = [];
+  const total = cruzar(cid, w, ({ x, reason, claim }) => {
+    out.push({ warranty: view(x), reason, claim: claim ? { ...claim, status_label: CLAIM_STATUS[claim.status] } : null });
+    return out.length < teto;
+  }, { semDecisao, memo });
+  Object.defineProperty(out, 'total', { value: total, enumerable: false });
+  Object.defineProperty(out, 'cortada', { value: total > out.length, enumerable: false });
+  return out;
 }
 
 function view(x) {
   const day = f.today();
-  const km = db.prepare('SELECT km FROM fleet_vehicles WHERE id = ?').pluck().get(x.vehicle_id);
+  const km = q('SELECT km FROM fleet_vehicles WHERE id = ?', true).get(x.vehicle_id);
   const valid = inForce(x, day, km);
-  const os = x.work_order_id ? db.prepare('SELECT number FROM fleet_work_orders WHERE id = ?').pluck().get(x.work_order_id) : null;
+  const os = x.work_order_id ? q('SELECT number FROM fleet_work_orders WHERE id = ?', true).get(x.work_order_id) : null;
   return {
     ...x, kind_label: KINDS[x.kind] || x.kind, category_label: CATEGORIES[x.category]?.label || x.category, os_code: os ? osNumber(os) : null,
     validity: x.status === 'cancelada' ? 'cancelada' : valid ? 'vigente' : 'vencida',
     validity_label: x.status === 'cancelada' ? 'Cancelada' : valid ? `Vigente${x.end_date ? ` até ${br(x.end_date)}` : ''}${x.end_km != null ? `${x.end_date ? ' ou ' : ' até '}${x.end_km.toLocaleString('pt-BR')} km` : ''}` : 'Vencida',
-    claims: db.prepare('SELECT c.*, w.number FROM fleet_warranty_claims c JOIN fleet_work_orders w ON w.id = c.work_order_id WHERE c.warranty_id = ? ORDER BY c.created_at').all(x.id)
+    claims: q('SELECT c.*, w.number FROM fleet_warranty_claims c JOIN fleet_work_orders w ON w.id = c.work_order_id WHERE c.warranty_id = ? ORDER BY c.created_at').all(x.id)
       .map((c) => ({ ...c, os_code: osNumber(c.number), status_label: CLAIM_STATUS[c.status] })),
   };
 }
@@ -257,24 +311,35 @@ export function decideClaim(cid, actor, claimId, b = {}) {
 export function orderWarranty(cid, actor, osId) {
   viewer(actor);
   const w = orderOf(cid, actor, osId);
+  const hits = hitsForOrder(cid, w);
   return {
     work_order_id: w.id, status: w.status,
     registered: db.prepare('SELECT * FROM fleet_warranties WHERE work_order_id = ? AND company_id = ? ORDER BY id').all(w.id, cid).map(view),
-    hits: hitsForOrder(cid, w),
+    hits, hits_total: hits.total, hits_cortada: hits.cortada, // 224: no máximo TETO_HITS; o total diz quantas batem
     items: db.prepare('SELECT id, kind, description FROM fleet_work_order_items WHERE work_order_id = ? AND removed_at IS NULL ORDER BY position, id').all(w.id),
     categories: Object.fromEntries(Object.entries(CATEGORIES).map(([k, c]) => [k, c.label])), kinds: KINDS,
     can_edit: can(actor, 'manutencao.editar'),
   };
 }
 
-/** OS em aberto em que um defeito com garantia vigente voltou e ninguém decidiu ainda. */
-export function pendingAlerts(cid) {
-  const out = [];
-  for (const w of db.prepare(`SELECT * FROM fleet_work_orders WHERE company_id = ? AND status IN (${OPEN_OS.map(() => '?').join(',')})`).all(cid, ...OPEN_OS)) {
-    for (const h of hitsForOrder(cid, w)) if (!h.claim) out.push({ work_order_id: w.id, os_code: osNumber(w.number), vehicle_id: w.vehicle_id, plate: w.plate, problem: w.problem, opened_date: w.opened_date, warranty: h.warranty, reason: h.reason });
+/**
+ * OS em aberto em que um defeito com garantia vigente voltou e ninguém decidiu ainda: { list, total, cortada }.
+ * `list` tem no máximo `teto` linhas (TETO_ALERTAS); `total` conta todas. `sc` = escopo de unidade de quem olha.
+ */
+export function alertasPendentes(cid, { teto = TETO_ALERTAS, sc = null } = {}) {
+  const list = []; let total = 0; const memo = new Map();
+  const sql = `SELECT * FROM fleet_work_orders WHERE company_id = ? AND status IN (${OPEN_OS.map(() => '?').join(',')})${sc ? vehicleScopeSql(sc, 'vehicle_id') : ''}`;
+  for (const w of (sc ? db.prepare(sql) : q(sql)).all(cid, ...OPEN_OS)) { // com escopo o texto muda por pessoa: não guarda
+    total += cruzar(cid, w, ({ x, reason }) => {
+      if (list.length >= teto) return false;
+      list.push({ work_order_id: w.id, os_code: osNumber(w.number), vehicle_id: w.vehicle_id, plate: w.plate, problem: w.problem, opened_date: w.opened_date, warranty: view(x), reason });
+      return list.length < teto;
+    }, { semDecisao: true, memo });
   }
-  return out;
+  return { list, total, cortada: total > list.length };
 }
+/** A lista de alertasPendentes (até TETO_ALERTAS linhas). */
+export function pendingAlerts(cid) { return alertasPendentes(cid).list; }
 
 export function listWarranties(cid, actor, { status = 'vigentes', vehicle_id = '' } = {}) {
   viewer(actor);
@@ -289,8 +354,9 @@ export function listWarranties(cid, actor, { status = 'vigentes', vehicle_id = '
   const list = status === 'todas' ? scoped : scoped.filter((x) => (status === 'vencidas' ? x.validity === 'vencida' : status === 'canceladas' ? x.validity === 'cancelada' : x.validity === 'vigente'));
   const acionadas = db.prepare(`SELECT c.*, x.description, x.vehicle_id, x.supplier_name, w.number, w.plate FROM fleet_warranty_claims c JOIN fleet_warranties x ON x.id = c.warranty_id JOIN fleet_work_orders w ON w.id = c.work_order_id
     WHERE c.company_id = ? AND c.status = 'acionada' ORDER BY c.created_at`).all(cid).map((c) => ({ ...c, os_code: osNumber(c.number), status_label: CLAIM_STATUS[c.status] }));
+  const pend = alertasPendentes(cid, { sc }); // 224 (P-222a): com teto, e o escopo de unidade já na consulta
   return {
-    list, ...tetoDe(levarTeto(brutas, list)), alerts: keepInScope(cid, scopeOf(actor, cid), pendingAlerts(cid)), claims_open: keepInScope(cid, scopeOf(actor, cid), acionadas),
+    list, ...tetoDe(levarTeto(brutas, list)), alerts: keepInScope(cid, sc, pend.list), alerts_total: pend.total, alerts_cortada: pend.cortada, claims_open: keepInScope(cid, scopeOf(actor, cid), acionadas),
     summary: { vigentes: scoped.filter((x) => x.validity === 'vigente').length },
     categories: Object.fromEntries(Object.entries(CATEGORIES).map(([k, c]) => [k, c.label])), kinds: KINDS, can_edit: can(actor, 'manutencao.editar'),
   };
@@ -303,10 +369,16 @@ f.extraAlerts.push((v) => {
   const withW = f.batchRows('warranty_on', v.id, (j) => db.prepare(`SELECT DISTINCT vehicle_id FROM fleet_warranties WHERE vehicle_id IN ${f.BATCH_IDS} AND status = 'ativa'`).all(j)); // 141: em lote nas listas
   if (withW ? !withW.length : !db.prepare("SELECT 1 FROM fleet_warranties WHERE vehicle_id = ? AND status = 'ativa' LIMIT 1").get(v.id)) return [];
   const out = [];
-  for (const w of db.prepare(`SELECT * FROM fleet_work_orders WHERE vehicle_id = ? AND status IN (${OPEN_OS.map(() => '?').join(',')}) ORDER BY id`).all(v.id, ...OPEN_OS)) {
-    const hits = hitsForOrder(v.company_id, w).filter((h) => !h.claim);
-    if (hits.length) out.push({ kind: 'garantia', level: 'vencido', text: `${osNumber(w.number)} pode estar na garantia: ${hits.map((h) => h.warranty.description).join(', ')}` });
+  // 224 (P-222a): até TETO_OS_CARRO ordens em aberto por carro e até TETO_HITS nomes de garantia por ordem; sem montar a
+  // garantia completa (aqui só o nome dela é usado). O que passar do teto é dito no próprio aviso.
+  const abertas = q(`SELECT * FROM fleet_work_orders WHERE vehicle_id = ? AND status IN (${OPEN_OS.map(() => '?').join(',')}) ORDER BY id LIMIT ${TETO_OS_CARRO + 1}`).all(v.id, ...OPEN_OS);
+  const memo = new Map();
+  for (const w of abertas.slice(0, TETO_OS_CARRO)) {
+    const nomes = [];
+    const total = cruzar(v.company_id, w, ({ x }) => { nomes.push(x.description); return nomes.length < TETO_HITS; }, { semDecisao: true, memo });
+    if (total) out.push({ kind: 'garantia', level: 'vencido', text: `${osNumber(w.number)} pode estar na garantia: ${nomes.join(', ')}${total > nomes.length ? ` e mais ${total - nomes.length}` : ''}` });
   }
+  if (abertas.length > TETO_OS_CARRO) out.push({ kind: 'garantia', level: 'info', text: `Garantias: só as ${TETO_OS_CARRO} primeiras ordens de serviço em aberto deste carro foram conferidas (há mais)` });
   return out;
 });
 

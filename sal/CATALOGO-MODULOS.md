@@ -1354,3 +1354,11 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Jurídico | Listas de escolha de cliente e colaborador ignoram acento | ✅ | test/222-b |
 | Governança | Fila de decisões mostra o nome do tipo de documento | ✅ | test/223-nomes-na-fila.test.js |
 
+## Frente 224 — teto no cruzamento de garantias e defeitos de tela (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Frota | Garantias: cruzamento com ordens de serviço com tetos, total e aviso de corte; consultas preparadas uma vez | ✅ | src/frota/garantia.js; test/224-a-garantia-cruzamento.test.js |
+| Cadastros LOCAVIA | Cada abertura de aba tem a sua área de desenho; a aba marcada rola para a vista | ✅ | public/locavia-186.js; test/224-b-telas.test.js |
+| Site | Solicitação aberta pela equipe não aparece como "Nova resposta"; unidade por extenso no plural (depende de republicar o site) | ✅ | src/portal/accounts.js; test/224-b-telas.test.js |
+

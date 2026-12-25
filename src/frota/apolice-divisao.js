@@ -84,6 +84,21 @@ function fleetIntervals(cid, cache) {
  * Cobertura da apólice: { mode, from, to (fim efetivo), intervals: [{ vehicle_id, from, to }], flag }.
  * cache: Map opcional (carros ativos da frota por empresa) para reaproveitar entre apólices.
  */
+// 224 (P-222a): os cruzamentos lançamento × apólice e documento × apólice procuravam os períodos do carro percorrendo
+// TODOS os períodos de cada apólice a cada par. Índice por carro, montado uma vez por cobertura (mesma ordem de antes).
+const porCarro = new WeakMap();
+const SEM_PERIODO = Object.freeze([]);
+/** Períodos da cobertura `cov` para o carro (na ordem de `cov.intervals`). */
+export function intervalsOfVehicle(cov, vehicleId) {
+  let m = porCarro.get(cov);
+  if (!m) {
+    m = new Map();
+    for (const x of cov.intervals) { const a = m.get(x.vehicle_id); if (a) a.push(x); else m.set(x.vehicle_id, [x]); }
+    porCarro.set(cov, m);
+  }
+  return m.get(vehicleId) || SEM_PERIODO;
+}
+
 export function policyCoverage(p, cache = null) {
   const from = p.start_date;
   const to = effectiveEnd(p);
@@ -221,7 +236,7 @@ export function probableDuplicates(cid, docs, docPeriod) {
   for (const d of seg) {
     const per = docPeriod(d);
     for (const { p, cov } of pols) {
-      const mine = cov.intervals.filter((x) => x.vehicle_id === d.vehicle_id);
+      const mine = intervalsOfVehicle(cov, d.vehicle_id);
       if (!mine.length) continue;
       const nd = norm(d.number), np = norm(p.policy_number);
       const sameNumber = nd.length >= 4 && np.length >= 4 && (nd === np || (Math.min(nd.length, np.length) >= 5 && (nd.includes(np) || np.includes(nd))));

@@ -484,9 +484,11 @@ const ownedWhere = (a) => (a.audience === 'fornecedor' && a.supplier_id
   ? { sql: "company_id = ? AND audience = 'fornecedor' AND (account_id = ? OR phone IN (?, ?) OR supplier_id = ?)", args: [COMPANY, a.id, ...phoneVariants(a.phone), a.supplier_id] }
   : { sql: 'company_id = ? AND audience = ? AND (account_id = ? OR (doc IS NOT NULL AND doc = ?) OR phone IN (?, ?))', args: [COMPANY, a.audience, a.id, a.doc, ...phoneVariants(a.phone)] });
 
+// 224 (P-223a): a ABERTURA não é resposta. Solicitação aberta pela equipe em nome do cliente (staffCreateRequest grava o
+// evento "criada" com autor "equipe") aparecia na conta do site como "Nova resposta da equipe" sem resposta nenhuma.
 export function myRequests(a) {
   const w = ownedWhere(a);
-  return db.prepare(`SELECT r.*, (SELECT author FROM portal_events e WHERE e.request_id = r.id AND e.internal = 0 AND e.author != 'sistema' ORDER BY e.at DESC, e.id DESC LIMIT 1) AS last_author
+  return db.prepare(`SELECT r.*, (SELECT author FROM portal_events e WHERE e.request_id = r.id AND e.internal = 0 AND e.author != 'sistema' AND e.kind != 'criada' ORDER BY e.at DESC, e.id DESC LIMIT 1) AS last_author
     FROM portal_requests r WHERE ${w.sql} ORDER BY r.created_at DESC LIMIT 200`).all(...w.args).map((r) => ({
     protocol: r.protocol, type: r.type, label: store.TYPES[r.type]?.label || r.type, icon: store.TYPES[r.type]?.icon || '•',
     status: r.status, status_label: store.STATUSES[r.status], open: store.OPEN_STATUSES.includes(r.status),

@@ -240,6 +240,8 @@
   }
 
   // =================================================================== ⏳ Aging
+  // 224 (P-223a): CNPJ/CPF com pontuação (o formatador das outras telas); o que não tem 11 ou 14 dígitos sai como veio
+  const docBr = (d) => ([11, 14].includes(String(d || '').replace(/\D/g, '').length) && typeof fmtDocJs === 'function' ? fmtDocJs(d) : String(d || ''));
   async function renderAging() {
     const el = $('#cbAging');
     const aud = $('#cbAgAud')?.value || 'cliente';
@@ -258,7 +260,7 @@
         ${d.audience === 'cliente' ? `<div class="ds-kpi"><span class="ds-kpi-label">Encargos estimados</span><strong class="ds-kpi-value ds-num">${d.encargos_configurados ? brl(d.totals.encargos) : '—'}</strong><span class="ds-kpi-delta">${d.encargos_configurados ? 'multa e juros até a data' : 'não configurados'}</span></div>` : ''}
       </div>
       <div class="ds-table-wrap"><table class="ds-table"><tr><th>Quem</th>${d.faixas.map((f) => `<th class="ds-num">${esc(f.label)}</th>`).join('')}<th class="ds-num">Total</th></tr>
-        ${d.list.map((g) => `<tr><td>${esc(g.name || '')}${g.em_acordo ? ' 🤝' : ''}<br><small class="muted">${esc(g.doc)}</small></td>${d.faixas.map((f) => `<td class="ds-num">${g[f.key] ? brl(g[f.key]) : ''}</td>`).join('')}<td class="ds-num"><b>${brl(g.total)}</b></td></tr>`).join('') || `<tr><td colspan="${d.faixas.length + 2}" class="muted">Nada em aberto.</td></tr>`}
+        ${d.list.map((g) => `<tr><td>${esc(g.name || '')}${g.em_acordo ? ' 🤝' : ''}<br><small class="muted">${esc(docBr(g.doc))}</small></td>${d.faixas.map((f) => `<td class="ds-num">${g[f.key] ? brl(g[f.key]) : ''}</td>`).join('')}<td class="ds-num"><b>${brl(g.total)}</b></td></tr>`).join('') || `<tr><td colspan="${d.faixas.length + 2}" class="muted">Nada em aberto.</td></tr>`}
         <tr><td><b>Total</b></td>${d.faixas.map((f) => `<td class="ds-num"><b>${brl(d.totals[f.key])}</b></td>`).join('')}<td class="ds-num"><b>${brl(d.totals.total)}</b></td></tr></table></div>`;
     $('#cbAgAud').value = d.audience;
     $('#cbAgAud').onchange = renderAging; $('#cbAgRef').onchange = renderAging;

@@ -220,13 +220,15 @@
   }
 
   // ------------------------------------------------------------------ NF de entrada
+  // 224 (P-223a): CNPJ/CPF com pontuação (o formatador das outras telas); o que não tem 11 ou 14 dígitos sai como veio
+  const docBr = (d) => ([11, 14].includes(String(d || '').replace(/\D/g, '').length) && typeof fmtDocJs === 'function' ? fmtDocJs(d) : String(d || ''));
   async function renderNf() {
     const el = body();
     if (!can('compras.nf_entrada') && !can('compras.gerenciar') && !can('financeiro.ver')) { dsEmpty(el, { icone: '🔒', titulo: 'Sem acesso' }); return; }
     const rNf = await api(`${API}/nf-entrada?com_total=1`); const list = rNf.list; // 221 (P-219a)
     el.innerHTML = `${can('compras.nf_entrada') ? `<form class="ds-toolbar" id="p170NfX"><label>Importar XML da NF-e <input type="file" name="file" accept=".xml,text/xml" required></label><button class="btn">Importar</button><button class="btn ghost" type="button" id="p170NfNew">+ Lançar manualmente</button></form>` : ''}
       ${window.avisoTetoHtml?.(rNf, 'notas de entrada', 'Aparecem as de entrada mais recente. O arquivo de Impressos (Cadastros LOCAVIA) leva todas.') || ''}
-      ${table(['Nº/Série', 'Fornecedor', 'Entrada', 'Valor', 'Impostos', 'Situação', ''], list.map((n) => `<tr><td>${esc(n.number)}-${esc(n.series)}</td><td>${esc(n.supplier_name)}<br><small class="ds-muted">${esc(n.supplier_doc)}</small></td><td>${d8(n.entry_date)}</td><td class="ds-num">${money(n.doc_cents)}</td><td class="ds-num">${money(n.taxes_cents)}</td><td>${dsBadge(n.status_label, n.status === 'lancada' ? 'ok' : n.status === 'cancelada' ? 'muted' : 'warn')}</td><td><button class="btn small" type="button" data-nf="${n.id}">Abrir</button></td></tr>`), 'Nenhuma nota.')}`;
+      ${table(['Nº/Série', 'Fornecedor', 'Entrada', 'Valor', 'Impostos', 'Situação', ''], list.map((n) => `<tr><td>${esc(n.number)}-${esc(n.series)}</td><td>${esc(n.supplier_name)}<br><small class="ds-muted">${esc(docBr(n.supplier_doc))}</small></td><td>${d8(n.entry_date)}</td><td class="ds-num">${money(n.doc_cents)}</td><td class="ds-num">${money(n.taxes_cents)}</td><td>${dsBadge(n.status_label, n.status === 'lancada' ? 'ok' : n.status === 'cancelada' ? 'muted' : 'warn')}</td><td><button class="btn small" type="button" data-nf="${n.id}">Abrir</button></td></tr>`), 'Nenhuma nota.')}`;
     const fx = el.querySelector('#p170NfX');
     if (fx) {
       fx.onsubmit = async (e) => { e.preventDefault(); try { const n = await api(`${API}/nf-entrada/xml`, { method: 'POST', body: new FormData(fx) }); dsToast('XML importado: confira e confirme'); nfDetail(n.id); } catch (x) { err(x); } };
@@ -261,7 +263,7 @@
     el.innerHTML = `<div class="ds-toolbar"><button class="btn ghost" type="button" data-back>← Notas</button>
       ${ed && n.status === 'conferencia' ? '<button class="btn" type="button" data-nact="confirmar">Confirmar conferência</button>' : ''}${ed && n.status === 'lancada' && !live ? '<button class="btn" type="button" data-nact="gerar">Gerar pagamento (rascunho)</button>' : ''}
       ${ed && live ? '<button class="btn ghost" type="button" data-nact="estornar">Estornar pagamento</button>' : ''}${ed && !live ? '<button class="btn ghost" type="button" data-nact="oc">Adicionar itens da OC</button>' : ''}${ed ? '<button class="btn ghost" type="button" data-nact="cancelar">Cancelar nota</button>' : ''}</div>
-      <h3 class="ds-h">NF ${esc(n.number)}-${esc(n.series)} ${dsBadge(n.status_label)} <small class="ds-muted">${esc(n.supplier_name)} · ${esc(n.supplier_doc)}</small></h3>
+      <h3 class="ds-h">NF ${esc(n.number)}-${esc(n.series)} ${dsBadge(n.status_label)} <small class="ds-muted">${esc(n.supplier_name)} · ${esc(docBr(n.supplier_doc))}</small></h3>
       ${n.warnings.map((w) => `<p class="ds-alert">⚠️ ${esc(w)}</p>`).join('')}
       <p>Emissão ${d8(n.issue_date)} · Entrada ${d8(n.entry_date)} · Escrituração ${d8(n.bookkeeping_date)} · Documento <b>${money(n.doc_cents)}</b> · Desconto ${money(n.discount_cents)} · Acréscimo ${money(n.addition_cents)}${n.access_key ? `<br><small>Chave ${esc(n.access_key)}</small>` : ''}${n.nature_text ? `<br><small>Natureza: ${esc(n.nature_text)}</small>` : ''}</p>
       <h4 class="ds-section-title">Impostos</h4>${table(['Imposto', 'Base', 'Valor', 'Total retido'], Object.values(n.taxes).filter((t) => t.base_cents || t.value_cents || t.withheld_cents).map((t) => `<tr><td>${esc(t.label)}</td><td class="ds-num">${money(t.base_cents)}</td><td class="ds-num">${money(t.value_cents)}</td><td class="ds-num">${money(t.withheld_cents)}</td></tr>`), 'Sem impostos informados.')}

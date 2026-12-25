@@ -86,7 +86,7 @@ export function apoio(page, base) {
       }
       await A.rolarTopo();
       // a aba aberta aparece na barra de abas (as barras compridas rolam para o lado) e nenhum botão fica com o contorno de foco
-      await page.evaluate(() => { document.activeElement?.blur?.(); const ab = [...document.querySelectorAll('dialog[open]')]; (ab[ab.length - 1] || document).querySelectorAll('button.active').forEach((b) => b.scrollIntoView({ block: 'nearest', inline: 'center' })); });
+      await page.evaluate(() => { document.activeElement?.blur?.(); const ab = [...document.querySelectorAll('dialog[open]')]; (ab[ab.length - 1] || document).querySelectorAll('button.active, [role="tab"][aria-selected="true"]').forEach((b) => b.scrollIntoView({ block: 'nearest', inline: 'center' })); }); // 224: abas marcadas só com aria-selected (Cadastros LOCAVIA)
       await page.waitForTimeout(200);
     },
     ir: (url) => page.goto(base + url),

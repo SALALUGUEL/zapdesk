@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 14 |
-| Resolvidas | 171 |
-| **Total de pendências** | **357** |
+| Abertas — desenvolvimento | 12 |
+| Resolvidas | 175 |
+| **Total de pendências** | **359** |
 
 Dentro de "dependem do dono":
 
@@ -348,10 +348,8 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-216a** | Contabilidade: "Gerar do Financeiro" e "lançar em lote" de um mês cheio (cerca de 2.000 lançamentos) ainda podem passar de 0,5 s; medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | São gravações; as leituras ficaram abaixo de 0,3 s na máquina de desenvolvimento. Não medido em produção. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-219e** | Medir o Relatório de atendimento com mais de 6.000 atendimentos e as listas de RH, jurídico, patrimônio, compras, recibos e contabilidade com dados (a base do ensaio não os povoa); planilha completa de Faturas leva 0,61 s com 19.841 faturas. | Nada passou de 0,5 s nas listas medidas, na máquina de desenvolvimento. |
-| **P-223a** | Defeitos de tela vistos nas imagens da frente 223: CNPJ e CPF sem pontuação em Notas de entrada e no Aging; palavra "audit" em Licenciados › Regras; texto de Frota › Pendências sem recall e garantia; botão Marcar origem numa linha só dele; "6 jogo" (unidade sem plural) e "Nova resposta da equipe" em solicitação aberta pela própria equipe, na conta do site. | Nenhum impede o uso; as imagens mostram a tela como está. |
-| **P-223b** | Cadastros LOCAVIA › Frota: em captura completa a foto saiu com a fila de abas rolada e, uma vez, com o conteúdo de outra aba — ver se é defeito de tela ou só da captura. Cerca de 50 imagens do Manual mostram alguns registros a menos que os dados de exemplo de hoje. | A imagem publicada está certa; legendas citam nomes, não números. |
-| **P-222a** | Cruzamento de garantias com ordens de serviço por carro sem teto: com volume extremo num carro só (1.003 garantias e 606 ordens) o painel de alertas do Lion levou o servidor de ensaio a mais de 7 GB de memória. Pôr teto no cruzamento. | Volume irreal para um carro; visto no ensaio da frente 222. |
-| **P-222b** | Medir com volume, e como pessoa restrita a unidade, as contagens das listas da frente 222 (a base do ensaio não tem esses dados); abrir Garantias e Carteira de vendedores com lista cortada; conferir a troca de aba do "Abrir esta tela" depois de uma aba com 5.000 linhas; nova tentativa no envio do roteiro de ensaio da migração quando a conexão ociosa cai. | Nenhuma das contagens medidas passou de 0,5 s. |
+| **P-224a** | Medir com volume as listas da frente 222 que ficaram sem dados na cópia de medição (feriados, férias coletivas, ciclos, fechamentos de RH, ordens encerradas, alienação, assistência, contratos de fornecedor) e o relatório de medições, que leva de 0,3 a 0,5 s para montar 2.000 fichas; a atribuição de origem do Marketing lê todas as origens e pedidos a cada chamada. | As medidas feitas ficaram abaixo de 0,5 s (docs/DESEMPENHO-216.md, seção "Frente 224"). |
+| **P-224b** | Descobrir por que os candidatos a notificação do Jurídico respondem "sem permissão" a quem é restrito a unidade e tem as permissões do Jurídico e do Financeiro. | Pode ser regra de propósito; visto no ensaio da frente 224, não investigado. |
 
 ## Resolvidas
 
@@ -530,6 +528,10 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-221b** | 24/12/2026, frente 222 (tempos na base grande, nenhum acima de 0,5 s; "falha antes" de test/221-b registrada; 22 telas abertas no computador e no celular com lista cortada) | docs/DESEMPENHO-216.md, seção "Frente 222" |
 | **P-221c** | 24/12/2026, frente 222 (procura de Conversas sem acento; descontos e indicações do Marketing na fila das Alçadas informam corte) | test/222-b |
 | **P-220a** | 24/12/2026, frente 222 (listas de escolha de cliente e colaborador do Jurídico ignoram acento) | test/222-b |
+| **P-222a** | 25/12/2026, frente 224 (causa: consulta preparada a cada par garantia × ordem; preparadas uma vez, tetos com total e aviso; resultado idêntico em volume normal; 1.003 × 606 num carro responde em menos de 0,2 s) | test/224-a-garantia-cruzamento.test.js; docs/DESEMPENHO-216.md |
+| **P-222b** | 25/12/2026, frente 224 (Garantias e Carteira com lista cortada vistas no computador e no celular; nova tentativa nos roteiros de ensaio; medição com volume e como pessoa restrita; Origem dos leads de 711 para 135 ms) | docs/DESEMPENHO-216.md, seção "Frente 224" |
+| **P-223a** | 25/12/2026, frente 224 (CNPJ e CPF com pontuação, "registro de auditoria", texto de Pendências, botão Marcar origem, "Nova resposta" só com resposta de verdade; o plural da unidade na área do fornecedor depende de o dono republicar o site) | test/224-b-telas.test.js |
+| **P-223b** | 25/12/2026, frente 224 (era defeito de tela: resposta atrasada de uma aba escrevia por cima da outra em Cadastros LOCAVIA; cada abertura tem a sua área) | test/224-b-telas.test.js; test/191-locavia-abas.test.js |
 
 ## Histórico por frente
 
@@ -980,4 +982,7 @@ Defeitos corrigidos: em A faturar, itens já faturados escondiam os que faltavam
 
 ### Frente 222 — listas restantes e medição (24/12/2026)
 - P-221a, P-221b, P-221c, P-220a resolvidas; P-222a, P-222b (dev).
+
+### Frente 224 — teto no cruzamento de garantias e defeitos de tela (25/12/2026)
+- P-222a, P-222b, P-223a, P-223b resolvidas; P-224a, P-224b (dev).
 
