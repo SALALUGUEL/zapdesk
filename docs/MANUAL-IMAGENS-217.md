@@ -57,6 +57,23 @@ Sete imagens, todas abertas depois de refeitas, porque a tela mudou (P-223a e P-
 `locavia-frota` (conferência da correção da aba). Contagem depois da frente 224: 302 imagens — certa 158 · legenda
 corrigida 41 · recapturada 98 · problema que ficou 5. Pasta: 8.435.880 bytes; maior arquivo: `manual-inicio.webp`.
 
+## Frente 227 — duas imagens novas (P-226b)
+
+Duas imagens novas, abertas depois de feitas:
+
+- `comercial-contrato-faturas` (🦁 Comercial › Pedidos › pedido › cartão **📄 Contrato**, com o quadro **🧾 Faturas deste
+  contrato**), 25.392 bytes — citada na tarefa "Ver as faturas de um contrato" do capítulo Contratos emitidos;
+- `bi-relatorio-seminovos` (📊 Orçamento e BI › 📈 Relatórios, relatório "Seminovos: vendas aprovadas por vendedor"),
+  33.714 bytes — citada no capítulo Relatórios.
+
+Dado fictício acrescentado ao roteiro (`scripts/manual-capturas-dados.mjs`, bloco "227"): dois carros de exemplo
+(EXE9K10 e EXE9L11) liberados para venda e vendidos, com vendedor e tipo de mídia, para os relatórios por vendedor e por
+tipo de mídia terem linhas. As duas imagens foram feitas DEPOIS das correções de tela da frente (gráfico em reais, e
+não em centésimos; coluna Total do quadro de faturas à vista). **Não foi refeita** nenhuma das imagens antigas: as
+telas que listam carros ou vendas de veículos (Frota, Patrimônio frota) passam a ter dois carros vendidos e duas
+vendas a mais nos dados de exemplo do que as imagens atuais mostram — refazer na próxima passada de imagens.
+Pasta depois da frente: 305 arquivos, 8.525.600 bytes.
+
 ## Frente 226 — imagem nova
 
 Uma imagem nova, aberta depois de feita: `comercial-reajuste-lote` (🦁 Comercial › 💡 Precificação › Sugestões ›
@@ -143,6 +160,7 @@ contratos e o hub de relatórios continuam iguais ao que as imagens mostram. Pas
 | bi-metas.webp | orcamento-bi/metas | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há meta. Texto ajustado: alt. |
 | bi-orcado-realizado.webp | orcamento-bi/orcado-realizado | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: sem orçamento, a legenda diz. Texto ajustado: alt e legenda. |
 | bi-orcamento.webp | orcamento-bi/orcamento | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há orçamento. Texto ajustado: alt. |
+| bi-relatorio-seminovos.webp | orcamento-bi/relatorios | recapturada | Frente 227: imagem nova. Relatório de seminovos por vendedor com duas vendas aprovadas de exemplo; aberta depois de feita. |
 | bi-relatorios-salvos.webp | orcamento-bi/relatorios-salvos | certa | listas vazias, a legenda diz |
 | bi-relatorios.webp | orcamento-bi/relatorios | recapturada | Refeita na frente 218 depois da correção da tela. Antes: o campo Relatório passava por cima do campo De. |
 | clientes-carteira-restricao.webp | clientes/carteira-restricao | certa |  |
@@ -153,6 +171,7 @@ contratos e o hub de relatórios continuam iguais ao que as imagens mostram. Pas
 | clientes-lista.webp | clientes/cadastro | certa |  |
 | clientes-relacionamento.webp | clientes/relacionamento | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há restrição nem cita Mesclagens e Configurar. Texto ajustado: alt. |
 | clientes-segmentos.webp | clientes/segmentos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há segmento. Texto ajustado: alt. |
+| comercial-contrato-faturas.webp | comercial/contratos | recapturada | Frente 227: imagem nova. Cartão do contrato com o quadro Faturas deste contrato (uma fatura de exemplo); aberta depois de feita. |
 | comercial-contratos-a-vencer.webp | comercial/contratos-a-vencer | recapturada | Frente 223: a tela deixou de estar vazia — o contrato da locação em andamento recebe a via assinada de exemplo e aparece em A vencer, com os botões Abrir, Renovar e Tarefa. Imagem refeita e aberta; alt reescrito. |
 | comercial-contratos-dados-empresa.webp | comercial/contratos-dados-empresa | certa |  |
 | comercial-contratos-modelo.webp | comercial/contratos-modelo | certa |  |

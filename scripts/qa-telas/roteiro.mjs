@@ -49,6 +49,18 @@ export const FICHAS = [
   { nome: 'Carteira de clientes', ir: async (A, D, T) => { await A.modulo('#btnCrm'); await A.clicar('#f174Carteira', { espera: 1200 }); await T(); await A.clicarTexto('Restrição por carteira', { espera: 1200 }); await T('Restrição por carteira'); } },
   // ------------------------------------------------------------------ 7. Locações › pedido › Ver / imprimir
   { nome: 'Pedido aguardando decisão', ir: async (A, D, T) => { await tela('#btnCom', 'comList')(A); await A.clicar(`#comDlg tr[data-resv="${D.resvPendente}"]`, { espera: 1200 }); await T(); } },
+  // 227 (P-226b): o quadro "Faturas deste contrato" no cartão do contrato (o pedido da locação de exemplo tem contrato e fatura)
+  { nome: 'Faturas do contrato (cartão do contrato)', ir: async (A, D, T) => { await tela('#btnCom', 'comList')(A); await A.clicar(`#comDlg tr[data-resv="${D.resv}"]`, { espera: 1500 }); await A.page.waitForSelector('[data-ctx226] [data-ctx226-fat]', { timeout: 8000 }); await A.page.evaluate(() => document.querySelector('[data-ctx226]').scrollIntoView({ block: 'center' })); await A.pausa(300); await T(); } },
+  // 227 (P-226b): os cinco relatórios da frente 226 no 📊 BI, um por um, e o detalhe da linha (o que se usa no celular)
+  { nome: 'Relatório do BI', ir: async (A, D, T) => {
+    await tela('#btnOrc', 'orcRel')(A);
+    for (const [chave, nome] of [['seminovos_a_venda', 'Seminovos à venda'], ['seminovos_vendas', 'Seminovos: vendas do período'], ['seminovos_por_vendedor', 'Seminovos por vendedor'], ['seminovos_por_midia', 'Seminovos por tipo de mídia'], ['posicao_frota', 'Posição da frota']]) {
+      await A.escolher('#orcRK', chave); await A.clicar('[data-orc=ver-rel]', { espera: 1500 });
+      await A.page.waitForSelector('#orcRTab tbody tr', { timeout: 8000 }); // sem linha, o relatório não foi exercitado: aparece como "navegacao"
+      await T(nome);
+      await A.clicar('#orcRTab tbody tr.ds-click', { espera: 400 }); await T(`${nome} › detalhe da linha`);
+    }
+  } },
   { nome: 'Pedido aprovado com contrato', ir: async (A, D, T) => { await tela('#btnCom', 'comList')(A); await A.clicar(`#comDlg tr[data-resv="${D.resvAprovada}"]`, { espera: 1200 }); await T(); await A.clicarTexto('Ver / imprimir', { espera: 1500 }); await T('Contrato (ver e imprimir)'); } },
   { nome: 'Locação encerrada (pedido com fechamento)', ir: async (A, D, T) => { await tela('#btnCom', 'comList')(A); await A.clicar(`#comDlg tr[data-resv="${D.resv}"]`, { espera: 1200 }); await T(); } },
   { nome: 'Fechamento da locação', ir: async (A, D, T) => { await tela('#btnCom', 'comRent', 'fechar')(A); await A.clicarTexto('Conferir e fechar', { espera: 1300 }); await T(); } },

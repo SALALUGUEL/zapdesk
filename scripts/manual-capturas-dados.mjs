@@ -516,6 +516,21 @@ export async function semear(api, { dataDir } = {}) {
       await api.post('/api/frota-patrimonio/vendas', { entity_id: D.ent, customer_doc: k5.doc, customer_name: k5.name, items: [{ vehicle_id: carroVenda.id, value: '45.000,00' }] });
     }
   }
+  // 227: duas vendas APROVADAS, com vendedor e tipo de mídia, para os relatórios de seminovos do 📊 BI (por vendedor e por
+  // mídia só somam as aprovadas). A aprovação gera a conta a receber em rascunho, como na venda de verdade.
+  const equipe227 = await api.get('/api/users');
+  const vendedor227 = (Array.isArray(equipe227) ? equipe227 : []).find((u) => u.username === 'bruno.vendedor');
+  for (const [placa, marca, modelo, km, pedido, valor, comprador, midia, vendedor] of [
+    ['EXE9K10', 'Fiat', 'Mobi', 91200, '41.000,00', '40.500,00', k3, 'portal', { seller_user_id: vendedor227?.id }],
+    ['EXE9L11', 'Renault', 'Kwid', 104500, '38.500,00', '37.900,00', k4, 'indicacao', { seller_name: 'Vendedor Exemplo (externo)' }]]) {
+    const carro = await api.post('/api/frota/veiculos', { plate: placa, brand: marca, model: modelo, year: 2021, color: 'Branco', km, category: 'Popular', unit_id: D.un1, purchase: '49.000,00', purchase_date: '2021-02-15', ipva_due: `${ano + 1}-03-31`, licensing_due: `${ano + 1}-06-30`, insurance_due: `${ano + 1}-08-15` });
+    if (!carro.id) continue;
+    const desm = await api.post('/api/frota/desmobilizacao', { vehicle_id: carro.id, reason: 'venda', motive: 'Renovação da frota (exemplo)', asking: pedido });
+    if (!desm.id) continue;
+    await api.post(`/api/frota-patrimonio/desmobilizacao/${desm.id}/liberar-venda`, { justification: 'Checagens feitas no pátio; documentos em ordem (exemplo)' });
+    const venda = await api.post('/api/frota-patrimonio/vendas', { entity_id: D.ent, customer_doc: comprador.doc, customer_name: comprador.name, media_type: midia, ...vendedor, items: [{ vehicle_id: carro.id, value: valor }] });
+    if (venda.id) await api.post(`/api/frota-patrimonio/vendas/${venda.id}/aprovar`, { confirm_cents: venda.total_cents });
+  }
   // Solicitações › Fornecedores: dois cadastros abertos pela equipe em nome do fornecedor (o mesmo formulário do site);
   // o primeiro é aprovado (é o que entra na área do fornecedor do site), o segundo fica em análise
   const credenciar = async (campos) => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) for (const x of [].concat(v)) f.append(k, x); return api.post('/api/portal/requests', f); };

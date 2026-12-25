@@ -126,6 +126,8 @@ export const ROTEIRO = [
   { arquivo: 'comercial-tabela-precos', ir: tela('#btnCom', 'comPrices') },
   { arquivo: 'comercial-tarifa-calendario', ir: async (A) => { await tela('#btnCom', 'comPricing')(A); await A.clicar('[data-t183]', { espera: 1200 }); await A.rolarTopo(); } },
   // 226: reajuste da tarifa base em lote — formulário preenchido com a prévia (nada é gravado: a foto para antes de "Criar propostas")
+  // 227 (P-226b): o quadro "Faturas deste contrato" no cartão do contrato do pedido da locação de exemplo
+  { arquivo: 'comercial-contrato-faturas', alvo: '#cdContract', ir: async (A, D) => { await A.modulo('#btnCom'); await A.aba('comList'); await A.clicar(`#comDlg tr[data-resv="${D.resv}"]`, { espera: 1500 }); await A.page.waitForSelector('[data-ctx226] [data-ctx226-fat]', { timeout: 8000 }); await A.page.evaluate(() => document.querySelector('#cdContract').scrollIntoView({ block: 'center' })); await A.pausa(300); } },
   { arquivo: 'comercial-reajuste-lote', alturaMax: 900, ir: async (A) => { await tela('#btnCom', 'comPricing')(A); await A.clicar('#pxTabs [data-px="sug"]', { espera: 1200 }); await A.clicar('#pxLoteOpen', { espera: 500 }); await A.preencher('#pxLoteForm [name="valor"]', '5'); await A.preencher('#pxLoteForm [name="motivo"]', 'Reajuste anual da tabela'); await A.clicar('#pxLoteForm button[type="submit"]', { espera: 1200 }); await A.page.evaluate(() => document.querySelector('#pxLoteForm')?.scrollIntoView({ block: 'start' })); } },
 
   // ------------------------------------------------------------------ Frota
@@ -203,6 +205,8 @@ export const ROTEIRO = [
 
   // ------------------------------------------------------------------ BI e relatórios
   { arquivo: 'bi-relatorios', ir: async (A) => { await tela('#btnOrc', 'orcRel')(A); await A.escolher('#orcRU', { index: 2 }); await A.clicar('[data-orc=ver-rel]', { espera: 1500 }); await A.rolarTopo(); } },
+  // 227 (P-226b): um relatório de seminovos da frente 226 (vendas aprovadas por vendedor), com o gráfico e a tabela
+  { arquivo: 'bi-relatorio-seminovos', alturaMax: 900, ir: async (A) => { await tela('#btnOrc', 'orcRel')(A); await A.escolher('#orcRK', 'seminovos_por_vendedor'); await A.clicar('[data-orc=ver-rel]', { espera: 1500 }); await A.page.waitForSelector('#orcRTab tbody tr', { timeout: 8000 }); await A.rolarTopo(); } },
   { arquivo: 'bi-indicadores', ir: tela('#btnOrc', 'biInd') },
 
   // ------------------------------------------------------------------ Ajustes
