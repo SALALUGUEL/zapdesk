@@ -694,6 +694,7 @@ export function checkExpense(cid, actor, id, b = {}) {
 }
 
 export function expenseFile(cid, actor, id) {
+  human(actor); // 227 (P-210d): só pessoa, conferido ANTES de procurar a despesa (quem não é pessoa não fica sabendo nem se ela existe)
   const e = db.prepare('SELECT * FROM fin_card_expenses WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!e) throw notFound('Despesa não encontrada');
   visibleCard(cid, actor, e.card_id);

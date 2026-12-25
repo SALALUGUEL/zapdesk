@@ -1035,6 +1035,7 @@ export function attachments(cid, actor, { entity, files, commit = false, confirm
   return { simulacao: false, resumo: { ...resumo, gravados: saved.length }, itens: plan.map(({ buf, ...x }) => x) };
 }
 export function readAttachment(cid, actor, id) {
+  human(actor); // 227 (P-210d): só pessoa, conferido ANTES de procurar o anexo (canSeeTarget já conferia, mas depois)
   const a = db.prepare('SELECT * FROM migr_attachments WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!a || !canSeeTarget(cid, actor, a.target_table, a.target_id)) throw Object.assign(new Error('Anexo não encontrado'), { status: 404, code: 'NAO_ENCONTRADO' });
   const full = path.join(ATT_DIR, path.basename(a.file));

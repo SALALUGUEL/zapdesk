@@ -95,6 +95,9 @@ export function unmatchedFleet(companyId) {
  * Ligada: frota contada pela Frota e filtro opcional por unidade (restrito: só as suas unidades).
  */
 export function mapFor(companyId, actor, { from, days, unit_id } = {}) {
+  // 227 (P-210d): com autor, confere por dentro — só pessoa com a permissão de ver reservas (a rota já exigia). O Lion tem
+  // "reservas.ver" para cotar, mas não lê o mapa da tela (frota por unidade e carros sem grupo). Sem autor: como antes.
+  if (actor) { if (actor.type !== 'user' || !actor.user?.id) throw new PermissionError('O mapa de disponibilidade da tela é só para funcionário com permissão (o Lion e as automações não leem).'); requirePerm(actor, 'reservas.ver'); }
   const unitId = unit_id === '' || unit_id == null ? null : Number(unit_id);
   if (!capacidadeFrotaOn(companyId)) {
     if (unitId) throw fail('OPCAO_DESLIGADA', 'O mapa por unidade usa os carros da Frota: ligue a opção "Mapa pela Frota" em Locações › Opções');

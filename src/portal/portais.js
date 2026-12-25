@@ -32,6 +32,7 @@ import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm } from '../core/permissions.js';
 import { scopeOf, assertVehicleInScope } from '../core/escopo.js'; // 210: proprietário do carro respeita o escopo de unidade
+import { veCliente } from '../crm/carteira-197.js'; // 227: CNH do motorista respeita a restrição por carteira
 import { isoDate, digits, normPhone, phoneVariants, isCpf, isCnpj } from '../core/validate.js';
 import '../crm/customers.js'; // 004: customers, customer_drivers (antes da 058)
 import { anonymizeHooks } from '../crm/hooks.js';
@@ -702,9 +703,15 @@ export function staffDriverAccess(cid, actor, customerId, driverId, grant) {
 }
 
 export function staffDriverDoc(cid, actor, driverId) {
+  // 227 (P-210d): a CNH do motorista é só para PESSOA com a permissão de ver clientes. O Lion tem "crm.ver" para consultar
+  // o cadastro, mas não abre documento: antes passava por esta conferência (só a rota, que exige sessão, o barrava).
+  if (actor?.type !== 'user' || !actor.user?.id) throw Object.assign(new Error('Somente uma pessoa da equipe abre a CNH do motorista (o Lion e as automações não).'), { status: 403, code: 'SO_HUMANO' });
   requirePerm(actor, 'crm.ver');
   const d = db.prepare('SELECT * FROM customer_drivers WHERE id = ? AND company_id = ?').get(Number(driverId), cid);
   if (!d) throw fail('NAO_ENCONTRADO', 'Motorista não encontrado', 404);
+  // 227: restrição por carteira (197) — motorista de cliente de outra carteira responde como motorista inexistente. A guarda
+  // da rota só cobria /perfis/clientes/:id; este endereço (/perfis/motoristas/:driver/cnh) ficava de fora.
+  if (!veCliente(cid, actor, d.customer_id)) throw fail('NAO_ENCONTRADO', 'Motorista não encontrado', 404);
   audit(cid, { type: 'user', id: actor.user?.id }, 'portal.motorista_cnh_vista', 'customer_driver', d.id, {});
   return readDriverDoc(d);
 }
