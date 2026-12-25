@@ -121,3 +121,25 @@ biblioteca do WhatsApp, bloqueada). Na **primeira** execução, antes dessa vigi
 credenciais fictícias do Dropbox chamou o endereço de autenticação do Dropbox de verdade e recebeu "credencial
 inválida". Nenhum dado saiu (só a credencial fictícia). A vigia cobre o `fetch`; a conexão do WhatsApp dos servidores
 de ensaio não passa por ela (não há sessão: ela não conecta).
+
+## Frente 231 — a T-1 em qualquer data (25/12/2026)
+
+A conferência T-1 (retenção das 14 cópias) passou a falhar sem defeito nenhum na plataforma: dependia do dia em que o
+ensaio roda. As 20 cópias fictícias tinham datas fixas (novembro/2026) e a conferência esperava que a cópia "de hoje"
+fosse a mais nova da pasta — mas a pasta já traz as cópias que o próprio ensaio faz com o relógio simulado (03/02/2027
+e, pela rotina agendada, 04/02/2027). O roteiro mudou (`scripts/ensaio-desastre-interno.mjs`, comando `rotacao`, e a
+conferência em `scripts/ensaio-desastre.mjs`); a plataforma não:
+
+- as 20 cópias fictícias são os 20 dias seguidos **anteriores à cópia mais antiga da pasta** (ou a hoje, pelo mesmo
+  relógio e fuso do backup, o que for mais antigo);
+- a conferência exige: ficaram 14; são exatamente as **14 de data mais nova** entre as que existiam, as fictícias e a
+  cópia que o backup acabou de fazer; a cópia de agora está entre elas; o backup local foi feito; as anotações das que
+  saíram foram apagadas.
+
+Resultado de `node scripts/ensaio-desastre.mjs --base=<pasta> --grande=400` sobre a base do ensaio do mês
+(`ensaio-mes.mjs --parte2 --manter`): **33 conferências, 0 que não fecham, 0 achados.** A T-1: 2 cópias na pasta + 20
+fictícias + o backup de agora (03/02/2027) → ficaram 14, de 22/01/2027 a 04/02/2027 (12 fictícias, as mais novas).
+
+`test/231-c-rotacao.test.js` roda a mesma etapa com o relógio em cinco datas e situações da pasta (vazia, hoje;
+novembro/2026 com cópias desses dias; 03/02/2027 com cópia datada do dia seguinte; virada de ano com 14 cópias já na
+pasta; 29 de fevereiro perto da meia-noite) — fecha em todas.

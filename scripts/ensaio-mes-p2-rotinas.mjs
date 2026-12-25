@@ -67,6 +67,8 @@ export function rotinas(E, X, C, log, A) {
     const pdf = await P.carla.cru(`/api/locavia-187/multas/${m1.id}/carta/${M.modelo.id}/carta.pdf`);
     M.cartaPdf = { status: pdf.status, texto: textoDoPdf(Buffer.from(pdf.bytes || [])) };
     // conta a pagar ao órgão: a de dezembro ficou em rascunho (faltava o CNPJ do órgão); a segunda nasce agora
+    const avisoDaMulta = async () => ((await P.adm.get('/api/integridade')).itens || []).find((i) => i.key === 'multa_repassada_sem_conta_pagar')?.total ?? 0; // 231 (P-230a)
+    M.avisoAntes = await avisoDaMulta();
     const pend = (await P.diego.get('/api/faturamento/contas-pagar-multas')).list || [];
     M.rascunhoDeDezembro = pend.find((p) => p.fine_id === m1.id) || null;
     if (M.rascunhoDeDezembro) {
@@ -80,6 +82,7 @@ export function rotinas(E, X, C, log, A) {
     M.deNovo = curto(await P.diego.tenta('POST', `/api/faturamento/multas/${m2.id}/conta-pagar`, { due_date: '2027-01-25', organ_doc: cnpj(42) }));
     M.pelaFrota = (await P.carla.tenta('POST', `/api/faturamento/multas/${m2.id}/conta-pagar`, { due_date: '2027-01-25' })).status;
     M.lancamentos = E.ler("SELECT id, audience, doc, name, description, amount_cents, due_date, status, plate FROM fin_entries WHERE source = 'multa_orgao' ORDER BY id");
+    M.avisoDepois = await avisoDaMulta();
     M.faturaDoRepasse = m2.fatura ? { number: m2.fatura.number, total_cents: m2.fatura.total_cents, due_date: m2.fatura.due_date } : null;
   });
 
@@ -221,6 +224,10 @@ export async function conferirRotinas(E, X, C, log, { pdfs = null } = {}) {
       `${M.multa2.plate}: repasse faturado ${reais(M.faturaDoRepasse?.total_cents)} (multa ${reais(M.multa2.amount_cents)} + 20% de taxa administrativa); conta a pagar ao órgão ${reais(custo)} (venc. 25/01); rentabilidade de 01/12 a 31/01: "contas de fornecedor" do carro ${reais(rj?.supplier_cents)}`,
       !!rj && custo === M.multa2.amount_cents && rj.supplier_cents >= custo,
       'explica a observação da 1ª parte ("multa repassada entra como receita sem o custo"): o custo só aparece depois que o financeiro lança a conta a pagar ao órgão, e ela exige o CNPJ do órgão — em dezembro o rascunho ficou parado por falta dele. Não é defeito; fica a pendência de avisar a multa repassada que ainda não tem conta a pagar');
+    // 231 (P-230a): o aviso da integridade criado na 211 acompanha a operação — aparece enquanto falta a conta a pagar e some quando ela é confirmada
+    C.confere('RO-4c. Integridade: o aviso "multa cobrada do cliente sem a conta a pagar ao órgão" some quando as contas são confirmadas',
+      `antes de confirmar (12/01): ${M.avisoAntes} multa(s) no aviso; depois de confirmar as duas contas a pagar: ${M.avisoDepois}`,
+      M.avisoAntes === 2 && M.avisoDepois === 0);
   }
 
   // ------------------------------------------------------------------------------------------------------- RO-5, RO-6

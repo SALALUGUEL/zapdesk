@@ -10,7 +10,7 @@ import { isoDate, normPhone, digits } from '../core/validate.js';
 import { readXlsx } from '../core/xlsx.js';
 import { scopeOf, assertVehicleInScope, vehicleUnitFor } from '../core/escopo.js'; // M07: unidade do carro e funcionário restrito
 import { publicar, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
-import { pessoaCom229, soPessoa229 } from '../core/autor-229.js'; // 229 (P-228a)
+import { pessoaCom229, pessoaComAlguma229 } from '../core/autor-229.js'; // 229 (P-228a); 231 (P-230a)
 
 migration('030_frota', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_vehicles (
@@ -367,7 +367,7 @@ export function applyRevision(v, s) {
 }
 
 export function addService(companyId, actor, vehicleId, b = {}) {
-  soPessoa229(actor, 'registra manutenção'); // 229 (P-228a): antes só a rota conferia
+  pessoaComAlguma229(actor, ['frota.editar', 'manutencao.editar'], 'registra manutenção'); // 229 (P-228a): antes só a rota conferia. 231 (P-230a): a rota da Frota (frota.editar) ou a conclusão da OS (manutencao.editar)
   const v = getVehicleRaw(companyId, vehicleId);
   const data = serviceData(b);
   const t = now();
@@ -413,7 +413,7 @@ export function publicarRetirada(companyId, useId) {
 
 /** Saída do carro. opts.semEvento: quem chama publica o veiculo.retirado depois (ex.: saída ligada à reserva). */
 export function startUse(companyId, actor, vehicleId, b = {}, opts = {}) {
-  soPessoa229(actor, 'registra a saída do carro'); // 229 (P-228a): antes só a rota conferia
+  pessoaComAlguma229(actor, ['frota.editar', 'fleet.editar'], 'registra a saída do carro'); // 229 (P-228a): antes só a rota conferia. 231 (P-230a): a saída pela Frota (frota.editar) ou pelo Contrato Master (fleet.editar)
   const v = getVehicleRaw(companyId, vehicleId);
   for (const fn of useGuards) fn(companyId, v.id, b, 'saida'); // 169: restrição do carro, hora e autorização válidas
   const kind = USE_KINDS[b.kind] ? b.kind : 'locacao';
@@ -450,7 +450,7 @@ export function startUse(companyId, actor, vehicleId, b = {}, opts = {}) {
 
 /** Devolução: fecha o uso em aberto, anota o km e libera o carro. */
 export function endUse(companyId, actor, useId, b = {}) {
-  soPessoa229(actor, 'registra a devolução do carro'); // 229 (P-228a): antes só a rota conferia
+  pessoaComAlguma229(actor, ['frota.editar', 'fleet.editar', 'fleet.encerrar'], 'registra a devolução do carro'); // 229 (P-228a): antes só a rota conferia. 231 (P-230a): a devolução pela Frota (frota.editar) ou pelo Contrato Master: movimentar/substituir (fleet.editar) e encerrar (fleet.encerrar)
   const u = db.prepare('SELECT * FROM fleet_uses WHERE id = ? AND company_id = ?').get(Number(useId), companyId);
   if (!u) throw fail('NAO_ENCONTRADO', 'Registro não encontrado', 404);
   if (u.returned_at) throw fail('JA_DEVOLVIDO', 'Este carro já foi devolvido');

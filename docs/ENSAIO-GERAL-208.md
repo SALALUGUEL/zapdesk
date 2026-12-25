@@ -317,3 +317,19 @@ Tarefas por perfil: Atendente 8/52 · CRM: somente ver 7/52 · Balcão 10/52 · 
   apuração (decisão do contador). O fechamento do mês de dezembro e a abertura de janeiro foram conferidos.
 - **Coerência do pagamento online no painel da Diretoria e no BI por indicador**: conferidos Rentabilidade, Financeiro,
   Caixa e Contabilidade (DRE); os painéis não foram comparados indicador a indicador em janeiro.
+
+## Frente 231 — item 13 e o alerta das multas (25/12/2026)
+
+Desde a frente 211 a conferência de integridade tem o alerta "Multa cobrada do cliente sem a conta a pagar ao órgão
+lançada", e o item 13 (fim de dezembro) deixou de fechar porque o roteiro não o esperava. O alerta **está certo**: no
+fim de dezembro as duas multas do ensaio (AIT-ENSAIO-001 e 002) já foram cobradas do cliente e nenhuma tem a conta a
+pagar ao órgão confirmada — a da primeira ficou em rascunho (confirmar exige o CNPJ do órgão) e a da segunda só é
+lançada em janeiro (RO-4). A plataforma não mudou; o roteiro mudou:
+
+| Conferência | Conta | Fecha? |
+|---|---|---|
+| 13. Conferência de integridade do sistema no fim do mês | "Contrato ativo de um pedido cancelado, recusado ou expirado: 2" **e** "Multa cobrada do cliente sem a conta a pagar ao órgão lançada: 2" — o total esperado das multas é contado pelo roteiro (multas cobradas em dezembro sem a conta ao órgão confirmada) | sim |
+| RO-4c (nova). O alerta das multas some quando as contas ao órgão são confirmadas | antes de confirmar: 2; depois de confirmar as duas: 0 | sim |
+
+Resultado de `node scripts/ensaio-mes.mjs --parte2` (duas execuções, iguais; a segunda com `--manter`): **121 conferências, 0 que não fecham,
+0 achados; 1.567 chamadas à API** (antes: 120 conferências, 1 que não fecha, 1.565 chamadas).

@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
-import { soPessoa229 } from '../core/autor-229.js'; // 229 (P-228a)
+import { pessoaComAlguma229 } from '../core/autor-229.js'; // 229 (P-228a); 231 (P-230a)
 
 migration('170_patrimonio_base', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS p170_fin_drafts (
@@ -285,9 +285,16 @@ export function auxId(table, cid, v, label) {
 }
 
 // ---------- rascunhos financeiros ----------
+// 231 (P-230a): conjunto FECHADO das permissões das operações que chamam createDrafts — OC (compras.gerenciar), NF de
+// entrada (compras.nf_entrada), alienação: parcelas e quitação (frota.alienacao), venda de veículo (frota.vender), OS
+// (manutencao.editar) e faturamento do sinistro (sinistros.decidir). E das que chamam addFile — anexo de desmobilização,
+// venda e multa (frota.editar), NF de entrada e XML importado (compras.nf_entrada), ordem de compra (compras.gerenciar).
+// Operação nova que chame uma das duas com outra permissão tem de entrar aqui (test/231-b-doze.test.js).
+export const PERMS_RASCUNHO_231 = ['compras.gerenciar', 'compras.nf_entrada', 'frota.alienacao', 'frota.vender', 'manutencao.editar', 'sinistros.decidir'];
+export const PERMS_ANEXO_231 = ['frota.editar', 'compras.nf_entrada', 'compras.gerenciar'];
 /** Grava rascunhos (não mexe no Financeiro). list: [{ seq, label, audience, doc, name, description, amount_cents, due_date, method, plate }]. */
 export function createDrafts(cid, actor, origin, originId, list) {
-  soPessoa229(actor, 'gera rascunhos financeiros'); // 229 (P-228a): antes só a rota conferia
+  pessoaComAlguma229(actor, PERMS_RASCUNHO_231, 'gera rascunhos financeiros'); // 229 (P-228a): antes só a rota conferia. 231 (P-230a): uma das permissões das operações que geram rascunho
   if (!ORIGINS[origin]) throw fail('ORIGEM_INVALIDA', 'Origem inválida');
   if (!list.length) throw fail('SEM_PARCELAS', 'Nada a gerar: não há parcelas');
   const t = now();
@@ -373,7 +380,7 @@ const FILES_DIR = () => path.join(DATA_DIR, 'patrimonio-170');
 export const FILE_KINDS = { desmobilizacao: 'Desmobilização', venda: 'Venda de veículo', sinistro: 'Sinistro', nf_entrada: 'NF de entrada', ordem_compra: 'Ordem de compra' };
 const FILE_MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/xml', 'text/xml'];
 export function addFile(cid, actor, kind, refId, file) {
-  soPessoa229(actor, 'anexa arquivo'); // 229 (P-228a): antes só a rota conferia
+  pessoaComAlguma229(actor, PERMS_ANEXO_231, 'anexa arquivo'); // 229 (P-228a): antes só a rota conferia. 231 (P-230a): uma das permissões das operações que anexam
   if (!FILE_KINDS[kind]) throw fail('TIPO_INVALIDO', 'Tipo de anexo inválido');
   if (!file?.buffer?.length) throw fail('SEM_ARQUIVO', 'Escolha o arquivo');
   if (file.buffer.length > 10 * 1024 * 1024) throw fail('ARQUIVO_GRANDE', 'Arquivo acima de 10 MB');
