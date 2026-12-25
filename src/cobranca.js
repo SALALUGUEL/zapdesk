@@ -24,10 +24,11 @@ import { db } from './db.js';
 import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companySetting, setCompanySetting } from './core/tenancy.js';
-import { PermissionError, requirePerm } from './core/permissions.js';
+import { PermissionError, requirePerm, can } from './core/permissions.js';
 import { cancelInvoiceByAgreement, invoiceNote } from './faturamento.js'; // 125 (P-53): acordo × fatura emitida
 import { unitClause } from './core/escopo.js';
 import * as fin from './financeiro.js';
+import { adminSo229, pessoaCom229 } from './core/autor-229.js'; // 229 (P-228a)
 
 migration('088_fin_cobranca', (d) => {
   if (!hasColumn('fin_entries', 'agreement_id')) d.exec('ALTER TABLE fin_entries ADD COLUMN agreement_id INTEGER');
@@ -359,6 +360,7 @@ export function listAgreements(cid, { status = '', doc = '' } = {}) {
 }
 
 export function proposeAgreement(cid, actor, b = {}) {
+  pessoaCom229(actor, 'financeiro.editar', 'propõe acordo'); // 229 (P-228a): antes só a rota conferia
   const sim = simulate(cid, b);
   const t = now();
   const run = db.transaction(() => {
@@ -378,6 +380,7 @@ export function proposeAgreement(cid, actor, b = {}) {
 
 /** Aprovação HUMANA (financeiro.negociar): cancela as originais com a marca do acordo e cria as parcelas. */
 export function approveAgreement(cid, actor, id) {
+  pessoaCom229(actor, 'financeiro.negociar', 'aprova acordo'); // 229 (P-228a): antes só a rota conferia
   const a = getAgreement(cid, id);
   if (a.status !== 'proposta') throw fail('SITUACAO', 'Só uma proposta pode ser aprovada', 409);
   const fat = checkFaturas(cid, a.items.map((i) => i.fin_entry_id)); // 125 (P-53): bloquear = 409 aqui também
@@ -426,7 +429,10 @@ export function approveAgreement(cid, actor, id) {
 
 /** Cancela: proposta (quem propôs ou negociador) ou acordo ativo sem parcela paga (reabre as originais). */
 export function cancelAgreement(cid, actor, id, reason) {
+  pessoaCom229(actor, 'financeiro.editar', 'cancela acordo'); // 229 (P-228a): antes só a rota conferia
   const a = getAgreement(cid, id);
+  // 229 (P-228a): a mesma regra da rota — proposta: quem propôs ou quem negocia; acordo aprovado: só quem negocia
+  if (actor != null && !(can(actor, 'financeiro.negociar') || (a.status === 'proposta' && a.created_by === actor.user.id))) throw new PermissionError('Só quem pode negociar cancela este acordo');
   const why = txt(reason, 500);
   if (!why) throw fail('SEM_MOTIVO', 'Informe o motivo');
   if (!['proposta', 'ativo'].includes(a.status)) throw fail('SITUACAO', 'Este acordo já está encerrado', 409);
@@ -452,6 +458,7 @@ export function cancelAgreement(cid, actor, id, reason) {
 
 /** Quebra (acordo ativo com parcela paga): parcelas em aberto canceladas e o saldo vira UMA cobrança nova. */
 export function breakAgreement(cid, actor, id, reason) {
+  pessoaCom229(actor, 'financeiro.negociar', 'quebra acordo'); // 229 (P-228a): antes só a rota conferia
   const a = getAgreement(cid, id);
   const why = txt(reason, 500);
   if (!why) throw fail('SEM_MOTIVO', 'Informe o motivo');
@@ -538,6 +545,7 @@ function cleanStep(b, cur = {}) {
 }
 
 export function createStep(cid, actor, b = {}) {
+  pessoaCom229(actor, 'financeiro.negociar', 'configura a régua de cobrança'); // 229 (P-228a): antes só a rota conferia
   const v = cleanStep(b);
   const dup = db.prepare('SELECT 1 FROM fin_dunning_steps WHERE company_id = ? AND offset_days = ? AND channel = ? AND active = 1').get(cid, v.offset_days, v.channel);
   if (dup && v.active) throw fail('ETAPA_REPETIDA', 'Já existe etapa ativa nesse dia e canal');
@@ -549,6 +557,7 @@ export function createStep(cid, actor, b = {}) {
 }
 
 export function updateStep(cid, actor, id, b = {}) {
+  pessoaCom229(actor, 'financeiro.negociar', 'configura a régua de cobrança'); // 229 (P-228a): antes só a rota conferia
   const cur = db.prepare('SELECT * FROM fin_dunning_steps WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!cur) throw fail('NAO_ENCONTRADO', 'Etapa não encontrada', 404);
   const v = cleanStep(b, cur);
@@ -576,6 +585,7 @@ export function createSuggested(cid, actor) {
 
 /** Pausa (ou retoma) a régua para uma cobrança (ex.: cliente negociando). */
 export function setPaused(cid, actor, entryId, paused) {
+  pessoaCom229(actor, 'financeiro.editar', 'pausa ou retoma a régua de uma cobrança'); // 229 (P-228a): antes só a rota conferia
   const e = fin.getEntry(cid, entryId);
   db.prepare('UPDATE fin_entries SET dunning_paused = ? WHERE id = ?').run(paused ? 1 : 0, e.id);
   audit(cid, who(actor), paused ? 'financeiro.regua_pausada' : 'financeiro.regua_retomada', 'fin_entry', e.id, {});
@@ -729,6 +739,7 @@ export function negotiators(cid) {
 }
 
 export function setNegotiator(cid, actor, userId, on) {
+  adminSo229(actor, 'libera quem negocia acordos'); // 229 (P-228a): antes só a rota conferia
   const u = db.prepare('SELECT id, permissions, role FROM users WHERE id = ? AND company_id = ?').get(Number(userId), cid);
   if (!u) throw fail('NAO_ENCONTRADO', 'Usuário não encontrado', 404);
   let p = []; try { p = JSON.parse(u.permissions || '[]'); } catch { /* vazio */ }

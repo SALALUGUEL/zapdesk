@@ -24,6 +24,9 @@ migration('171_situacao_patrimonial', (d) => {
 const now = () => Math.floor(Date.now() / 1000);
 /** Põe o carro na situação patrimonial (guarda a anterior). Não mexe em carro vendido. */
 export function marcarSituacao(cid, vehicleId, status, { origem, ref = null, actor = null, prev: prevIn = null } = {}) {
+  // 229 (P-228a): com autor, só PESSOA marca o carro como "À venda", "Roubado" ou "Perda total". A permissão é a da operação que
+  // chama (sinistro ou desmobilização) e já foi conferida lá. Sem autor: como antes.
+  if (actor && (actor.type !== 'user' || !actor.user?.id)) throw new PermissionError('Só uma pessoa da equipe muda a situação do carro (o Lion e as automações não).');
   if (!PATRIMONIAL[status]) throw new Error(`situação patrimonial desconhecida: ${status}`);
   const v = db.prepare('SELECT id, status, patrimonio_prev_status FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), Number(cid));
   if (!v || v.status === 'vendido' || v.status === status) return false;

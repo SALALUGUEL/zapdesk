@@ -5,6 +5,7 @@ import { digits, isCpf, isCnpj, normPhone, isEmail, isoDate, ValidationError, No
 import { anonymizeHooks } from './hooks.js';
 import { veCliente, nomeDoDono } from './carteira-197.js'; // 197: restrição por carteira (leitura)
 import { requirePerm, PermissionError } from '../core/permissions.js'; // 214 (P-210d)
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 // ---------------------------------------------------------------------------
 // CRM — cadastro unificado de clientes (pessoa física e jurídica).
@@ -175,6 +176,7 @@ function addIdentity(companyId, customerId, channel, value, actor = null) {
 }
 
 export function createCustomer(companyId, actor, b) {
+  autorDoVinculo(actor); // 229 (P-228a): antes só a rota conferia
   const f = clean(b, { company_id: companyId }); // 169: a empresa vai para os ganchos (cleanHooks) conferirem as tabelas auxiliares
   donoDaEmpresa(companyId, f.owner_id); // 210
   const dup = docConflict(companyId, f.doc, 0, actor);
@@ -194,6 +196,7 @@ export function createCustomer(companyId, actor, b) {
 }
 
 export function updateCustomer(companyId, actor, id, b) {
+  pessoaCom229(actor, 'crm.editar', 'altera cadastro de cliente'); // 229 (P-228a): antes só a rota conferia
   const cur = getCustomer(companyId, id);
   if (cur.anonymized_at) throw new ValidationError('ANONIMIZADO', 'Cadastro anonimizado (LGPD) não pode ser alterado');
   const f = clean(b, cur);
@@ -299,6 +302,7 @@ const tableCols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => 
  * cópia dele e a contagem do que foi transferido ficam em crm_merges (migração 092), para auditoria.
  */
 export function mergeCustomers(companyId, actor, intoId, fromId) {
+  pessoaCom229(actor, 'crm.editar', 'une cadastros de cliente'); // 229 (P-228a): antes só a rota conferia
   const into = getCustomer(companyId, intoId); const from = getCustomer(companyId, fromId);
   if (into.id === from.id) throw new ValidationError('MESMO_CLIENTE', 'Escolha dois cadastros diferentes');
   if (into.anonymized_at || from.anonymized_at) throw new ValidationError('ANONIMIZADO', 'Cadastro anonimizado (LGPD) não pode ser unido');
@@ -384,6 +388,7 @@ export function allCustomers(companyId, filtros = {}) {
 
 // ---------- notas, condutores, oportunidades, lembretes ----------
 export function addNote(companyId, actor, customerId, text, kind = 'nota') {
+  pessoaCom229(actor, 'crm.editar', 'anota no cadastro do cliente'); // 229 (P-228a): antes só a rota conferia
   const t = txt(text, 4000);
   if (!t) throw new ValidationError('TEXTO_OBRIGATORIO', 'Escreva a nota');
   db.prepare('INSERT INTO customer_notes (company_id, customer_id, user_id, kind, text, at) VALUES (?, ?, ?, ?, ?, ?)')
@@ -419,6 +424,7 @@ function saveDriverBase(companyId, customerId, driverId, b) {
 }
 
 export function saveOpportunity(companyId, actor, id, b) {
+  pessoaCom229(actor, 'crm.editar', 'altera oportunidade'); // 229 (P-228a): antes só a rota conferia
   const t = now();
   const stage = OPP_STAGES[b.stage] ? b.stage : null;
   const value = b.value_cents === '' || b.value_cents == null ? null : Math.round(Number(b.value_cents));
@@ -459,6 +465,7 @@ export function pipeline(companyId, { owner = null, carteira = null } = {}) { //
 }
 
 export function addReminder(companyId, actor, b) {
+  pessoaCom229(actor, 'crm.editar', 'cria lembrete'); // 229 (P-228a): antes só a rota conferia
   const text = txt(b.text, 500);
   const due = Number(b.due_at);
   if (!text) throw new ValidationError('TEXTO_OBRIGATORIO', 'Escreva o lembrete');

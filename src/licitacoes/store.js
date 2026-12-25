@@ -15,6 +15,7 @@ import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import * as tender from './tender.js';
 import { carteiraDe, sqlCarteira, veCliente } from '../crm/carteira-197.js'; // 197: restrição por carteira (leitura)
 import { requirePerm, PermissionError } from '../core/permissions.js';
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 /** 225 (P-210d): leitura que recebe o autor confere por dentro: só pessoa, com a permissão. */
 function leitor225(actor, perm) {
@@ -304,6 +305,7 @@ export function getBid(companyId, id) {
   return { ...bidRow(x), contract };
 }
 export function createBid(companyId, actor, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const data = centsCols(clean(b, BID_RULES));
   aplicarCliente(companyId, data, true);
   if (!data.organ) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
@@ -314,6 +316,7 @@ export function createBid(companyId, actor, b = {}) {
   return getBid(companyId, id);
 }
 export function updateBid(companyId, actor, id, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = getBid(companyId, id);
   const data = centsCols(clean(b, BID_RULES));
   if ('organ' in data && !data.organ && !data.customer_id) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
@@ -397,6 +400,7 @@ export function getContract(companyId, id) {
   return { ...contractRow(c), invoices: invoicesOf(c), events, bid, ...tender.contractExtras(c) };
 }
 export function createContract(companyId, actor, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   let data = contractCents(clean(b, CONTRACT_RULES));
   if (data.bid_id) {
     // contrato a partir da licitação ganha: herda órgão, objeto e veículos
@@ -415,6 +419,7 @@ export function createContract(companyId, actor, b = {}) {
   return getContract(companyId, id);
 }
 export function updateContract(companyId, actor, id, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = getContract(companyId, id);
   const data = contractCents(clean(b, CONTRACT_RULES));
   if ('organ' in data && !data.organ && !data.customer_id) throw fail('ORGAO_OBRIGATORIO', 'Informe o órgão');
@@ -428,6 +433,7 @@ export function updateContract(companyId, actor, id, b = {}) {
 
 /** Aditivo, reajuste, apostilamento ou ocorrência. Aditivo de prazo muda o fim da vigência; reajuste muda o valor mensal e a data-base. */
 export function addEvent(companyId, actor, contractId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const c = getContract(companyId, contractId);
   if (!EVENT_KINDS[b.kind]) throw fail('TIPO_INVALIDO', 'Escolha o tipo');
   const d = date(b.date, 'Data') || today();
@@ -453,6 +459,7 @@ const INVOICE_RULES = {
 };
 const invCents = (o) => { if ('amount' in o) { o.amount_cents = o.amount; delete o.amount; } if ('paid' in o) { o.paid_cents = o.paid; delete o.paid; } return o; };
 export function addInvoice(companyId, actor, contractId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const c = getContract(companyId, contractId);
   const data = invCents(clean({ ...b, period: b.period ?? '' }, INVOICE_RULES));
   if (data.amount_cents == null) throw fail('VALOR_INVALIDO', 'Informe o valor da nota');
@@ -462,6 +469,7 @@ export function addInvoice(companyId, actor, contractId, b = {}) {
   return getContract(companyId, c.id);
 }
 export function updateInvoice(companyId, actor, invoiceId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const inv = db.prepare('SELECT i.* FROM gov_invoices i JOIN gov_contracts c ON c.id = i.contract_id WHERE i.id = ? AND c.company_id = ?').get(Number(invoiceId), companyId);
   if (!inv) throw fail('NAO_ENCONTRADA', 'Nota não encontrada', 404);
   const data = invCents(clean(b, INVOICE_RULES));
@@ -499,6 +507,7 @@ function saveCertFile(f) {
   return { file, file_name: String(f.originalname || 'certidao').replace(/[\\/\r\n"]/g, '_').slice(0, 120), file_mime: mime };
 }
 export function saveCertificate(companyId, actor, id, b = {}, file = null) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = id ? db.prepare('SELECT * FROM gov_certificates WHERE id = ? AND company_id = ?').get(Number(id), companyId) : null;
   if (id && !cur) throw fail('NAO_ENCONTRADA', 'Certidão não encontrada', 404);
   const data = { ...clean(b, CERT_RULES), ...saveCertFile(file) };

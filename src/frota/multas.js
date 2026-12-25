@@ -12,6 +12,7 @@ import { audit } from '../core/tenancy.js';
 import { isoDate, digits, normPhone, isCpf } from '../core/validate.js';
 import { normPlate, isPlate, today } from './store.js';
 import { publicar, contatoDe } from '../core/eventos.js'; // 109: webhooks de saída (nunca atrasa nem quebra)
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 migration('032_multas', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_fines (
@@ -164,6 +165,7 @@ function fineData(b, cur = {}) {
 }
 
 export function createFine(companyId, actor, b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'registra multa'); // 229 (P-228a): antes só a rota conferia
   const plate = normPlate(b.plate);
   if (!isPlate(plate)) throw fail('PLACA_INVALIDA', 'Placa inválida (ex.: ABC1D23)');
   const date = isoDate(b.infraction_date);
@@ -195,6 +197,7 @@ export function createFine(companyId, actor, b = {}) {
 }
 
 export function updateFine(companyId, actor, id, b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'altera multa'); // 229 (P-228a): antes só a rota conferia
   const cur = getFine(companyId, id);
   const data = fineData(b, cur);
   if (b.notified_at !== undefined && b.indication_due === undefined && !cur.indication_due && data.notified_at) data.indication_due = addDays(data.notified_at, DEFAULT_DAYS);
@@ -226,6 +229,7 @@ export function fineText(f) {
  * e deixa a multa em "aguardando o cliente". portalCreate = staffCreateRequest (injetado para evitar dependência circular).
  */
 export async function askCustomer(companyId, actor, id, portalCreate, b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'avisa o cliente da multa'); // 229 (P-228a): antes só a rota conferia
   const f = getFine(companyId, id);
   if (f.portal_request_id) throw fail('JA_AVISADO', `O cliente já foi avisado pela solicitação ${f.request?.protocol || ''}`, 409);
   const name = txt(b.customer_name ?? f.customer_name, 160);

@@ -13,6 +13,7 @@ import { db } from '../db.js';
 import { audit } from '../core/tenancy.js';
 import { logIntegration } from '../core/integracoes-log.js';
 import { createBid, getBid, today } from './store.js';
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 export const PNCP_BASE = 'https://pncp.gov.br/api/consulta';
 const PAGE = 50;
@@ -85,6 +86,7 @@ export async function search(companyId, { uf = 'MT', q = '', dias = 60 } = {}, f
 
 /** Importa uma contratação pelo nº de controle PNCP (o servidor relê no portal; não confia no que veio da tela). */
 export async function importOne(companyId, actor, pncpId, fetchImpl = globalThis.fetch) {
+  pessoaCom229(actor, 'licitacoes.editar', 'importa licitação do PNCP'); // 229 (P-228a): antes só a rota conferia
   const m = ID_RE.exec(String(pncpId || '').trim());
   if (!m) throw fail('PNCP_ID_INVALIDO', 'Número de controle PNCP inválido (ex.: 03347101000121-1-000279/2025)');
   const id = m[0];

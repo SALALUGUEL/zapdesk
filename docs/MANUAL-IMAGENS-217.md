@@ -64,7 +64,11 @@ botão ou em poucos pontos.
 esses dois carros, mostrou os dois carros em `locavia-vendedores` e `patfrota-rascunhos` e nas contagens de linhas do banco e
 do registro de auditoria (`ajustes-backup`, `ajustes-sistema`, `compliance-auditoria`); as outras diferenças entre as duas
 capturas (horários, ordem das linhas em `comercial-pedidos` e `governanca-minhas-decisoes`) não foram investigadas uma a
-uma. `bi-relatorio-seminovos` não sai sem os dois carros (o relatório fica sem linhas). O grosso vem do que as
+uma. (Frente 229: a ordem das linhas dessas duas capturas ficou fixa — as duas telas ordenam pela hora, em segundos, e os
+cadastros de exemplo entram no mesmo minuto; o roteiro de dados agora regrava essas horas, só no banco temporário das
+capturas, com um segundo de diferença e numa ordem que não depende do relógio: `fixarOrdem` em
+`scripts/manual-capturas-dados.mjs`, `test/229-b-ordem.test.js`. Duas semeaduras seguidas deram a mesma ordem. As imagens
+não foram refeitas.) `bi-relatorio-seminovos` não sai sem os dois carros (o relatório fica sem linhas). O grosso vem do que as
 frentes 223 e 227 anotaram como "não refeito": dado de exemplo acrescentado depois de 23/12 e mudanças de tela — o selo de
 pendências nas abas da Frota (sem selo → 2) e do Financeiro (2 → 3), "Na frota" 8 → 9, "A receber vencido" R$ 620,00 →
 R$ 1.100,00, saldo de caixa R$ 25.000,00 → R$ 23.900,00, backup feito e conferido, a aba marcada do Cadastros LOCAVIA

@@ -21,6 +21,7 @@ import { scopeOf, unitInScope, unitClause, unitOfPlate, recordUnitFor } from './
 import { publicar, contatoDe } from './core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
 import { exigirWhatsappDaEmpresa } from './core/canal-empresa.js'; // 172 (P-49)
 import { enderecoDoSite } from './core/dados-empresa-214.js'; // 214 (P-211c)
+import { pessoaCom229, pessoaOuRotina229 } from './core/autor-229.js'; // 229 (P-228a)
 
 migration('035_financeiro', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fin_entries (
@@ -242,6 +243,7 @@ export function getEntry(companyId, id) {
 }
 
 export function createEntry(companyId, actor, b = {}, file = null) {
+  pessoaOuRotina229(actor, ['system', 'gateway'], 'criam lançamento financeiro'); // 229 (P-228a): antes só a rota conferia
   const audience = b.audience === 'fornecedor' ? 'fornecedor' : 'cliente';
   const doc = docOf(b.doc);
   if (!doc) throw fail('DOC_INVALIDO', 'Informe um CPF ou CNPJ válido');
@@ -276,6 +278,7 @@ const entryHooks = [];
 export function addEntryHook(h) { if (h && (typeof h.before === 'function' || typeof h.after === 'function')) entryHooks.push(h); }
 
 export function updateEntry(companyId, actor, id, b = {}, file = null) {
+  pessoaOuRotina229(actor, ['system', 'gateway'], 'alteram lançamento financeiro'); // 229 (P-228a): antes só a rota conferia
   const cur = getEntry(companyId, id);
   const set = clean(b);
   if (b.unit_id !== undefined) { const unit = recordUnitFor(companyId, actor, b.unit_id, { label: 'o lançamento' }); if (unit !== undefined && unit !== (cur.unit_id ?? null)) set.unit_id = unit; }
@@ -365,6 +368,7 @@ const COLUMNS = {
 
 /** Lê a planilha de contas a receber/pagar (colunas pelo título) e lança. Linha repetida (mesmo doc, valor, vencimento e número) não duplica. */
 export function importEntries(companyId, actor, buf, { audience = 'cliente', dryRun = false } = {}) {
+  pessoaCom229(actor, 'financeiro.editar', 'importa lançamentos'); // 229 (P-228a): antes só a rota conferia
   const aud = audience === 'fornecedor' ? 'fornecedor' : 'cliente';
   const rows = readXlsx(buf);
   let start = -1, map = {};
@@ -509,6 +513,7 @@ function siteUrl() {
 
 /** Manda a cobrança (texto + boleto/nota, se houver) no WhatsApp do cliente ou fornecedor. */
 export async function notifyEntry(companyId, actor, id, sender, b = {}) {
+  pessoaCom229(actor, 'financeiro.editar', 'avisa o cliente de uma cobrança'); // 229 (P-228a): antes só a rota conferia
   const e = getEntry(companyId, id);
   exigirWhatsappDaEmpresa(companyId); // 172 (P-49): cobrança de outra empresa não sai pelo WhatsApp da SAL
   if (!sender?.connected?.()) throw fail('WHATSAPP_DESCONECTADO', 'O WhatsApp não está conectado', 503);

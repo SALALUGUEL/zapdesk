@@ -68,6 +68,7 @@ const DOCS_DIR = path.join(DATA_DIR, 'docs');
 // 116: docsKey/encrypt/decrypt moram em src/core/docs-crypto.js (sem dependências de módulos com migração), para o
 // cofre da instalação usá-las sem mudar a ordem das migrações. Reexportadas aqui como sempre.
 import { docsKey, encrypt, decrypt } from '../core/docs-crypto.js';
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 export { docsKey, encrypt, decrypt };
 
 /** Confere o tipo real pelo conteúdo (não confia na extensão nem no navegador). */
@@ -201,6 +202,7 @@ anonymizeHooks.push((companyId, customerId) => {
 
 /** Guarda o resultado da leitura por IA e compara com o cadastro. */
 export function storeExtraction(companyId, actor, id, data) {
+  pessoaCom229(actor, 'docs.ver', 'guarda a leitura de um documento'); // 229 (P-228a): antes só a rota conferia
   const d = getDocument(companyId, id);
   const c = getCustomer(companyId, d.customer_id);
   const div = [];

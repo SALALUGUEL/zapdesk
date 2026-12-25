@@ -1397,3 +1397,10 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Indicadores | Eixo do gráfico de barras mostra só as marcas que cabem em tela estreita; valor de barra negativa com lugar próprio | ✅ | public/ds-chart.js; test/228-b-grafico.test.js |
 | Compliance | 55 funções de acesso examinadas uma a uma; nove passaram a conferir pessoa e permissão por dentro | ✅ | docs/ACESSO-FUNCOES-228.md; test/228-a-acesso.test.js |
 
+## Frente 229 — funções que paravam na validação antes de olhar o autor (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Compliance | 117 funções examinadas uma a uma; 75 passaram a conferir pessoa (e permissão, onde só a rota chama) por dentro, 21 delas de operação financeira, contratual ou de acesso; lista fechada de 166 para 93 | ✅ | src/core/autor-229.js; test/229-a-acesso.test.js; docs/ACESSO-FUNCOES-229.md |
+| Comercial | Tela de Pedidos de reserva com desempate por número quando a hora é igual | ✅ | src/lion/reservations.js; test/229-b-ordem.test.js |
+

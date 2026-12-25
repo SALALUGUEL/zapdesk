@@ -292,7 +292,7 @@ test('pedido de acesso: confirma o WhatsApp informado, administrador libera e o 
   assert.equal(it.files.length, 1);
   assert.equal(acesso.accessFile(1, it.id, 0).buffer.toString().slice(0, 8), '%PDF-1.4');
 
-  const done = await acesso.approveAccess(1, { type: 'user', user: { id: 1, name: 'Admin' } }, it.id);
+  const done = await acesso.approveAccess(1, { type: 'user', user: { id: 1, name: 'Admin', role: 'admin' } }, it.id);
   assert.equal(done.status, 'liberado');
   assert.equal(done.notified, true);
   assert.match(sentWa.at(-1).text, /foi liberado/);
@@ -304,7 +304,7 @@ test('pedido de acesso: confirma o WhatsApp informado, administrador libera e o 
   const opts = accounts.loginStart('cliente', '52998224725').options;
   assert.equal(opts[0].channel, 'whatsapp');
   assert.match(opts[0].hint, /0000$/);
-  await assert.rejects(acesso.approveAccess(1, { type: 'user', user: { id: 1 } }, it.id), { code: 'JA_DECIDIDO' });
+  await assert.rejects(acesso.approveAccess(1, { type: 'user', user: { id: 1, role: 'admin' } }, it.id), { code: 'JA_DECIDIDO' });
   assert.equal(acesso.listAccess(1, { status: 'liberado' }).list.length, 1);
 });
 
@@ -313,7 +313,7 @@ test('pedido de acesso recusado: a pessoa recebe o motivo; fornecedor também po
   const st = await acesso.startAccess({ audience: 'fornecedor', doc: '39053344705', name: 'João Mecânico', phone: '65977776666' });
   acesso.verifyAccess({ token: st.token, code: lastCodeTo('5565977776666') });
   const id = acesso.listAccess(1).list[0].id;
-  const r = await acesso.rejectAccess(1, { type: 'user', user: { id: 1 } }, id, 'Não conseguimos confirmar os dados');
+  const r = await acesso.rejectAccess(1, { type: 'user', user: { id: 1, role: 'admin' } }, id, 'Não conseguimos confirmar os dados');
   assert.equal(r.status, 'recusado');
   assert.match(sentWa.at(-1).text, /Motivo: Não conseguimos confirmar os dados/);
   assert.equal(db.prepare("SELECT phone FROM suppliers WHERE cnpj = '39053344705'").pluck().get(), null, 'recusado não muda o cadastro');

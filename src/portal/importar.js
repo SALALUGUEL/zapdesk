@@ -201,7 +201,17 @@ function importSuppliers(companyId, list, actorId) {
 }
 
 /** kind: clientes | fornecedores. Devolve o resumo para mostrar na tela. */
+/**
+ * 229 (P-228a): com autor, só PESSOA importa a listagem. A rota exige administrador e entrega só { type: 'user', id } (sem a
+ * ficha da pessoa); por isso a permissão continua conferida na rota. Lion, rotinas, portal e autor vazio: recusados (403).
+ * Sem autor (chamada interna): como antes.
+ */
+function autorDaImportacao229(actor) {
+  if (actor != null && !(actor.type === 'user' && (actor.id || actor.user?.id))) throw Object.assign(new Error('Só uma pessoa da equipe importa a listagem (o Lion e as automações não).'), { status: 403, code: 'SEM_PERMISSAO' });
+}
+
 export function importRows(companyId, actor, kind, rows) {
+  autorDaImportacao229(actor);
   if (!['clientes', 'fornecedores'].includes(kind)) throw fail('TIPO_INVALIDO', 'Escolha: clientes ou fornecedores.');
   const { list, invalid, repeated } = parseRows(rows);
   if (!list.length) throw fail('PLANILHA_VAZIA', 'Nenhuma linha com nome e CPF/CNPJ válido na planilha.');
@@ -212,5 +222,6 @@ export function importRows(companyId, actor, kind, rows) {
 }
 
 export function importXlsx(companyId, actor, kind, buffer) {
+  autorDaImportacao229(actor); // 229 (P-228a): antes de abrir a planilha
   return importRows(companyId, actor, kind, readXlsx(buffer));
 }

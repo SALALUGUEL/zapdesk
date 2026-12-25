@@ -207,7 +207,7 @@ test('a lista fechada do teste 210-d perdeu exatamente estas seis; as que ficara
   const lista = JSON.parse(fs.readFileSync(path.join(RAIZ, 'test', '210-lion-funcoes.json'), 'utf8'));
   for (const k of ['src/locavia-186.js listOccurrences', 'src/locavia-186.js peopleReport', 'src/locavia-187.js closingsWithPayment', 'src/marketing.js validateCoupon',
     'src/patrimonio.js listCategories', 'src/frota/p170-base.js discardOrigin']) assert.equal(lista[k], undefined, `${k} não depende mais da rota`);
-  assert.equal(Object.keys(lista).length, 166, 'as 172 que a frente 227 deixou menos as seis desta frente');
+  assert.ok(Object.keys(lista).length <= 166, 'as 172 que a frente 227 deixou menos as seis desta frente (a frente 229 tirou mais: test/229-a-acesso.test.js)');
   const ficam = Object.entries(lista).filter(([, v]) => v !== 'validou');
   assert.equal(ficam.length, 49, '55 examinadas menos as seis que saíram');
   const doc = path.join(RAIZ, 'docs', 'ACESSO-FUNCOES-228.md');

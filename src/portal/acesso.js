@@ -20,6 +20,7 @@ import { sendMail, mailConfigured } from '../core/mailer.js';
 import { comEmpresa } from '../core/email-empresa-203.js'; // 203 (P-179b): e-mail do pedido de acesso com a empresa do pedido
 import * as store from './store.js';
 import * as accounts from './accounts.js';
+import { adminSo229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 migration('027_portal_pedido_acesso', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS portal_access_requests (
@@ -343,6 +344,7 @@ function applyContact(companyId, r, userName) {
 }
 
 export async function approveAccess(companyId, actor, id) {
+  adminSo229(actor, 'libera pedido de acesso ao portal', { superadmin: true }); // 229 (P-228a): antes só a rota conferia
   const r = getReq(companyId, id);
   if (r.status !== 'pendente') throw fail('JA_DECIDIDO', `Este pedido já está "${STATUS[r.status] || r.status}".`, 409);
   const user = actor?.user || {};
@@ -361,6 +363,7 @@ export async function approveAccess(companyId, actor, id) {
 }
 
 export async function rejectAccess(companyId, actor, id, reason) {
+  adminSo229(actor, 'recusa pedido de acesso ao portal', { superadmin: true }); // 229 (P-228a): antes só a rota conferia
   const r = getReq(companyId, id);
   if (r.status !== 'pendente') throw fail('JA_DECIDIDO', `Este pedido já está "${STATUS[r.status] || r.status}".`, 409);
   const why = String(reason || '').trim().slice(0, 300) || null;

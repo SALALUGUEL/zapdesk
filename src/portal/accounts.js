@@ -21,6 +21,7 @@ import { sendMail, mailConfigured } from '../core/mailer.js';
 import { comEmpresa } from '../core/email-empresa-203.js'; // 203 (P-179b): e-mail do portal com a empresa da conta
 import * as store from './store.js';
 import { dbx } from './dropbox.js';
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 migration('023_portal_login', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS portal_login_codes (
@@ -729,6 +730,7 @@ export function staffSupplierInfo(s) {
 
 /** "Criar pasta" no painel: para o fornecedor (empresa) ou para o cliente da solicitação (cria o acesso, se preciso). */
 export async function staffEnsureFolder(companyId, actor, { requestId, supplierId }) {
+  pessoaCom229(actor, 'solicitacoes.atender', 'cria a pasta de documentos'); // 229 (P-228a): antes só a rota conferia
   if (!dbx.connected()) throw fail('DOCS_INDISPONIVEL', 'Conecte o Dropbox em Ajustes › Backup para usar as pastas de documentos.', 400);
   let owner;
   if (supplierId) {
@@ -756,6 +758,7 @@ export async function staffEnsureFolder(companyId, actor, { requestId, supplierI
 }
 
 export function staffSetAccountActive(companyId, actor, id, active) {
+  pessoaCom229(actor, 'solicitacoes.atender', 'libera ou bloqueia acesso ao portal'); // 229 (P-228a): antes só a rota conferia
   const a = db.prepare('SELECT * FROM portal_accounts WHERE id = ? AND company_id = ?').get(Number(id), companyId);
   if (!a) throw fail('NAO_ENCONTRADO', 'Acesso não encontrado', 404);
   db.prepare('UPDATE portal_accounts SET active = ? WHERE id = ?').run(active ? 1 : 0, a.id);
