@@ -246,6 +246,14 @@ Cada um tem teste que falhava antes, em `test/209-migracao.test.js`.
 6. **Tela da Migração sem sinal de andamento** ao carregar, importar e desfazer: dava para clicar duas vezes. Agora o
    botão trava e mostra o que está fazendo. `public/migracao.js`.
 
+7. **(Frente 224, P-222b) O roteiro parava com "EPIPE" ou "fetch failed" num pedido qualquer** quando a conexão ficava
+   parada mais de 5 s (tempo em que o roteiro gera arquivos ou confere o banco sem conversar com o servidor): o servidor
+   fecha a conexão ociosa e o pedido seguinte ia por ela. Defeito do roteiro, não do sistema. Agora o roteiro dá uma
+   volta pelo laço de eventos antes de cada pedido (o Node descarta a conexão já fechada) e, se ainda assim a conexão
+   cair, repete **uma vez**: consulta (GET) sempre; envio só quando a queda foi antes de o pedido sair (EPIPE). Queda
+   no meio de um envio não é repetida — o caso "servidor derrubado no meio" continua valendo como estava.
+   `scripts/ambiente-local.mjs` (`comUmaNovaTentativa`, `podeRepetir`), `scripts/ensaio-mes-apoio.mjs` (`chamar`).
+
 O Manual foi atualizado nos capítulos Migração › Lotes, Migração › Conferência LOCAVIA e Clientes › cadastro.
 
 ## 7. Dúvidas para o dono (nada foi mudado)

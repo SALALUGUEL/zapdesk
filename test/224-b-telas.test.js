@@ -171,3 +171,16 @@ test('224 (P-222b) roteiro de ensaio: uma nova tentativa (só uma) quando a cone
   n = 0; await assert.rejects(comUmaNovaTentativa(async () => { n += 1; throw queda('UND_ERR_SOCKET'); }, { pode: (e) => podeRepetir('POST', e) }), /fetch failed/); assert.equal(n, 1, 'envio interrompido não é repetido');
   if (tem('scripts/ensaio-mes-apoio.mjs')) assert.match(ler('scripts/ensaio-mes-apoio.mjs'), /comUmaNovaTentativa\(\(\) => fetch\(S\.base \+ url,[^\n]+\n\s*\{ pode: \(e\) => podeRepetir\(metodo, e\)/);
 });
+
+test('224 (P-222b): Marketing guarda a resposta "a tabela existe" (não pergunta ao banco a cada origem)', () => {
+  const fonte = fs.readFileSync(new URL('../src/marketing.js', import.meta.url), 'utf8');
+  const m = fonte.match(/const tabelasQueExistem = new Set\(\);\nconst hasTable = \(n\) => \{[\s\S]*?\n\};/);
+  assert.ok(m, 'hasTable com memória');
+  let consultas = 0;
+  const db = { prepare: () => ({ get: (n) => { consultas += 1; return n === 'existe' ? { 1: 1 } : undefined; } }) };
+  const hasTable = new Function('db', `${m[0]}\nreturn hasTable;`)(db);
+  for (let i = 0; i < 1000; i++) assert.equal(hasTable('existe'), true);
+  assert.equal(consultas, 1, 'uma consulta só para a tabela que existe');
+  assert.equal(hasTable('falta'), false); assert.equal(hasTable('falta'), false);
+  assert.equal(consultas, 3, 'tabela que ainda não existe é conferida de novo (pode nascer numa migração)');
+});

@@ -49,6 +49,14 @@ O que cada veredito quer dizer:
    Na frente 223 o mesmo texto fixo aparece em `site-area-do-fornecedor` (a página do site diz "pedido de compra da
    SAL" e "Aguardando a análise da SAL") e em `licenciados-regras`. Segue como decisão do dono (P-217d).
 
+## Frente 224 — o que foi refeito e por quê
+
+Sete imagens, todas abertas depois de refeitas, porque a tela mudou (P-223a e P-223b): `financeiro-aging` e
+`patfrota-nf-entrada` (CPF/CNPJ com pontuação), `licenciados-regras` ("registro de auditoria"), `frota-pendencias`
+(texto do alto), `marketing-origem` (botão na linha dos filtros), `site-area-do-fornecedor` ("6 jogos") e
+`locavia-frota` (conferência da correção da aba). Contagem depois da frente 224: 302 imagens — certa 158 · legenda
+corrigida 41 · recapturada 98 · problema que ficou 5. Pasta: 8.435.880 bytes; maior arquivo: `manual-inicio.webp`.
+
 ## Frente 223 — o que foi refeito e por quê
 
 - **Telas que estavam vazias (17):** as da lista acima.
@@ -68,6 +76,10 @@ O que cada veredito quer dizer:
 - **Cuidado ao refazer `locavia-frota` junto com todas as outras:** em duas capturas completas a foto saiu com a fila de
   abas rolada (a aba Frota fora da vista) e, numa delas, com o conteúdo de outra aba. Sozinha, a imagem publicada está
   certa; ela não foi refeita.
+  **Frente 224 (P-223b): era defeito da tela, corrigido.** A resposta atrasada de uma aba era desenhada na área da aba
+  aberta depois, e a fila de abas não levava à vista a aba marcada (`public/locavia-186.js`: cada abertura de aba ganha
+  a sua área e a aba marcada rola para a vista). O roteiro de capturas também passou a reconhecer a aba marcada desta
+  janela (`aria-selected`). Refeita numa rodada com as 16 imagens `locavia-*`, a foto saiu certa.
 
 ## Defeitos de tela vistos nas imagens (anotados na frente 217; situação depois da frente 218)
 
@@ -219,7 +231,7 @@ O que cada veredito quer dizer:
 | faturamento-recibos.webp | faturamento/recibos | certa |  |
 | financeiro-a-pagar.webp | financeiro/lancamentos | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ de fornecedores de exemplo com dígito válido . |
 | financeiro-acordos.webp | financeiro/acordos | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há acordo. Texto ajustado: alt. |
-| financeiro-aging.webp | financeiro/aging | certa |  |
+| financeiro-aging.webp | financeiro/aging | recapturada | Frente 224 (P-223a): o CPF/CNPJ de cada devedor passou a aparecer com pontuação. Imagem refeita e aberta. |
 | financeiro-cartoes.webp | financeiro/cartoes | certa |  |
 | financeiro-categorias.webp | financeiro/categorias | legenda corrigida | alt juntava o valor ao nome do campo ("Tipo Despesa") e não citava Dentro de nem a lista. Texto ajustado: alt. |
 | financeiro-cenarios.webp | financeiro/cenarios | certa |  |
@@ -265,7 +277,7 @@ O que cada veredito quer dizer:
 | frota-multas.webp | frota/multas | certa |  |
 | frota-os-ficha.webp | frota/ordens-de-servico | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. |
 | frota-os.webp | frota/ordens-de-servico | certa |  |
-| frota-pendencias.webp | frota/pendencias | recapturada | Frente 223: a imagem estava desatualizada (dizia "Nenhuma pendência"; a tela atual lista recall pendente e OS que pode estar na garantia). Imagem refeita e aberta; legenda, alt e a regra do capítulo atualizados. |
+| frota-pendencias.webp | frota/pendencias | recapturada | Frente 223: a imagem estava desatualizada (dizia "Nenhuma pendência"; a tela atual lista recall pendente e OS que pode estar na garantia). Imagem refeita e aberta; legenda, alt e a regra do capítulo atualizados. Frente 224 (P-223a): o texto do alto passou a citar recall, defeito que voltou na garantia e as demais pendências. Imagem refeita e aberta. |
 | frota-pneus.webp | frota/pneus | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há pneu nem cita os cartões. Texto ajustado: alt. |
 | frota-preventiva.webp | frota/preventiva | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há plano. Texto ajustado: alt. |
 | frota-recall.webp | frota/recall | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: alt não diz que não há campanha. Texto ajustado: alt. |
@@ -310,7 +322,7 @@ O que cada veredito quer dizer:
 | licenciados-indicadores.webp | licenciados/indicadores | recapturada | Frente 223: um licenciado ativo de exemplo. Imagem refeita e aberta; legenda e alt reescritos. |
 | licenciados-lista.webp | licenciados/lista | recapturada | Frente 223: um licenciado ativo de exemplo, com plano, território e contrato. Imagem refeita e aberta; alt reescrito. |
 | licenciados-planos.webp | licenciados/planos | recapturada | Frente 223: o quadro O que seria devido passou a mostrar o licenciado de exemplo. Imagem refeita e aberta; alt ajustado. O texto fixo da tela continua citando a sigla da empresa (P-217d). |
-| licenciados-regras.webp | licenciados/regras | recapturada | Frente 223: o quadro Limites do plano mostra o licenciado de exemplo. Imagem refeita e aberta; alt reescrito. O texto fixo da tela cita a sigla da empresa e a palavra "audit" (anotado no relatório da frente). |
+| licenciados-regras.webp | licenciados/regras | recapturada | Frente 223: o quadro Limites do plano mostra o licenciado de exemplo. Imagem refeita e aberta; alt reescrito. O texto fixo da tela cita a sigla da empresa e a palavra "audit" (anotado no relatório da frente). Frente 224 (P-223a): a tela diz "registro de auditoria" no lugar de "audit". Imagem refeita e aberta. |
 | licenciados-territorios.webp | licenciados/territorios | recapturada | Frente 223: as duas cidades do licenciado de exemplo. Imagem refeita e aberta; alt reescrito. |
 | licitacoes-agenda.webp | licitacoes/agenda | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: vazia, o alt diz. |
 | licitacoes-certidoes.webp | licitacoes/certidoes | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: aviso "Nenhuma certidão cadastrada". Texto ajustado: alt. |
@@ -324,7 +336,7 @@ O que cada veredito quer dizer:
 | locavia-compras.webp | cadastros-locavia/compras | recapturada | Recapturada com o CNPJ de exemplo trocado por uma sequência evidente. Antes: CNPJ de fornecedor de exemplo com dígito válido (ver ressalva). |
 | locavia-contratos-encerramento.webp | cadastros-locavia/contratos-encerramento | certa |  |
 | locavia-enviar-email.webp | cadastros-locavia/impressos | certa |  |
-| locavia-frota.webp | cadastros-locavia/frota | recapturada | Refeita na frente 218 depois da correção da tela: a coluna Situação mostra "Disponível", "Locado" e "Em manutenção". |
+| locavia-frota.webp | cadastros-locavia/frota | recapturada | Refeita na frente 218 depois da correção da tela: a coluna Situação mostra "Disponível", "Locado" e "Em manutenção". Frente 224 (P-223b): refeita junto com as outras 15 imagens `locavia-*`, na mesma rodada, e aberta: aba Frota à vista e conteúdo da aba Frota. |
 | locavia-impressos.webp | cadastros-locavia/impressos | certa |  |
 | locavia-multa-anexos-cartas.webp | cadastros-locavia/multa-anexos-cartas | certa |  |
 | locavia-multas.webp | cadastros-locavia/multas | certa | o quadro de pagamentos próximos aparece sem multa a pagar |
@@ -346,7 +358,7 @@ O que cada veredito quer dizer:
 | marketing-envios.webp | marketing/envios | certa | formulário de novo envio; alt cita os primeiros campos |
 | marketing-indicacoes.webp | marketing/indicacoes | problema que ficou | Texto fixo da própria tela cita a empresa de verdade; não é dado de pessoa e não muda sem alterar a tela. programa desligado e sem benefício definido; rótulo fixo da tela cita a sigla da empresa. |
 | marketing-nps.webp | marketing/nps | certa |  |
-| marketing-origem.webp | marketing/origem | recapturada | Frente 223: a aparência mudou (o botão Marcar origem passou para a linha de baixo dos filtros). Imagem refeita e aberta; alt completado. |
+| marketing-origem.webp | marketing/origem | recapturada | Frente 223: a aparência mudou (o botão Marcar origem passou para a linha de baixo dos filtros). Imagem refeita e aberta; alt completado. Frente 224 (P-223a): o botão Marcar origem voltou para a mesma linha dos filtros (na frente 223 ele caía sozinho na linha de baixo). Imagem refeita e aberta. |
 | marketing-relatorio.webp | marketing/relatorio | certa | o quadro Por campanha aparece sem campanha |
 | migracao-anexos.webp | migracao/anexos | legenda corrigida | a janela na tela chama Migração de dados; alt não cita o campo Os arquivos são de. Texto ajustado: alt. |
 | migracao-conferencia-locavia.webp | migracao/conferencia-locavia | recapturada | Frente 223: um lote de contratos antigos de exemplo importado. Imagem refeita e aberta; legenda e alt reescritos. |
@@ -359,7 +371,7 @@ O que cada veredito quer dizer:
 | patfrota-alienacao-parcelas.webp | patrimonio-frota/alienacao | certa | tela rolada: o cabeçalho da tabela não aparece (efeito da captura, conferido na frente 218: a tela não tem defeito) |
 | patfrota-alienacao.webp | patrimonio-frota/alienacao | certa |  |
 | patfrota-cadastros.webp | patrimonio-frota/cadastros | recapturada | Recapturada com dados fictícios e aberta de novo. Antes: janela chama Patrimônio da frota, OS e compras; aviso "Nenhum registro"; alt não cita o campo Tabela. Texto ajustado: alt e legenda. |
-| patfrota-nf-entrada.webp | patrimonio-frota/nf-entrada | recapturada | Frente 223: uma nota de entrada de exemplo, lançada à mão. Imagem refeita e aberta; alt reescrito. A tela mostra o CNPJ do fornecedor sem pontuação (anotado no relatório da frente). |
+| patfrota-nf-entrada.webp | patrimonio-frota/nf-entrada | recapturada | Frente 223: uma nota de entrada de exemplo, lançada à mão. Imagem refeita e aberta; alt reescrito. A tela mostra o CNPJ do fornecedor sem pontuação (anotado no relatório da frente). Frente 224 (P-223a): o CNPJ do fornecedor aparece com pontuação. Imagem refeita e aberta. |
 | patfrota-os.webp | patrimonio-frota/complementos | certa |  |
 | patfrota-rascunhos.webp | patrimonio-frota/rascunhos | recapturada | Refeita na frente 218 depois da correção da tela: o CNPJ do favorecido aparece com pontuação (CNPJ de exemplo, sequência evidente). |
 | patfrota-venda.webp | patrimonio-frota/venda | recapturada | Frente 223: um carro de exemplo à venda. Imagem refeita e aberta; alt reescrito. |
@@ -389,7 +401,7 @@ O que cada veredito quer dizer:
 | rh-minha-area.webp | rh/minha-area | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
 | rh-ponto.webp | rh/ponto | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
 | rh-solicitacoes.webp | rh/solicitacoes | legenda corrigida | o texto chamava a janela por um nome diferente do que aparece na tela. Texto ajustado: alt. |
-| site-area-do-fornecedor.webp | site/area-do-fornecedor | recapturada | Frente 223 (P-217a): imagem nova. Página do site servida no próprio navegador das capturas, com sessão de exemplo e pedidos externos bloqueados; recorte só da área da conta (sem o cabeçalho e o rodapé do site). Aberta. O texto fixo da página cita a sigla da empresa (P-217d). |
+| site-area-do-fornecedor.webp | site/area-do-fornecedor | recapturada | Frente 223 (P-217a): imagem nova. Página do site servida no próprio navegador das capturas, com sessão de exemplo e pedidos externos bloqueados; recorte só da área da conta (sem o cabeçalho e o rodapé do site). Aberta. O texto fixo da página cita a sigla da empresa (P-217d). Frente 224 (P-223a): a requisição de exemplo mostra "6 jogos" (antes "6 jogo"). Imagem refeita e aberta. |
 | site-minha-conta.webp | site/minha-conta | recapturada | Frente 223 (P-217a): imagem nova, feita do mesmo jeito, com o cliente de exemplo. Aberta. |
 | solicitacoes-acessos.webp | solicitacoes/acessos | recapturada | Frente 223: refeita só porque as abas ao lado ganharam contador; a tela do capítulo é a mesma. Aberta; texto mantido. |
 | solicitacoes-ajustes-do-portal.webp | solicitacoes/ajustes-do-portal | recapturada | Frente 223: refeita só porque as abas ao lado ganharam contador; a tela do capítulo é a mesma. Aberta; texto mantido. O texto fixo da tela continua citando a empresa (P-217d). |

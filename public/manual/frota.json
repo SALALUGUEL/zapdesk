@@ -482,7 +482,7 @@
           "frota.ver"
         ]
       },
-      "serve": "Ver os carros que precisam de atenção: revisão, documentos vencendo e devoluções atrasadas.",
+      "serve": "Ver os carros que precisam de atenção: revisão, documentos vencendo, devoluções atrasadas, recall e ordem de serviço que pode estar na garantia.",
       "tarefas": [
         {
           "titulo": "Conferir as pendências",
@@ -494,7 +494,9 @@
         }
       ],
       "regras": [
-        "Entram aqui: revisão chegando (faltando 1.000 km ou 15 dias) ou vencida; IPVA, licenciamento e seguro vencendo em 30 dias; devoluções atrasadas; recall pendente ou agendado; ordem de serviço aberta que pode estar coberta por uma garantia."
+        "Entram aqui: revisão chegando (faltando 1.000 km ou 15 dias) ou vencida; IPVA, licenciamento e seguro vencendo em 30 dias; devoluções atrasadas; recall pendente ou agendado; ordem de serviço aberta que pode estar coberta por uma garantia.",
+        "A lista traz também as demais pendências do carro: preventiva do plano, documentos, chaves, pneus, caução e taxas.",
+        "Num carro com muitas ordens de serviço em aberto, a pendência de garantia confere as 200 primeiras ordens e cita até 50 garantias em cada uma (o texto termina com \"e mais\" e a quantidade que ficou de fora)."
       ],
       "duvidas": [
         [
@@ -1335,7 +1337,8 @@
       ],
       "regras": [
         "O sistema só avisa. Acionar a garantia com a oficina é feito por uma pessoa.",
-        "A lista mostra até 1.000 garantias. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Quem é restrito às suas unidades vê as dos carros das suas unidades."
+        "A lista mostra até 1.000 garantias. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Quem é restrito às suas unidades vê as dos carros das suas unidades.",
+        "O quadro **⚠️ Defeito que voltou dentro da garantia** mostra até 500 linhas e, dentro de uma ordem de serviço, aparecem até 50 garantias que batem com ela. Quando há mais, o cartão **Defeitos que voltaram (decidir)** conta todos e uma linha embaixo diz quantos estão na tela: decida os da lista para os demais aparecerem."
       ],
       "duvidas": [
         [

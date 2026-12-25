@@ -159,9 +159,96 @@ de marketing, condutores, colaboradores, fornecedores, reajustes nem disparos: e
 vazias (2 a 50 ms) e o custo da contagem delas com volume **não foi medido**. Usuário restrito a uma unidade: não medido.
 Servidor de produção: não medido.
 
-**Defeito de volume achado ao preparar as telas (não corrigido).** Com 1.003 garantias ativas e 606 ordens de serviço no
+**Defeito de volume achado ao preparar as telas (corrigido na frente 224 — ver abaixo).** Com 1.003 garantias ativas e 606 ordens de serviço no
 mesmo carro, todas com palavras em comum, os avisos da tela inicial (`/api/lion/assistente/alertas`) cruzaram cada ordem
 com cada garantia e o servidor passou de 7 GB de memória até ser encerrado pelo sistema. Com textos diferentes nas
 garantias e nas ordens, a mesma rota respondeu em 2,8 s. O cruzamento é a pendência "defeito com garantia voltou" que
 `src/frota/garantia.js` (`hitsForOrder`) acrescenta a cada carro da lista de veículos, lida pelos avisos. É um volume que uma
 locadora não tem num carro só, mas o cruzamento não tem teto.
+
+## Frente 224 — cruzamento de garantias com teto (P-222a) e as listas da frente 222 medidas com volume (P-222b)
+
+### Garantias × ordens de serviço (P-222a)
+
+**Causa medida.** A memória que estourava não era a dos dados: era a de **consultas preparadas**. Para cada par
+"ordem de serviço em aberto × garantia do carro", `hitsForOrder` preparava de novo quatro consultas (itens da ordem,
+decisão já tomada, ficha completa da garantia) — 453.237 consultas preparadas numa chamada com 300 garantias e 250
+ordens. Cada uma reserva memória fora da área do JavaScript, que só é devolvida quando o coletor passa; num laço
+síncrono ele não passa. O cruzamento era refeito três vezes: na lista de veículos (uma vez por carro), nos avisos do
+Lion (que leem a lista de veículos) e na aba Garantias.
+
+**Correção** (`src/frota/garantia.js`): as consultas são preparadas uma vez; as garantias ativas do carro e os itens
+da ordem são lidos uma vez por carro/ordem; as decisões já tomadas vêm numa consulta por ordem; o cruzamento conta
+tudo, mas só monta até 50 garantias por ordem (`TETO_HITS`), confere até 200 ordens em aberto por carro na pendência
+da frota (`TETO_OS_CARRO`) e devolve até 500 linhas no quadro "Defeito que voltou" (`TETO_ALERTAS`), sempre com o
+total e o aviso de corte. Abaixo dos tetos a resposta é idêntica à anterior (teste `test/224-a`, que compara com o
+cálculo antigo copiado).
+
+Medido no próprio processo (uma empresa, um carro com N garantias ativas e M ordens em aberto, todas com palavras em
+comum; menor tempo; "memória" = memória residente do processo depois da chamada):
+
+| Garantias × ordens no carro | Antes: lista de veículos / quadro de alertas / aba Garantias | Memória antes | Depois | Memória depois |
+|---|---|---|---|---|
+| 100 × 60 | 412 / 335 / 360 ms | 148 → 561 MB | 6 / 17 / 20 ms | 149–150 MB |
+| 200 × 120 | cerca de 1,5 s cada | até 1.829 MB | — | — |
+| 400 × 240 | cerca de 5,7 s cada (resposta de 71 MB) | até 6.711 MB | 20 / 31 / 37 ms | — |
+| 1.003 × 606 | não coube (o servidor de ensaio da frente 222 passou de 7 GB) | — | 34 / 84 / 118 ms (resposta de até 1 MB) | 157–160 MB |
+
+No servidor, pela rede local, com a cópia de medição abaixo (687 MB) mais as 1.003 garantias e 606 ordens em aberto
+num carro: avisos do Lion (`/api/lion/assistente/alertas`) 146 ms; lista de veículos 44 ms (363 KB); aba Garantias
+117 ms (998 KB, 500 linhas no quadro de 607.818 pares, com o aviso de corte). Memória residente do servidor: 216 MB
+antes das chamadas, 263 MB depois, pico de 266 MB.
+
+**Outros cruzamentos em JavaScript examinados.** Corrigidos: sugestão de pagamento de apólice e pagamentos em
+duplicidade (`src/frota/apolice-pagamentos.js`), que filtravam todos os períodos de cobertura a cada lançamento —
+agora há um índice por carro (`intervalsOfVehicle`, em `src/frota/apolice-divisao.js`). Examinados e deixados como
+estão, por serem lineares por carro ou já terem limite: as pendências de gestão, recall, pneus, vistoria e cadastro
+LOCAVIA; itens do plano de manutenção × serviços; grupos de cadastro duplicado do CRM (para em 100); conciliação
+pendente do Lion (feita no banco); carros × categorias do aluguel; candidatos do checkout (200).
+
+### Listas da frente 222, com volume e como pessoa restrita a uma unidade (P-222b)
+
+Cópia de medição: a base do ensaio de migração (20.002 pedidos, 20.001 contratos, 6.000 OS) mais o que faltava para
+estas listas — 6.000 contratos a vencer em 15 dias, 30.000 medições, 30.000 ocorrências negativas, 30.000 origens,
+23.000 condutores, 20.001 fornecedores, 5.400 reajustes, 3.000 disparos (um com 60.000 destinatários), 3.000
+colaboradores, 8.000 devedores e 6.000 infrações — 687 MB. Uma segunda unidade recebeu 10% dos pedidos, recorrentes e
+colaboradores novos, e uma pessoa com todas as permissões ficou restrita a ela. Relógio em 28/12/2026; servidor em
+127.0.0.1; menor de 4 chamadas. "X de Y" = linhas que vieram e total que a lista informa.
+
+| Lista | Administrador | Restrita a uma unidade | Resposta |
+|---|---|---|---|
+| Contratos a vencer (15 dias) | 500 de 6.000 · 60 ms | 500 de 600 · 131 ms | 189 KB |
+| Relatório de medições (25 dias) | 2.000 de 30.000 · 323 ms | 2.000 de 30.000 · 424 ms | 649 KB |
+| Medições, só aprovadas | 2.000 de 10.000 · 397 ms | 2.000 de 10.000 · 438 ms | 653 KB |
+| Medições de um cliente | 34 de 34 · 15 ms | 34 de 34 · 14 ms | 11 KB |
+| Ocorrências negativas (25 dias) | 5.000 de 30.000 · 57 ms | 5.000 de 18.000 · 143 ms | 1.554 KB |
+| Origem dos leads (400 dias) | 1.000 de 30.000 · 135 ms (antes 711 ms) | 1.000 de 30.000 · 145 ms (antes 782 ms) | 563 KB |
+| Condutores | 600 de 23.000 · 16 ms | 600 de 23.000 · 15 ms | 122 KB |
+| Condutores, procura | 2 de 2 · 7 ms | 2 de 2 · 6 ms | 0 KB |
+| Avaliação de fornecedores | 3.000 de 20.001 · 14 ms | 3.000 de 20.001 · 15 ms | 464 KB |
+| Fornecedores, procura sem acento | 1 de 1 · 14 ms | 1 de 1 · 12 ms | 0 KB |
+| Reajustes (propostas + histórico) | 300 de 5.000 · 34 ms | 300 de 500 · 16 ms | 356 KB |
+| Disparos | 100 de 3.000 · 29 ms | recusada (403) | 55 KB |
+| Destinatários de um disparo | 2.000 de 60.000 · 16 ms | recusada (403) | 318 KB |
+| Destinatários, só os que falharam | 2.000 de 6.666 · 15 ms | recusada (403) | 316 KB |
+| Grade da escala (colaboradores) | 500 de 3.000 · 23 ms | 300 de 300 · 13 ms | 59 KB |
+| Candidatos a notificação (Jurídico) | 1.000 de 8.864 · 70 ms | recusada (403) | 230 KB |
+| Tabela de infrações | 2.000 de 6.000 · 9 ms | 2.000 de 6.000 · 10 ms | 253 KB |
+
+- **Origem dos leads passava de 0,5 s (711 ms; 782 ms para a pessoa restrita).** Não era falta de índice: para cada
+  origem registrada o código perguntava de novo ao banco se a tabela de identidades de cliente existe (30.003
+  consultas ao catálogo, 304 ms). A resposta passou a ser guardada (`hasTable`, em `src/marketing.js`); a lista foi a
+  135 ms. Nenhum índice novo foi criado nesta frente.
+- **Relatório de medições** ficou entre 323 e 438 ms nesta rodada (533 ms numa chamada da rodada anterior, para a
+  pessoa restrita, com filtro de situação). O tempo é da montagem das 2.000 linhas (cada medição abre a sua ficha:
+  cerca de 4 consultas por linha), não da contagem (5 ms) nem da consulta da lista (10 ms). Não mexido.
+- **Recusadas (403) para a pessoa restrita:** disparos e destinatários são só do administrador; os candidatos a
+  notificação do Jurídico foram recusados para a pessoa de teste (motivo não investigado).
+- Como pessoa restrita, o total acompanha o que ela pode ver onde o filtro é do banco (contratos a vencer 600 de
+  6.000; reajustes 500 de 5.000; escala 300 de 3.000; ocorrências 18.000 de 30.000 — as 15.000 sem pedido mais as 3.000 de
+  pedidos da unidade dela). Medições, origens, condutores, fornecedores e infrações vieram iguais para as duas pessoas
+  (os dados gerados não têm unidade).
+
+Servidor de produção: não medido. Navegador: as telas Garantias (1.006 garantias) e Carteira de vendedores (2.003
+clientes) foram abertas com a lista cortada em 1366 e em 390 de largura; o aviso "Lista cortada" aparece com os dois
+números e a página não estoura a largura.

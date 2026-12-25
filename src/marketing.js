@@ -137,7 +137,15 @@ const txt = (v, max = 200) => { const s = String(v ?? '').replace(/\s+/g, ' ').t
 const longTxt = (v, max = 2000) => { const s = String(v ?? '').trim(); return s ? s.slice(0, max) : null; };
 const has = (b, k) => Object.prototype.hasOwnProperty.call(b, k);
 const who = (u) => ({ type: 'user', id: u.id });
-const hasTable = (n) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
+// 224 (P-222b): a resposta "a tabela existe" é guardada (tabela não deixa de existir: as migrações só acrescentam). A
+// conferência era refeita a cada origem registrada — 30.000 consultas ao catálogo do banco para abrir Origem dos leads.
+const tabelasQueExistem = new Set();
+const hasTable = (n) => {
+  if (tabelasQueExistem.has(n)) return true;
+  const existe = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(n);
+  if (existe) tabelasQueExistem.add(n);
+  return existe;
+};
 export const brl = (c) => (Number(c || 0) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 /** "1.234,56" / "1234.56" / "R$ 10" → centavos. */
 export function parseCents(v) {

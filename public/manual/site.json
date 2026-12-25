@@ -43,7 +43,7 @@
       "regras": [
         "Na Minha conta o cliente vê os lançamentos marcados “aparece no site”, aceita o contrato pelo link, paga quando o pagamento está liberado e dá a nota de satisfação.",
         "O pagamento online depende da integração com o meio de pagamento; enquanto não estiver ativa, **ainda não está disponível**.",
-        "Nada do que o cliente envia pelo site (comprovante, documento) confirma pagamento ou aprova cadastro: uma pessoa confere."
+        "Nada do que o cliente envia pelo site (comprovante, documento) confirma pagamento ou aprova cadastro: uma pessoa confere.", "Na aba **Meus pedidos**, o aviso **💬 Nova resposta da equipe** aparece na solicitação em aberto cuja última mensagem é da equipe. A solicitação que a equipe abriu em nome do cliente (pelo telefone, no balcão) aparece na lista, mas sem esse aviso enquanto ninguém respondeu."
       ],
       "duvidas": [
         [
@@ -105,7 +105,7 @@
         "Nada é aceito sozinho: uma pessoa de Compras analisa cada solicitação.",
         "O preço que o fornecedor informa entra só como estimativa. A cotação, a escolha e a aprovação seguem o caminho normal de Compras.",
         "Cada fornecedor pode ter até 10 requisições aguardando análise ao mesmo tempo. Depois disso, precisa esperar a resposta ou cancelar alguma.",
-        "Só a requisição que ainda aguarda análise pode ser cancelada pelo fornecedor."
+        "Só a requisição que ainda aguarda análise pode ser cancelada pelo fornecedor.", "Em **Minhas requisições**, a unidade escrita por extenso aparece no plural quando a quantidade é 2 ou mais (6 jogos, 2 pares); abreviação (un, cx, kg) fica como foi digitada."
       ],
       "duvidas": [
         [
