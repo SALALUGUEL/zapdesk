@@ -1,4 +1,5 @@
 import { db } from '../db.js';
+import { preparada as pq } from './preparada.js'; // 225 (P-224a): as quatro consultas de alcance abaixo rodam por linha de lista — preparadas uma vez
 import { companyOf } from './tenancy.js';
 import { AsyncLocalStorage } from 'node:async_hooks'; // 183: filtro por regional (só leitura)
 
@@ -31,13 +32,13 @@ export const outOfScope = (msg = 'Este carro não é das suas unidades') => fail
 /** O usuário está marcado como restrito às suas unidades nesta empresa? */
 export function isRestricted(userId, companyId) {
   if (!userId || !hasScopeTables()) return false;
-  return !!db.prepare('SELECT restricted FROM user_unit_scope WHERE user_id = ? AND company_id = ?').pluck().get(Number(userId), Number(companyId));
+  return !!pq('SELECT restricted FROM user_unit_scope WHERE user_id = ? AND company_id = ?', true).get(Number(userId), Number(companyId));
 }
 
 /** Unidades ativas do usuário nesta empresa (ids). */
 export function userUnitIds(userId, companyId) {
-  return db.prepare(`SELECT un.id FROM user_units uu JOIN units un ON un.id = uu.unit_id
-    WHERE uu.user_id = ? AND un.company_id = ? AND un.active = 1 ORDER BY un.id`).pluck().all(Number(userId), Number(companyId));
+  return pq(`SELECT un.id FROM user_units uu JOIN units un ON un.id = uu.unit_id
+    WHERE uu.user_id = ? AND un.company_id = ? AND un.active = 1 ORDER BY un.id`, true).all(Number(userId), Number(companyId));
 }
 
 /**
@@ -128,7 +129,7 @@ export function assertVehicleInScope(companyId, scope, vehicleId) {
 
 /** Id do carro pela placa (ou null). */
 export const vehicleIdByPlate = (companyId, plate) => (plate
-  ? db.prepare("SELECT id FROM fleet_vehicles WHERE company_id = ? AND plate = upper(replace(replace(?, '-', ''), ' ', ''))").pluck().get(Number(companyId), String(plate)) ?? null
+  ? pq("SELECT id FROM fleet_vehicles WHERE company_id = ? AND plate = upper(replace(replace(?, '-', ''), ' ', ''))", true).get(Number(companyId), String(plate)) ?? null
   : null);
 
 /** Filtra uma lista pelo carro de cada item (vid(item) → id do carro). Escopo null devolve a lista como veio. */
@@ -227,7 +228,7 @@ export function unitClause(scope, expr) {
 /** Unidade do carro pela placa (ou null). */
 export const unitOfPlate = (companyId, plate) => {
   const id = vehicleIdByPlate(companyId, plate);
-  return id ? db.prepare('SELECT unit_id FROM fleet_vehicles WHERE id = ?').pluck().get(id) ?? null : null;
+  return id ? pq('SELECT unit_id FROM fleet_vehicles WHERE id = ?', true).get(id) ?? null : null;
 };
 
 /** Unidades que o ator pode escolher num cadastro: as dele (restrito) ou todas as ativas. */

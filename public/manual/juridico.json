@@ -53,6 +53,7 @@
       "regras": [
         "Não há integração com tribunais: andamentos, audiências e prazos são lançados à mão.",
         "Os dados do Jurídico são reservados a quem tem a permissão.",
+        "O Jurídico não é separado por unidade. Por isso, quem é restrito às suas unidades não abre o Jurídico, mesmo com a permissão de ver o Jurídico: a tela avisa o motivo. Para liberar, um administrador tira a pessoa do quadro \"Restritos às suas unidades\", em Ajustes › Empresas e unidades.",
         "**Lista grande:** a aba mostra até 2.000 processos, os ativos primeiro. Quando o filtro tem mais que isso, aparece acima da tabela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. A busca por objeto, parte, número ou comarca olha **todos** e não diferencia acento nem maiúsculas.",
         "Ao escolher o cliente ou o colaborador de um processo, a procura pelo nome ignora acento e maiúsculas (\"joao\" acha \"João\")."
       ],
@@ -270,7 +271,7 @@
           "juridico.ver",
           "juridico.gerenciar"
         ],
-        "nota": "Gerar a notificação exige a permissão de gerenciar o Jurídico."
+        "nota": "Gerar a notificação exige a permissão de gerenciar o Jurídico e também a de ver o financeiro, porque as contas vencidas vêm do Financeiro."
       },
       "serve": "Gerar a notificação extrajudicial para o cliente que está devendo.",
       "tarefas": [

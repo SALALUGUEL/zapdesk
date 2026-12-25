@@ -1362,3 +1362,12 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Cadastros LOCAVIA | Cada abertura de aba tem a sua área de desenho; a aba marcada rola para a vista | ✅ | public/locavia-186.js; test/224-b-telas.test.js |
 | Site | Solicitação aberta pela equipe não aparece como "Nova resposta"; unidade por extenso no plural (depende de republicar o site) | ✅ | src/portal/accounts.js; test/224-b-telas.test.js |
 
+## Frente 225 — medições com volume, Contabilidade e leituras com autor (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Jurídico | Quem é restrito a unidades e tem a permissão recebe o motivo da recusa, com o nome da permissão e quem libera | ✅ | src/decisoes-172.js; public/juridico.js; test/225-a-acesso.test.js |
+| Plataforma | Listas de RH, Jurídico, Patrimônio, Compras, Alienação, Marketing, Faturas e Relatório de atendimento medidas com volume; sete índices e consultas preparadas uma vez | ✅ | src/core/indices-225.js; src/core/preparada.js; test/225-b-desempenho.test.js |
+| Contabilidade | "Gerar do Financeiro" e "lançar em lote" mais rápidos, com os mesmos lançamentos linha a linha | ✅ | src/contabilidade.js; test/225-b-desempenho.test.js |
+| Compliance | Sete leituras com dado restrito conferem pessoa e permissão por dentro | ✅ | src/bi-gerencial.js; src/licitacoes/store.js; test/225-a-acesso.test.js |
+

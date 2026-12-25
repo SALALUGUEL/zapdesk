@@ -25,7 +25,7 @@ import express from 'express';
 import { db } from './db.js';
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
-import { PermissionError, can } from './core/permissions.js';
+import { PermissionError, can, nomeDaPermissao } from './core/permissions.js';
 import { empresaDeLicenciado, setoresDaEmpresa } from './core/setores-empresa.js';
 import { sendMail, mailConfigured, mailSettings } from './core/mailer.js';
 import { isEmail } from './core/validate.js';
@@ -374,10 +374,19 @@ export function criarSetor(cid, actor, name) {
 }
 
 // ===================================================================== P-55 guarda do Jurídico
+/** 225 (P-224b): por que quem é restrito a unidades não abre o Jurídico mesmo tendo a permissão — e quem resolve. */
+export const msgJuridicoRestrito = () => `O Jurídico não é separado por unidade (processos, contratos e notificações de cobrança não têm unidade). Por regra da empresa, quem é restrito às suas unidades não vê o Jurídico, mesmo com a permissão "${nomeDaPermissao('juridico.ver')}". Para liberar, um administrador desmarca "só as suas unidades" desta pessoa em Ajustes › Empresas e unidades, quadro "Restritos às suas unidades".`;
 /** Middleware: com a P-55 ligada, o funcionário restrito às unidades não vê o Jurídico (registros sem unidade = só gestor). */
 export function guardaJuridicoP55(req, res, next) {
   const cid = companyOf(req.user);
-  if (p55Ligado(cid) && scopeOf({ type: 'user', user: req.user }, cid)) return res.status(403).json({ error: MSG_SO_GESTOR, code: 'SO_GESTOR' });
+  if (p55Ligado(cid) && scopeOf({ type: 'user', user: req.user }, cid)) {
+    // 225 (P-224b): a recusa é regra da empresa (decisão P-55 de 21/12/2026, docs/DECISOES-2026-12-21.md), não falta de
+    // permissão. A resposta passa a dizer isso, com o nome da permissão como aparece em Perfis e acessos, e informa se a
+    // pessoa TEM a permissão (a tela então mostra o botão do Jurídico e explica, em vez de escondê-lo sem dizer por quê).
+    const ator = { type: 'user', user: req.user };
+    const tem = can(ator, 'juridico.ver') || can(ator, 'juridico.gerenciar');
+    return res.status(403).json({ error: tem ? msgJuridicoRestrito() : MSG_SO_GESTOR, code: 'SO_GESTOR', motivo: 'restrito_a_unidades', tem_permissao: tem });
+  }
   next();
 }
 

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { preparada as pq } from './core/preparada.js'; // 225: consulta preparada uma vez
 import { semAcento } from './core/sem-acento.js'; // 219 (P-215c): procura sem acento (função crm_norm)
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { migration } from './core/migrate.js';
@@ -444,11 +445,11 @@ function invoiceRow(cid, id, scope = null) {
   if (!x || (scope && !unitInScope(scope, invoiceUnitId(cid, x)))) throw notFound('Fatura não encontrada');
   return x;
 }
-const receivedOf = (invoiceId) => db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM receipts WHERE invoice_id = ? AND status = 'emitido'").get(invoiceId).s;
+const receivedOf = (invoiceId) => pq("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM receipts WHERE invoice_id = ? AND status = 'emitido'").get(invoiceId).s; // 225 (P-219e): preparada uma vez (a planilha de faturas chama por fatura)
 let temParcelas = null;
 function parcelasPagasOf(invoiceId) {
   temParcelas ??= !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'invoice_installments'").get();
-  return temParcelas ? db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM invoice_installments WHERE invoice_id = ? AND status = 'paga'").get(invoiceId).s : 0;
+  return temParcelas ? pq("SELECT COALESCE(SUM(amount_cents), 0) AS s FROM invoice_installments WHERE invoice_id = ? AND status = 'paga'").get(invoiceId).s : 0; // 225
 }
 function decorate(x, t = today()) {
   // 208: fatura PAGA pela baixa no Caixa/Financeiro (o caminho de todo dia) não tem recibo; o "recebido" vinha só dos

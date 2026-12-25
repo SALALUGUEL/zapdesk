@@ -252,3 +252,133 @@ colaboradores novos, e uma pessoa com todas as permissões ficou restrita a ela.
 Servidor de produção: não medido. Navegador: as telas Garantias (1.006 garantias) e Carteira de vendedores (2.003
 clientes) foram abertas com a lista cortada em 1366 e em 390 de largura; o aviso "Lista cortada" aparece com os dois
 números e a página não estoura a largura.
+
+## Frente 225 — as listas que faltavam (P-224a, P-219e), a Contabilidade em volume (P-216a) e o acesso (P-224b, P-210d)
+
+### Como foi medido
+
+Base fictícia do ensaio de migração da 212 (20.002 pedidos, 20.001 contratos, 19.841 faturas, 26.882 lançamentos do
+Financeiro, 6.001 OS, 6.000 atendimentos; 657 MB) mais o que faltava para as listas ainda não medidas, gerado por
+roteiro com semente fixa: 3.000 colaboradores, 20.000 férias e afastamentos, 2.000 férias coletivas, 2.000 ciclos de
+avaliação, 4.000 fechamentos de RH, 60.000 linhas de escala, 60.000 marcações de ponto; 10.000 processos, 20.000 prazos,
+10.000 audiências, 5.000 feriados, 5.000 contratos com terceiros, 10.000 notificações; 20.000 bens, 30.000
+movimentações de patrimônio; 20.000 fornecedores, 10.000 compras com 30.000 itens, 5.000 itens de estoque, 30.000
+movimentos de estoque, 10.000 avaliações; 20.000 recibos; 6.000 contratos de alienação; 3.000 pedidos de assistência;
+5.000 contratos de fornecedor; 30.000 atendimentos (para o Relatório de atendimento); 30.000 medições; 23.003 origens
+de marketing. A Contabilidade foi gerada pela própria regra do sistema ("Gerar do Financeiro" mês a mês, 24 meses, e
+"lançar em lote"): 69.318 lançamentos com 138.636 partidas. Uma segunda unidade recebeu 10% dos carros e dos registros
+com unidade, e uma pessoa com todas as permissões ficou restrita a ela.
+
+Relógio em 28/12/2026; servidor em 127.0.0.1, sem rede; menor de 4 chamadas de cada endereço, como administrador e como
+a pessoa restrita. Foram chamados 213 endereços de leitura de RH, Jurídico, Patrimônio, Compras, Contabilidade,
+Assistência, Alienação, Recibos e Faturas, Relatório de atendimento, medições, contratos de fornecedor e Marketing
+(426 respostas). "Antes" = o código da frente 224 (commit ea2f1d9) sobre uma cópia da base; "depois" = o código desta
+frente sobre outra cópia igual.
+
+**Prova de resposta idêntica.** As 348 respostas com sucesso foram gravadas nas duas rodadas e comparadas byte a byte:
+329 idênticas; 18 diferem só no carimbo de hora (o relógio do ensaio anda com o tempo real: "Emitido em …", `created_at`
+dos lançamentos gerados na hora, início e fim do período "últimos N dias"); 1 difere de propósito (a abertura da gestão
+do Jurídico ganhou o nome da permissão do Financeiro, ver P-224b). As demais 78 respostas são recusas e erros iguais
+nas duas rodadas (36 recusas 403, 31 "não encontrado" e 11 "parâmetro obrigatório" — ver "O que não foi medido").
+
+### O que passava de 0,5 s e a causa de cada um
+
+Respostas com sucesso acima de 0,5 s: **45 antes, 2 depois** (as duas são o arquivo de medições, abaixo). Memória do
+servidor ao fim da rodada: 2.888 MB antes, 744 MB depois (as consultas preparadas de novo a cada linha seguravam
+memória do SQLite, fora da memória que o Node vigia — o mesmo que a 224 achou nas garantias).
+
+| Lista | Antes (adm · restrita) | Depois (adm · restrita) | Causa e correção |
+|---|---|---|---|
+| Compras › Reposição (5.000 itens) | 31,9 s · 35,2 s | 0,07 s · 0,07 s | "tem compra em aberto?" lia os 30.000 itens de compra para cada item: índice `idx225_purchase_items_item` |
+| Compras › abertura (meta), resumo e alertas | 2,05 s · 2,01 s · 1,64 s | 0,07 s · 0,05 s · 0,04 s | mesma consulta, preparada de novo a cada item (1.093 vezes): índice + preparada uma vez |
+| Compras › Movimentações (500 de 30.000) | 0,46 s · 0,41 s | 0,07 s · 0,06 s | "quanto já foi devolvido" lia todas as movimentações para cada saída: índice `idx225_stock_mov_reverses` |
+| Jurídico › Processos (2.000 de 10.000) | 2,70 s · recusado | 0,10 s · recusado | próximo prazo e próxima audiência sem índice pelo processo (20.000 prazos lidos por processo) e 6.000 consultas preparadas: índices `idx225_ld_case` e `idx225_lh_case` + preparadas uma vez |
+| Jurídico › Notificações › clientes com conta vencida (949) | 1,01 s · recusado | 0,03 s · recusado | 1.899 consultas preparadas e a última notificação de cada CPF/CNPJ ordenada na hora: índice `idx225_ln_doc` + preparadas uma vez |
+| Patrimônio › Depreciação do mês (20.000 bens, 6,9 MB) e a planilha | 2,06 s · 0,41 s e 2,19 s · 0,33 s | 0,11 s · 0,02 s e 0,13 s · 0,02 s | três consultas por bem (categoria, empresa, lançamento do mês — 59.035 preparadas): os lançamentos do mês numa consulta só, categoria e empresa uma vez cada |
+| Patrimônio › resumo | 0,65 s · 0,08 s | 0,07 s · 0,01 s | um lançamento do mês consultado por bem ativo: uma consulta só |
+| Alienação (500 de 6.000) | 0,49 s · 1,35 s | 0,02 s · 0,05 s | veículos de cada contrato sem índice pelo contrato (a regra do restrito lê os de todos): índice `idx225_alien_v_contract` + preparada uma vez |
+| Contratos de fornecedor (500 de 5.000) | 0,90 s · 0,96 s | 0,01 s · 0,01 s | a contagem de itens de cada contrato não usava o índice (começa pela empresa): índice `idx225_sci_contract` |
+| Marketing › relatório por origem, 2 anos | 9,48 s · 9,07 s | 0,36 s · 0,36 s | 39.858 consultas preparadas, e o contrato de cada pedido procurado pelo índice de situação (lia os 20.001 contratos): preparadas uma vez e `+company_id` para entrar pelo índice do pedido |
+| Marketing › relatório por origem, período padrão | 0,66 s · 0,69 s | 0,11 s · 0,10 s | idem |
+| Relatório de atendimento › planilha, 2 anos (30.000) | 3,67 s | 0,32 s | `toLocaleString` montava um formatador novo para cada data (60.000): um formatador só, mesmo texto |
+| Relatório de atendimento › planilha, 365 e 730 dias | 2,01 s · 2,18 s | 0,20 s · 0,20 s | idem |
+| Faturas › planilha completa (19.841) | 0,83 s | 0,38 s | três consultas preparadas por fatura (tipo, recebido, parcelas pagas): preparadas uma vez |
+| Relatório de medições (2.000 de 30.000) e só aprovadas | 0,32 s · 0,45 s e 0,51 s · 0,53 s | 0,12 s · 0,10 s e 0,11 s · 0,09 s | cada medição abre a sua ficha (4 a 6 consultas, preparadas de novo a cada linha — 8.668) e, para o restrito, 4 consultas de alcance por linha: tudo preparado uma vez |
+| Medições › arquivo com todas (30.000, 3,7 MB) | 5,50 s · 5,30 s | **2,07 s · 1,11 s** | idem (130.001 consultas preparadas antes). Continua acima de 0,5 s: são 180 mil leituras para montar 30.000 fichas num arquivo |
+| RH › resumo do ponto do mês (3.000) | 0,80 s · 0,08 s | 0,39 s · 0,05 s | duas consultas preparadas por colaborador (6.005): preparadas uma vez |
+| RH › eventos para a contabilidade (tela e planilha, administrador) | 0,65 s e 0,70 s | 0,42 s e 0,41 s | idem |
+| RH › Férias (4.126) | 0,58 s · 0,10 s | 0,38 s · 0,08 s | os avisos de férias vencendo preparavam duas consultas por colaborador: preparadas uma vez |
+| RH › resumo | 0,48 s · 0,06 s | 0,34 s · 0,03 s | idem |
+
+Ficaram como estavam, abaixo de 0,5 s: a planilha de lançamentos contábeis do ano (15 MB: 0,45 s · 0,47 s), as listas da
+Contabilidade com 69.318 lançamentos (lançamentos, balancete, DRE, razão por conta: de 0,01 a 0,20 s), Recibos, Assistência,
+ordens encerradas, feriados, férias coletivas, ciclos de avaliação e fechamentos de RH (todas abaixo de 0,1 s).
+
+`attribution()` (src/marketing.js) refaz o mapa de origens por cliente a cada chamada: 78 a 83 ms com 23.003 origens,
+uma chamada por tela (ficha do cliente, pedido). Não passa de 0,5 s e não foi mexido.
+
+### Contabilidade em volume (P-216a)
+
+Medido no processo do servidor, sobre a mesma base, mês a mês de janeiro de 2025 a dezembro de 2026 (de 2.062 a 3.662
+lançamentos gerados por mês):
+
+| Operação | Antes | Depois |
+|---|---|---|
+| "Gerar do Financeiro" de um mês cheio (≈2.900 lançamentos) | 51 a 57 s por mês (3 meses medidos; os 24 meses levaram 20 minutos) | 0,25 a 0,98 s por mês (cresce com o que já está contabilizado) |
+| "Lançar em lote" de 1.000 rascunhos (o máximo por chamada) | 0,54 s | 0,15 a 0,22 s |
+
+Causa do "Gerar": a consulta dos **recibos parciais** (frente 207) procura a data da última baixa de cada cobrança; o
+banco escolhia o índice (empresa, data) das movimentações do Caixa e o percorria inteiro para cada recibo — 48 s com
+os 20.000 recibos gerados para este ensaio (a base da 212 não tinha recibos; por isso a 216 mediu 1 s). Correção: um
+`+` em `m.company_id` na subconsulta, que só muda o caminho (passa a entrar pelo índice da cobrança): 48 s → 0,1 s, com
+as mesmas condições. Além disso, as consultas repetidas por lançamento ("já contabilizado?", "mês fechado?", conta,
+partidas, a gravação da unidade e do lançado) passaram a ser preparadas uma vez.
+
+**Prova de que nenhum lançamento mudou.** As duas rodadas (antes e depois) geraram e lançaram os 24 meses sobre cópias
+iguais da base; as tabelas foram comparadas linha a linha, todas as colunas menos as de hora: `acc_entries` (69.318
+linhas: empresa, número, data, histórico, documento, origem, chave da origem, situação, total, unidade, quem lançou),
+`acc_lines` (138.636 linhas: lançamento, posição, conta, débito, crédito, memorando) e o registro de auditoria da
+Contabilidade (69.343 linhas) — os três arquivos idênticos. Nenhuma regra, conta, valor ou ordem foi alterada.
+
+Continua acima de 0,5 s: o "Gerar" quando já há dezenas de milhares de lançamentos (0,98 s com 69 mil). O que sobra é
+a **conferência de divergências**, que a cada geração confere a origem de todos os lançamentos já contabilizados da
+empresa (0,75 s com 69 mil). Não foi mexida: reduzir exige mudar o que se confere (por exemplo, só o período), e isso é
+regra, não custo.
+
+### Índices criados (migração `225_indices`, só `CREATE INDEX IF NOT EXISTS`)
+
+`idx225_purchase_items_item` purchase_items(item_id) · `idx225_ld_case` legal_deadlines(case_id, status, due_date) ·
+`idx225_lh_case` legal_hearings(case_id, status, date, time) · `idx225_ln_doc` legal_notices(company_id, doc, id) ·
+`idx225_sci_contract` lv186_supplier_contract_items(contract_id, active) · `idx225_alien_v_contract`
+p170_alien_vehicles(contract_id) · `idx225_stock_mov_reverses` stock_movements(reverses_id).
+
+"Preparada uma vez" é `src/core/preparada.js`: devolve a mesma consulta preparada para o mesmo texto; não guarda
+resultado nenhum (cada chamada lê o banco de novo).
+
+### Acesso
+
+- **Jurídico recusado a quem é restrito a unidades (P-224b).** Não é engano: é a decisão P-55 do dono
+  (docs/DECISOES-2026-12-21.md; `guardaJuridicoP55` em src/decisoes-172.js, ligada em src/server.js; opção da empresa
+  `escopo_unidade_p55`). O Jurídico não tem unidade, então o restrito não vê nada dele, mesmo com a permissão. O que
+  faltava era dizer isso: a tela escondia o botão do Jurídico sem explicar. Agora a recusa diz o motivo com o nome da
+  permissão e quem libera, e a tela mostra o botão a quem tem a permissão e abre o aviso. Na rodada, as 28 leituras do
+  Jurídico foram recusadas à pessoa restrita por essa regra.
+- **Leituras que dependiam da rota para conferir o autor (P-210d).** Das 186 funções da lista fechada
+  (test/210-lion-funcoes.json), 73 são só de leitura: 36 são auxiliares de alcance e permissão (não devolvem dado do
+  negócio), 27 já conferem a pessoa por dentro e 10 devolviam dado sem conferir. Sete dessas dez passaram a conferir
+  por dentro (pessoa + permissão): DRE mês a mês, TCO por carro e aging de contas a pagar (src/bi-gerencial.js), ficha
+  do rascunho de fatura, pessoas do pedido de reserva (nome, CPF, telefone), licitações de um cliente e procura de
+  órgãos. Ficam três, de baixo risco: mapa de disponibilidade por grupo, configuração do balcão (limites de desconto e
+  nomes de perfil) e a sugestão de cliente na assistência (já filtrada pela carteira). As outras 113 gravam.
+
+### O que não foi medido
+
+- Servidor de produção e navegador: nada. Tudo aqui é 127.0.0.1 com dados fictícios.
+- 19 endereços responderam "não encontrado" ou "falta parâmetro" nas duas rodadas e ficaram sem tempo: inventários de
+  estoque e de patrimônio (nenhum foi gerado), avaliações de fornecedor por critério, razão sem conta, lotes contábeis,
+  prévia de retenções, séries de compras, busca do Jurídico sem termo, um chamado de assistência, arquivo de bem, PDF de
+  envio de notificação e três endereços do roteiro que não existem.
+- Como pessoa restrita: o Jurídico inteiro (regra P-55), o Relatório de atendimento antigo (`/api/reports`, só do
+  administrador), o relatório de dívida da alienação e as importações de ponto do RH (por regra já existente, quem é
+  restrito a unidades não abre esses dois: são dados da empresa toda).
+- Telas de gravação (fora "Gerar do Financeiro" e "lançar em lote") e o fechamento do mês contábil.

@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 139 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 12 |
-| Resolvidas | 175 |
-| **Total de pendências** | **359** |
+| Abertas — desenvolvimento | 11 |
+| Resolvidas | 178 |
+| **Total de pendências** | **361** |
 
 Dentro de "dependem do dono":
 
@@ -342,14 +342,13 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
-| **P-210d** | Reforçar por dentro as funções só de leitura do servidor que dependem da rota para conferir o autor. | As funções que gravam já conferem o autor por dentro (frente 214); a que cria o cliente a partir da conversa aceita a rotina do sistema por desenho. A lista é fechada por teste (`test/210-lion-funcoes.json`). |
+| **P-210d** | Três leituras de baixo risco ainda dependem da rota para conferir o autor (mapa de disponibilidade por grupo, configuração do balcão, sugestão de cliente na assistência); quatro funções que leem arquivo e gravam auditoria não foram examinadas a fundo. | Das 10 leituras com dado restrito, 7 passaram a conferir pessoa e permissão por dentro (frente 225). A lista é fechada por teste. |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
 | **P-213a** | Conferir o envio da cópia em partes contra o Dropbox de verdade antes de o banco passar de 140 MB. | Só foi testado contra Dropbox simulado. Depende de a base crescer ou de autorização do dono para um envio de teste. |
-| **P-216a** | Contabilidade: "Gerar do Financeiro" e "lançar em lote" de um mês cheio (cerca de 2.000 lançamentos) ainda podem passar de 0,5 s; medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | São gravações; as leituras ficaram abaixo de 0,3 s na máquina de desenvolvimento. Não medido em produção. |
+| **P-216a** | Medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | A parte de desenvolvimento foi feita na frente 225: "Gerar do Financeiro" de um mês cheio caiu de cerca de 50 s para menos de 1 s e "lançar em lote" de 1.000 para 0,2 s, com os mesmos lançamentos linha a linha. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
-| **P-219e** | Medir o Relatório de atendimento com mais de 6.000 atendimentos e as listas de RH, jurídico, patrimônio, compras, recibos e contabilidade com dados (a base do ensaio não os povoa); planilha completa de Faturas leva 0,61 s com 19.841 faturas. | Nada passou de 0,5 s nas listas medidas, na máquina de desenvolvimento. |
-| **P-224a** | Medir com volume as listas da frente 222 que ficaram sem dados na cópia de medição (feriados, férias coletivas, ciclos, fechamentos de RH, ordens encerradas, alienação, assistência, contratos de fornecedor) e o relatório de medições, que leva de 0,3 a 0,5 s para montar 2.000 fichas; a atribuição de origem do Marketing lê todas as origens e pedidos a cada chamada. | As medidas feitas ficaram abaixo de 0,5 s (docs/DESEMPENHO-216.md, seção "Frente 224"). |
-| **P-224b** | Descobrir por que os candidatos a notificação do Jurídico respondem "sem permissão" a quem é restrito a unidade e tem as permissões do Jurídico e do Financeiro. | Pode ser regra de propósito; visto no ensaio da frente 224, não investigado. |
+| **P-225a** | "Gerar do Financeiro" passa de 0,5 s quando há dezenas de milhares de lançamentos (0,98 s com 69 mil), porque a conferência de divergências confere todos os lançamentos da empresa a cada geração. Reduzir exige decidir o que conferir (por exemplo, só o período): decisão de regra, do dono com o contador. | Segue conferindo todos. |
+| **P-225b** | O arquivo com todas as medições leva 2 s com 30.000; inventários de estoque e de patrimônio, avaliações de fornecedor por critério e lotes contábeis ficaram sem medição com volume. | As listas de tela medidas ficaram abaixo de 0,5 s. |
 
 ## Resolvidas
 
@@ -532,6 +531,9 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-222b** | 25/12/2026, frente 224 (Garantias e Carteira com lista cortada vistas no computador e no celular; nova tentativa nos roteiros de ensaio; medição com volume e como pessoa restrita; Origem dos leads de 711 para 135 ms) | docs/DESEMPENHO-216.md, seção "Frente 224" |
 | **P-223a** | 25/12/2026, frente 224 (CNPJ e CPF com pontuação, "registro de auditoria", texto de Pendências, botão Marcar origem, "Nova resposta" só com resposta de verdade; o plural da unidade na área do fornecedor depende de o dono republicar o site) | test/224-b-telas.test.js |
 | **P-223b** | 25/12/2026, frente 224 (era defeito de tela: resposta atrasada de uma aba escrevia por cima da outra em Cadastros LOCAVIA; cada abertura tem a sua área) | test/224-b-telas.test.js; test/191-locavia-abas.test.js |
+| **P-224b** | 25/12/2026, frente 225 (é regra de propósito, decisão P-55: quem é restrito a unidades não vê o Jurídico; a tela e a recusa passaram a explicar o motivo, com o nome da permissão e onde o administrador libera) | test/225-a-acesso.test.js |
+| **P-224a** | 25/12/2026, frente 225 (listas medidas com dados; relatório de medições em 0,1 s; atribuição de origem medida em 80 ms e deixada como está) | docs/DESEMPENHO-216.md, seção "Frente 225" |
+| **P-219e** | 25/12/2026, frente 225 (Relatório de atendimento com 30.000; RH, Jurídico, Patrimônio, Compras, Recibos e Contabilidade com dados; 45 respostas acima de 0,5 s viraram 2; planilha de Faturas em 0,38 s; sete índices) | src/core/indices-225.js; test/225-b-desempenho.test.js |
 
 ## Histórico por frente
 
@@ -985,4 +987,7 @@ Defeitos corrigidos: em A faturar, itens já faturados escondiam os que faltavam
 
 ### Frente 224 — teto no cruzamento de garantias e defeitos de tela (25/12/2026)
 - P-222a, P-222b, P-223a, P-223b resolvidas; P-224a, P-224b (dev).
+
+### Frente 225 — medições com volume, Contabilidade e leituras com autor (25/12/2026)
+- P-224a, P-224b, P-219e resolvidas; P-216a e P-210d reduzidas; P-225a, P-225b (dev).
 

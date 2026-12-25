@@ -14,6 +14,13 @@ import { isoDate } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import * as tender from './tender.js';
 import { carteiraDe, sqlCarteira, veCliente } from '../crm/carteira-197.js'; // 197: restrição por carteira (leitura)
+import { requirePerm, PermissionError } from '../core/permissions.js';
+
+/** 225 (P-210d): leitura que recebe o autor confere por dentro: só pessoa, com a permissão. */
+function leitor225(actor, perm) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError('As licitações são só para funcionário com permissão (o Lion e as automações não leem).');
+  requirePerm(actor, perm);
+}
 
 migration('034_licitacoes', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS gov_bids (
@@ -211,6 +218,7 @@ function aplicarCliente(companyId, data, criando = false) {
 }
 /** Licitações e contratos públicos ligados a um cliente PJ do CRM (bloco da ficha do cliente). */
 export function byCustomer(companyId, customerId, actor = null) {
+  if (actor) leitor225(actor, 'licitacoes.ver'); // 225 (P-210d): confere por dentro (a rota já exigia)
   const id = Number(customerId);
   if (!veCliente(companyId, actor, id)) return { bids: [], contracts: [] }; // 197: bloco da ficha de cliente de outra carteira
   const bids = db.prepare('SELECT id, organ, modality, number, status, session_at FROM gov_bids WHERE company_id = ? AND customer_id = ? ORDER BY id DESC LIMIT 50').all(companyId, id)
@@ -221,6 +229,7 @@ export function byCustomer(companyId, customerId, actor = null) {
 }
 /** Busca de órgãos no cadastro central: só clientes PJ ativos da empresa (nome, fantasia ou CNPJ). */
 export function searchOrgaos(companyId, q = '', actor = null) {
+  if (actor) leitor225(actor, 'licitacoes.editar'); // 225 (P-210d): confere por dentro (a rota já exigia) — devolve nome e CNPJ de clientes
   if (!temClientes()) return [];
   const termo = String(q || '').trim();
   if (termo.length < 2) return [];

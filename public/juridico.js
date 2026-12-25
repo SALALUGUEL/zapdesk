@@ -45,7 +45,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
   }
   async function loadMeta() { jr.meta = await api('/api/juridico/meta'); return jr.meta; }
   async function open(tab) {
-    try { await loadMeta(); } catch (err) { return dsToast(err.message, 'danger'); }
+    try { await loadMeta(); } catch (err) { return err?.data?.code === 'SO_GESTOR' ? dsAlert({ titulo: 'Jurídico: só para quem não é restrito a unidades', texto: err.message, tipo: 'warn' }) : dsToast(err.message, 'danger'); } // 225 (P-224b): a recusa por unidade é explicada
     if (!$('#jurDlg').open) $('#jurDlg').showModal();
     go(tab || 'jurProc');
   }
@@ -523,7 +523,7 @@ Referência: {{processo.codigo}} — {{processo.objeto}}.
       const s = await api('/api/juridico/resumo');
       $('#btnJur').classList.remove('hidden');
       setCounts(s);
-    } catch { $('#btnJur').classList.add('hidden'); } // sem permissão: esconde o botão
+    } catch (err) { $('#btnJur').classList.toggle('hidden', !(err?.data?.code === 'SO_GESTOR' && err.data.tem_permissao)); } // sem permissão: esconde o botão. 225 (P-224b): quem TEM a permissão e é barrado por ser restrito a unidades vê o botão e, ao abrir, o motivo
   }
   $('#btnJur').onclick = () => open();
   $('#jurTabs').addEventListener('click', (ev) => { const b = ev.target.closest('[data-jurpane]'); if (b) go(b.dataset.jurpane); });

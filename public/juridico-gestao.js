@@ -133,7 +133,7 @@
       <p class="muted small-note">Notificação extrajudicial de cobrança a partir das contas de clientes <b>vencidas e em aberto</b> no 💰 Financeiro. O texto vem de um modelo da aba 📝 Modelos (campos {{notificado.nome}}, {{debito.total}}, {{debito.lista}}, {{debito.prazo_pagamento}}…). Nada é enviado sem <b>aprovação de uma pessoa</b>; antes de aprovar e de enviar, o sistema confere se as contas continuam em aberto.</p>
       ${m.can_fin && m.can_manage ? `<h4 class="dash-h">Clientes com contas vencidas</h4>
       <div class="rep-filters ds-toolbar"><label>Vencidas há pelo menos <input type="number" id="jgNDias" min="1" max="3650" value="${m.min_overdue_days}" style="width:70px" /> dias</label></div>
-      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgCand"></table></div><div id="jgNForm"></div>` : `<p class="muted">${m.can_manage ? 'Para gerar notificações é preciso também ver o Financeiro.' : ''}</p>`}
+      <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgCand"></table></div><div id="jgNForm"></div>` : `<p class="muted">${m.can_manage ? `Para gerar notificações é preciso também a permissão "${esc(m.perm_nomes?.financeiro_ver || 'Ver o financeiro')}" (as contas vencidas vêm do Financeiro).` : ''}</p>`}
       <h4 class="dash-h">Notificações</h4>
       <div class="rep-filters ds-toolbar"><label>Situação <select id="jgNSt">${opt(m.notice_status, '', 'Todas')}</select></label></div>
       <div class="table-wrap ds-table-wrap"><table class="table com-table ds-table" id="jgNList"></table></div>`;

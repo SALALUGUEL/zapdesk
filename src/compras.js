@@ -39,6 +39,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { preparada as pq } from './core/preparada.js'; // 225: consulta preparada uma vez
 import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
@@ -747,7 +748,7 @@ const MOV_SELECT = `SELECT m.*, i.code, i.description, i.unit, l.name AS locatio
   LEFT JOIN fleet_work_orders w ON w.id = m.work_order_id LEFT JOIN purchases p ON p.id = m.purchase_id`;
 const decorateMov = (m) => ({
   ...m, qty: m.qty_milli / 1000, kind_label: MOV_KINDS[m.kind] || m.kind, wo_code: m.wo_number ? osCode(m.wo_number) : null, po_code: pcNumber(m.po_number),
-  returned_milli: m.kind === 'saida' ? db.prepare("SELECT COALESCE(SUM(qty_milli), 0) FROM stock_movements WHERE reverses_id = ? AND kind = 'devolucao'").pluck().get(m.id) : 0,
+  returned_milli: m.kind === 'saida' ? pq("SELECT COALESCE(SUM(qty_milli), 0) FROM stock_movements WHERE reverses_id = ? AND kind = 'devolucao'", true).get(m.id) : 0, // 225 (P-219e): preparada uma vez; entra pelo índice idx225_stock_mov_reverses
 });
 function movementOf(cid, id) { return decorateMov(db.prepare(`${MOV_SELECT} WHERE m.id = ? AND m.company_id = ?`).get(id, cid)); }
 
@@ -770,9 +771,12 @@ export function listMovements(cid, actor, { item_id = '', kind = '', from = '', 
 
 /** Itens abaixo do mínimo (sem checar permissão: uso interno do painel e do resumo). */
 export function lowStock(cid) {
+  // 225 (P-219e): a consulta "tem compra em aberto?" é preparada uma vez (antes: uma por item abaixo do mínimo) e entra pelo
+  // índice idx225_purchase_items_item — sem ele o banco lia todos os itens de compra da empresa para cada item do estoque.
+  const emCompra = db.prepare(`SELECT 1 FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id WHERE pi.item_id = ? AND pi.removed_at IS NULL
+      AND p.company_id = ? AND p.status IN (${OPEN.map(() => '?').join(',')})`);
   return db.prepare(`${ITEM_SELECT} WHERE i.company_id = ? AND i.archived_at IS NULL AND i.min_milli > 0`).all(cid).map(decorateItem).filter((i) => i.below_min)
-    .map((i) => ({ ...i, open_purchase: !!db.prepare(`SELECT 1 FROM purchase_items pi JOIN purchases p ON p.id = pi.purchase_id WHERE pi.item_id = ? AND pi.removed_at IS NULL
-      AND p.company_id = ? AND p.status IN (${OPEN.map(() => '?').join(',')})`).get(i.id, cid, ...OPEN) }));
+    .map((i) => ({ ...i, open_purchase: !!emCompra.get(i.id, cid, ...OPEN) }));
 }
 export function alerts(cid, actor) { stockViewer(actor); return lowStock(cid); }
 
