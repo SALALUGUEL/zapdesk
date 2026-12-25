@@ -115,6 +115,24 @@
     const maior = Math.max(...rotulos.map((r) => String(r ?? '').length)) * px + folga;
     return Math.max(1, Math.ceil((maior * rotulos.length) / largura));
   }
+  /**
+   * 228 (P-227a): quais marcas do eixo de valores CABEM lado a lado na largura (barras horizontais). Em tela estreita os
+   * rótulos encostavam ("R$ 20 mil R$ 40 mil"): mostra de quantas em quantas for preciso para sobrar folga entre um rótulo
+   * e o outro, sempre contando a partir do zero (o zero nunca some). A escala e os números não mudam. → [bool por marca].
+   */
+  function marcasQueCabem(ticks, rotulos, largura, px = 6.2, folga = 10) {
+    const n = ticks.length;
+    if (n < 2 || !(largura > 0)) return ticks.map(() => true);
+    const maior = Math.max(...rotulos.map((r) => String(r ?? '').length)) * px + folga;
+    const pass = Math.max(1, Math.ceil(maior / (largura / (n - 1))));
+    const zero = Math.max(0, ticks.indexOf(0));
+    const mostra = ticks.map((_, i) => (i - zero) % pass === 0);
+    if (pass > 1 && mostra.filter(Boolean).length < 2) { // só o zero coube: mostra também a ponta mais distante dele, se couber
+      const ponta = zero < n - 1 - zero ? n - 1 : 0;
+      if (ponta !== zero && Math.abs(ponta - zero) * (largura / (n - 1)) >= maior) mostra[ponta] = true;
+    }
+    return mostra;
+  }
   const corta = (s, n) => { s = String(s ?? ''); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
   /** Linhas do cabeçalho de critérios (para tela e exportação). */
@@ -148,7 +166,7 @@
     return `\ufeff${out.map((r) => r.map(csvCelula).join(';')).join('\r\n')}\r\n`;
   }
 
-  const lib = { fmt, abrev, niceTicks, escala, empilhar, dominio, arcos, arcoPath, barraPath, passoRotulos, criterios, csvCelula, csvTexto, dataBr, corta };
+  const lib = { fmt, abrev, niceTicks, escala, empilhar, dominio, arcos, arcoPath, barraPath, passoRotulos, marcasQueCabem, criterios, csvCelula, csvTexto, dataBr, corta };
   root.dsChartLib = lib;
   if (typeof document === 'undefined') return; // node (testes): só as funções puras
 
@@ -330,13 +348,19 @@
       const maxLab = Math.max(...rotulos.map((r) => String(r ?? '').length));
       const L = Math.min(Math.round(W * 0.38), 16 + Math.min(maxLab, 34) * 6.6);
       const unica = series.length === 1;
-      const R = unica ? 76 : 16; const T = 4; const B = 24;
+      const T = 4; const B = 24;
       const H = T + n * linha + B;
       const [d0, d1] = dominio(vals, !!c.empilhado);
+      // 228: o valor escrito na ponta da barra precisa de lugar do lado para onde ela aponta. Barra negativa aponta para a
+      // esquerda: sem a folga, o valor caía em cima do nome da categoria (tela estreita). Só negativos: a folga da direita sai.
+      const R = unica ? (d0 < 0 && d1 <= 0 ? 16 : 76) : 16;
+      const Lv = unica && d0 < 0 ? 76 : 0;
       const nt = niceTicks(d0, d1, W < 500 ? 3 : 5);
-      const x = escala(nt.min, nt.max, L, W - R);
+      const x = escala(nt.min, nt.max, L + Lv, W - R);
       const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'dsc-svg' });
-      for (const t of nt.ticks) { el('line', { y1: T, y2: H - B, x1: x(t).toFixed(1), x2: x(t).toFixed(1), class: t === 0 ? 'dsc-zero' : 'dsc-grid' }, svg); txt(svg, x(t), H - B + 16, fmt(t, formato, true), 'dsc-ax'); }
+      const rotT = nt.ticks.map((t) => fmt(t, formato, true));
+      const cabe = marcasQueCabem(nt.ticks, rotT, W - R - L - Lv); // 228: em tela estreita, menos marcas (os rótulos encostavam)
+      nt.ticks.forEach((t, i) => { if (!cabe[i]) return; el('line', { y1: T, y2: H - B, x1: x(t).toFixed(1), x2: x(t).toFixed(1), class: t === 0 ? 'dsc-zero' : 'dsc-grid' }, svg); const sai = x(t) + rotT[i].length * 3.1 > W - 2; txt(svg, sai ? W - 2 : x(t), H - B + 16, rotT[i], 'dsc-ax', sai ? 'end' : 'middle'); }); // rótulo da última marca não sai da área
       const pilhas = c.empilhado ? empilhar(vals) : null;
       const gap = 2; const bh = Math.max(6, Math.min(18, (linha - 10 - gap * (grupos - 1)) / grupos));
       rotulos.forEach((r, i) => {

@@ -167,6 +167,10 @@ exportação com o **mesmo cabeçalho de critérios**.
   (barras de entradas/saídas + linha do saldo, "hoje" marcado, realizado esmaecido; toque numa barra lista os
   vencimentos daquele período; CSV com cabeçalho), 🎯 Cenários (linhas por cenário) e 🏛️ Painel da diretoria
   (indicadores `.ds-kpi`, rosca do faturado por CNPJ, aging e ocupação por unidade em barras).
+- **Barras horizontais em tela estreita (frente 228).** O eixo de valores mostra só as marcas que cabem lado a lado
+  (`marcasQueCabem`, sempre a partir do zero): no celular os rótulos encostavam ("R$ 20 mil R$ 40 mil"). A escala e os
+  números não mudam. Com valor negativo numa série só, o gráfico reserva lugar à esquerda para o valor escrito na ponta
+  da barra (antes ele caía em cima do nome da categoria). Teste: `test/228-b-grafico.test.js`.
 - Testes: `test/bi-ds-chart.test.js` (funções puras do gráfico em node, sem DOM) e `test/bi-relatorio-cabecalho.test.js`.
 
 ## 📑 SAL BI r2 — DRE mês a mês, TCO, aging a pagar, PDF e favoritos (frente 139)
