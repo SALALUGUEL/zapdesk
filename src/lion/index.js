@@ -123,6 +123,7 @@ import { sweepExpired } from './reservations.js';
 import '../decisoes-178.js'; // 178 (decisões delegadas de 22/12/2026 como padrões; migração 178_decisoes_padrao)
 import '../core/indices-212.js'; // 212 (ensaio de carga: índices medidos sobre a base grande; migração 212_indices; docs/ENSAIO-CARGA-212.md)
 import '../core/indices-216.js'; // 216 (P-212e: índices medidos nas telas de 0,3 a 0,8 s com dois anos de dados; migração 216_indices; docs/DESEMPENHO-216.md)
+import '../core/indices-225.js'; // 225 (P-219e, P-224a: índices medidos nas listas de RH, Jurídico, Compras e Alienação com volume; migração 225_indices; docs/DESEMPENHO-216.md)
 
 try {
   runMigrations();

@@ -42,6 +42,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from './db.js';
+import { preparada as pq } from './core/preparada.js'; // 225: consulta preparada uma vez
 import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf, companySetting, setCompanySetting } from './core/tenancy.js';
@@ -682,7 +683,7 @@ export function documentsExpiring(cid, days = EXPIRING_DAYS, scope = null) {
 export function expiringDocuments(cid, actor, days) { manager(actor); return documentsExpiring(cid, days, sc(actor, cid)); }
 
 // ========================================================================== FÉRIAS E AFASTAMENTOS
-const leavesOf = (empId) => db.prepare('SELECT * FROM hr_leaves WHERE employee_id = ? ORDER BY start_date, id').all(empId);
+const leavesOf = (empId) => pq('SELECT * FROM hr_leaves WHERE employee_id = ? ORDER BY start_date, id').all(empId);
 function leaveShape(l, actor) {
   const out = { ...l, kind_label: LEAVE_KINDS[l.kind] || l.kind, status_label: LEAVE_STATUS[l.status] || l.status, has_file: !!l.file };
   delete out.file;
@@ -905,7 +906,7 @@ export function vacationInfo(cid, e) {
   return { applies: false, legal: null, text: NO_VACATION_TEXT[e.bond] || `Vínculo ${BONDS[e.bond] || e.bond}: sem férias no sistema.` };
 }
 
-const periodInfo = (empId) => db.prepare('SELECT * FROM hr_vacation_periods WHERE employee_id = ?').all(empId);
+const periodInfo = (empId) => pq('SELECT * FROM hr_vacation_periods WHERE employee_id = ?').all(empId);
 const periodsOf = (e, leaves = leavesOf(e.id)) => vacationPeriods(e, leaves, today(), periodInfo(e.id));
 
 /** Lê e confere um pedido de férias (sem gravar). Usado pela programação e pela conferência na tela. */
@@ -1445,8 +1446,9 @@ export function toleranceFor(rules, nMarks) {
 /** Espelho do mês de um colaborador (sem checar permissão). ctx: { last } = último dia com marcação importada na empresa. */
 export function computeMonth(e, m, rules, ctx = {}) {
   const from = `${m}-01`; const to = monthEnd(m); const day = ctx.today || today();
-  const marks = new Map(db.prepare('SELECT date, marks FROM hr_time_marks WHERE employee_id = ? AND date BETWEEN ? AND ?').all(e.id, from, to).map((r) => [r.date, JSON.parse(r.marks)]));
-  const leaves = db.prepare("SELECT kind, start_date, end_date FROM hr_leaves WHERE employee_id = ? AND status IN ('aprovada','registrado') AND start_date <= ? AND end_date >= ?").all(e.id, to, from);
+  // 225 (P-219e): preparadas uma vez — o resumo do mês chama o espelho para cada colaborador (6.000 preparos para 3.000 colaboradores)
+  const marks = new Map(pq('SELECT date, marks FROM hr_time_marks WHERE employee_id = ? AND date BETWEEN ? AND ?').all(e.id, from, to).map((r) => [r.date, JSON.parse(r.marks)]));
+  const leaves = pq("SELECT kind, start_date, end_date FROM hr_leaves WHERE employee_id = ? AND status IN ('aprovada','registrado') AND start_date <= ? AND end_date >= ?").all(e.id, to, from);
   const hol = new Map([...laborHolidays(Number(m.slice(0, 4)))]);
   for (const h of rules.holidays || []) if (h.date >= from && h.date <= to) hol.set(h.date, h.name);
   const last = ctx.last === undefined ? db.prepare('SELECT MAX(date) FROM hr_time_marks WHERE company_id = ?').pluck().get(e.company_id) : ctx.last;

@@ -841,10 +841,14 @@ export function report(cid, actor, b = {}) {
   // PEDIDOS, CONFIRMADAS, CONTRATOS E CONVERSÕES (pedidos criados no período)
   const resv = db.prepare('SELECT id, chat_id, customer_id, status, total_cents, created_at FROM reservation_requests WHERE company_id = ? AND created_at >= ? AND created_at < ?').all(cid, p.fromTs, p.toTs);
   const hasContracts = hasTable('contracts');
+  // 225 (P-224a): consultas preparadas uma vez (antes: uma por pedido e duas por fatura do período). O "+" em "+company_id" só
+  // impede o banco de entrar pelo índice de contratos por situação (idx216_contracts_status), que o fazia ler todos os contratos
+  // da empresa para cada pedido; com ele a busca vai pelo índice do pedido (idx_contracts_resv). O resultado é o mesmo.
+  const qContrato = hasContracts ? db.prepare("SELECT 1 FROM contracts WHERE +company_id = ? AND reservation_id = ? AND status != 'cancelado' LIMIT 1") : null;
   for (const r of resv) {
     const o = ctx.ofReservation(r);
     add(o, 'pedidos');
-    const contract = hasContracts && db.prepare("SELECT 1 FROM contracts WHERE company_id = ? AND reservation_id = ? AND status != 'cancelado' LIMIT 1").get(cid, r.id);
+    const contract = hasContracts && qContrato.get(cid, r.id);
     if (r.status === 'confirmada') { add(o, 'confirmadas'); add(o, 'valor_confirmadas_cents', r.total_cents || 0); }
     if (contract) add(o, 'contratos');
     if (contract || r.status === 'confirmada') add(o, 'conversoes');
@@ -855,10 +859,12 @@ export function report(cid, actor, b = {}) {
     faturamento = true;
     const iso = (ts) => today(ts * 1000);
     const invs = db.prepare("SELECT id, customer_id, contract_id, reservation_id, status, total_cents FROM invoices WHERE company_id = ? AND status != 'cancelada' AND issue_date >= ? AND issue_date <= ?").all(cid, p.from, iso(p.toTs - 1));
+    const qResvDoContrato = hasContracts ? db.prepare('SELECT reservation_id FROM contracts WHERE id = ? AND company_id = ?').pluck() : null; // 225: preparadas uma vez
+    const qPedido = db.prepare('SELECT id, chat_id, customer_id FROM reservation_requests WHERE id = ? AND company_id = ?');
     for (const f of invs) {
       let rid = f.reservation_id;
-      if (!rid && f.contract_id && hasContracts) rid = db.prepare('SELECT reservation_id FROM contracts WHERE id = ? AND company_id = ?').pluck().get(f.contract_id, cid);
-      const r = rid ? db.prepare('SELECT id, chat_id, customer_id FROM reservation_requests WHERE id = ? AND company_id = ?').get(rid, cid) : null;
+      if (!rid && f.contract_id && hasContracts) rid = qResvDoContrato.get(f.contract_id, cid);
+      const r = rid ? qPedido.get(rid, cid) : null;
       const o = r ? ctx.ofReservation(r) : (f.customer_id ? ctx.byCustomer.get(f.customer_id) || null : null);
       add(o, 'faturado_cents', f.total_cents || 0);
       if (f.status === 'paga') add(o, 'recebido_cents', f.total_cents || 0);

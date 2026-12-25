@@ -34,6 +34,7 @@
 import express from 'express';
 import { botaoImprimir } from './core/csp.js'; // 147: botão Imprimir sem handler inline (CSP rígida)
 import { db } from './db.js';
+import { preparada as pq } from './core/preparada.js'; // 225 (P-216a): consulta preparada uma vez ("Gerar do Financeiro" e "lançar em lote" repetem as mesmas milhares de vezes)
 import { comTeto, levarTeto, tetoDe } from './core/lista-teto.js'; // 219 (P-215a): lançamentos
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -420,7 +421,7 @@ const defaultEntityId = (cid) => db.prepare('SELECT id FROM legal_entities WHERE
 
 // ========================================================================== PLANO DE CONTAS
 function accountRow(cid, id) {
-  const a = db.prepare('SELECT * FROM acc_accounts WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  const a = pq('SELECT * FROM acc_accounts WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!a) throw fail('CONTA_NAO_ENCONTRADA', 'Conta contábil não encontrada', 404);
   return a;
 }
@@ -631,7 +632,7 @@ export function importPlan(cid, actor, text, { dry = false } = {}) {
 
 // ========================================================================== PERÍODOS
 export function isClosed(cid, entityId, iso) {
-  return !!db.prepare("SELECT 1 FROM acc_periods WHERE company_id = ? AND entity_id = ? AND period = ? AND status = 'fechado'").get(cid, entityId, periodOf(iso));
+  return !!pq("SELECT 1 FROM acc_periods WHERE company_id = ? AND entity_id = ? AND period = ? AND status = 'fechado'").get(cid, entityId, periodOf(iso));
 }
 function assertOpen(cid, entityId, iso, what = 'lançar') {
   if (isClosed(cid, entityId, iso)) throw fail('PERIODO_FECHADO', `O mês ${periodOf(iso).split('-').reverse().join('/')} está fechado para este CNPJ: não dá para ${what} com data nele (o administrador pode reabrir, com motivo)`);
@@ -692,11 +693,11 @@ export function reopenPeriod(cid, actor, b = {}) {
 
 // ========================================================================== LANÇAMENTOS
 function entryRow(cid, id) {
-  const e = db.prepare('SELECT * FROM acc_entries WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  const e = pq('SELECT * FROM acc_entries WHERE id = ? AND company_id = ?').get(Number(id), cid);
   if (!e) throw fail('NAO_ENCONTRADO', 'Lançamento não encontrado', 404);
   return e;
 }
-const linesOf = (entryId) => db.prepare(`SELECT l.*, a.code AS account_code, a.name AS account_name FROM acc_lines l JOIN acc_accounts a ON a.id = l.account_id
+const linesOf = (entryId) => pq(`SELECT l.*, a.code AS account_code, a.name AS account_name FROM acc_lines l JOIN acc_accounts a ON a.id = l.account_id
   WHERE l.entry_id = ? AND l.removed_at IS NULL ORDER BY l.position, l.id`).all(entryId);
 function shapeEntry(cid, e, withLines = true) {
   const ent = db.prepare('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(e.entity_id);
@@ -748,7 +749,7 @@ function insertEntry(cid, uid, { entity_id, date, history, doc_ref = null, origi
   const id = Number(q.entrada.run(cid, entity_id, number, date, history, doc_ref, origin, source_type, source_id, source_type ? `${source_type}:${source_id}` : null,
     status, total, status === 'lancado' ? t : null, status === 'lancado' ? uid : null, reversal_of, uid, t, t).lastInsertRowid);
   lines.forEach((l, i) => q.linha.run(cid, id, i + 1, l.account_id, l.debit_cents, l.credit_cents, l.memo ?? null));
-  if (unit_id != null) db.prepare('UPDATE acc_entries SET unit_id = ? WHERE id = ?').run(Number(unit_id), id); // 108
+  if (unit_id != null) pq('UPDATE acc_entries SET unit_id = ? WHERE id = ?').run(Number(unit_id), id); // 108
   return id;
 }
 
@@ -821,7 +822,7 @@ function postOne(cid, u, e, actor = null) {
   const lines = linesOf(e.id).map((l) => ({ account_id: l.account_id, debit_cents: l.debit_cents, credit_cents: l.credit_cents, memo: l.memo }));
   const { total } = cleanLines(cid, lines); // confere de novo (conta pode ter sido desativada)
   const closing = e.origin === 'encerramento' ? beforePostClosing(cid, e, lines) : null;
-  db.prepare("UPDATE acc_entries SET status = 'lancado', total_cents = ?, posted_at = ?, posted_by = ?, updated_at = ? WHERE id = ? AND status = 'rascunho'").run(total, now(), u.id, now(), e.id);
+  pq("UPDATE acc_entries SET status = 'lancado', total_cents = ?, posted_at = ?, posted_by = ?, updated_at = ? WHERE id = ? AND status = 'rascunho'").run(total, now(), u.id, now(), e.id);
   audit(cid, who(u), 'contabil.lancado', 'acc_entry', e.id, { total_cents: total, data: e.date, origem: e.origin });
   if (closing?.lock_on_post && actor && can(actor, 'contabil.fechar')) lockClosingMonths(cid, u, closing);
 }
@@ -942,7 +943,7 @@ export function setMapping(cid, actor, b = {}) {
 }
 
 // ========================================================================== GERAÇÃO ASSISTIDA (rascunhos)
-const linked = (cid, type, id) => !!db.prepare('SELECT 1 FROM acc_entries WHERE company_id = ? AND source_key = ?').get(cid, `${type}:${id}`);
+const linked = (cid, type, id) => !!pq('SELECT 1 FROM acc_entries WHERE company_id = ? AND source_key = ?').get(cid, `${type}:${id}`);
 /**
  * 120: o saldo de uma baixa parcial (114, source 'saldo', source_ref '<id da cobrança de origem>:<n>') não é receita nova
  * quando a cobrança de origem (ou uma acima dela) já foi contabilizada pelo valor cheio, de antes da baixa parcial —
@@ -1084,9 +1085,12 @@ function proposals(cid, from, to, entityFilter) {
   // saldo (valor − recibo parcial); o recibo parcial, dado no Faturamento sem conta bancária, não tinha lançamento nenhum e
   // "Clientes" ficava para sempre com esse resto. Entra aqui como a baixa sem conta (3): D baixa sem conta / C clientes, na
   // data da baixa do saldo. Quando a fatura é quitada SEM conta, a baixa (3) já leva o valor todo e nada entra aqui.
+  // 225 (P-216a): o "+" em m.company_id só escolhe o caminho — a data da última baixa de CADA cobrança é procurada pelo índice da
+  // cobrança (idx_fin_mov_entry). Sem ele o banco, para achar o MAX(date), percorria o índice (empresa, data) inteiro para cada
+  // recibo: 48 s por mês gerado com 18 mil recibos e 24 mil movimentações. O resultado da consulta é o mesmo.
   if (tableExists('receipts')) {
     for (const r of db.prepare(`SELECT r.id, r.number, r.amount_cents, r.payer_name, i.number AS inv_number, i.entity_id AS inv_entity, f.unit_id,
-        (SELECT MAX(m.date) FROM fin_movements m WHERE m.company_id = f.company_id AND m.fin_entry_id = f.id AND m.kind <> 'estorno' AND m.reversed_at IS NULL) AS baixa
+        (SELECT MAX(m.date) FROM fin_movements m WHERE +m.company_id = f.company_id AND m.fin_entry_id = f.id AND m.kind <> 'estorno' AND m.reversed_at IS NULL) AS baixa
       FROM receipts r JOIN invoices i ON i.id = r.invoice_id AND i.company_id = r.company_id JOIN fin_entries f ON f.id = i.fin_entry_id AND f.company_id = i.company_id
       WHERE r.company_id = ? AND r.status = 'emitido' AND i.status <> 'cancelada' AND f.status = 'pago' AND f.audience = 'cliente' AND r.id IS NOT COALESCE(i.paid_receipt_id, 0) ORDER BY r.id`).all(cid)) {
       if (!r.baixa || r.baixa < from || r.baixa > to || r.amount_cents <= 0 || seenOrLinked('recibo', r.id)) continue;

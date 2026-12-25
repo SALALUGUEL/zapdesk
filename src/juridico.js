@@ -442,12 +442,17 @@ export function listCases(cid, actor, { q = '', status = 'abertos', kind = '', e
   }
   const day = today(); const lim = addDays(day, ALERT_DAYS);
   const rows219 = comTeto(`${CASE_SELECT} WHERE ${where.join(' AND ')} ORDER BY CASE c.status WHEN 'ativo' THEN 0 WHEN 'suspenso' THEN 1 ELSE 2 END, c.number DESC`, args, 2000); // 219 (P-215a)
+  // 225 (P-219e): as três consultas de cada processo são preparadas uma vez (antes: 6.000 preparos para 2.000 processos); prazos e
+  // audiências entram pelos índices idx225_ld_case e idx225_lh_case (antes o banco lia todos os prazos e audiências a cada processo).
+  const qPartes = db.prepare('SELECT role, name FROM legal_parties WHERE case_id = ? AND removed_at IS NULL ORDER BY id');
+  const qPrazo = db.prepare("SELECT title, due_date FROM legal_deadlines WHERE case_id = ? AND status = 'aberto' ORDER BY due_date LIMIT 1");
+  const qAud = db.prepare("SELECT date, time, kind FROM legal_hearings WHERE case_id = ? AND status = 'agendada' AND date >= ? ORDER BY date, time LIMIT 1");
   return levarTeto(rows219, rows219.map((c) => {
     const x = shape(c);
-    x.parties = db.prepare('SELECT role, name FROM legal_parties WHERE case_id = ? AND removed_at IS NULL ORDER BY id').all(c.id).map((p) => ({ ...p, role_label: ROLES[p.role] }));
-    x.next_deadline = db.prepare("SELECT title, due_date FROM legal_deadlines WHERE case_id = ? AND status = 'aberto' ORDER BY due_date LIMIT 1").get(c.id) || null;
+    x.parties = qPartes.all(c.id).map((p) => ({ ...p, role_label: ROLES[p.role] }));
+    x.next_deadline = qPrazo.get(c.id) || null;
     if (x.next_deadline) x.next_deadline.alert = x.next_deadline.due_date < day ? 'vencido' : x.next_deadline.due_date <= lim ? 'vencendo' : null;
-    x.next_hearing = db.prepare("SELECT date, time, kind FROM legal_hearings WHERE case_id = ? AND status = 'agendada' AND date >= ? ORDER BY date, time LIMIT 1").get(c.id, day) || null;
+    x.next_hearing = qAud.get(c.id, day) || null;
     return x;
   }));
 }

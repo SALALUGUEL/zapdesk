@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { db, DATA_DIR } from '../db.js';
+import { preparada as pq } from '../core/preparada.js'; // 225: consulta preparada uma vez
 import { migration } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
 import { requirePerm, PermissionError } from '../core/permissions.js';
@@ -136,7 +137,7 @@ export function saveType(cid, actor, id, b = {}) {
 // ---------- contrato ----------
 const rowOf = (cid, id) => { const c = db.prepare('SELECT * FROM p170_alien_contracts WHERE id = ? AND company_id = ?').get(Number(id), cid); if (!c) throw fail('NAO_ENCONTRADO', 'Contrato não encontrado', 404); return c; };
 const typeOf = (cid, id) => { const t = db.prepare('SELECT * FROM p170_alien_types WHERE id = ? AND company_id = ?').get(Number(id), cid); if (!t) throw fail('TIPO_INVALIDO', 'Escolha o tipo de alienação (cadastre em Tipos)'); return t; };
-const vehiclesOf = (id) => db.prepare('SELECT * FROM p170_alien_vehicles WHERE contract_id = ? AND removed_at IS NULL ORDER BY id').all(id);
+const vehiclesOf = (id) => pq('SELECT * FROM p170_alien_vehicles WHERE contract_id = ? AND removed_at IS NULL ORDER BY id').all(id); // 225 (P-224a): preparada uma vez (a lista do restrito chama por contrato); entra pelo índice idx225_alien_v_contract
 const balloonsOf = (id) => db.prepare('SELECT * FROM p170_alien_balloons WHERE contract_id = ? ORDER BY n').all(id);
 /** 181: funcionário restrito às suas unidades só alcança contrato cujos veículos são todos das unidades dele (a mesma regra de contractDetail): fora disso, 404. */
 function scopedRowOf(cid, actor, id) {

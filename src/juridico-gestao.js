@@ -31,7 +31,7 @@ import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-2
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { isoDate, digits, fmtDoc, isCpf, isCnpj, isEmail, ValidationError } from './core/validate.js';
-import { PermissionError, requirePerm, can } from './core/permissions.js';
+import { PermissionError, requirePerm, can, nomeDaPermissao } from './core/permissions.js';
 import { encrypt, decrypt, sniffMime } from './crm/documents.js';
 import { renderMarkup } from './contracts/store.js';
 import { sendMail } from './core/mailer.js';
@@ -151,7 +151,7 @@ function human(actor) {
 }
 function viewer(actor) {
   const u = human(actor);
-  if (!can(actor, 'juridico.ver') && !can(actor, 'juridico.gerenciar')) throw new PermissionError('Sem permissão: ver o Jurídico');
+  if (!can(actor, 'juridico.ver') && !can(actor, 'juridico.gerenciar')) throw new PermissionError(`Sem permissão: ver o Jurídico (permissão "${nomeDaPermissao('juridico.ver')}")`); // 225
   return u;
 }
 function manager(actor) {
@@ -160,7 +160,7 @@ function manager(actor) {
   return u;
 }
 function finReader(actor) {
-  if (!can(actor, 'financeiro.ver') && !can(actor, 'financeiro.editar')) throw new PermissionError('As notificações de cobrança usam as contas do Financeiro: precisa também de permissão para ver o Financeiro');
+  if (!can(actor, 'financeiro.ver') && !can(actor, 'financeiro.editar')) throw new PermissionError(`As notificações de cobrança usam as contas do Financeiro: precisa também da permissão "${nomeDaPermissao('financeiro.ver')}"`); // 225 (P-224b): nome como em Perfis e acessos
 }
 const who = (u) => ({ type: 'user', id: u.id });
 const userIn = (cid, id, label = 'Responsável') => {
@@ -450,9 +450,13 @@ export function noticeCandidates(cid, actor, { dias = '' } = {}) {
   const limit = addDays(today(), -n + 1);   // vencida há n dias ou mais: due_date <= hoje − n
   const rows = comTeto(`SELECT doc, MAX(name) AS name, MAX(customer_id) AS customer_id, COUNT(*) AS qty, SUM(amount_cents) AS total_cents, MIN(due_date) AS oldest_due
     FROM fin_entries WHERE company_id = ? AND audience = 'cliente' AND status = 'aberto' AND due_date IS NOT NULL AND due_date < ? GROUP BY doc HAVING MIN(due_date) < ? ORDER BY MIN(due_date)`, [cid, today(), limit], 1000); // 222 (P-221a)
+  // 225 (P-219e): consultas preparadas uma vez; a última notificação do CPF/CNPJ entra pelo índice idx225_ln_doc (antes o banco
+  // percorria as notificações da mais nova para a mais velha até achar uma daquele documento — todas, quando não havia nenhuma).
+  const qCli = db.prepare('SELECT id, name, email FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL');
+  const qUlt = db.prepare("SELECT id, number, status, created_at, sent_at FROM legal_notices WHERE company_id = ? AND doc = ? AND status <> 'cancelada' ORDER BY id DESC LIMIT 1");
   return levarTeto(rows, rows.map((r) => {
-    const cu = db.prepare('SELECT id, name, email FROM customers WHERE company_id = ? AND doc = ? AND anonymized_at IS NULL').get(cid, r.doc);
-    const last = db.prepare("SELECT id, number, status, created_at, sent_at FROM legal_notices WHERE company_id = ? AND doc = ? AND status <> 'cancelada' ORDER BY id DESC LIMIT 1").get(cid, r.doc);
+    const cu = qCli.get(cid, r.doc);
+    const last = qUlt.get(cid, r.doc);
     return { ...r, name: cu?.name || r.name || '', doc_fmt: fmtDoc(r.doc), email: cu?.email || null, days_overdue: daysBetween(r.oldest_due, today()), min_days: n,
       last_notice: last ? { ...last, code: noticeCode(last.number), status_label: NOTICE_STATUS[last.status] } : null };
   }));
@@ -866,7 +870,7 @@ export function gestaoMeta(cid, actor) {
   return {
     contract_kinds: CONTRACT_KINDS, value_periods: VALUE_PERIODS, contract_status: CONTRACT_STATUS, contract_alert_days: CONTRACT_ALERT_DAYS, notice_alert_days: NOTICE_ALERT_DAYS,
     notice_status: NOTICE_STATUS, send_channels: SEND_CHANNELS, min_overdue_days: MIN_OVERDUE_DAYS, risk_review_days: RISK_REVIEW_DAYS, cpc25: CPC25_SOURCE,
-    can_manage: can(actor, 'juridico.gerenciar'), can_fin: can(actor, 'financeiro.ver') || can(actor, 'financeiro.editar'), summary: gestaoSummary(cid),
+    can_manage: can(actor, 'juridico.gerenciar'), can_fin: can(actor, 'financeiro.ver') || can(actor, 'financeiro.editar'), perm_nomes: { financeiro_ver: nomeDaPermissao('financeiro.ver') }, summary: gestaoSummary(cid),
     templates: db.prepare('SELECT id, name, category FROM legal_templates WHERE company_id = ? AND archived_at IS NULL ORDER BY name').all(cid),
   };
 }

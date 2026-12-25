@@ -40,6 +40,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import { db, DATA_DIR } from './db.js';
+import { preparada as pq } from './core/preparada.js'; // 225: consulta preparada uma vez
 import { comTeto, levarTeto, comLista } from './core/lista-teto.js'; // 219 (P-215a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -309,14 +310,14 @@ function accountRef(cid, v, label) {
 const unitName = (id) => (id ? db.prepare('SELECT name FROM units WHERE id = ?').pluck().get(id) || null : null);
 const entityLabel = (id) => {
   if (!id) return null;
-  const e = db.prepare('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(id);
+  const e = pq('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(id); // 225: preparada uma vez (era uma por bem da lista)
   return e ? `${e.fantasia || e.razao} · ${fmtDoc(e.cnpj)}` : null;
 };
 const responsibleOf = (a) => (a.responsible_user_id ? userName(a.responsible_user_id) : null) || a.responsible_name || null;
 
 // ========================================================================== CATEGORIAS
 function catRow(cid, id) {
-  const c = db.prepare('SELECT * FROM pat_categories WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  const c = pq('SELECT * FROM pat_categories WHERE id = ? AND company_id = ?').get(Number(id), cid); // 225
   if (!c) throw notFound('Categoria não encontrada');
   return c;
 }
@@ -483,8 +484,19 @@ function purchaseLabel(id) {
 }
 /** Há lançamento contábil válido (rascunho ou lançado, não estornado) para o bem e o mês? */
 function postingOf(cid, assetId, period) {
-  return db.prepare(`SELECT p.*, e.status AS entry_status, e.number AS entry_number FROM pat_depr_postings p JOIN acc_entries e ON e.id = p.acc_entry_id
+  // 225 (P-219e): preparada uma vez — o relatório de depreciação e o resumo chamam isto para cada bem (20 mil preparos em 20 mil bens)
+  return pq(`SELECT p.*, e.status AS entry_status, e.number AS entry_number FROM pat_depr_postings p JOIN acc_entries e ON e.id = p.acc_entry_id
     WHERE p.company_id = ? AND p.asset_id = ? AND p.period = ? AND e.status IN ('rascunho','lancado') AND e.reversed_by_entry IS NULL ORDER BY p.id DESC LIMIT 1`).get(cid, assetId, period) || null;
+}
+/**
+ * 225 (P-219e): os lançamentos válidos de UM mês, de uma vez — bem → o mesmo registro que `postingOf` devolve (o de maior
+ * número). O relatório de depreciação e o resumo perguntavam bem a bem (uma consulta por bem: 20 mil consultas em 20 mil bens).
+ */
+function postingsOfPeriod(cid, period) {
+  const m = new Map();
+  for (const p of db.prepare(`SELECT p.*, e.status AS entry_status, e.number AS entry_number FROM pat_depr_postings p JOIN acc_entries e ON e.id = p.acc_entry_id
+    WHERE p.company_id = ? AND p.period = ? AND e.status IN ('rascunho','lancado') AND e.reversed_by_entry IS NULL ORDER BY p.id`).all(cid, period)) m.set(p.asset_id, p);
+  return m;
 }
 const hasValidPostings = (cid, assetId) => !!db.prepare(`SELECT 1 FROM pat_depr_postings p JOIN acc_entries e ON e.id = p.acc_entry_id
   WHERE p.company_id = ? AND p.asset_id = ? AND e.status IN ('rascunho','lancado') AND e.reversed_by_entry IS NULL LIMIT 1`).get(cid, assetId);
@@ -800,14 +812,18 @@ export function depreciationReport(cid, actor, { period = '', entity_id = '' } =
   const sc = scopeSql(assetScope(cid, actor));
   extra += sc.sql; args.push(...sc.args);
   const rows = [];
+  // 225 (P-219e): categoria, empresa e lançamento do mês lidos uma vez por relatório (antes: três consultas por bem)
+  const posts = postingsOfPeriod(cid, p); const cats = new Map(); const ents = new Map();
+  const catDe = (id) => { if (!cats.has(id)) cats.set(id, catRow(cid, id)); return cats.get(id); };
+  const entDe = (id) => { if (!ents.has(id)) ents.set(id, entityLabel(id)); return ents.get(id); };
   for (const a of db.prepare(`SELECT * FROM pat_assets WHERE company_id = ?${extra} ORDER BY number`).all(...args)) {
     const amount = amountFor(a, p);
     if (!amount) continue;
-    const cat = a.category_id ? catRow(cid, a.category_id) : null;
-    const post = postingOf(cid, a.id, p);
+    const cat = a.category_id ? catDe(a.category_id) : null;
+    const post = posts.get(a.id) || null;
     const acc = accumulatedThrough(a, p);
     rows.push({
-      asset_id: a.id, code: assetCode(a.number), description: a.description, category_name: cat?.name || null, entity_id: a.entity_id, entity_name: entityLabel(a.entity_id),
+      asset_id: a.id, code: assetCode(a.number), description: a.description, category_name: cat?.name || null, entity_id: a.entity_id, entity_name: entDe(a.entity_id),
       amount_cents: amount, accumulated_cents: acc, book_value_cents: a.acquisition_cents - acc,
       accounts_ok: !!(cat?.expense_account_id && cat?.accum_account_id),
       entry_id: post?.acc_entry_id || null, entry_status: post?.entry_status || null, entry_code: post ? `LC-${String(post.entry_number).padStart(6, '0')}` : null,
@@ -1053,7 +1069,8 @@ export function companySummary(cid, scope = null) {
   const list = db.prepare(`SELECT * FROM pat_assets WHERE company_id = ? AND status IN (${ACTIVE_STATUS.map(() => '?').join(',')})${sc.sql}`).all(cid, ...ACTIVE_STATUS, ...sc.args);
   const prev = addMonths(day.slice(0, 7), -1);
   let pendingPrev = 0;
-  for (const a of list) if (amountFor(a, prev) && !postingOf(cid, a.id, prev)) pendingPrev++;
+  const postsPrev = postingsOfPeriod(cid, prev); // 225 (P-219e): os lançamentos do mês numa consulta (antes: uma por bem ativo)
+  for (const a of list) if (amountFor(a, prev) && !postsPrev.get(a.id)) pendingPrev++;
   return {
     bens_ativos: list.length,
     em_manutencao: list.filter((a) => a.status === 'manutencao').length,

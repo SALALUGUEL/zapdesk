@@ -824,7 +824,9 @@ app.get('/api/reports', auth, admin, (req, res) => res.json(report(reportFilters
 // Planilha (abre no Excel): lista de atendimentos com os mesmos filtros
 app.get('/api/reports.csv', auth, admin, (req, res) => {
   const r = report({ ...reportFilters(req.query), listaLimite: 0 }); // 215 (P-212c): a planilha leva TODOS os atendimentos do filtro (antes parava em 2.000, sem avisar)
-  const fmt = (s) => (s ? new Date(s * 1000).toLocaleString('pt-BR', { timeZone: 'America/Cuiaba' }) : '');
+  // 225 (P-219e): formatador criado uma vez — toLocaleString montava um novo a cada data (duas por atendimento: 3,8 s na planilha de 30 mil); o texto é o mesmo
+  const fmtData225 = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Cuiaba', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  const fmt = (s) => (s ? fmtData225.format(new Date(s * 1000)) : '');
   const mins = (s) => (s == null ? '' : String(Math.round(s / 60)));
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = [['Aberto em', 'Finalizado em', 'Cliente', 'Telefone', 'Setor', 'Atendente', '1ª resposta (min)', 'Duração (min)', 'Nota'].map(cell).join(';')];

@@ -70,7 +70,20 @@ function dreFor(cid, from, to, entityId, units) {
   return { groups };
 }
 
+/**
+ * 225 (P-210d): os três relatórios abaixo devolvem dado financeiro e contábil e dependiam de quem chama (o hub de
+ * relatórios, runReport) para conferir o autor. Agora conferem por dentro, com a MESMA regra do cadastro do relatório
+ * (uma das permissões de `perms` e todas as de `requires`) e só para pessoa — Lion, automação e portal são recusados.
+ * Quem já abria pelo hub continua abrindo, com a mesma resposta.
+ */
+function leitor225(actor, titulo, perms, requires = []) {
+  if (actor?.type !== 'user' || !actor.user?.id) throw new PermissionError(`O relatório "${titulo}" é só para funcionário com permissão (o Lion e as automações não leem).`);
+  if (!perms.some((p) => can(actor, p))) throw new PermissionError(`Sem permissão para o relatório "${titulo}"`);
+  for (const p of requires) if (!can(actor, p)) throw new PermissionError(`Sem permissão para o relatório "${titulo}" (precisa também de "${p}")`);
+}
+
 export function dreMensal(cid, { from, to, entity_id, unit_id }, actor) {
+  leitor225(actor, 'DRE gerencial mês a mês', ['contabil.ver']);
   const units = commercialUnits(cid, actor, unit_id || null); // null = sem filtro; restrito = só as unidades dele
   const months = monthsBetween(from, to);
   if (months.length > DRE_MAX_MESES) throw fail('PERIODO_LONGO', `Escolha no máximo ${DRE_MAX_MESES} meses no DRE mês a mês (o período tem ${months.length}).`);
@@ -139,6 +152,7 @@ export const TCO_COLUMNS = [['Placa', 'text'], ['Modelo', 'text'], ['Unidade', '
 // rateados pela vigência (src/frota/custos-documentos.js); o "Custo fixo mensal" é parcela, rastreador e outros.
 
 export function tcoFrota(cid, p, actor) {
+  leitor225(actor, 'TCO por carro', ['painel.ver', 'financeiro.ver'], ['frota.ver']);
   const list = vehiclesFor(cid, actor, p.unit_id);
   const rows = []; const tot = Array(TCO_COLUMNS.length).fill(0); let known = 0;
   for (const v of list) {
@@ -182,6 +196,7 @@ export const AGING_FAIXAS = [
   { key: 'd90', label: 'Mais de 90 dias', min: 91, max: Infinity },
 ];
 export function agingPagar(cid, { to, unit_id }, actor) {
+  leitor225(actor, 'Aging de contas a pagar', ['financeiro.ver']);
   const units = commercialUnits(cid, actor, unit_id || null);
   const ref = to < today() ? to : today();
   const uc = unitClause(units, ENTRY_UNIT_SQL('e'));

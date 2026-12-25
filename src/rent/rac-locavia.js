@@ -298,6 +298,9 @@ quoteRateHooks.push((companyId, { input, model, category, startAt }) => {
 const reservationRow = (companyId, id) => { const r = db.prepare('SELECT * FROM reservation_requests WHERE id = ? AND company_id = ?').get(Number(id), companyId); if (!r) throw fail('NAO_ENCONTRADO', 'Pedido de reserva não encontrado', 404); return r; };
 const hasActiveContract = (rid) => !!db.prepare("SELECT 1 FROM contracts WHERE reservation_id = ? AND status != 'cancelado'").get(rid);
 export function listParties(companyId, reservationId, actor = null) {
+  // 225 (P-210d): com autor (chamada que vem de rota), confere por dentro — só pessoa com a permissão de ver reservas recebe nome, CPF, telefone e e-mail
+  // das pessoas do pedido. A rota já exigia; a chamada interna (sem autor) continua como antes.
+  if (actor) { humano(actor); requirePerm(actor, 'reservas.ver'); }
   const row = reservationRow(companyId, reservationId);
   // 181: funcionário restrito às suas unidades não vê (nome, CPF, telefone, e-mail) as pessoas de reserva de outra unidade
   if (actor && !reservationVisible(companyId, scopeOf(actor, companyId), row.id)) throw fail('NAO_ENCONTRADO', 'Pedido de reserva não encontrado', 404);

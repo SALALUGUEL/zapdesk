@@ -1,5 +1,6 @@
 import express from 'express';
 import { db } from './db.js';
+import { preparada as pq } from './core/preparada.js'; // 225: consulta preparada uma vez
 import { migration, hasColumn } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
 import { ValidationError, NotFoundError, isoDate } from './core/validate.js';
@@ -308,7 +309,7 @@ export function saveCompanyParams(cid, actor, b = {}) {
 
 export function customerParams(cid, doc) {
   const d = onlyDigits(doc);
-  return d ? db.prepare('SELECT * FROM billing_customer_params WHERE company_id = ? AND doc = ?').get(cid, d) || null : null;
+  return d ? pq('SELECT * FROM billing_customer_params WHERE company_id = ? AND doc = ?').get(cid, d) || null : null; // 225: preparada uma vez
 }
 export function listCustomerParams(cid, actor) {
   viewer(actor);
@@ -1383,14 +1384,31 @@ function insertDraftItems(cid, draftId, items, uid, substitutions = []) {
   for (const s of substitutions) ins.run(cid, draftId, 0, 'substitui', 'recebido', `Substitui a cobrança em aberto do Financeiro nº ${s.fin_entry_id}: ${s.description || ''}`.slice(0, 300), 1000, s.amount_cents, s.amount_cents, null, null, 'fin_entry', s.fin_entry_id, s.fin_entry_id, uid, now());
 }
 function draftRow(cid, id) {
-  const d = db.prepare('SELECT * FROM invoice_drafts WHERE id = ? AND company_id = ?').get(Number(id), cid);
+  const d = pq('SELECT * FROM invoice_drafts WHERE id = ? AND company_id = ?').get(Number(id), cid); // 225 (P-224a): preparada uma vez
   if (!d) throw notFound('Rascunho não encontrado');
   return d;
 }
+// 225: o relatório de medições chama draftDetail com o autor para cada linha (30 mil no arquivo). A conferência de permissão
+// é refeita só quando o autor muda — outro objeto, ou o mesmo com outro perfil/permissões; nunca vale de um pedido para outro
+// (cada pedido traz o seu req.user).
+const jaConferido225 = new WeakMap();
+function viewerUmaVez(actor) {
+  const u = actor?.user; const marca = u && typeof u === 'object' ? `${actor.type}|${u.id}|${u.role}|${u.is_superadmin ? 1 : 0}|${u.permissions}` : null;
+  if (marca && jaConferido225.get(u) === marca) return;
+  viewer(actor);
+  if (marca) jaConferido225.set(u, marca);
+}
+/**
+ * Rascunho completo. 225 (P-224a): as consultas são preparadas uma vez — o relatório de medições e a lista de rascunhos
+ * chamam isto para cada linha (2.000 medições = 8.700 consultas preparadas de novo; o arquivo com 30.000, 130.000).
+ * 225 (P-210d): quando recebe o autor (chamada que vem de uma rota), confere por dentro que é uma pessoa com a permissão
+ * de ver o faturamento — as rotas já exigiam; chamada interna, sem autor, continua como antes.
+ */
 export function draftDetail(cid, id, actor = null) {
+  if (actor) viewerUmaVez(actor);
   const d = draftRow(cid, id);
   if (actor?.type === 'user' && d.plate && !plateVisible(cid, scopeOf(actor, cid), d.plate)) throw notFound('Rascunho não encontrado');
-  const items = db.prepare('SELECT * FROM invoice_draft_items WHERE draft_id = ? ORDER BY position, id').all(d.id);
+  const items = pq('SELECT * FROM invoice_draft_items WHERE draft_id = ? ORDER BY position, id').all(d.id);
   const valid = items.filter((i) => i.kind !== 'substitui');
   const charges = valid.filter((i) => i.kind === 'cobranca').reduce((s, i) => s + i.total_cents, 0);
   const discounts = valid.filter((i) => i.kind === 'desconto').reduce((s, i) => s + i.total_cents, 0);
@@ -1399,7 +1417,7 @@ export function draftDetail(cid, id, actor = null) {
   const byCat = {};
   for (const i of valid) { const c = byCat[i.category] ||= { category: i.category, label: CATEGORIES[i.category] || i.category, charges_cents: 0, discounts_cents: 0 }; if (i.kind === 'cobranca') c.charges_cents += i.total_cents; else c.discounts_cents += i.total_cents; }
   const cp = customerParams(cid, d.customer_doc);
-  const inv = d.invoice_id ? db.prepare('SELECT id, number, status, total_cents FROM invoices WHERE id = ?').get(d.invoice_id) : null;
+  const inv = d.invoice_id ? pq('SELECT id, number, status, total_cents FROM invoices WHERE id = ?').get(d.invoice_id) : null;
   return {
     ...d, customer_address: parseJson(d.customer_address_json), fiscal: parseJson(d.fiscal_json), payment_forms: parseJson(d.payment_forms_json, []),
     customer_address_json: undefined, fiscal_json: undefined, payment_forms_json: undefined,
@@ -1407,7 +1425,7 @@ export function draftDetail(cid, id, actor = null) {
     items: items.map((i) => ({ ...i, category_label: CATEGORIES[i.category] || i.category })), summary: Object.values(byCat),
     charges_cents: charges, discounts_cents: discounts, deductions_cents: deductions, total_cents: charges - discounts - deductions,
     requires_measurement: !!cp?.generate_measurement, invoice: inv,
-    origins: db.prepare('SELECT origin_type, origin_id, status FROM billing_origin_locks WHERE draft_id = ? ORDER BY id').all(d.id),
+    origins: pq('SELECT origin_type, origin_id, status FROM billing_origin_locks WHERE draft_id = ? ORDER BY id').all(d.id),
   };
 }
 export function listDrafts(cid, actor, q = {}) {
@@ -1687,8 +1705,9 @@ export function exportCsv(cid, actor, q = {}) {
   const list = listInvoices(cid, actor, q, { limite: 0 }); // 215 (P-212c): a planilha leva TODAS as faturas do filtro (antes parava em 500, sem avisar)
   const csvCell = (v) => { const s = String(v ?? ''); const safe = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[;"\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
   const head = ['Número', 'Tipo', 'CNPJ emissor', 'Cliente', 'CPF/CNPJ', 'Emissão', 'Vencimento', 'Situação', 'Total', 'Recebido', 'Saldo', 'Contrato', 'Placa'];
+  const qTipo = db.prepare('SELECT doc_type FROM invoice_ext WHERE invoice_id = ?').pluck(); // 225 (P-219e): preparada uma vez (antes: uma por fatura da planilha — 19.841 preparos)
   const lines = list.map((x) => {
-    const t = db.prepare('SELECT doc_type FROM invoice_ext WHERE invoice_id = ?').pluck().get(x.id) || 'fatura';
+    const t = qTipo.get(x.id) || 'fatura';
     return [x.number, DOC_TYPES[t], x.entity_cnpj, x.customer_name, x.customer_doc, brDate(x.issue_date), brDate(x.due_date), x.status_label /* 200 (P-199c): datas em dd/mm/aaaa na planilha, como na tela */, (x.total_cents / 100).toFixed(2).replace('.', ','),
       (x.received_cents / 100).toFixed(2).replace('.', ','), (x.balance_cents / 100).toFixed(2).replace('.', ','), x.contract_number, x.plate].map(csvCell).join(';');
   });
