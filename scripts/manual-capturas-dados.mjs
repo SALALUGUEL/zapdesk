@@ -548,7 +548,69 @@ export async function semear(api, { dataDir } = {}) {
   await api.put('/api/settings', { menu_text: 'Olá! Bem-vindo(a) à Locadora Exemplo. Para agilizar seu atendimento, digite o número do setor:', hours_enabled: false });
   await api.put('/api/webchat/settings', { enabled: true, origins: ['https://www.locadora-exemplo.example'] });
   D.conversas = await conversasDeExemplo(api);
+  D.ordemFixa = fixarOrdem(dataDir, api.falhas); // 229: por último, depois de todos os cadastros
   return D;
+}
+
+/**
+ * 229 (P-228a): ORDEM FIXA das linhas nas capturas `comercial-pedidos` e `governanca-minhas-decisoes`.
+ * As duas telas ordenam pela hora (em segundos) em que cada linha foi criada ou alterada. Os cadastros de exemplo entram
+ * em sequência, no mesmo minuto: conforme a rodada, dois caem no mesmo segundo ou em segundos vizinhos, e a ordem das
+ * linhas mudava de uma rodada para a outra. Aqui, só no banco TEMPORÁRIO das capturas (`dataDir`), as horas dessas linhas
+ * são regravadas com um segundo de diferença entre si, numa ordem que não depende do relógio:
+ *   - pedidos de reserva: `updated_at` na ordem do número do pedido (o mais novo primeiro, dentro de cada grupo da tela);
+ *   - fila "aguardando a minha decisão": a hora em que cada item chegou (`desde`), na ordem dos tipos da tela
+ *     (OS, compra, orçamento, preço, férias, reserva, documento, fornecedor, despesa da equipe, autoaprovação) e, dentro do
+ *     tipo, pelo número. Ficam cerca de 17 minutos antes dos pedidos, para nenhum "criado em" passar do "alterado em".
+ * Nada disto toca o código nem o banco de produção. Devolve quantas linhas acertou em cada tela (ou {} sem `dataDir`).
+ */
+export function fixarOrdem(dataDir, falhas = [], T = agora()) {
+  const banco = dataDir && path.join(dataDir, 'zapdesk.db');
+  if (!banco || !fs.existsSync(banco)) return {};
+  const out = { pedidos: 0, decisoes: 0 };
+  let db;
+  try {
+    db = new (createRequire(import.meta.url)('better-sqlite3'))(banco);
+    const tem = (t, ...cols) => { const c = db.prepare(`PRAGMA table_info(${t})`).all().map((x) => x.name); return c.length > 0 && cols.every((x) => c.includes(x)); };
+    db.transaction(() => {
+      if (tem('reservation_requests', 'updated_at')) {
+        const ids = db.prepare('SELECT id FROM reservation_requests ORDER BY id DESC').pluck().all();
+        ids.forEach((id, i) => db.prepare('UPDATE reservation_requests SET updated_at = ? WHERE id = ?').run(T - i, id));
+        out.pedidos = ids.length;
+      }
+      // [tabela, coluna da hora, filtro dos pendentes] — na ordem dos tipos da fila (DEC_TIPOS de src/governanca.js)
+      const FILA = [
+        ['fleet_work_orders', 'submitted_at', "status = 'orcamento'"],
+        ['purchases', 'submitted_at', "status = 'aguardando_aprovacao'"],
+        ['budgets', 'updated_at', "status = 'rascunho'"],
+        ['price_suggestions', 'created_at', "status = 'pendente'"],
+        ['hr_leaves', 'created_at', "kind = 'ferias' AND status = 'solicitada'"],
+        ['reservation_requests', 'created_at', "status IN ('solicitada','em_analise')"],
+        ['customer_documents', 'created_at', "status IN ('recebido','em_validacao')"],
+        ['suppliers', 'created_at', "status = 'em_analise'"],
+        ['fin_expense_requests', 'updated_at', "status IN ('solicitado','prestacao')"],
+        ['alc_decisions', 'at', 'autoaprovada = 1 AND conferida_at IS NULL'],
+      ];
+      const itens = [];
+      for (const [t, col, where] of FILA) {
+        if (!tem(t, col)) continue;
+        let ids = [];
+        try { ids = db.prepare(`SELECT id FROM ${t} WHERE ${where} ORDER BY id`).pluck().all(); } catch { continue; } // tabela sem a coluna do filtro: fica como está
+        for (const id of ids) itens.push([t, col, id]);
+      }
+      const base = T - 1000 - itens.length;
+      itens.forEach(([t, col, id], k) => {
+        const quando = base + k;
+        db.prepare(`UPDATE ${t} SET ${col} = ? WHERE id = ?`).run(quando, id);
+        if (t === 'fin_expense_requests') { // a fila lê a hora do último envio (auditoria) ou a do envio da prestação de contas
+          if (tem(t, 'prestacao_sent_at')) db.prepare('UPDATE fin_expense_requests SET prestacao_sent_at = ? WHERE id = ? AND prestacao_sent_at IS NOT NULL').run(quando, id);
+          if (tem('audit_log', 'at')) db.prepare("UPDATE audit_log SET at = ? WHERE entity = 'fin_expense_request' AND entity_id = ? AND action = 'despesas.enviada'").run(quando, String(id));
+        }
+      });
+      out.decisoes = itens.length;
+    })();
+  } catch (err) { falhas.push(`ordem fixa das capturas: ${String(err.message).split('\n')[0]}`); } finally { db?.close(); }
+  return out;
 }
 
 /**

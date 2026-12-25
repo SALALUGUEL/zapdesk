@@ -456,7 +456,7 @@ export function listRequestsInfo(companyId, { status = '', q = '', scope = null 
       r.created_at, r.updated_at, r.approval_expires_at, r.quote_json, u.name AS reviewer_name
     FROM reservation_requests r LEFT JOIN users u ON u.id = r.reviewer_id
     WHERE ${where}
-    ORDER BY CASE WHEN r.status IN ('solicitada','em_analise','docs_pendentes','correcao') THEN 0 ELSE 1 END, r.updated_at DESC LIMIT ${PEDIDOS_MAX}`)
+    ORDER BY CASE WHEN r.status IN ('solicitada','em_analise','docs_pendentes','correcao') THEN 0 ELSE 1 END, r.updated_at DESC, r.id DESC LIMIT ${PEDIDOS_MAX}`) // 229 (P-228a): empate no mesmo segundo desempata pelo mais novo (antes a ordem do empate não era definida)
     .all(...args)
     .map((r) => { const qj = JSON.parse(r.quote_json); delete r.quote_json; return { ...r, vehicle: qj.vehicle, days: qj.days, km: qj.km?.label, protection: qj.protection?.name || null }; });
   return { list, brutas: list.length, limite: PEDIDOS_MAX, contar: () => db.prepare(`SELECT COUNT(*) FROM reservation_requests r WHERE ${where}`).pluck().get(...args) };
