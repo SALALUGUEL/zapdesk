@@ -11,8 +11,8 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 | Abertas — dependem do dono | 142 |
 | Abertas — dependem de terceiros | 33 |
 | Abertas — desenvolvimento | 10 |
-| Resolvidas | 183 |
-| **Total de pendências** | **368** |
+| Resolvidas | 184 |
+| **Total de pendências** | **369** |
 
 Dentro de "dependem do dono":
 
@@ -350,7 +350,7 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-216a** | Medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | A parte de desenvolvimento foi feita na frente 225: "Gerar do Financeiro" de um mês cheio caiu de cerca de 50 s para menos de 1 s e "lançar em lote" de 1.000 para 0,2 s, com os mesmos lançamentos linha a linha. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-225a** | "Gerar do Financeiro" passa de 0,5 s quando há dezenas de milhares de lançamentos (0,98 s com 69 mil), porque a conferência de divergências confere todos os lançamentos da empresa a cada geração. Reduzir exige decidir o que conferir (por exemplo, só o período): decisão de regra, do dono com o contador. | Segue conferindo todos. |
-| **P-229a** | Funções chamadas por várias operações (criar e alterar lançamento financeiro, iniciar e encerrar uso de veículo, serviço, rascunhos financeiros, anexos, situação patrimonial, solicitações do portal, importação da listagem) exigem por dentro só que o autor seja pessoa; a permissão segue conferida pela rota ou pela operação que chama. Exigir a permissão por dentro pede antes o mapa de quem chama cada uma. Nove funções foram conferidas só por leitura, sem teste com dados válidos. 42 imagens do Manual diferem da tela só na data. | Nenhuma tinha caminho real aberto: a rota já barrava. Lista fechada em 93 (docs/ACESSO-FUNCOES-229.md). |
+| **P-230a** | Dois roteiros de ensaio divergem do documento por causa do próprio roteiro: no ensaio do mês o item 13 não fecha desde a frente 211 (alerta novo de multa cobrada sem a conta a pagar ao órgão); no ensaio de desastre a conferência de retenção compara com o relógio real havendo cópias do relógio simulado. Sete operações (extração de documento, marcar uso em disparo, enviar vistoria ao cliente, anexo, aviso de multa ao cliente, mensagem da assistência, pasta do portal) e a venda de veículo e a alienação pela rota não são executadas por teste nem ensaio. Doze funções chamadas por várias operações exigem por dentro só que o autor seja pessoa. 42 imagens do Manual diferem da tela só na data. | Nenhuma regressão achada; mapa em docs/ACESSO-CHAMADAS-230.md. |
 
 ## Resolvidas
 
@@ -541,6 +541,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-210d** | 25/12/2026, frentes 225 e 227 (14 funções com dado ou arquivo restrito conferem pessoa e permissão por dentro; lista fechada de 186 para 172; o exame das demais ficou na P-227a) | test/225-a-acesso.test.js; test/227-a-acesso.test.js |
 | **P-227a** | 25/12/2026, frente 228 (163 das 305 imagens do Manual refeitas; eixo do gráfico de barras mostra só as marcas que cabem no celular; 55 funções de acesso examinadas uma a uma e nove passaram a conferir pessoa e permissão por dentro; o que sobrou foi para P-228a e P-228b) | test/228-a-acesso.test.js; test/228-b-grafico.test.js; test/228-c-manual.test.js; docs/ACESSO-FUNCOES-228.md |
 | **P-228a** | 25/12/2026, frente 229 (as 117 funções examinadas uma a uma: 23 já conferiam, 12 auxiliares, 7 do Lion por regra, 75 passaram a conferir pessoa e permissão por dentro — 21 delas de operação financeira, contratual ou de acesso; lista fechada de 166 para 93; ordem fixa nas duas capturas do Manual e desempate na tela de Pedidos de reserva) | test/229-a-acesso.test.js; test/229-b-ordem.test.js; docs/ACESSO-FUNCOES-229.md |
+| **P-229a** | 25/12/2026, frente 230 (mapa dos 156 pontos que chamam as 75 funções; nove funções com teste de dados válidos; importação da listagem do portal exige administrador por dentro; ensaios rodados de novo sem recusa nova; o que sobrou foi para P-230a) | test/230-a-nove.test.js; test/230-b-operacoes.test.js; test/230-c-mapa.test.js; docs/ACESSO-CHAMADAS-230.md |
 
 ## Histórico por frente
 
@@ -1012,4 +1013,7 @@ Comparativo: 221 Coberto, 13 Parcial, 0 Falta, 4 Não confirmado, 36 Depende de 
 
 ### Frente 229 — funções que paravam na validação antes de olhar o autor (25/12/2026)
 - P-228a resolvida; P-229a (dev); P-229b (dono).
+
+### Frente 230 — prova de não-regressão da frente 229 (25/12/2026)
+- P-229a resolvida; P-230a (dev). Nenhuma regressão achada.
 

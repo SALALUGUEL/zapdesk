@@ -414,7 +414,7 @@ export function portalRouter({ auth }) {
   r.post('/import', auth, admin, (req, res, next) => sheetFile.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Planilha grande demais (até 25 MB).' : 'Envie a planilha .xlsx.' }) : next())),
     wrap((req) => {
       if (!req.file) throw store.fail('SEM_ARQUIVO', 'Escolha a planilha .xlsx exportada do sistema.');
-      return importar.importXlsx(cid(req), { type: 'user', id: req.user.id }, String(req.body?.kind || ''), req.file.buffer);
+      return importar.importXlsx(cid(req), { type: 'user', id: req.user.id, user: req.user }, String(req.body?.kind || ''), req.file.buffer); // 230 (P-229a): com a ficha — a função confere "administrador" por dentro
     }));
   r.put('/suppliers/:id', auth, atender, wrap(async (req) => { const s = await store.updateSupplier(cid(req), actor(req), req.params.id, req.body || {}, { canApprove: can(actor(req), 'fornecedores.aprovar') }); return { ...s, portal_access: accounts.staffSupplierInfo(s) }; }));
   r.put('/settings', auth, admin, principal, wrap((req) => {

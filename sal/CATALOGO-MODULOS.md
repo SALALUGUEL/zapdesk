@@ -1404,3 +1404,10 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Compliance | 117 funções examinadas uma a uma; 75 passaram a conferir pessoa (e permissão, onde só a rota chama) por dentro, 21 delas de operação financeira, contratual ou de acesso; lista fechada de 166 para 93 | ✅ | src/core/autor-229.js; test/229-a-acesso.test.js; docs/ACESSO-FUNCOES-229.md |
 | Comercial | Tela de Pedidos de reserva com desempate por número quando a hora é igual | ✅ | src/lion/reservations.js; test/229-b-ordem.test.js |
 
+## Frente 230 — prova de não-regressão da frente 229 (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Compliance | Mapa dos 156 pontos que chamam as 75 funções conferidas por dentro, com origem e autor; operações do portal, do robô, do Lion e das rotinas exercitadas de ponta a ponta sem recusa | ✅ | docs/ACESSO-CHAMADAS-230.md; test/230-b-operacoes.test.js; test/230-c-mapa.test.js |
+| Portal | Importação da listagem exige administrador também por dentro | ✅ | src/portal/importar.js; test/230-c-mapa.test.js |
+

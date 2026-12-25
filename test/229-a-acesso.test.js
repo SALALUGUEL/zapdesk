@@ -198,8 +198,8 @@ before(async () => {
   caso('src/portal/accounts.js staffEnsureFolder', 'cria a pasta de documentos do cliente/fornecedor', (a) => M.pacc.staffEnsureFolder(1, a, { supplierId: F.fornecedor }), { perm: sol1, erroDoAmbiente: /Dropbox/ });
   caso('src/portal/acesso.js approveAccess', 'LIBERA pedido de acesso ao portal (troca o contato do cadastro)', (a) => M.pace.approveAccess(1, a, F.acesso1), { soAdmin: true });
   caso('src/portal/acesso.js rejectAccess', 'recusa pedido de acesso ao portal', (a) => M.pace.rejectAccess(1, a, F.acesso2, 'Recusa fictícia 229'), { soAdmin: true });
-  caso('src/portal/importar.js importRows', 'importa a listagem de clientes ou fornecedores', (a) => M.pimp.importRows(1, a && a.type === 'user' ? { type: 'user', id: a.user.id } : a, 'clientes', [['Nome', 'CPF/CNPJ'], ['Cliente Importado 229', '111.444.777-35']]), { semFicha: true });
-  caso('src/portal/importar.js importXlsx', 'importa a planilha de clientes ou fornecedores', (a) => M.pimp.importXlsx(1, a && a.type === 'user' ? { type: 'user', id: a.user.id } : a, 'clientes', Buffer.from('não é planilha')), { semFicha: true, erroDoAmbiente: /./ });
+  caso('src/portal/importar.js importRows', 'importa a listagem de clientes ou fornecedores', (a) => M.pimp.importRows(1, a && a.type === 'user' ? { type: 'user', id: a.user.id, user: a.user } : a, 'clientes', [['Nome', 'CPF/CNPJ'], ['Cliente Importado 229', '111.444.777-35']]), { soAdmin: true }); // 230 (P-229a): a rota entrega a ficha e a função confere "administrador" por dentro
+  caso('src/portal/importar.js importXlsx', 'importa a planilha de clientes ou fornecedores', (a) => M.pimp.importXlsx(1, a && a.type === 'user' ? { type: 'user', id: a.user.id, user: a.user } : a, 'clientes', Buffer.from('não é planilha')), { soAdmin: true, erroDoAmbiente: /./ }); // 230 (P-229a): idem
   // Locações (src/locavia-187.js)
   caso('src/locavia-187.js closingPayment', 'devolve cliente, valor e formas de pagamento de um fechamento', (a) => M.l187.closingPayment(1, a, F.fech), { perm: ['reservas.ver'], leitura: true, semAutorJaRecusava: true });
   // planilhas de exemplo (montadas aqui, sem arquivo)

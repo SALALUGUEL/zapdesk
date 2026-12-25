@@ -14,7 +14,7 @@ import zlib from 'node:zlib';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-portal-empresa-'));
 
 let db, store, accounts, dropbox, importar, xlsx;
-const ACTOR = { type: 'user', id: 1 };
+const ACTOR = { type: 'user', id: 1, user: { id: 1, name: 'Admin', role: 'admin' } }; // 230 (P-229a): a importação confere "administrador" por dentro (a rota entrega a ficha)
 const CLI_ROOT = '/3-DEPARTAMENTOS/3-COMERCIAL/7-CLIENTES';
 const FOR_ROOT = '/3-departamentos/2-frota/1-COMPRAS/5-FORNECEDORES';
 
