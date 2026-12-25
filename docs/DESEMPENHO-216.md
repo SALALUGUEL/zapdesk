@@ -434,7 +434,8 @@ servidor ao fim da rodada: 620 MB antes, 547 MB depois.
   (3) a busca dos rascunhos entrava pelo índice da empresa. Correção: `draftsParaMedicoes` (src/faturamento-completo.js)
   lê as medições em blocos de 500 com três consultas preparadas uma vez (rascunhos, itens, faturas), com a mesma regra
   de quem vê (permissão, unidade pela placa); `brl` (src/locavia-187.js) usa um formatador só; a busca força a chave.
-  A pessoa que não pode ver recebe lista vazia, como antes.
+  Quem não é pessoa com a permissão de ver o faturamento é recusado dentro da leitura em blocos (como na ficha) e o
+  relatório sai vazio, como antes.
 - **Lista de lotes contábeis (7,6 s).** A lista lia `SELECT *` e, com ele, o arquivo zip de cada lote (mais de 1 GB lido
   do disco para devolver 300 KB); depois de tirar o zip ainda ficava em 0,5 s, porque as colunas gravadas DEPOIS do zip
   obrigam o banco a percorrer o arquivo inteiro para chegar nelas. Correção: a lista lê da tabela só as colunas antes do

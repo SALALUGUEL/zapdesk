@@ -183,7 +183,8 @@ export function measurements(cid, actor, f = {}, teto = 2000) { // 222: teto 0 =
   if (doc) { where.push('customer_doc = ?'); args.push(doc); }
   const brutas = comTeto(`SELECT id FROM invoice_drafts WHERE ${where.join(' AND ')} ORDER BY measurement_number DESC`, args, teto);
   // 227 (P-225b): só o que o relatório usa, em blocos (antes abria a ficha completa de cada medição: 6 leituras por linha)
-  for (const d of draftsParaMedicoes(cid, brutas.map((r) => r.id), actor)) { // fica de fora o que está fora da unidade de quem consulta
+  let fichas = []; try { fichas = draftsParaMedicoes(cid, brutas.map((r) => r.id), actor); } catch (e) { if (e?.status !== 403) throw e; } // sem a permissão de ver o faturamento: relatório vazio, como antes
+  for (const d of fichas) { // fica de fora o que está fora da unidade de quem consulta
     const day = d.measurement_at ? localDate(d.measurement_at) : null;
     const status = d.measurement_status || 'sem_validade';
     if (!day || day < a || day > b || (st && status !== st) || (doc && d.customer_doc !== doc)) continue;

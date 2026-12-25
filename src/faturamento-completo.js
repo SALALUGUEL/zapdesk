@@ -1442,7 +1442,7 @@ const STATUS_RASCUNHO = { rascunho: 'Rascunho', emitida: 'Emitida', cancelada: '
  * test/227-b-desempenho.test.js compara este caminho com draftDetail, rascunho a rascunho.
  */
 export function draftsParaMedicoes(cid, ids, actor) {
-  try { viewerUmaVez(actor); } catch { return []; }
+  viewerUmaVez(actor); // recusa quem não é pessoa com a permissão de ver o faturamento, como a ficha (quem chama decide o que fazer)
   const sc = actor?.type === 'user' ? scopeOf(actor, cid) : null;
   const visivel = new Map(); // placa → a pessoa vê? (uma leitura por placa, não por medição)
   const ve = (plate) => { let v = visivel.get(plate); if (v === undefined) { v = plateVisible(cid, sc, plate); visivel.set(plate, v); } return v; };

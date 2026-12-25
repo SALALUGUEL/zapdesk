@@ -94,10 +94,10 @@ test('medições: o caminho em blocos devolve, rascunho a rascunho, o mesmo que 
   assert.deepEqual(fc.draftsParaMedicoes(1, [], admin), []);
 });
 
-test('medições: quem não é pessoa com a permissão de ver o faturamento não recebe nada (como a ficha, que recusa)', () => {
+test('medições: quem não é pessoa com a permissão de ver o faturamento é recusado por dentro (como a ficha) e o relatório sai vazio', () => {
   const ids = db.prepare('SELECT id FROM invoice_drafts LIMIT 20').pluck().all();
   for (const ator of [{ type: 'lion' }, { type: 'system' }, {}, null, U(9, ['-reservas.ver'])]) {
-    assert.deepEqual(fc.draftsParaMedicoes(1, ids, ator), []);
+    assert.throws(() => fc.draftsParaMedicoes(1, ids, ator), (e) => e.status === 403, 'a leitura em blocos recusa por dentro, como a ficha');
     assert.deepEqual(pelaFicha(ids, ator || {}), []);
   }
 });
