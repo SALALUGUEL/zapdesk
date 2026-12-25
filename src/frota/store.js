@@ -10,6 +10,7 @@ import { isoDate, normPhone, digits } from '../core/validate.js';
 import { readXlsx } from '../core/xlsx.js';
 import { scopeOf, assertVehicleInScope, vehicleUnitFor } from '../core/escopo.js'; // M07: unidade do carro e funcionário restrito
 import { publicar, contatoDe } from '../core/eventos.js'; // 106: webhooks de saída (nunca atrasa nem quebra)
+import { pessoaCom229, soPessoa229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 migration('030_frota', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_vehicles (
@@ -278,6 +279,7 @@ function vehicleData(b, cur = {}, actor = null) { // 199: actor vai para os ganc
 }
 
 export function createVehicle(companyId, actor, b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'cadastra veículo'); // 229 (P-228a): antes só a rota conferia
   const plate = normPlate(b.plate);
   if (!isPlate(plate)) throw fail('PLACA_INVALIDA', 'Placa inválida (ex.: ABC1D23)');
   if (db.prepare('SELECT 1 FROM fleet_vehicles WHERE company_id = ? AND plate = ?').get(companyId, plate)) throw fail('PLACA_EXISTE', `A placa ${plate} já está cadastrada`, 409);
@@ -293,6 +295,7 @@ export function createVehicle(companyId, actor, b = {}) {
 }
 
 export function updateVehicle(companyId, actor, id, b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'altera veículo'); // 229 (P-228a): antes só a rota conferia
   const cur = getVehicleRaw(companyId, id);
   assertVehicleInScope(companyId, scopeOf(actor, companyId), cur.id);
   const data = vehicleData(b, cur, actor);
@@ -364,6 +367,7 @@ export function applyRevision(v, s) {
 }
 
 export function addService(companyId, actor, vehicleId, b = {}) {
+  soPessoa229(actor, 'registra manutenção'); // 229 (P-228a): antes só a rota conferia
   const v = getVehicleRaw(companyId, vehicleId);
   const data = serviceData(b);
   const t = now();
@@ -378,6 +382,7 @@ export function addService(companyId, actor, vehicleId, b = {}) {
 }
 
 export function updateService(companyId, actor, serviceId, b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'altera manutenção'); // 229 (P-228a): antes só a rota conferia
   const s = db.prepare('SELECT * FROM fleet_services WHERE id = ? AND company_id = ?').get(Number(serviceId), companyId);
   if (!s) throw fail('NAO_ENCONTRADO', 'Manutenção não encontrada', 404);
   const data = serviceData(b, s);
@@ -408,6 +413,7 @@ export function publicarRetirada(companyId, useId) {
 
 /** Saída do carro. opts.semEvento: quem chama publica o veiculo.retirado depois (ex.: saída ligada à reserva). */
 export function startUse(companyId, actor, vehicleId, b = {}, opts = {}) {
+  soPessoa229(actor, 'registra a saída do carro'); // 229 (P-228a): antes só a rota conferia
   const v = getVehicleRaw(companyId, vehicleId);
   for (const fn of useGuards) fn(companyId, v.id, b, 'saida'); // 169: restrição do carro, hora e autorização válidas
   const kind = USE_KINDS[b.kind] ? b.kind : 'locacao';
@@ -444,6 +450,7 @@ export function startUse(companyId, actor, vehicleId, b = {}, opts = {}) {
 
 /** Devolução: fecha o uso em aberto, anota o km e libera o carro. */
 export function endUse(companyId, actor, useId, b = {}) {
+  soPessoa229(actor, 'registra a devolução do carro'); // 229 (P-228a): antes só a rota conferia
   const u = db.prepare('SELECT * FROM fleet_uses WHERE id = ? AND company_id = ?').get(Number(useId), companyId);
   if (!u) throw fail('NAO_ENCONTRADO', 'Registro não encontrado', 404);
   if (u.returned_at) throw fail('JA_DEVOLVIDO', 'Este carro já foi devolvido');
@@ -527,6 +534,7 @@ function excelDate(v) {
 // 127: limite = limiteDoPlano(empresa, 'vehicles') de src/licenciamento-regras.js (null = sem limite: nada muda). Conta cada carro
 // que passa a operar (novo, ou vendido/inativo que volta) para não passar do limite no meio da planilha.
 export function importVehicles(companyId, actor, buf, { dryRun = false, limite = null } = {}) {
+  pessoaCom229(actor, 'frota.editar', 'importa a planilha da frota'); // 229 (P-228a): antes só a rota conferia
   const rows = readXlsx(buf);
   let start = -1, map = {};
   for (let i = 0; i < Math.min(rows.length, 15); i++) {

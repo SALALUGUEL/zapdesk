@@ -15,7 +15,7 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-manut-'));
 
 let db, setSetting, updateChat, createManutencao, simNao, placaValida, kmValido, telefoneValido, destinoJid;
 let wc, store, crm, lgpd;
-const ACTOR = { type: 'user', user: { id: 7 } };
+const ACTOR = { type: 'user', user: { id: 7, role: 'admin' } }; // 229: o robô só é editado por administrador (a rota já exigia; agora a função confere)
 const SISTEMA = { type: 'system' }; // a rotina de prazo de guarda age como sistema
 const ADMIN = { type: 'user', user: { id: 7, role: 'admin' } }; // o relatório do titular é só para administrador
 const COMPANY = 1; // o robô usa a empresa 1 (activeFlow)

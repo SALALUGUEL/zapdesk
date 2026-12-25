@@ -14,7 +14,7 @@ import { ate, estavel } from './apoio-espera.js';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'zapdesk-robo-'));
 
 let db, setSetting, getSetting, wc, botMod, store;
-const ACTOR = { type: 'user', user: { id: 7 } };
+const ACTOR = { type: 'user', user: { id: 7, role: 'admin' } }; // 229: o robô só é editado por administrador (a rota já exigia; agora a função confere)
 const COMPANY = 1; // o robô usa a empresa 1 (activeFlow)
 const WC = { origins: 'https://www.aluguenasal.com.br', color: '#123abc' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

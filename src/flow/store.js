@@ -4,6 +4,7 @@ import { audit } from '../core/tenancy.js';
 import { ValidationError, NotFoundError } from '../core/validate.js';
 import { validateFlow, NODE_TYPES } from './engine.js';
 import { ajusteComEmpresa } from '../core/dados-empresa-214.js'; // 214 (P-211c)
+import { adminSo229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 // ---------------------------------------------------------------------------
 // LION FLOW — rascunho, versões publicadas, modelos e estatísticas.
@@ -152,6 +153,7 @@ export function validateDraft(flow) {
 }
 
 export function saveDraft(companyId, actor, channel, flow) {
+  adminSo229(actor, 'edita o robô de atendimento'); // 229 (P-228a): antes só a rota conferia
   const f = getFlow(companyId, channel);
   const clean = cleanFlow(flow);
   db.prepare('UPDATE bot_flows SET draft_json = ?, updated_by = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(clean), actor.user.id, now(), f.id);
@@ -159,6 +161,7 @@ export function saveDraft(companyId, actor, channel, flow) {
 }
 
 export function publish(companyId, actor, channel, note) {
+  adminSo229(actor, 'publica o robô de atendimento'); // 229 (P-228a): antes só a rota conferia
   const f = getFlow(companyId, channel);
   if (f.validation.errors.length) throw new ValidationError('FLUXO_COM_ERROS', `Corrija antes de publicar: ${f.validation.errors[0]}`);
   const json = JSON.stringify(f.draft);
@@ -173,6 +176,7 @@ export function publish(companyId, actor, channel, note) {
 
 /** Volta ao menu clássico de setores (o rascunho e as versões continuam guardados). */
 export function unpublish(companyId, actor, channel) {
+  adminSo229(actor, 'despublica o robô de atendimento'); // 229 (P-228a): antes só a rota conferia
   const f = getFlow(companyId, channel);
   db.prepare('UPDATE bot_flows SET published_version_id = NULL WHERE id = ?').run(f.id);
   db.prepare("UPDATE chats SET flow_state = NULL WHERE flow_state IS NOT NULL").run();
@@ -188,6 +192,7 @@ export function listVersions(companyId, channel) {
 }
 
 export function restoreVersion(companyId, actor, channel, versionId) {
+  adminSo229(actor, 'restaura versão do robô de atendimento'); // 229 (P-228a): antes só a rota conferia
   const f = getFlow(companyId, channel);
   const v = db.prepare('SELECT * FROM bot_flow_versions WHERE id = ? AND flow_id = ?').get(Number(versionId), f.id);
   if (!v) throw new NotFoundError('NAO_ENCONTRADO', 'Versão não encontrada');

@@ -318,7 +318,9 @@ function closing(cid, actor, id) {
 const closingPays = (cid, id) => db.prepare(`SELECT p.id, p.method, p.amount_cents, p.note, p.created_at, u.name AS user_name FROM lv187_closing_payments p LEFT JOIN users u ON u.id = p.created_by
   WHERE p.closing_id = ? AND p.company_id = ? AND p.removed_at IS NULL ORDER BY p.id`).all(id, cid).map((p) => ({ ...p, method_label: PAY_METHODS[p.method] || p.method }));
 export function closingPayment(cid, actor, closingId) {
-  requirePerm(actor, 'reservas.ver');
+  // 229 (P-228a): só PESSOA com a permissão de ver reservas — devolve cliente, valor líquido e as formas de pagamento do
+  // fechamento. O Lion tem "reservas.ver" para cotar, mas não lê pagamento (a mesma regra de closingsWithPayment, frente 228).
+  person(actor); requirePerm(actor, 'reservas.ver');
   const c = closing(cid, actor, closingId);
   const payments = closingPays(cid, c.id);
   return { closing_id: c.id, reservation_code: c.reservation_code, customer_name: c.customer_name, status: c.status, net_cents: c.net_cents, fin_entry_id: c.fin_entry_id, fin_status: c.fin_status,

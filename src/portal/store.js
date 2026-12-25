@@ -16,6 +16,7 @@ import { digits, isCpf, isCnpj, normPhone, phoneVariants, isEmail, isoDate, Vali
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { DEFAULT_ROOTS } from './dropbox.js';
 import { enderecoDoSite } from '../core/dados-empresa-214.js'; // 214 (P-211c)
+import { pessoaCom229, soPessoa229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 migration('022_portal', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS portal_accounts (
@@ -565,6 +566,7 @@ export async function createRequest(body = {}, files = [], meta = {}) {
  * body: type + campos do formulário + assign_me (fica com quem abriu) + notify (manda protocolo e chave no WhatsApp do cliente).
  */
 export async function staffCreateRequest(companyId, actor, body = {}, files = []) {
+  soPessoa229(actor, 'abre solicitação pela equipe'); // 229 (P-228a): antes só a rota conferia
   const typeId = String(body.type || '');
   const { type, contact, data } = validateForm(typeId, body, { staff: true });
   checkFiles(files);
@@ -755,6 +757,7 @@ const STATUS_MSG = {
  * Status muda → o cliente é avisado por WhatsApp (a não ser que notify=false).
  */
 export async function updateRequest(companyId, actor, id, b = {}) {
+  soPessoa229(actor, 'altera solicitação'); // 229 (P-228a): antes só a rota conferia
   const r = getRequest(companyId, id);
   const uid = actor.user.id;
   const who = actor.user.name || 'Equipe';
@@ -801,6 +804,7 @@ export async function updateRequest(companyId, actor, id, b = {}) {
 
 /** Nota interna (só a equipe vê) ou resposta ao cliente (aparece no site e vai por WhatsApp). */
 export async function staffMessage(companyId, actor, id, { text, internal, status } = {}, files = []) {
+  soPessoa229(actor, 'responde solicitação'); // 229 (P-228a): antes só a rota conferia
   const r = getRequest(companyId, id);
   const body = txt(text, 4000);
   if (!body && !files.length) throw fail('VAZIA', 'Escreva a mensagem ou anexe um arquivo');
@@ -833,6 +837,7 @@ export function staffAttachment(companyId, attId) {
 
 /** Nova chave de acompanhamento (o cliente perdeu a antiga). Vai por WhatsApp; a equipe também vê para passar por telefone. */
 export async function regenerateKey(companyId, actor, id) {
+  pessoaCom229(actor, 'solicitacoes.atender', 'gera nova chave de acompanhamento'); // 229 (P-228a): antes só a rota conferia
   const r = getRequest(companyId, id);
   const key = newAccessKey();
   db.prepare('UPDATE portal_requests SET access_key_hash = ? WHERE id = ?').run(keyHash(key), r.id);
@@ -844,6 +849,7 @@ export async function regenerateKey(companyId, actor, id) {
 
 /** Liga a solicitação a um cliente do CRM (acha pelo WhatsApp, documento ou e-mail; se não achar, cadastra). */
 export async function linkCustomer(companyId, actor, id) {
+  pessoaCom229(actor, ['solicitacoes.atender', 'crm.editar'], 'liga a solicitação ao cadastro do cliente'); // 229 (P-228a): antes só a rota conferia
   const r = getRequest(companyId, id);
   if (r.audience !== 'cliente') throw fail('NAO_E_CLIENTE', 'Só solicitações de clientes vão para o CRM');
   let cid = r.customer_id || findCustomer(companyId, r);
@@ -887,6 +893,7 @@ export function supplierDetail(companyId, id) {
 
 /** Aprovar, reprovar ou bloquear (exige permissão fornecedores.aprovar) e editar observação/categorias. */
 export async function updateSupplier(companyId, actor, id, b = {}, { canApprove = false } = {}) {
+  pessoaCom229(actor, 'solicitacoes.atender', 'altera fornecedor'); // 229 (P-228a): antes só a rota conferia
   const s = supplierDetail(companyId, id);
   const sets = {};
   if (b.notes !== undefined) sets.notes = txt(b.notes, 4000);

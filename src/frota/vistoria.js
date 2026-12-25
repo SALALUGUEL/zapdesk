@@ -14,6 +14,7 @@ import { normPhone } from '../core/validate.js';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
 import { bumpKm, today, extraAlerts, batchRows, BATCH_IDS } from './store.js';
 import { exigirWhatsappDaEmpresa } from '../core/canal-empresa.js'; // 172 (P-49)
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 migration('033_vistoria', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS fleet_inspections (
@@ -239,6 +240,7 @@ function cleanItems(companyId, raw, { forDriver = false } = {}) {
 
 /** Cria a vistoria (com as fotos enviadas). body: kind, use_id, km, fuel, items (JSON), notes, customer_name, positions (JSON), photo_notes (JSON). */
 export function createInspection(companyId, actor, vehicleId, b = {}, files = []) {
+  pessoaCom229(actor, 'frota.editar', 'registra vistoria'); // 229 (P-228a): antes só a rota conferia
   const v = db.prepare('SELECT * FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), companyId);
   if (!v) throw fail('NAO_ENCONTRADO', 'Veículo não encontrado', 404);
   const kind = KINDS[b.kind] ? b.kind : 'avulsa';
@@ -267,6 +269,7 @@ export function createInspection(companyId, actor, vehicleId, b = {}, files = []
 }
 
 export function addPhotos(companyId, actor, id, files = [], b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'acrescenta fotos à vistoria'); // 229 (P-228a): antes só a rota conferia
   const i = rawInspection(companyId, id);
   if (!files.length) throw fail('SEM_FOTO', 'Envie ao menos uma foto');
   // 184: depois que o cliente assinou (ou se recusou), a vistoria não muda — foto nova entra marcada "após a assinatura"
@@ -388,6 +391,7 @@ export const SEND_PHOTOS = 10;
 
 /** Manda o resumo e as fotos no WhatsApp do cliente. sender: { check(phone), sendText(jid, text), sendImage(jid, buffer, mime, caption) } */
 export async function sendToCustomer(companyId, actor, id, sender, b = {}) {
+  pessoaCom229(actor, 'frota.editar', 'envia a vistoria ao cliente'); // 229 (P-228a): antes só a rota conferia
   const x = getInspection(companyId, id);
   exigirWhatsappDaEmpresa(companyId); // 172 (P-49): vistoria de outra empresa não sai pelo WhatsApp da SAL
   const phone = normPhone(b.phone || x.use?.phone);

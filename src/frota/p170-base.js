@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { encrypt, decrypt, sniffMime } from '../crm/documents.js';
+import { soPessoa229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 migration('170_patrimonio_base', (d) => {
   d.exec(`CREATE TABLE IF NOT EXISTS p170_fin_drafts (
@@ -286,6 +287,7 @@ export function auxId(table, cid, v, label) {
 // ---------- rascunhos financeiros ----------
 /** Grava rascunhos (não mexe no Financeiro). list: [{ seq, label, audience, doc, name, description, amount_cents, due_date, method, plate }]. */
 export function createDrafts(cid, actor, origin, originId, list) {
+  soPessoa229(actor, 'gera rascunhos financeiros'); // 229 (P-228a): antes só a rota conferia
   if (!ORIGINS[origin]) throw fail('ORIGEM_INVALIDA', 'Origem inválida');
   if (!list.length) throw fail('SEM_PARCELAS', 'Nada a gerar: não há parcelas');
   const t = now();
@@ -371,6 +373,7 @@ const FILES_DIR = () => path.join(DATA_DIR, 'patrimonio-170');
 export const FILE_KINDS = { desmobilizacao: 'Desmobilização', venda: 'Venda de veículo', sinistro: 'Sinistro', nf_entrada: 'NF de entrada', ordem_compra: 'Ordem de compra' };
 const FILE_MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'application/xml', 'text/xml'];
 export function addFile(cid, actor, kind, refId, file) {
+  soPessoa229(actor, 'anexa arquivo'); // 229 (P-228a): antes só a rota conferia
   if (!FILE_KINDS[kind]) throw fail('TIPO_INVALIDO', 'Tipo de anexo inválido');
   if (!file?.buffer?.length) throw fail('SEM_ARQUIVO', 'Escolha o arquivo');
   if (file.buffer.length > 10 * 1024 * 1024) throw fail('ARQUIVO_GRANDE', 'Arquivo acima de 10 MB');

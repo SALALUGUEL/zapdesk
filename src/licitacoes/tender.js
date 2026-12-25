@@ -17,6 +17,7 @@ import { audit } from '../core/tenancy.js';
 import { isoDate } from '../core/validate.js';
 import { getBid, getContract, today, CERT_KINDS } from './store.js';
 import { optionOn, holidayAwareWeekend } from '../core/horas-uteis.js'; // 108: sugestão com feriados (opção, desligada por padrão)
+import { pessoaCom229 } from '../core/autor-229.js'; // 229 (P-228a)
 
 // ------------------------------------------------------------------ utilitários
 const now = () => Math.floor(Date.now() / 1000);
@@ -264,6 +265,7 @@ function reqOf(companyId, itemId) {
   return r;
 }
 export function addRequirement(companyId, actor, bidId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const bid = getBid(companyId, bidId);
   const data = clean(b, REQ_RULES);
   if (!data.description) throw fail('DESCRICAO_OBRIGATORIA', 'Descreva o documento exigido');
@@ -277,6 +279,7 @@ export function addRequirement(companyId, actor, bidId, b = {}) {
   return checklist(companyId, bid.id);
 }
 export function updateRequirement(companyId, actor, itemId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = reqOf(companyId, itemId);
   const data = clean(b, REQ_RULES);
   if ('description' in data && !data.description) throw fail('DESCRICAO_OBRIGATORIA', 'Descreva o documento exigido');
@@ -288,6 +291,7 @@ export function updateRequirement(companyId, actor, itemId, b = {}) {
   return checklist(companyId, cur.bid_id);
 }
 export function removeRequirement(companyId, actor, itemId) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = reqOf(companyId, itemId);
   db.prepare('DELETE FROM gov_bid_requirements WHERE id = ?').run(cur.id);
   audit(companyId, who(actor), 'licitacao.habilitacao_item', 'gov_bid', cur.bid_id, { item: cur.id, acao: 'removido', descricao: cur.description });
@@ -295,6 +299,7 @@ export function removeRequirement(companyId, actor, itemId) {
 }
 /** Acrescenta a lista-base (sem repetir itens com a mesma descrição) e liga ao documento mais novo de cada tipo. */
 export function addDefaultChecklist(companyId, actor, bidId) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const bid = getBid(companyId, bidId);
   const have = new Set(db.prepare('SELECT description FROM gov_bid_requirements WHERE bid_id = ?').pluck().all(bid.id));
   const src = sources(companyId, bid.entity_id || null);
@@ -383,6 +388,7 @@ function costOf(companyId, itemId) {
   return c;
 }
 export function addCost(companyId, actor, bidId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const bid = bidOf(companyId, bidId);
   const data = clean(b, COST_RULES);
   if (!data.kind) throw fail('TIPO_INVALIDO', 'Escolha o tipo do custo');
@@ -396,6 +402,7 @@ export function addCost(companyId, actor, bidId, b = {}) {
   return composition(companyId, bid.id);
 }
 export function updateCost(companyId, actor, itemId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = costOf(companyId, itemId);
   const data = clean(b, COST_RULES);
   if ('description' in data && !data.description) throw fail('DESCRICAO_OBRIGATORIA', 'Descreva o custo');
@@ -410,6 +417,7 @@ export function updateCost(companyId, actor, itemId, b = {}) {
   return composition(companyId, cur.bid_id);
 }
 export function removeCost(companyId, actor, itemId) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = costOf(companyId, itemId);
   db.prepare('DELETE FROM gov_bid_costs WHERE id = ?').run(cur.id);
   audit(companyId, who(actor), 'licitacao.composicao_custo', 'gov_bid', cur.bid_id, { acao: 'removido', item: cur.id, tipo: cur.kind, descricao: cur.description, valor_cents: cur.value_cents, pct_bp: cur.pct_bp }); // 137
@@ -417,6 +425,7 @@ export function removeCost(companyId, actor, itemId) {
 }
 /** Grava o preço global da composição como "nosso valor" da licitação (decisão de pessoa, auditada). */
 export function applyComposition(companyId, actor, bidId) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const comp = composition(companyId, bidId);
   if (comp.error) throw fail('COMPOSICAO_INVALIDA', comp.error);
   if (!comp.result) throw fail('COMPOSICAO_INCOMPLETA', comp.missing.length ? `Falta informar na licitação: ${comp.missing.join(' e ')}` : 'Lance os custos primeiro');
@@ -494,6 +503,7 @@ export function assertCommitment(contractId, commitmentId) {
   if (!db.prepare('SELECT 1 FROM gov_commitments WHERE id = ? AND contract_id = ?').get(commitmentId, contractId)) throw fail('EMPENHO_INVALIDO', 'Empenho não pertence a este contrato', 404);
 }
 export function addCommitment(companyId, actor, contractId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const c = getContract(companyId, contractId);
   const data = commitmentCols(clean(b, COMMITMENT_RULES));
   if (!data.number) throw fail('NUMERO_OBRIGATORIO', 'Informe o número da nota de empenho');
@@ -506,6 +516,7 @@ export function addCommitment(companyId, actor, contractId, b = {}) {
   return getContract(companyId, c.id);
 }
 export function updateCommitment(companyId, actor, commitmentId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const cur = db.prepare('SELECT e.* FROM gov_commitments e JOIN gov_contracts c ON c.id = e.contract_id WHERE e.id = ? AND c.company_id = ?').get(Number(commitmentId), companyId);
   if (!cur) throw fail('NAO_ENCONTRADO', 'Empenho não encontrado', 404);
   const data = commitmentCols(clean(b, COMMITMENT_RULES));
@@ -528,6 +539,7 @@ function measurementOf(companyId, id) {
   return m;
 }
 export function addMeasurement(companyId, actor, contractId, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const c = getContract(companyId, contractId);
   if (c.status !== 'vigente') throw fail('CONTRATO_INATIVO', 'Só contrato vigente recebe medição');
   const p = period(b.period);
@@ -548,6 +560,7 @@ export function addMeasurement(companyId, actor, contractId, b = {}) {
 }
 const NEXT = { rascunho: ['enviada', 'cancelada'], enviada: ['atestada', 'rascunho', 'cancelada'], atestada: ['cancelada'], faturada: [], cancelada: [] };
 export function updateMeasurement(companyId, actor, id, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const m = measurementOf(companyId, id);
   const data = {};
   if (m.status === 'rascunho' || m.status === 'enviada') {
@@ -578,6 +591,7 @@ export function updateMeasurement(companyId, actor, id, b = {}) {
 }
 /** Lança a nota fiscal da medição atestada (valor líquido = bruto − glosa). */
 export function invoiceFromMeasurement(companyId, actor, id, b = {}) {
+  pessoaCom229(actor, 'licitacoes.editar', 'altera licitações e contratos públicos'); // 229 (P-228a): antes só a rota conferia
   const m = measurementOf(companyId, id);
   if (m.status !== 'atestada') throw fail('MEDICAO_NAO_ATESTADA', 'Só a medição atestada pelo fiscal vira nota');
   const commitmentId = b.commitment_id ? Number(b.commitment_id) : null;
