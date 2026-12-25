@@ -38,9 +38,13 @@ class El {
   addEventListener() {} insertAdjacentHTML() {} scrollIntoView() {} remove() {} focus() {}
   showModal() { this.open = true; } close() { this.open = false; }
   closest() { return null; }
+  // 224 (P-223b): cada abertura de aba troca a área de desenho por uma nova (cloneNode + replaceWith)
+  cloneNode() { const n = new El(this.tag); n.dono = this.dono; return n; }
+  replaceWith(n) { if (this.dono) this.dono.corpo = n; }
+  get isConnected() { return !!this.dono && this.dono.corpo === this; }
   querySelector(sel) {
     if (this.tag === 'dialog') {
-      if (sel === '#lv186Body') return (this.corpo ||= new El());
+      if (sel === '#lv186Body') { if (!this.corpo) { this.corpo = new El(); this.corpo.dono = this; } return this.corpo; }
       if (sel === '.ds-tabs') return (this.nav ||= new El('nav'));
       if (sel === '#lv191TabSel') return (this.seletor ||= new El('select'));
     }
@@ -103,14 +107,13 @@ test('191 Cadastros LOCAVIA: aba acrescentada por lv186.addTab recebe a área da
   assert.ok(extras.length >= 8, `as abas da frente 187 entraram pelo addTab: ${extras.join(',')}`);
   assert.equal(new Set(extras).size, extras.length, 'sem aba repetida');
   for (const k of extras) assert.ok(!proprias().includes(k), `chave ${k} não repete uma aba própria`);
-  const area = t.base.lv186.body();
   for (const k of extras) {
     t.chamadas.length = 0; t.pedidos.length = 0; t.erros.length = 0;
     await t.base.lv186.go(k); await assentar();
     assert.equal(t.chamadas.length, 1, `aba ${k} chamada uma vez`);
     assert.equal(t.chamadas[0].k, k);
     assert.equal(t.chamadas[0].args.length, 1, `aba ${k}: só a área como argumento`);
-    assert.equal(t.chamadas[0].args[0], area, `aba ${k} recebe a área (#lv186Body)`);
+    assert.equal(t.chamadas[0].args[0], t.base.lv186.body(), `aba ${k} recebe a área (#lv186Body) — a que está na tela agora (224: cada abertura tem a sua)`);
     assert.deepEqual(t.pedidos.filter(sujo), [], `aba ${k}: endereço pedido com o elemento da tela`);
     assert.equal(t.erros.length, 0, `aba ${k} desenhou sem erro: ${t.erros.map((x) => x?.stack).join('; ')}`);
   }
@@ -118,11 +121,11 @@ test('191 Cadastros LOCAVIA: aba acrescentada por lv186.addTab recebe a área da
   let recebeu = null;
   t.base.lv186.addTab('nova191', 'Aba de teste', (...a) => { recebeu = a; });
   await t.base.lv186.go('nova191'); await assentar();
-  assert.equal(recebeu?.[0], area);
+  assert.equal(recebeu?.[0], t.base.lv186.body());
 });
 
 test('191 Cadastros LOCAVIA: este teste pega o defeito — com o despachante entregando a área às abas próprias, a aba Tabelas pede uma tabela que não existe', async () => {
-  const comDefeito = SRC186.replace('propria ? propria() : EXT[tab](body())', 'propria ? propria(body()) : EXT[tab](body())');
+  const comDefeito = SRC186.replace('propria ? propria() : EXT[tab](area)', 'propria ? propria(area) : EXT[tab](area)');
   assert.notEqual(comDefeito, SRC186, 'o trecho do despachante foi encontrado');
   const t = tela(comDefeito);
   await t.base.lv186.go('tab'); await assentar();
