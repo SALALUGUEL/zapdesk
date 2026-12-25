@@ -1288,7 +1288,7 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Atendimento | Relatório: procura em todos os atendimentos do período e planilha completa (antes 2.000) | ✅ | src/reports.js; test/215-a |
 | Financeiro | Rateio: filtros "Rateadas" e "Sem rateio" olham todas as movimentações do período; CSV de lançamentos registrado na auditoria | ✅ | src/fin-gestao.js; src/financeiro-routes.js; test/215-a, 215-b |
 | Frota | Multas: procura acha nome com acento; caução: "Atualizar" aceita um pedido por vez | ✅ | src/frota/multas.js; src/frota/caucao.js; test/215-a, 215-b |
-| Plataforma | Aviso de corte nas demais listas com teto | ⬜ | P-215a |
+| Plataforma | Aviso de corte nas demais listas com teto | ✅ | frentes 219, 221 e 222; test/219-b; test/221-a; test/222-a |
 
 ## Frentes 216 e 217 — desempenho, cifra em fluxo e imagens do Manual (23/12/2026)
 
@@ -1307,7 +1307,7 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Plataforma | Procura sem acento e sem diferença de maiúsculas em Pedidos, Contratos, Faturas, Recibos, Multas, Ordens de serviço, Abastecimentos e Pedágios | ✅ | src/core/sem-acento.js; test/219-a |
 | Plataforma | Aviso "Mostrando X de Y" em mais 26 listas (recibos, lançamentos contábeis, abastecimentos, pedágios, Fleet, governança, qualidade, RH, jurídico, patrimônio, compras) | ✅ | src/core/lista-teto.js; test/219-b-demais-listas-teto.test.js |
 | Fleet | Exportação dos contratos leva todos os do filtro (antes parava em 1.000) | ✅ | src/fleet-master/store.js; test/219-b |
-| Plataforma | Aviso de lista cortada nas demais listas de tela com teto fixo e em Conversas | ⬜ | P-219a |
+| Plataforma | Aviso de lista cortada nas demais listas de tela com teto fixo e em Conversas | ✅ | frentes 221 e 222; test/221-a; test/222-a; docs/ENSAIO-CARGA-212.md |
 
 ## Frente 218 — defeitos de tela (24/12/2026)
 
