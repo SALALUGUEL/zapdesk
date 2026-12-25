@@ -34,7 +34,7 @@ import { scopeOf, assertVehicleInScope, visibleVehicleIds, unitInScope, notFound
 import '../financeiro.js'; // fin_entries (035) antes da 156
 import './rentabilidade.js'; // fin_entries.plate (037)
 import './sinistros.js'; // fleet_insurance_policies (048)
-import { premiumPolicies, policyCoverage, effectiveEnd, policyCoversVehicle, probableDuplicates, isoOf } from './apolice-divisao.js';
+import { premiumPolicies, policyCoverage, effectiveEnd, policyCoversVehicle, probableDuplicates, isoOf, intervalsOfVehicle } from './apolice-divisao.js';
 import { costDocs, docPeriod } from './custos-documentos.js';
 
 migration('156_frota_apolice_pagamento', (d) => {
@@ -119,7 +119,7 @@ export function paymentSuggestions(cid, opts = {}) {
     const found = [];
     for (const { p, cov } of covs) {
       if (opts.policyId && p.id !== Number(opts.policyId)) continue;
-      const mine = cov.intervals.filter((x) => x.vehicle_id === vid);
+      const mine = intervalsOfVehicle(cov, vid); // 224: índice por carro
       if (!mine.length) continue;
       const np = norm(p.policy_number);
       const cites = np.length >= 4 && nt.includes(np);

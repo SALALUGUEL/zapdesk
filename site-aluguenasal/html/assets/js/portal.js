@@ -599,6 +599,16 @@
       else abaConta(alvo);
     }
 
+    // Unidade de medida por extenso vai para o plural quando a quantidade é 2 ou mais ("6 jogos"); abreviação
+    // (un, cx, kg, L, m, pct) e palavra que não está na lista ficam como foram digitadas.
+    const PLURAL_UNIDADE = { jogo: "jogos", par: "pares", unidade: "unidades", "peça": "peças", peca: "peças", caixa: "caixas", pacote: "pacotes",
+      litro: "litros", metro: "metros", quilo: "quilos", rolo: "rolos", frasco: "frascos", "galão": "galões", galao: "galões", lata: "latas", kit: "kits", conjunto: "conjuntos" };
+    function unidadeNoPlural(unidade, qtd) {
+      const u = String(unidade || "").trim();
+      const n = Number(String(qtd).replace(",", "."));
+      return n >= 2 && PLURAL_UNIDADE[u.toLowerCase()] ? PLURAL_UNIDADE[u.toLowerCase()] : u;
+    }
+
     function abaPedidos(alvo) {
       const novo = publico === "fornecedor" ? "fornecedores.html" : "cliente.html";
       const lista = me.requests;
@@ -848,7 +858,7 @@
         <h3>Minhas requisições</h3>
         ${d.list.length ? `<ul class="fin-lista">${d.list.map((r) => `
           <li class="fin-item"><div class="fin-linha">
-            <span class="fin-txt"><strong>${esc(r.code)} · ${esc(r.title)}</strong><small>${r.items.map((i) => `${esc(String(i.qty).replace(".", ","))} ${esc(i.unit)} · ${esc(i.description)}`).join(" · ")}</small>
+            <span class="fin-txt"><strong>${esc(r.code)} · ${esc(r.title)}</strong><small>${r.items.map((i) => `${esc(String(i.qty).replace(".", ","))} ${esc(unidadeNoPlural(i.unit, i.qty))} · ${esc(i.description)}`).join(" · ")}</small>
               ${r.decision_reason ? `<em class="fin-alerta">Motivo: ${esc(r.decision_reason)}</em>` : ""}</span>
             <span class="fin-valor">${r.total_cents ? `<b>${brl(r.total_cents)}</b>` : ""}<span class="selo ${selo[r.status] || ""}">${esc(r.status_label)}</span></span>
           </div>${r.can_cancel ? `<div class="fin-acoes"><button type="button" class="btn btn-contorno-escuro" data-cancelar-req="${esc(r.id)}">Cancelar</button></div>` : ""}</li>`).join("")}</ul>` : `<p class="vazio">Você ainda não lançou nenhuma requisição.</p>`}`;

@@ -48,7 +48,8 @@
       for (const tr of t.querySelectorAll('tbody tr')) [...tr.children].forEach((td, i) => { if (!td.hasAttribute('colspan') && heads[i]) td.setAttribute('data-l', heads[i]); });
     }
   };
-  if (typeof MutationObserver === 'function') new MutationObserver(rotular).observe(body(), { childList: true, subtree: true });
+  const observar = (el) => { if (typeof MutationObserver === 'function') new MutationObserver(rotular).observe(el, { childList: true, subtree: true }); };
+  observar(body());
   const EXT = {};
   // 187: outra frente acrescenta abas neste mesmo módulo (public/locavia-187.js). fn(el) desenha a aba.
   window.lv186 = { addTab(key, label, fn) {
@@ -57,15 +58,32 @@
     dlg.querySelector('.ds-tabs').appendChild(b);
     const o = document.createElement('option'); o.value = key; o.textContent = label; tabSel.appendChild(o);
   }, go: (tab) => open(tab), body };
+  // 224 (P-223b): cada troca de aba ganha uma ÁREA NOVA (o mesmo elemento, vazio, no lugar do anterior). Cada aba guarda a
+  // área em que começou a desenhar; a resposta atrasada da aba anterior cai na área antiga, que já saiu da tela. Antes as
+  // abas dividiam a mesma área: ao reabrir o módulo (que volta para a última aba) e trocar logo de aba — o "Abrir esta tela"
+  // do Manual faz isso —, a resposta mais lenta escrevia por cima e a tela mostrava o conteúdo de uma aba com outra marcada.
+  function novaArea() {
+    const velha = body(); const nova = velha.cloneNode(false);
+    velha.replaceWith(nova); observar(nova);
+    return nova;
+  }
+  // 224 (P-223b): a aba escolhida fica à vista na fila de abas (a fila rola para o lado e guardava a rolagem da aba anterior)
+  function abaAVista(b) {
+    const nav = b?.parentElement;
+    if (!nav || !b.getClientRects().length) return;
+    const rb = b.getBoundingClientRect(); const rn = nav.getBoundingClientRect();
+    if (rb.left < rn.left || rb.right > rn.right) nav.scrollLeft += (rb.left + rb.width / 2) - (rn.left + rn.width / 2);
+  }
   function go(tab) {
     S.tab = tab;
-    dlg.querySelectorAll('[data-lv186tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.lv186tab === tab)));
+    dlg.querySelectorAll('[data-lv186tab]').forEach((b) => { const sel = b.dataset.lv186tab === tab; b.setAttribute('aria-selected', String(sel)); if (sel) abaAVista(b); });
     tabSel.value = tab;
-    dsLoading(body());
+    const area = novaArea();
+    dsLoading(area);
     const propria = { resv: tabResv, pes: tabPes, mul: tabMul, fro: tabFro, com: tabCom, imp: tabImp, tab: tabTab }[tab];
     // 187: abas acrescentadas por window.lv186.addTab recebem a área da aba; as próprias não recebem nada
     // (o 1º parâmetro delas é filtro/tabela — passar o elemento fazia a aba Tabelas pedir uma tabela inexistente: 404).
-    Promise.resolve().then(() => (propria ? propria() : EXT[tab](body()))).catch((x) => dsError(body(), x, () => go(tab)));
+    Promise.resolve().then(() => (propria ? propria() : EXT[tab](area))).catch((x) => { if (area.isConnected) dsError(area, x, () => go(tab)); });
   }
   async function open(tab) {
     try { S.meta = await api(`${API}/meta`); } catch (x) { return err(x); }

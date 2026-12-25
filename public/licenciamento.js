@@ -233,7 +233,7 @@
       <details><summary class="small-note">Rotas afetadas</summary><p class="small-note muted">Limites: ${o.rotas_limite.map((x) => `${esc(x.rota)} (${esc(x.recurso)})`).join(' · ')}</p>
         <p class="small-note muted">Módulos: ${o.rotas_modulo.map((x) => `${esc(x.rota)} → ${esc(x.modulo_label)}${x.so_alteracoes ? ' (só alterações)' : ''}`).join(' · ')}</p></details>`)}
       <h4 class="pane-title">📏 Limites do plano (plano + exceções)</h4>
-      <p class="muted small-note">"Ao passar do limite" é escolhido em cada plano (aba 📑 Planos). Só avisar = o cadastro segue e a SAL é avisada no audit; bloquear = a equipe do licenciado recebe a mensagem e não cadastra.</p>
+      <p class="muted small-note">"Ao passar do limite" é escolhido em cada plano (aba 📑 Planos). Só avisar = o cadastro segue e a SAL é avisada no registro de auditoria; bloquear = a equipe do licenciado recebe a mensagem e não cadastra.</p>
       <div class="table-wrap"><table class="table com-table"><tr><th>Licenciado</th><th>Plano</th><th>Usuários</th><th>Carros</th><th>Unidades</th><th>Ao passar</th></tr>
       ${lim.list.map((x) => `<tr><td>${esc(x.name)} ${tag(ST_KIND[x.status], x.status_label)}</td><td>${esc(x.plan_name || '—')}</td>${x.limits.map((s) => `<td>${limCell(s)}</td>`).join('')}<td>${esc(o.limit_modes[x.limits[0].mode])}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum licenciado ativo ou suspenso.</td></tr>'}</table></div>
       <h4 class="pane-title">🔓 Exceções ao limite</h4>

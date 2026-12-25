@@ -156,9 +156,9 @@
     box.innerHTML = `<p class="muted small-note">Automática: chat do site e formulários do site (utm_*, <code>?cupom=</code>, gclid/fbclid ou o site de onde o visitante veio, lidos do endereço da página), 1ª mensagem do WhatsApp com o código de uma campanha/cupom cadastrado ("CUPOM NATAL") ou o texto do site ("Vim pelo site"); pedido de reserva herda da conversa ou do cliente. A primeira origem vale; a marcada pela equipe substitui a automática.</p>
       <div class="row wrap" style="gap:6px;margin:6px 0">${periodBar('mkO')}
         <select id="mkOCh">${opt(m.channels, mk.orig.channel, 'Todos os canais')}</select>
-        <select id="mkOCa">${optList(m.campaigns, mk.orig.campaign_id, 'Todas as campanhas')}</select>
-        <select id="mkOMe">${opt(m.methods, mk.orig.method, 'Automática e manual')}</select>
-        ${m.can_mark ? '<button type="button" class="btn primary" data-mk="buscar">🧭 Marcar origem</button>' : ''}</div>
+        <select id="mkOCa" style="max-width:190px">${optList(m.campaigns, mk.orig.campaign_id, 'Todas as campanhas')}</select>
+        <span style="display:inline-flex;gap:6px;max-width:100%"><select id="mkOMe" style="min-width:0">${opt(m.methods, mk.orig.method, 'Automática e manual')}</select>
+        ${m.can_mark ? '<button type="button" class="btn primary" style="white-space:nowrap" data-mk="buscar">🧭 Marcar origem</button>' : ''}</span></div>
       <div id="mkMark"></div>
       ${pend ? card(`<b>Pedidos de reserva do período sem origem (${r.pending_reservations.length})</b>${r.pending_corte?.cortada ? `<p class="ds-hint aviso-teto"><span class="ds-badge warn">Lista cortada</span> Foram olhados os <b>${Number(r.pending_corte.olhados).toLocaleString('pt-BR')}</b> pedidos mais recentes de <b>${Number(r.pending_corte.pedidos_no_periodo).toLocaleString('pt-BR')}</b> do período. Para olhar os demais, diminua o período.</p>` : ''}<ul style="margin:6px 0 0 18px">${pend}</ul>`) : r.pending_corte?.cortada ? `<p class="ds-hint aviso-teto"><span class="ds-badge warn">Lista cortada</span> Pedidos sem origem: foram olhados os <b>${Number(r.pending_corte.olhados).toLocaleString('pt-BR')}</b> pedidos mais recentes de <b>${Number(r.pending_corte.pedidos_no_periodo).toLocaleString('pt-BR')}</b> do período. Para olhar os demais, diminua o período.</p>` : ''}
       ${window.avisoTetoHtml?.(r, 'origens', 'Aparecem as mais recentes do período. Para ver as demais, diminua o período ou escolha o canal, a campanha ou a forma de registro.') || ''}

@@ -67,3 +67,25 @@ export async function clienteHttp(base, username = 'admin', password = 'admin123
   return { base, cookies, chamar, falhas, get: pedir('GET'), post: pedir('POST'), put: pedir('PUT'), del: pedir('DELETE') }; // 211: base, para as chamadas públicas (chat do site)
 }
 
+// 224 (P-222b): conexão ociosa derrubada entre uma chamada e outra. O Node reaproveita a conexão com o servidor local; o
+// servidor fecha a que ficou parada (5 s) e, se o roteiro estava ocupado nesse meio-tempo (gerar a base de origem, tirar
+// o retrato do banco), o pedido seguinte é escrito numa conexão já fechada: "fetch failed" com EPIPE (ou ECONNRESET,
+// "other side closed"), ANTES de o servidor receber o pedido.
+const CAIU = /EPIPE|ECONNRESET|UND_ERR_SOCKET|other side closed|socket hang up/i;
+/** Código do erro de conexão ("EPIPE", "ECONNRESET"…) ou ''. */
+export const codigoDaQueda = (e) => String(e?.cause?.code || e?.code || '');
+/** O erro é de conexão derrubada (e não uma recusa do servidor)? */
+export const conexaoCaiu = (e) => !!e && (CAIU.test(codigoDaQueda(e)) || CAIU.test(String(e.cause?.message || '')));
+/**
+ * Roda `fn`; se a conexão caiu, tenta UMA vez de novo. `pode(e)` decide se o pedido pode ser repetido (padrão: sim).
+ * Outro erro — ou a segunda queda — sobe para quem chamou.
+ */
+export async function comUmaNovaTentativa(fn, { aviso = () => {}, pode = () => true } = {}) {
+  try { return await fn(1); } catch (e) {
+    if (!conexaoCaiu(e) || !pode(e)) throw e;
+    aviso(e);
+    return fn(2);
+  }
+}
+/** Pedido que pode ser repetido depois de uma queda: leitura (GET) sempre; envio só quando nem chegou a ser escrito (EPIPE). */
+export const podeRepetir = (metodo, e) => String(metodo).toUpperCase() === 'GET' || codigoDaQueda(e) === 'EPIPE';

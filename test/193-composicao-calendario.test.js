@@ -170,6 +170,6 @@ test('site: Minhas reservas explica o acréscimo de calendário e a versão dos 
   // o site é publicado à parte: a versão do arquivo sobe junto nas páginas que o carregam
   for (const f of ['minha-conta.html', 'cliente.html', 'acompanhar.html', 'fornecedores.html']) {
     const html = fs.readFileSync(path.resolve('site-aluguenasal/html', f), 'utf8');
-    assert.match(html, /assets\/js\/portal\.js\?v=20261222b/); assert.match(html, /assets\/css\/site\.css\?v=20261222b/);
+    assert.match(html, /assets\/js\/portal\.js\?v=20261225a/); /* 224: portal.js mudou (unidade no plural) */ assert.match(html, /assets\/css\/site\.css\?v=20261222b/);
   }
 });

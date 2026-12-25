@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fixarRelogio } from '../test/apoio-relogio.js';
-import { subirServidor, UA, RAIZ } from './ambiente-local.mjs';
+import { subirServidor, UA, RAIZ, comUmaNovaTentativa, podeRepetir, codigoDaQueda } from './ambiente-local.mjs';
 
 export const DIA = 86400;
 /** Dia (AAAA-MM-DD) de um instante em segundos, no horário de Cuiabá (UTC-4). */
@@ -72,7 +72,13 @@ export async function ambiente(dataDir, { senha = 'Ensaio@Mes2026', log = () => 
     const p = (S.pessoas[username] ||= { cookie: null });
     if (!p.cookie) p.cookie = await entrar(username);
     const form = corpo instanceof FormData;
-    const res = await fetch(S.base + url, { method: metodo, headers: { ...(form ? {} : { 'content-type': 'application/json' }), 'user-agent': UA, cookie: p.cookie }, body: corpo == null ? undefined : (form ? corpo : JSON.stringify(corpo)) });
+    // 224 (P-222b): o roteiro lê o banco e gera arquivos sem devolver a vez ao Node por vários segundos; nesse tempo o servidor
+    // fecha a conexão parada e o Node só fica sabendo quando volta a olhar a rede. Uma volta pela rede antes de cada pedido
+    // deixa o Node descartar a conexão fechada em vez de escrever nela.
+    await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setImmediate(r));
+    // 224 (P-222b): uma nova tentativa (só uma) quando a conexão ociosa caiu — leitura sempre; envio só com EPIPE (o pedido nem saiu)
+    const res = await comUmaNovaTentativa(() => fetch(S.base + url, { method: metodo, headers: { ...(form ? {} : { 'content-type': 'application/json' }), 'user-agent': UA, cookie: p.cookie }, body: corpo == null ? undefined : (form ? corpo : JSON.stringify(corpo)) }),
+      { pode: (e) => podeRepetir(metodo, e), aviso: (e) => { S.novasTentativas = (S.novasTentativas || 0) + 1; log(`   (a conexão caiu em ${metodo} ${url.split('?')[0]}: ${codigoDaQueda(e) || e.message} — nova tentativa, uma vez)`); } });
     const buf = Buffer.from(await res.arrayBuffer());
     const tipo = res.headers.get('content-type') || '';
     const texto = /pdf|octet|zip|spreadsheet|image/.test(tipo) ? '' : buf.toString('utf8');
