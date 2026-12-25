@@ -364,6 +364,7 @@ export function suggest(cid, actor, q = {}) {
  * carteira não aparece na sugestão. { id, name, por: 'carro' | 'telefone' } ou null.
  */
 export function customerHint(cid, actor, r, phone = '') {
+  if (actor) viewer(actor); // 227 (P-210d): com autor, confere por dentro — só pessoa que vê a Assistência recebe o nome do cliente. Sem autor: como antes.
   const pick = (id, por) => {
     const c = id ? db.prepare('SELECT id, name, owner_id FROM customers WHERE id = ? AND company_id = ? AND anonymized_at IS NULL').get(Number(id), cid) : null;
     return c && veCliente(cid, actor, c) ? { id: c.id, name: c.name, por } : null;

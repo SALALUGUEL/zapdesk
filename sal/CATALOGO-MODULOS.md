@@ -1380,3 +1380,12 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Indicadores | Relatórios de seminovos (à venda, vendas, por vendedor, por mídia) e posição da frota | ✅ | src/relatorios-226.js; test/226-b-relatorios-faturas.test.js |
 | Indicadores | Comissão de venda de seminovos | ⬜ | P-186e (regra do dono) |
 
+## Frente 227 — sobras das frentes 225 e 226 (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Indicadores | Gráfico dos relatórios de seminovos com o valor certo; detalhe da linha legível no celular | ✅ | src/relatorios-226.js; test/227-c-telas.test.js |
+| Contratos | Quadro "Faturas deste contrato" com todas as colunas à vista | ✅ | public/css/226.css; test/227-c-telas.test.js |
+| Faturamento, Contabilidade | Relatório e arquivo de medições lidos em blocos; lista de lotes contábeis sem ler o arquivo de cada lote | ✅ | src/core/indices-227.js; test/227-b-desempenho.test.js |
+| Compliance | Mais sete funções com dado ou arquivo restrito conferem pessoa e permissão por dentro | ✅ | test/227-a-acesso.test.js |
+

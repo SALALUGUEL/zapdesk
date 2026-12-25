@@ -10,9 +10,9 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 |---|---|
 | Abertas — dependem do dono | 140 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 12 |
-| Resolvidas | 178 |
-| **Total de pendências** | **363** |
+| Abertas — desenvolvimento | 10 |
+| Resolvidas | 181 |
+| **Total de pendências** | **364** |
 
 Dentro de "dependem do dono":
 
@@ -343,14 +343,12 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-197f** | Avaliar um registro interno quando alguém tenta abrir a ficha de cliente de outra carteira. | A tentativa não fica na auditoria (de propósito, para não revelar que o cliente existe). |
 | **P-184e** | Declarar o componente que reduz as fotos do laudo da vistoria ("sharp"). Conferido na frente 204: ele não está entre as dependências declaradas; só existe na pasta de instalação porque outro componente o traz como opcional. Declarar é dependência nova e pede decisão. | Sem ele, as miniaturas do laudo entram sem redução (arquivo maior). Nada foi instalado. |
 | **P-196f** | Endurecer a política de estilos da página (trabalho grande, ganho pequeno). | Segue como está. |
-| **P-210d** | Três leituras de baixo risco ainda dependem da rota para conferir o autor (mapa de disponibilidade por grupo, configuração do balcão, sugestão de cliente na assistência); quatro funções que leem arquivo e gravam auditoria não foram examinadas a fundo. | Das 10 leituras com dado restrito, 7 passaram a conferir pessoa e permissão por dentro (frente 225). A lista é fechada por teste. |
 | **P-210f** | Rotas de máquina (webhooks, MCP) respondem erro curto em inglês. | É o protocolo de quem chama; nenhuma pessoa vê. |
 | **P-213a** | Conferir o envio da cópia em partes contra o Dropbox de verdade antes de o banco passar de 140 MB. | Só foi testado contra Dropbox simulado. Depende de a base crescer ou de autorização do dono para um envio de teste. |
 | **P-216a** | Medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | A parte de desenvolvimento foi feita na frente 225: "Gerar do Financeiro" de um mês cheio caiu de cerca de 50 s para menos de 1 s e "lançar em lote" de 1.000 para 0,2 s, com os mesmos lançamentos linha a linha. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-225a** | "Gerar do Financeiro" passa de 0,5 s quando há dezenas de milhares de lançamentos (0,98 s com 69 mil), porque a conferência de divergências confere todos os lançamentos da empresa a cada geração. Reduzir exige decidir o que conferir (por exemplo, só o período): decisão de regra, do dono com o contador. | Segue conferindo todos. |
-| **P-225b** | O arquivo com todas as medições leva 2 s com 30.000; inventários de estoque e de patrimônio, avaliações de fornecedor por critério e lotes contábeis ficaram sem medição com volume. | As listas de tela medidas ficaram abaixo de 0,5 s. |
-| **P-226b** | Imagem do Manual para o quadro "Faturas deste contrato" e conferência visual dos cinco relatórios novos de seminovos e posição da frota no hub de Indicadores. | Os relatórios foram testados pela função; o QA de telas passa. |
+| **P-227a** | Refazer as imagens do Manual de Frota e Patrimônio da frota que listam carros e vendas (os dados de exemplo ganharam dois carros vendidos); rótulos do eixo do gráfico encostados no celular; examinar uma a uma as 48 funções da lista fechada que deixam o pedido passar sem conferir o autor por dentro (auxiliares e leituras que o Lion tem por decisão, vistas por amostra). A foto da CNH de motorista passou a respeitar a restrição por carteira (frente 227): o dono pode rever. | Legendas citam nomes, não números; a lista fechada caiu de 186 para 172 nas frentes 225 e 227. |
 
 ## Resolvidas
 
@@ -536,6 +534,9 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-224b** | 25/12/2026, frente 225 (é regra de propósito, decisão P-55: quem é restrito a unidades não vê o Jurídico; a tela e a recusa passaram a explicar o motivo, com o nome da permissão e onde o administrador libera) | test/225-a-acesso.test.js |
 | **P-224a** | 25/12/2026, frente 225 (listas medidas com dados; relatório de medições em 0,1 s; atribuição de origem medida em 80 ms e deixada como está) | docs/DESEMPENHO-216.md, seção "Frente 225" |
 | **P-219e** | 25/12/2026, frente 225 (Relatório de atendimento com 30.000; RH, Jurídico, Patrimônio, Compras, Recibos e Contabilidade com dados; 45 respostas acima de 0,5 s viraram 2; planilha de Faturas em 0,38 s; sete índices) | src/core/indices-225.js; test/225-b-desempenho.test.js |
+| **P-226b** | 25/12/2026, frente 227 (cinco relatórios e quadro de faturas abertos no computador e no celular; corrigido o valor do gráfico de seminovos, que saía dividido por 100, a coluna Total cortada e o detalhe da linha no celular; o QA de telas passou a abrir essas telas; duas imagens no Manual) | test/227-c-telas.test.js; scripts/qa-telas/roteiro.mjs |
+| **P-225b** | 25/12/2026, frente 227 (arquivo de medições de 2,3 s para 0,33 s; lista de lotes contábeis de 7,6 s para 0,01 s; inventários e avaliações medidos com volume; 60 de 60 respostas idênticas byte a byte) | test/227-b-desempenho.test.js; docs/DESEMPENHO-216.md |
+| **P-210d** | 25/12/2026, frentes 225 e 227 (14 funções com dado ou arquivo restrito conferem pessoa e permissão por dentro; lista fechada de 186 para 172; o exame das demais ficou na P-227a) | test/225-a-acesso.test.js; test/227-a-acesso.test.js |
 
 ## Histórico por frente
 
@@ -998,4 +999,7 @@ Comparativo: 221 Coberto, 13 Parcial, 0 Falta, 4 Não confirmado, 36 Depende de 
 - P-226a (dono): rever os padrões do reajuste em lote e a base do plano de manutenção.
 - P-226b (dev): imagem do Manual e conferência visual dos relatórios novos.
 - P-186c, P-186j e P-186e atendidas em parte (reajuste em lote como proposta; faturas do contrato; relatórios de seminovos sem comissão).
+
+### Frente 227 — sobras das frentes 225 e 226 (25/12/2026)
+- P-226b, P-225b, P-210d resolvidas; P-227a (dev).
 

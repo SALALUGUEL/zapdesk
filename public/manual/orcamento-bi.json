@@ -164,6 +164,11 @@
           "arquivo": "bi-relatorios.webp",
           "legenda": "Um relatório aberto: escolha o relatório, o período, a empresa e a Unidade (ou a regional) e clique em Ver relatório. O resultado traz os totais, o gráfico e os botões Excel, CSV, PDF e Favoritar.",
           "alt": "Aba Relatórios com o relatório de faturamento por período filtrado pela unidade Matriz Cuiabá, os totais e o gráfico de barras."
+        },
+        {
+          "arquivo": "bi-relatorio-seminovos.webp",
+          "legenda": "Um relatório de seminovos: as vendas aprovadas por vendedor no período, com o aviso do que entra na conta e o gráfico do valor vendido por vendedor. A tabela fica logo abaixo.",
+          "alt": "Aba Relatórios com o relatório Seminovos: vendas aprovadas por vendedor (base para comissão) aberto, de 01/01/2026 a 25/12/2026. Botões Excel, CSV, PDF e Favoritar, o quadro Linhas com 2, o aviso de que só entram vendas aprovadas e de que a comissão não é calculada, e o gráfico de barras com dois vendedores, R$ 40,5 mil e R$ 37,9 mil."
         }
       ],
       "aba": "orcRel",

@@ -16,3 +16,30 @@
 }
 .ctx226-faturas tr.ctx226-cancelada td { text-decoration: line-through; opacity: .7; }
 .ctx226-faturas [data-ctx226-fat] { min-width: 44px; }
+/* Frente 227 (P-226b) — o que as capturas das telas da 226 mostraram, em 1366×768 e 390, claro e escuro.
+   1) Quadro "Faturas deste contrato": o cartão do contrato é uma coluna estreita mesmo no computador (uns 490 px) e a
+      coluna "Total" ficava cortada, só aparecendo rolando o quadro de lado. Em quadro estreito as células apertam. */
+.ctx226-faturas { container-type: inline-size; }
+.ctx226-faturas td.ds-num { white-space: nowrap; }
+@container (max-width: 600px) {
+  .ctx226-faturas .ds-table th, .ctx226-faturas .ds-table td { padding-left: 6px; padding-right: 6px; }
+  .ctx226-faturas .ds-table th:first-child, .ctx226-faturas .ds-table td:first-child { padding-left: 10px; }
+  .ctx226-faturas .ds-table th:last-child, .ctx226-faturas .ds-table td:last-child { padding-right: 10px; }
+}
+/* 2) No celular a linha vira cartão e o botão do número ficava só "1": ganha o "Nº" na frente e a altura de toque de 44 px. */
+@media (max-width: 640px) {
+  .ctx226-faturas .ds-table td [data-ctx226-fat], #comDlg .ctx226-faturas [data-ctx226-fat] { min-height: 44px; }
+  .ctx226-faturas [data-ctx226-fat]::before { content: 'Nº\00a0'; }
+}
+/* 3) Relatórios do 📊 BI no celular: o detalhe da linha (todas as colunas) abria da largura da TABELA, que rola de lado —
+      metade dos campos ficava fora da tela. O detalhe passa a ter a largura do quadro visível e a ficar parado enquanto a
+      tabela rola. Os botões do relatório, a linha e "Ver os números do gráfico" ficam com 44 px de altura de toque. */
+.ds-rel .ds-table-wrap { container-type: inline-size; }
+.ds-rel .ds-table tr.ds-detalhe > td > .ds-detalhe-lista { position: sticky; left: 12px; width: calc(100cqw - 26px); max-width: 100%; box-sizing: border-box; }
+@media (max-width: 700px) {
+  .ds-rel .ds-rel-acoes .btn, .ds-rel .ds-toolbar .btn { min-height: 44px; }
+  .ds-rel .ds-table tr.ds-click td { height: 44px; }
+  .dlg .ds-rel .dsc-tabela > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
+  .dlg .ds-rel .dsc-tabela > summary::before { content: '▸'; }
+  .dlg .ds-rel .dsc-tabela[open] > summary::before { content: '▾'; }
+}

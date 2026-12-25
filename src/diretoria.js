@@ -466,6 +466,7 @@ export function exportRows(d) {
   return rows;
 }
 export function exportFile(cid, actor, fmt, f = {}) {
+  viewer(actor); // 227 (P-210d): pessoa e permissão ANTES de qualquer outra coisa (o painel já conferia, mas depois do formato)
   if (!['csv', 'xlsx'].includes(fmt)) throw fail('FORMATO_INVALIDO', 'Formato inválido (use csv ou xlsx)');
   const d = painel(cid, actor, f);
   const P = d.periodo; // cabeçalho padrão de critérios (131), só com ?cabecalho=1

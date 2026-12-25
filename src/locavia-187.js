@@ -81,7 +81,10 @@ export function cents(v, label = 'Valor') {
   if (!Number.isFinite(n) || n < 0 || n > 1e10) throw fail('VALOR_INVALIDO', `${label}: valor inválido`);
   return Math.round(n * 100);
 }
-export const brl = (c) => (c == null ? '' : (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+// 227 (P-225b): um formatador só. `toLocaleString` com opções monta um formatador novo a cada chamada (0,69 s para os 30.000
+// valores do arquivo de medições); `Intl.NumberFormat#format` com a mesma localidade e as mesmas opções devolve o MESMO texto.
+const FMT_BRL = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const brl = (c) => (c == null ? '' : FMT_BRL.format(c / 100));
 export const br = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
 export const today = () => localDate(now());
 export const ids = (v, max = 200) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split(',')).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, max);

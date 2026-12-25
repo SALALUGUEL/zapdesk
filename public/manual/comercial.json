@@ -365,6 +365,13 @@
         },
         {
           "titulo": "Ver as faturas de um contrato",
+          "imagens": [
+            {
+              "arquivo": "comercial-contrato-faturas.webp",
+              "legenda": "O cartão do contrato dentro do pedido: abaixo dos botões do contrato fica o quadro Faturas deste contrato, com uma linha por fatura e, embaixo, o total e o valor a receber.",
+              "alt": "Cartão Contrato do pedido com o contrato CT-2026-00001 e os botões Ver / imprimir, Enviar por e-mail, Tarefa, Copiar link de aceite, Assinado em papel e Cancelar. Abaixo, o quadro Faturas deste contrato, com as colunas Nº, Documento, Emissão, Vencimento, Situação e Total, uma fatura emitida de R$ 1.531,80 e a linha de total e a receber."
+            }
+          ],
           "passos": [
             "Abra o pedido e vá até o cartão do contrato.",
             "Logo abaixo dos botões do contrato (e dos aditivos, quando houver) fica o quadro **🧾 Faturas deste contrato**, com o número, o documento, a emissão, o vencimento, a situação e o total de cada fatura.",

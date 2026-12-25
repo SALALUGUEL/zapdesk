@@ -382,3 +382,103 @@ resultado nenhum (cada chamada lê o banco de novo).
   administrador), o relatório de dívida da alienação e as importações de ponto do RH (por regra já existente, quem é
   restrito a unidades não abre esses dois: são dados da empresa toda).
 - Telas de gravação (fora "Gerar do Financeiro" e "lançar em lote") e o fechamento do mês contábil.
+
+## Frente 227 — arquivo de medições (P-225b a), inventários, avaliações e lotes com volume (P-225b b) e o resto do acesso (P-210d)
+
+### Como foi medido
+
+- Base grande do ensaio da frente 212 (gerador do ensaio, dados fictícios): 656,6 MB; 20.002 pedidos, 20.001 contratos,
+  19.841 faturas, 26.882 lançamentos financeiros, 6.001 ordens de serviço.
+- **Cópia de medição** dessa base, engordada com semente fixa (227) e relógio parado em 28/12/2026: 30.000 medições
+  (90.713 itens); 5.000 itens de estoque em 6 locais e 600 inventários de estoque (70.137 linhas; dois com os 5.000
+  itens); 20.000 bens e 400 inventários de patrimônio (277.745 itens; 4 gerais com os 20.000 bens); 20.000 fornecedores,
+  10.000 compras e 30.000 avaliações por critério (um fornecedor com mais de 2.000); 51.181 lançamentos contábeis
+  (102.362 partidas), gerados pela regra do sistema ("Gerar do Financeiro" de 24 meses e lançar em lote); 480 lotes
+  contábeis (24 gerados pela regra do sistema, cada um repetido em 20 versões; o arquivo de cada lote tem de 4 a 7 MB,
+  2.128 MB ao todo). Segunda unidade com 10% dos carros e uma pessoa com todas as permissões, restrita a ela. A base de
+  medição ficou com cerca de 3 GB.
+- 30 endereços, cada um como administrador e como pessoa restrita; menor tempo de 4 chamadas, no servidor de verdade
+  em 127.0.0.1, sem rede. "Antes" é o commit 151335a; "depois" é a árvore desta frente; as duas rodadas partem de
+  cópias iguais da base.
+- **Resposta idêntica:** as 60 respostas de cada rodada foram gravadas em arquivo e comparadas byte a byte (`cmp`):
+  **60 de 60 idênticas**, inclusive o arquivo com todas as medições (3,98 MB).
+
+### Tempos (ms) — administrador · pessoa restrita
+
+| Endereço | Antes | Depois |
+|---|---|---|
+| Medições: arquivo com todas (30.000) | 2.320 · 1.262 | 328 · 187 |
+| Medições: arquivo só das aprovadas (10.000) | 832 · 414 | 131 · 85 |
+| Medições: arquivo sem validade | 264 · 159 | 45 · 31 |
+| Medições: arquivo de um dia | 214 · 149 | 42 · 33 |
+| Medições: tela (2.000 de 30.000) | 131 · 109 | 46 · 38 |
+| Medições: tela, só aprovadas | 132 · 101 | 42 · 33 |
+| Lotes contábeis: lista (200 de 480) | 7.606 · 6.925 | 10 · 11 |
+| Lotes contábeis: do ano (200 de 240) | 3.599 · 3.385 | 9 · 9 |
+| Lotes contábeis: de um mês (20) | 214 · 188 | 3 · 3 |
+| Lotes contábeis: conferir o mês | 352 · 386 | 308 · 291 (não mexido) |
+| Inventário de patrimônio geral (20.000 bens, 7,6 MB) | 354 | 307 (não mexido) |
+
+Sem mudança e abaixo de 0,5 s nas duas rodadas: inventários de estoque (lista 15 ms; inventário com 5.000 itens 26 ms,
+1,5 MB; folha de contagem 15 ms), inventários de patrimônio (lista 37 ms; da matriz 15 ms; de filial 14 ms),
+fornecedores com a média por critério (47 ms, 4.882 linhas; procura 50 ms), avaliações de um fornecedor (3 a 8 ms),
+abertura de um lote (3 ms) e baixar o arquivo de um lote (17 ms, 6,5 MB). A pessoa restrita recebeu "não encontrado"
+nos inventários de estoque e de patrimônio de outra unidade, igual antes e depois (regra de unidade). Memória do
+servidor ao fim da rodada: 620 MB antes, 547 MB depois.
+
+### O que passava de 0,5 s e a causa de cada um
+
+- **Arquivo com todas as medições (2,3 s).** Três causas: (1) o relatório abria a FICHA COMPLETA de cada medição (seis
+  leituras por medição: cabeçalho, itens, fatura, contrato, eventos, anexos) para usar só o total e a fatura; (2) cada
+  valor em dinheiro criava um formatador novo (`toLocaleString` com opções) — 0,69 s de 1,07 s do tempo de montagem;
+  (3) a busca dos rascunhos entrava pelo índice da empresa. Correção: `draftsParaMedicoes` (src/faturamento-completo.js)
+  lê as medições em blocos de 500 com três consultas preparadas uma vez (rascunhos, itens, faturas), com a mesma regra
+  de quem vê (permissão, unidade pela placa); `brl` (src/locavia-187.js) usa um formatador só; a busca força a chave.
+  Quem não é pessoa com a permissão de ver o faturamento é recusado dentro da leitura em blocos (como na ficha) e o
+  relatório sai vazio, como antes.
+- **Lista de lotes contábeis (7,6 s).** A lista lia `SELECT *` e, com ele, o arquivo zip de cada lote (mais de 1 GB lido
+  do disco para devolver 300 KB); depois de tirar o zip ainda ficava em 0,5 s, porque as colunas gravadas DEPOIS do zip
+  obrigam o banco a percorrer o arquivo inteiro para chegar nelas. Correção: a lista lê da tabela só as colunas antes do
+  zip e busca as de depois num índice que as cobre (src/contabil-lotes.js). Sem o índice (base antiga antes da
+  migração), a lista continua certa, só mais lenta.
+
+### Índice criado (migração `227_indices`, só `CREATE INDEX IF NOT EXISTS`)
+
+`idx227_acc_batches_resto` em `acc_export_batches(id, entries, lines, debit_cents, credit_cents, reason, created_by,
+created_at, sent_at, sent_by, sent_date, sent_via, sent_note, replaced_by_id, replaced_at)` — src/core/indices-227.js,
+registrado em src/lion/index.js logo depois do `indices-225` (a migração roda depois da que cria a tabela; por isso o
+nome do índice está escrito em src/contabil-lotes.js, sem importar o arquivo da migração).
+
+### O que o teste automático prova (`test/227-b-desempenho.test.js`)
+
+Medições em blocos × ficha medição a medição (administrador e restrita, 1.300 medições); quem não é pessoa recebe lista
+vazia; relatório novo × laço antigo em 6 filtros e 3 tetos, e o arquivo; `brl` × `toLocaleString`; lista de lotes com e
+sem o índice, texto a texto, e o plano da consulta usando o índice; a migração só cria índice.
+
+### Acesso (resto da P-210d)
+
+As três leituras que tinham ficado (mapa de disponibilidade por grupo, configuração do balcão, sugestão de cliente da
+assistência) e as quatro funções que leem arquivo e gravam auditoria (arquivo de despesa do cartão, exportação da
+Diretoria, anexo da migração, CNH de motorista do cliente) passaram a conferir a pessoa e a permissão por dentro, no
+padrão da frente 225: com autor, só pessoa com a permissão; chamada interna sem autor continua igual; quem já podia
+recebe o mesmo. O Lion, o sistema, o gateway, o site, o portal, a automação, o fluxo, o autor vazio e a pessoa sem a
+permissão são recusados sem nada gravado (`test/227-a-acesso.test.js`).
+
+**Mudança de alcance, além do pedido:** a CNH de motorista do cliente (`/api/portal/perfis/motoristas/:id/cnh`) não
+passava pela regra de carteira da frente 197 (a guarda da rota só cobria `/perfis/clientes/:id`). Agora quem é restrito
+à própria carteira recebe "motorista não encontrado" para motorista de cliente de outra carteira. Na tela nada muda: o
+link da CNH só aparece dentro da ficha do cliente, que já respeitava a carteira.
+
+A lista fechada (test/210-lion-funcoes.json) foi de 179 para **172** entradas, só com remoções. As 172 que ficam: 117
+validam o pedido antes de olhar o autor ("validou"), 48 "passaram" quando chamadas como Lion, 5 dependem de condição e
+2 gravam. As 48 que passam são, pelo que foi visto por amostra e não uma a uma: auxiliares de alcance, permissão e
+carteira (não devolvem dado do negócio), leituras que conferem uma permissão que o Lion tem por decisão (ver CRM, ver
+reservas), resumos que têm ramo declarado para o Lion e funções que devolvem vazio a quem não é pessoa.
+
+### O que não foi medido nem mexido
+
+- Servidor de produção e navegador: nada. Tudo em 127.0.0.1 com dados fictícios.
+- "Conferir o mês" dos lotes (0,3 s) e o inventário de patrimônio geral com 20.000 bens (0,31 a 0,35 s; busca o nome
+  da unidade item a item): abaixo de 0,5 s, não mexidos.
+- PDF das medições e as telas de gravação (abrir, contar e fechar inventário; gerar lote): não medidos.
+- As 172 funções que ficaram na lista fechada não foram examinadas uma a uma.

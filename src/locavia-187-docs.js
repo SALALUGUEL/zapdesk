@@ -18,7 +18,7 @@ import { buildPdf } from './ged/pdf.js';
 import { marcaPdf } from './core/marca.js';
 import { nomeDaEmpresa } from './core/email-empresa-203.js'; // 204: {{empresa}} com o nome que o cliente conhece
 import { INVOICE_UNIT_SQL } from './faturamento.js';
-import { draftDetail } from './faturamento-completo.js';
+import { draftsParaMedicoes } from './faturamento-completo.js';
 import { carteiraDe, sqlCarteiraPorDoc } from './crm/carteira-197.js'; // 197: comparativo de clientes sem os de outra carteira
 import { EXTRA, now, fail, txt, person, uid, who, isAdmin, dateReq, brl, br, today, csvFile, pdfFile, truthy } from './locavia-187.js';
 
@@ -182,8 +182,9 @@ export function measurements(cid, actor, f = {}, teto = 2000) { // 222: teto 0 =
   if (st === 'sem_validade') where.push("(measurement_status IS NULL OR measurement_status = '')"); else if (st) { where.push('measurement_status = ?'); args.push(st); }
   if (doc) { where.push('customer_doc = ?'); args.push(doc); }
   const brutas = comTeto(`SELECT id FROM invoice_drafts WHERE ${where.join(' AND ')} ORDER BY measurement_number DESC`, args, teto);
-  for (const r of brutas) {
-    let d; try { d = draftDetail(cid, r.id, actor); } catch { continue; } // fora da unidade de quem consulta
+  // 227 (P-225b): só o que o relatório usa, em blocos (antes abria a ficha completa de cada medição: 6 leituras por linha)
+  let fichas = []; try { fichas = draftsParaMedicoes(cid, brutas.map((r) => r.id), actor); } catch (e) { if (e?.status !== 403) throw e; } // sem a permissão de ver o faturamento: relatório vazio, como antes
+  for (const d of fichas) { // fica de fora o que está fora da unidade de quem consulta
     const day = d.measurement_at ? localDate(d.measurement_at) : null;
     const status = d.measurement_status || 'sem_validade';
     if (!day || day < a || day > b || (st && status !== st) || (doc && d.customer_doc !== doc)) continue;

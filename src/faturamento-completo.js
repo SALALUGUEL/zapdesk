@@ -1428,6 +1428,43 @@ export function draftDetail(cid, id, actor = null) {
     origins: pq('SELECT origin_type, origin_id, status FROM billing_origin_locks WHERE draft_id = ? ORDER BY id').all(d.id),
   };
 }
+const STATUS_RASCUNHO = { rascunho: 'Rascunho', emitida: 'Emitida', cancelada: 'Fatura cancelada', descartada: 'Descartado' };
+/**
+ * 227 (P-225b): o que o RELATÓRIO DE MEDIÇÕES usa da ficha do rascunho, para muitos rascunhos de uma vez. O relatório abria
+ * a ficha completa (draftDetail) de cada medição — 6 leituras por medição, 180 mil para o arquivo com 30.000 (2,3 s). Aqui os
+ * rascunhos, os itens e as faturas vêm em blocos de 500 (três leituras por bloco) e só se calcula o que o relatório mostra.
+ * As MESMAS regras de draftDetail(cid, id, actor), na mesma ordem dos ids recebidos:
+ *   - quem não vê o faturamento não recebe nenhum; rascunho de placa fora das unidades de quem consulta fica de fora;
+ *   - total = cobranças − descontos − deduções (as linhas "substitui" não entram);
+ *   - fatura = { number, status } da fatura ligada, ou null.
+ * O `+` em company_id só muda o caminho: sem ele o banco entrava pelo índice da empresa e relia todos os rascunhos a cada
+ * bloco (0,25 s com 30.000); com ele entra pela chave do rascunho (0,08 s). As condições são as mesmas.
+ * test/227-b-desempenho.test.js compara este caminho com draftDetail, rascunho a rascunho.
+ */
+export function draftsParaMedicoes(cid, ids, actor) {
+  viewerUmaVez(actor); // recusa quem não é pessoa com a permissão de ver o faturamento, como a ficha (quem chama decide o que fazer)
+  const sc = actor?.type === 'user' ? scopeOf(actor, cid) : null;
+  const visivel = new Map(); // placa → a pessoa vê? (uma leitura por placa, não por medição)
+  const ve = (plate) => { let v = visivel.get(plate); if (v === undefined) { v = plateVisible(cid, sc, plate); visivel.set(plate, v); } return v; };
+  const out = [];
+  for (let i = 0; i < ids.length; i += 500) {
+    const bloco = ids.slice(i, i + 500).map(Number); const lista = JSON.stringify(bloco);
+    const linhas = new Map(pq('SELECT * FROM invoice_drafts WHERE +company_id = ? AND id IN (SELECT value FROM json_each(?))').all(cid, lista).map((d) => [d.id, d]));
+    const total = new Map();
+    for (const it of pq('SELECT draft_id, kind, total_cents FROM invoice_draft_items WHERE draft_id IN (SELECT value FROM json_each(?)) ORDER BY draft_id, position, id').all(lista)) {
+      const sinal = it.kind === 'cobranca' ? 1 : it.kind === 'desconto' || it.kind === 'deducao' ? -1 : 0;
+      if (sinal) total.set(it.draft_id, (total.get(it.draft_id) || 0) + sinal * it.total_cents);
+    }
+    const comFatura = [...new Set([...linhas.values()].map((d) => d.invoice_id).filter(Boolean))];
+    const faturas = new Map(comFatura.length ? pq('SELECT id, number, status FROM invoices WHERE id IN (SELECT value FROM json_each(?))').all(JSON.stringify(comFatura)).map((f) => [f.id, f]) : []);
+    for (const id of bloco) {
+      const d = linhas.get(id);
+      if (!d || (sc && d.plate && !ve(d.plate))) continue;
+      out.push({ ...d, status_label: STATUS_RASCUNHO[d.status], total_cents: total.get(d.id) || 0, invoice: d.invoice_id ? faturas.get(d.invoice_id) || null : null });
+    }
+  }
+  return out;
+}
 export function listDrafts(cid, actor, q = {}) {
   viewer(actor);
   const sc = scopeOf(actor, cid);

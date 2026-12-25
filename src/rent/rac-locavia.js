@@ -383,6 +383,9 @@ export function counterContract(companyId, actor, b = {}) {
 }
 
 export function config(companyId, actor) {
+  // 227 (P-210d): com autor, confere por dentro — só pessoa com a permissão de ver reservas recebe os limites de desconto
+  // e os nomes de perfil (a rota já exigia). Sem autor: como antes.
+  if (actor) { humano(actor); requirePerm(actor, 'reservas.ver'); }
   return { taxa_admin_pct: companyAdminFee(companyId), desconto_base_pct: DISCOUNT_BASE_PCT, descontos: listDiscountLimits(companyId), meu_desconto_max: discountLimit(companyId, actor), roles: ROLES, modes: AGREEMENT_MODES,
     perfis: db.prepare("SELECT DISTINCT perm_profile AS name FROM users WHERE company_id = ? AND perm_profile IS NOT NULL AND perm_profile != '' ORDER BY 1").all(companyId).map((x) => x.name) };
 }

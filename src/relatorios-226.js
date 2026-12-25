@@ -59,7 +59,7 @@ const RELATORIOS_226 = [
           const dia = new Date((r.ready_at - 4 * 3600) * 1000).toISOString().slice(0, 10);
           return [r.plate, [r.brand, r.model].filter(Boolean).join(' '), r.year ? String(r.year) : '', r.color || '', r.km ?? 0, dia, Math.max(0, Math.round((Date.parse(hoje) - Date.parse(dia)) / 86400000)), r.asking_cents ?? 0, r.tech, Math.max(0, (r.asking_cents ?? 0) - r.tech)];
         });
-      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[9] / 100 })).slice(0, 15), note: 'Retrato de hoje (o período não se aplica): carros com a desmobilização liberada para venda e ainda não vendidos. Preço líquido = preço pedido menos os descontos técnicos da pré-venda.' };
+      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[9] })).slice(0, 15), note: 'Retrato de hoje (o período não se aplica): carros com a desmobilização liberada para venda e ainda não vendidos. Preço líquido = preço pedido menos os descontos técnicos da pré-venda.' };
     },
   },
   {
@@ -75,7 +75,7 @@ const RELATORIOS_226 = [
     columns: [['Vendedor', 'text'], ['Vendas', 'int'], ['Carros', 'int'], ['Valor vendido', 'money']],
     run(cid, f) {
       const rows = somar(vendasDoPeriodo(cid, f, { soAprovadas: true }), 'vendedor');
-      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[3] / 100 })).slice(0, 15), note: `${NOTA_APROVADAS} A comissão não é calculada: a regra de comissão (percentual, base e quem recebe) ainda não foi definida pelo dono; o valor vendido é a base para aplicá-la.` };
+      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[3] })).slice(0, 15), note: `${NOTA_APROVADAS} A comissão não é calculada: a regra de comissão (percentual, base e quem recebe) ainda não foi definida pelo dono; o valor vendido é a base para aplicá-la.` };
     },
   },
   {
@@ -83,7 +83,7 @@ const RELATORIOS_226 = [
     columns: [['Tipo de mídia', 'text'], ['Vendas', 'int'], ['Carros', 'int'], ['Valor vendido', 'money']],
     run(cid, f) {
       const rows = somar(vendasDoPeriodo(cid, f, { soAprovadas: true }), 'midia');
-      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[3] / 100 })).slice(0, 15), note: `${NOTA_APROVADAS} O tipo de mídia é o informado na venda (Frota › Venda de veículos).` };
+      return { rows, chart: rows.map((r) => ({ label: r[0], value: r[3] })).slice(0, 15), note: `${NOTA_APROVADAS} O tipo de mídia é o informado na venda (Frota › Venda de veículos).` };
     },
   },
   {
