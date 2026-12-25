@@ -354,7 +354,9 @@ function cleanCategory(cid, b, cur = null) {
   return v;
 }
 export function listCategories(cid, actor, { all = '' } = {}) {
-  reader(actor);
+  // 228 (P-227a): as categorias trazem taxas e as contas contábeis — só PESSOA com "Patrimônio: ver". O Lion consulta a lista
+  // resumida de bens e os contadores (docs/PATRIMONIO.md), não as categorias; antes ele passava aqui e só a rota o barrava.
+  viewer(actor);
   return db.prepare(`SELECT * FROM pat_categories WHERE company_id = ? ${truthy(all) ? '' : 'AND active = 1'} ORDER BY active DESC, name`).all(cid).map(catShape);
 }
 export function createCategory(cid, actor, b = {}) {

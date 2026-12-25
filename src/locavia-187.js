@@ -352,7 +352,9 @@ export function setClosingPayment(cid, actor, closingId, b = {}) {
 }
 /** Fechamentos recentes com a forma informada (para a aba). */
 export function closingsWithPayment(cid, actor) {
-  requirePerm(actor, 'reservas.ver');
+  // 228 (P-227a): só PESSOA com a permissão de ver reservas — a lista traz cliente, valor líquido e forma de pagamento do
+  // fechamento. O Lion tem "reservas.ver" para cotar, mas não lê esta lista (antes só a rota o barrava).
+  person(actor); requirePerm(actor, 'reservas.ver');
   const scope = scopeOf(actor, cid);
   // 222 (P-221a): o escopo de unidade entra na consulta — antes o corte pegava os 200 fechamentos mais recentes da EMPRESA e só
   // depois tirava os de outra unidade (a pessoa restrita recebia menos do que existe dela, até zero)

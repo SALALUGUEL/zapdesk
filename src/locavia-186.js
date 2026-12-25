@@ -215,7 +215,9 @@ export function saveReservationExtra(cid, actor, rid, b = {}) {
 // ---------------------------------------------------------------- ocorrências negativas
 export const OCC_KINDS = { cancelamento: 'Cancelamento', desistencia: 'Desistência', sem_veiculo: 'Sem veículo disponível', preco: 'Preço', outro: 'Outro' };
 function occQuery(cid, actor, f = {}, teto = 5000) { // 222: teto 0 = todas (arquivo)
-  requirePerm(actor, 'reservas.ver');
+  // 228 (P-227a): só PESSOA com a permissão de ver reservas. O Lion tem "reservas.ver" para cotar e abrir pedido, mas não lê o
+  // relatório de ocorrências (nome do cliente e observações): antes só a rota, que exige sessão, o barrava.
+  person(actor); requirePerm(actor, 'reservas.ver');
   const from = dateOrNull(f.from, 'De') || `${today().slice(0, 8)}01`;
   const to = dateOrNull(f.to, 'Até') || today();
   if (from > to) throw fail('PERIODO', 'O período termina antes de começar');
@@ -364,6 +366,7 @@ const PEOPLE_COLS = {
   fornecedores: [['name', 'Nome'], ['tipo', 'Tipo'], ['documento', 'CPF/CNPJ'], ['contact_name', 'Contato'], ['phone', 'Telefone'], ['email', 'E-mail'], ['cities', 'Cidades'], ['situacao', 'Situação']],
 };
 export function peopleReport(cid, actor, f = {}) {
+  person(actor); // 228 (P-227a): o relatório de pessoas (CPF, telefone, e-mail, CNH) é só para PESSOA; o Lion tem "crm.ver" para consultar um cadastro, não a lista inteira
   const kind = Object.hasOwn(PEOPLE_KINDS, f.kind) ? f.kind : 'clientes';
   if (kind === 'fornecedores') { if (!can(actor, 'fornecedores.aprovar') && !can(actor, 'compras.gerenciar')) throw new PermissionError('Sem permissão para ver fornecedores'); } else requirePerm(actor, 'crm.ver');
   const q = `%${(txt(f.q, 80) || '').toLowerCase()}%`;

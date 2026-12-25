@@ -381,7 +381,9 @@ export function updateCoupon(cid, actor, id, b = {}) {
  * b: code, reservation_id (usa a categoria e o total do pedido) ou category_id + base (R$) / base_cents, date.
  */
 export function validateCoupon(cid, actor, b = {}) {
-  reader(actor);
+  // 228 (P-227a): quem confere cupom é a EQUIPE (pessoa com "Marketing: ver"). O Lion só consulta os contadores (summary) —
+  // decisão registrada no alto deste arquivo e em docs/MARKETING.md; antes ele passava aqui e só a rota o barrava.
+  viewer(actor);
   const code = normCode(b.code);
   const c = couponByCode(cid, code);
   if (!c) return { ok: false, code, reasons: ['Cupom não encontrado nesta empresa'] };
