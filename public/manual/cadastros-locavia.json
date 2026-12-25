@@ -1222,7 +1222,7 @@
         {
           "arquivo": "locavia-vendedores.webp",
           "legenda": "Vendedores: canal de venda, carteira e seminovos: ver cada vendedor com o canal de venda em que atua, os clientes da carteira, os contratos desses clientes e os seminovos que ele vendeu, e definir o canal de cada um. Nesta tela ficam os botões Canal e Seminovos.",
-          "alt": "Janela Cadastros LOCAVIA, aba Vendedores. Quadros: Vendedores: canal de venda e carteira. Botões: Canal e Seminovos. Tabela com as colunas Vendedor, Canal de venda, Clientes, Contratos e Valor dos contratos."
+          "alt": "Janela Cadastros LOCAVIA, aba Vendedores. Quadros: Vendedores: canal de venda e carteira. Botões: Canal e Seminovos. Tabela com as colunas Vendedor, Canal de venda, Clientes, Contratos, Valor dos contratos, Seminovos vendidos e Valor dos seminovos."
         }
       ],
       "aba": "v187",

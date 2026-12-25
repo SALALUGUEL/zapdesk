@@ -128,7 +128,9 @@ export const ROTEIRO = [
   // 226: reajuste da tarifa base em lote — formulário preenchido com a prévia (nada é gravado: a foto para antes de "Criar propostas")
   // 227 (P-226b): o quadro "Faturas deste contrato" no cartão do contrato do pedido da locação de exemplo
   { arquivo: 'comercial-contrato-faturas', alvo: '#cdContract', ir: async (A, D) => { await A.modulo('#btnCom'); await A.aba('comList'); await A.clicar(`#comDlg tr[data-resv="${D.resv}"]`, { espera: 1500 }); await A.page.waitForSelector('[data-ctx226] [data-ctx226-fat]', { timeout: 8000 }); await A.page.evaluate(() => document.querySelector('#cdContract').scrollIntoView({ block: 'center' })); await A.pausa(300); } },
-  { arquivo: 'comercial-reajuste-lote', alturaMax: 900, ir: async (A) => { await tela('#btnCom', 'comPricing')(A); await A.clicar('#pxTabs [data-px="sug"]', { espera: 1200 }); await A.clicar('#pxLoteOpen', { espera: 500 }); await A.preencher('#pxLoteForm [name="valor"]', '5'); await A.preencher('#pxLoteForm [name="motivo"]', 'Reajuste anual da tabela'); await A.clicar('#pxLoteForm button[type="submit"]', { espera: 1200 }); await A.page.evaluate(() => document.querySelector('#pxLoteForm')?.scrollIntoView({ block: 'start' })); } },
+  { arquivo: 'comercial-reajuste-lote', alturaMax: 900, ir: async (A) => { await tela('#btnCom', 'comPricing')(A); await A.clicar('#pxTabs [data-px="sug"]', { espera: 1200 }); await A.clicar('#pxLoteOpen', { espera: 500 }); await A.preencher('#pxLoteForm [name="valor"]', '5'); await A.preencher('#pxLoteForm [name="motivo"]', 'Reajuste anual da tabela'); await A.clicar('#pxLoteForm button[type="submit"]', { espera: 1200 }); await A.page.evaluate(() => document.querySelector('#pxLoteForm')?.scrollIntoView({ block: 'start' })); },
+    // 228: a sub-aba fica lembrada; sem voltar para Categorias, a foto comercial-precificacao (feita depois) saía em Sugestões
+    depois: async (A) => { await A.clicar('#pxTabs [data-px="cats"]', { espera: 600 }); } },
 
   // ------------------------------------------------------------------ Frota
   { arquivo: 'frota-veiculos', ir: tela('#btnFrota', 'frList') },

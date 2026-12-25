@@ -898,7 +898,7 @@
         {
           "arquivo": "ajustes-sistema.webp",
           "legenda": "Sistema (saúde): ver se está tudo funcionando: servidor, WhatsApp, backup, espaço em disco e erros. Nesta tela fica o botão Conferir de novo.",
-          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Sistema. Botão: Conferir de novo. Lista de itens com uma bolinha verde, amarela ou vermelha: Banco de dados, WhatsApp, Backup, Espaço em disco e Atualização automática."
+          "alt": "Janela Configurações (aberta pelo botão Ajustes), seção Sistema. Botão: Conferir de novo. Lista de itens com uma bolinha verde, amarela ou vermelha: Banco de dados, WhatsApp, Backup, Teste de restauração do backup e Chave dos documentos (a lista continua abaixo)."
         }
       ],
       "aba": "paneSystem",
