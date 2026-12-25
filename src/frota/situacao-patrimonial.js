@@ -11,7 +11,7 @@
 import { db } from '../db.js';
 import { migration, hasColumn } from '../core/migrate.js';
 import { audit } from '../core/tenancy.js';
-import { requirePerm, PermissionError } from '../core/permissions.js'; // 228 (P-227a)
+import { requirePerm, PermissionError, can } from '../core/permissions.js'; // 228 (P-227a); 231 (P-230a)
 import * as f from './store.js';
 
 export const PATRIMONIAL = { a_venda: 'À venda', roubado: 'Roubado / furtado', perda_total: 'Perda total' };
@@ -26,7 +26,7 @@ const now = () => Math.floor(Date.now() / 1000);
 export function marcarSituacao(cid, vehicleId, status, { origem, ref = null, actor = null, prev: prevIn = null } = {}) {
   // 229 (P-228a): com autor, só PESSOA marca o carro como "À venda", "Roubado" ou "Perda total". A permissão é a da operação que
   // chama (sinistro ou desmobilização) e já foi conferida lá. Sem autor: como antes.
-  if (actor && (actor.type !== 'user' || !actor.user?.id)) throw new PermissionError('Só uma pessoa da equipe muda a situação do carro (o Lion e as automações não).');
+  if (actor && (actor.type !== 'user' || !actor.user?.id)) throw new PermissionError('Só uma pessoa da equipe muda a situação do carro (o Lion e as automações não).'); if (actor && !can(actor, 'frota.editar') && !can(actor, 'sinistros.editar')) throw new PermissionError('Sem permissão: mudar a situação do carro exige "Frota: editar" (desmobilização) ou "Sinistros: editar"'); // 231 (P-230a): uma das permissões das operações que chamam
   if (!PATRIMONIAL[status]) throw new Error(`situação patrimonial desconhecida: ${status}`);
   const v = db.prepare('SELECT id, status, patrimonio_prev_status FROM fleet_vehicles WHERE id = ? AND company_id = ?').get(Number(vehicleId), Number(cid));
   if (!v || v.status === 'vendido' || v.status === status) return false;

@@ -8,7 +8,7 @@
 //   - SEM autor (null/undefined): chamada interna do próprio servidor — segue exatamente como antes;
 //   - autor vazio ({}), Lion, rotina, gateway, cliente do link, portal, automação e fluxo: recusados (403), sem gravar.
 // Quem já podia consegue exatamente o mesmo. Tabela das funções: docs/ACESSO-FUNCOES-229.md.
-import { PermissionError, requirePerm } from './permissions.js';
+import { PermissionError, requirePerm, can, nomeDaPermissao } from './permissions.js';
 
 const ehPessoa = (quem) => quem?.type === 'user' && !!quem.user?.id;
 const recusa = (oQue) => new PermissionError(`Só uma pessoa da equipe ${oQue || 'faz isto'} (o Lion e as automações não).`);
@@ -25,6 +25,20 @@ export function pessoaCom229(quem, perm, oQue) {
   if (quem == null) return null;
   if (!ehPessoa(quem)) throw recusa(oQue);
   for (const p of [].concat(perm)) requirePerm(quem, p);
+  return quem.user;
+}
+
+/**
+ * 231 (P-230a): com autor, só pessoa com PELO MENOS UMA das permissões da lista — para a função chamada por mais de uma
+ * operação, cada uma com a sua permissão. A lista é o conjunto fechado das permissões das operações que chamam
+ * (docs/ACESSO-CHAMADAS-230.md e docs/ACESSO-OPERACOES-231.md): quem já chegava aqui por uma rota continua chegando; pessoa
+ * sem nenhuma delas (que só chegaria chamando a função direto) é recusada. Sem autor: como antes.
+ */
+export function pessoaComAlguma229(quem, perms, oQue) {
+  if (quem == null) return null;
+  if (!ehPessoa(quem)) throw recusa(oQue);
+  const lista = [].concat(perms);
+  if (!lista.some((p) => can(quem, p))) throw new PermissionError(`Sem permissão: para isto é preciso ${lista.length > 1 ? 'uma destas permissões' : 'a permissão'} — ${lista.map((p) => `"${nomeDaPermissao(p)}"`).join(' ou ')}`);
   return quem.user;
 }
 

@@ -406,8 +406,12 @@ try {
   // ================================================================ 7. rotação das cópias
   log('\n== 7. Retenção e rotação');
   const rot = interno('rotacao', viva);
-  C.confere('T-1. Retenção: ficam as 14 cópias mais novas no servidor', `${rot.antes} cópia(s) + 20 fictícias de dias seguidos + o backup de hoje → ficaram ${rot.ficaram.length}: de ${rot.ficaram[0]} a ${rot.ficaram.at(-1)}; anotações (retratos) órfãs apagadas: ${rot.anotacoes.every((n) => rot.ficaram.includes(n.replace('.retrato.json', ''))) ? 'sim' : 'NÃO'}; cópia local do backup: ${rot.backup.local ? 'feita e conferida' : 'NÃO feita'}`,
-    rot.ficaram.length === 14 && rot.ficaram.at(-1) === `zapdesk-${rot.backup.date}.db` && rot.backup.local === true && rot.anotacoes.every((n) => rot.ficaram.includes(n.replace('.retrato.json', ''))));
+  // 231 (P-230a): a conferência não depende mais da data em que o ensaio roda nem de a cópia "de hoje" ser a mais nova
+  // (a pasta tem a cópia da rotina agendada, de 04/02/2027): compara com as 14 de nome mais novo, calculadas do que havia
+  // na pasta, e exige que a cópia feita agora esteja entre elas.
+  const copiaDeAgora = `zapdesk-${rot.backup.date}.db`;
+  C.confere('T-1. Retenção: ficam as 14 cópias mais novas no servidor', `${rot.antes} cópia(s) + 20 fictícias dos 20 dias seguidos anteriores + o backup de agora (${rot.backup.date}) → ficaram ${rot.ficaram.length}: de ${rot.ficaram[0]} a ${rot.ficaram.at(-1)} (${rot.ficticias_que_ficaram} fictícias, as mais novas); são as 14 de data mais nova: ${JSON.stringify(rot.ficaram) === JSON.stringify(rot.esperado) ? 'sim' : 'NÃO'}; a cópia de agora ficou: ${rot.ficaram.includes(copiaDeAgora) ? 'sim' : 'NÃO'}; anotações (retratos) órfãs apagadas: ${rot.anotacoes.every((n) => rot.ficaram.includes(n.replace('.retrato.json', ''))) ? 'sim' : 'NÃO'}; cópia local do backup: ${rot.backup.local ? 'feita e conferida' : 'NÃO feita'}`,
+    rot.ficaram.length === 14 && JSON.stringify(rot.ficaram) === JSON.stringify(rot.esperado) && rot.ficaram.includes(copiaDeAgora) && rot.backup.local === true && rot.anotacoes.every((n) => rot.ficaram.includes(n.replace('.retrato.json', ''))));
   C.confere('T-2. No Dropbox fica uma cópia por dia do mês', `arquivos na pasta do app (simulada): ${noDropbox.join(', ')}`, noDropbox.includes(`zapdesk-dia-${dia}.db.zde`) && noDropbox.includes('arquivos'),
     `o nome leva só o dia do mês (zapdesk-dia-DD): a do mesmo dia do mês seguinte substitui a anterior → 28 a 31 dias de cópias. A cópia sem cifra do mesmo dia (zapdesk-dia-${dia}.db) continua lá ao ligar a cifra: o técnico deve preferir a .db.zde e olhar a data de modificação`);
 

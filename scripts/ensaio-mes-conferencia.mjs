@@ -245,8 +245,16 @@ export async function fechamentoDoMes(E, X, C, log) {
 
   // ------------------------------------------------------------------ 13. integridade e auditoria
   const probs = (T.integridade.itens || []).filter((i) => i.total > 0);
-  C.confere('13. Conferência de integridade do sistema no fim do mês', probs.length ? probs.map((i) => `${i.label}: ${i.total}`).join(' · ') : 'nenhum problema', probs.every((i) => i.key === 'contrato_ativo_reserva_encerrada'),
-    probs.length ? 'contratos que ficaram ATIVOS de pedidos vencidos (no-show da loc. 13 e reserva antecipada da loc. 26): o sistema não cancela o contrato sozinho quando a aprovação vence — a tela pede o cancelamento manual' : '');
+  // 231 (P-230a): o aviso "multa cobrada do cliente sem a conta a pagar ao órgão" (criado na frente 211) está CERTO neste
+  // cenário e passa a ser esperado, com o número exato: em dezembro as multas 1 e 2 são faturadas ao cliente (repasse) e
+  // nenhuma tem a conta a pagar ao órgão CONFIRMADA — a da multa 1 fica em rascunho porque a confirmação exige o CNPJ do
+  // órgão (a tentativa sem CNPJ é recusada), a da multa 2 nem foi gerada. Em janeiro (2ª parte, RO-4) as duas são
+  // confirmadas e o aviso tem de zerar (RO-4c).
+  const multasSemConta = (X.multas || []).filter((m) => m.lote?.emitted?.[0]?.invoice_id && m.contaPagarConfirmada?.body?.status !== 'confirmada').length;
+  const esperado13 = (i) => i.key === 'contrato_ativo_reserva_encerrada' || (i.key === 'multa_repassada_sem_conta_pagar' && i.total === multasSemConta);
+  const avisoMulta = (T.integridade.itens || []).find((i) => i.key === 'multa_repassada_sem_conta_pagar');
+  C.confere('13. Conferência de integridade do sistema no fim do mês', probs.length ? probs.map((i) => `${i.label}: ${i.total}`).join(' · ') : 'nenhum problema', probs.every(esperado13) && (avisoMulta?.total || 0) === multasSemConta,
+    probs.length ? `contratos que ficaram ATIVOS de pedidos vencidos (no-show da loc. 13 e reserva antecipada da loc. 26): o sistema não cancela o contrato sozinho quando a aprovação vence — a tela pede o cancelamento manual; multas: ${multasSemConta} cobrada(s) do cliente em dezembro ainda sem a conta a pagar ao órgão confirmada (o rascunho espera o CNPJ do órgão) — o aviso é o esperado e zera em janeiro (RO-4c)` : '');
   const aud = E.ler("SELECT a.action, COALESCE(u.username, a.actor_type) quem, COUNT(*) n FROM audit_log a LEFT JOIN users u ON u.id = a.actor_id AND a.actor_type = 'user' GROUP BY 1, 2");
   const quem = (acao) => aud.filter((x) => x.action === acao).map((x) => `${x.quem}×${x.n}`).join(', ');
   const so = (acao, ...nomes) => { const l = aud.filter((x) => x.action === acao); return l.length > 0 && l.every((x) => nomes.includes(x.quem)); };

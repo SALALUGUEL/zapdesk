@@ -1411,3 +1411,10 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Compliance | Mapa dos 156 pontos que chamam as 75 funções conferidas por dentro, com origem e autor; operações do portal, do robô, do Lion e das rotinas exercitadas de ponta a ponta sem recusa | ✅ | docs/ACESSO-CHAMADAS-230.md; test/230-b-operacoes.test.js; test/230-c-mapa.test.js |
 | Portal | Importação da listagem exige administrador também por dentro | ✅ | src/portal/importar.js; test/230-c-mapa.test.js |
 
+## Frente 231 — operações sem teste, roteiros de ensaio e permissão por dentro (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Compliance | Sete operações, venda de veículo, alienação e aprovação de rascunho exercitadas pela rota com o efeito conferido; dez funções que só exigiam "pessoa" passam a exigir por dentro uma das permissões das operações que chamam | ✅ | test/231-a-operacoes.test.js; test/231-b-doze.test.js; docs/ACESSO-OPERACOES-231.md |
+| Tecnologia/Segurança | Ensaios do mês (121 conferências, 0 que não fecham) e de desastre (33, 0 que não fecham) com roteiro corrigido | ✅ | test/231-c-rotacao.test.js; docs/ENSAIO-GERAL-208.md; docs/ENSAIO-DESASTRE-213.md |
+

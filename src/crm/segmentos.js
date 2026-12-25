@@ -23,7 +23,7 @@ import { can, PermissionError } from '../core/permissions.js';
 import { carteiraDe, sqlCarteira } from './carteira-197.js'; // 197
 import { fmtTel } from '../core/formato-tela.js'; // 202 (P-201c)
 import { customerOriginMap, CHANNELS as MKT_CHANNELS } from '../marketing.js';
-import { soPessoa229 } from '../core/autor-229.js'; // 229 (P-228a)
+import { adminSo229 } from '../core/autor-229.js'; // 229 (P-228a); 231 (P-230a)
 
 migration('069_crm_360_segmentos', (d) => {
   d.exec(`
@@ -362,7 +362,7 @@ export function broadcastAudience(cid, actor, segmentId) {
 }
 /** Registra o uso do segmento num disparo (audit + data do último uso). */
 export function markUsedInBroadcast(cid, actor, segmentId, broadcastId) {
-  soPessoa229(actor, 'marca o segmento como usado num disparo'); // 229 (P-228a): antes só a rota conferia
+  adminSo229(actor, 'marca o segmento como usado num disparo'); // 229 (P-228a): antes só a rota conferia. 231 (P-230a): as três operações que chamam (criar/alterar disparo e envio de campanha) passam antes por broadcastAudience, que só aceita administrador — a mesma regra aqui
   const s = getSegment(cid, segmentId);
   db.prepare('UPDATE crm_segments SET last_used_at = ? WHERE id = ?').run(now(), s.id);
   audit(cid, { type: 'user', id: actor.user.id }, 'crm.segmento_usado_disparo', 'crm_segment', s.id, { disparo: Number(broadcastId) || null });

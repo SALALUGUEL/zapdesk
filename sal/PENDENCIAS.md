@@ -11,8 +11,8 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 | Abertas — dependem do dono | 142 |
 | Abertas — dependem de terceiros | 33 |
 | Abertas — desenvolvimento | 10 |
-| Resolvidas | 184 |
-| **Total de pendências** | **369** |
+| Resolvidas | 185 |
+| **Total de pendências** | **370** |
 
 Dentro de "dependem do dono":
 
@@ -350,7 +350,7 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-216a** | Medir no servidor de produção os tempos de docs/DESEMPENHO-216.md e o tempo da migração dos índices. | A parte de desenvolvimento foi feita na frente 225: "Gerar do Financeiro" de um mês cheio caiu de cerca de 50 s para menos de 1 s e "lançar em lote" de 1.000 para 0,2 s, com os mesmos lançamentos linha a linha. |
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-225a** | "Gerar do Financeiro" passa de 0,5 s quando há dezenas de milhares de lançamentos (0,98 s com 69 mil), porque a conferência de divergências confere todos os lançamentos da empresa a cada geração. Reduzir exige decidir o que conferir (por exemplo, só o período): decisão de regra, do dono com o contador. | Segue conferindo todos. |
-| **P-230a** | Dois roteiros de ensaio divergem do documento por causa do próprio roteiro: no ensaio do mês o item 13 não fecha desde a frente 211 (alerta novo de multa cobrada sem a conta a pagar ao órgão); no ensaio de desastre a conferência de retenção compara com o relógio real havendo cópias do relógio simulado. Sete operações (extração de documento, marcar uso em disparo, enviar vistoria ao cliente, anexo, aviso de multa ao cliente, mensagem da assistência, pasta do portal) e a venda de veículo e a alienação pela rota não são executadas por teste nem ensaio. Doze funções chamadas por várias operações exigem por dentro só que o autor seja pessoa. 42 imagens do Manual diferem da tela só na data. | Nenhuma regressão achada; mapa em docs/ACESSO-CHAMADAS-230.md. |
+| **P-231a** | Criar e alterar lançamento financeiro continuam exigindo por dentro só que o autor seja pessoa (26 e 20 pontos de chamada, mais de catorze permissões, rotinas e gateway aceitos de propósito): fechar exigiria passar a permissão da operação em cada ponto. O envio por e-mail das operações da frente 231 e o robô de manutenção pela conversa inteira não são executados por teste. docs/ACESSO-FUNCOES-229.md descreve dez funções com a regra anterior à 231. 42 imagens do Manual diferem da tela só na data. | A permissão segue conferida pela rota ou pela operação que chama. |
 
 ## Resolvidas
 
@@ -542,6 +542,7 @@ Inclui o que foi decidido e aplicado, o que foi encerrado por decisão do dono e
 | **P-227a** | 25/12/2026, frente 228 (163 das 305 imagens do Manual refeitas; eixo do gráfico de barras mostra só as marcas que cabem no celular; 55 funções de acesso examinadas uma a uma e nove passaram a conferir pessoa e permissão por dentro; o que sobrou foi para P-228a e P-228b) | test/228-a-acesso.test.js; test/228-b-grafico.test.js; test/228-c-manual.test.js; docs/ACESSO-FUNCOES-228.md |
 | **P-228a** | 25/12/2026, frente 229 (as 117 funções examinadas uma a uma: 23 já conferiam, 12 auxiliares, 7 do Lion por regra, 75 passaram a conferir pessoa e permissão por dentro — 21 delas de operação financeira, contratual ou de acesso; lista fechada de 166 para 93; ordem fixa nas duas capturas do Manual e desempate na tela de Pedidos de reserva) | test/229-a-acesso.test.js; test/229-b-ordem.test.js; docs/ACESSO-FUNCOES-229.md |
 | **P-229a** | 25/12/2026, frente 230 (mapa dos 156 pontos que chamam as 75 funções; nove funções com teste de dados válidos; importação da listagem do portal exige administrador por dentro; ensaios rodados de novo sem recusa nova; o que sobrou foi para P-230a) | test/230-a-nove.test.js; test/230-b-operacoes.test.js; test/230-c-mapa.test.js; docs/ACESSO-CHAMADAS-230.md |
+| **P-230a** | 25/12/2026, frente 231 (sete operações, venda de veículo, alienação e aprovação de rascunho exercitadas pela rota sem defeito achado; o alerta de multa do ensaio do mês está certo e passou a ser esperado; conferência de retenção do ensaio de desastre vale em qualquer data; dez funções exigem permissão por dentro; o que sobrou foi para P-231a) | test/231-a-operacoes.test.js; test/231-b-doze.test.js; test/231-c-rotacao.test.js; docs/ACESSO-OPERACOES-231.md |
 
 ## Histórico por frente
 
@@ -1016,4 +1017,7 @@ Comparativo: 221 Coberto, 13 Parcial, 0 Falta, 4 Não confirmado, 36 Depende de 
 
 ### Frente 230 — prova de não-regressão da frente 229 (25/12/2026)
 - P-229a resolvida; P-230a (dev). Nenhuma regressão achada.
+
+### Frente 231 — operações sem teste, roteiros de ensaio e permissão por dentro (25/12/2026)
+- P-230a resolvida; P-231a (dev). Nenhum defeito de plataforma achado.
 

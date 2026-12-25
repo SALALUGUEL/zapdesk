@@ -95,21 +95,33 @@ if (comando === 'segredos') {
 
 if (comando === 'rotacao') {
   // 20 cópias de dias seguidos (arquivos mínimos) + o backup de hoje: têm de ficar as 14 mais novas.
+  // 231 (P-230a): determinístico em qualquer data. Antes as fictícias eram de novembro/2026 e a conferência esperava que
+  // a cópia "de hoje" fosse a mais nova da pasta — mas a pasta já tem cópias feitas em outros instantes do relógio do
+  // ensaio (a da rotina agendada é de 04/02/2027, um dia DEPOIS do "hoje" desta etapa), e, rodando em outra data, as
+  // fictícias podiam ficar mais novas que as de verdade. Agora as 20 fictícias são os 20 dias seguidos ANTERIORES à cópia
+  // mais antiga da pasta (ou a hoje), e o resultado esperado é calculado do que há na pasta: as 14 de nome mais novo.
   const dir = path.join(process.env.DATA_DIR, 'backups');
-  const antes = fs.readdirSync(dir).filter((f) => /^zapdesk-\d{4}-\d{2}-\d{2}\.db$/.test(f));
+  const RE = /^zapdesk-(\d{4}-\d{2}-\d{2})\.db$/;
+  const copias = () => fs.readdirSync(dir).filter((f) => RE.test(f)).sort();
+  const antes = copias();
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: getSetting('timezone') || 'America/Cuiaba', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); // o mesmo relógio do backup
+  const maisAntiga = [hoje, ...antes.map((f) => RE.exec(f)[1])].sort()[0];
+  const ficticias = [];
   for (let d = 1; d <= 20; d++) {
-    const nome = `zapdesk-2026-11-${String(d).padStart(2, '0')}.db`;
+    const nome = `zapdesk-${new Date(Date.parse(`${maisAntiga}T12:00:00Z`) - d * 86400000).toISOString().slice(0, 10)}.db`;
     fs.writeFileSync(path.join(dir, nome), 'cópia antiga fictícia do ensaio 213');
     fs.writeFileSync(path.join(dir, `${nome}.retrato.json`), '{}');
+    ficticias.push(nome);
   }
   const ensaio = await import('../src/backup-ensaio.js');
   const antesAt = ensaio.statusTeste().ultimo?.at;
   const r = await backup.runBackup();
   for (let i = 0; i < 6000 && (ensaio.emAndamento() || ensaio.statusTeste().ultimo?.at === antesAt); i++) await esperar(50);
-  const depois = fs.readdirSync(dir).filter((f) => /^zapdesk-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort();
+  const depois = copias();
   const notas = fs.readdirSync(dir).filter((f) => f.endsWith('.retrato.json')).sort();
-  for (const f of fs.readdirSync(dir)) if (/^zapdesk-2026-11-\d\d\.db/.test(f)) fs.rmSync(path.join(dir, f), { force: true }); // tira as fictícias
-  fim({ antes: antes.length, criadas: 20, ficaram: depois, anotacoes: notas, backup: r });
+  const esperado = [...new Set([...antes, ...ficticias, `zapdesk-${r.date}.db`])].sort().slice(-14);
+  for (const nome of ficticias) for (const f of [nome, `${nome}.retrato.json`]) fs.rmSync(path.join(dir, f), { force: true }); // tira as fictícias
+  fim({ antes: antes.length, criadas: 20, ficaram: depois, esperado, ficticias_que_ficaram: depois.filter((f) => ficticias.includes(f)).length, anotacoes: notas, backup: r });
 }
 
 if (comando === 'engordar') {

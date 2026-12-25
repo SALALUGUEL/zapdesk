@@ -103,6 +103,10 @@ Também **não** foram exercitados de ponta a ponta por HTTP nesta frente: venda
 existentes, que chamam as funções como pessoa, não pela rota; e o robô de manutenção pela conversa inteira (foi chamada
 a mesma função que o robô chama, com o mesmo autor).
 
+> **Frente 231:** as sete operações da tabela acima, a venda de veículo e a alienação gerando rascunhos e a aprovação
+> dos rascunhos foram exercitadas pela rota, com o efeito conferido (`test/231-a-operacoes.test.js`;
+> `docs/ACESSO-OPERACOES-231.md`, seção 1). Continua sem execução: o robô de manutenção pela conversa inteira.
+
 ## 6. Autor de pessoa sem a ficha
 
 Há dois formatos de autor de pessoa no código: `{ type: 'user', user }` (com a ficha — o que as rotas entregam) e
@@ -128,6 +132,10 @@ A regra: onde a função é chamada por UMA operação com UMA permissão, exigi
 | `addService`, `startUse`, `staffCreateRequest` | 2 cada | mais de uma operação (ex.: manutenção pela Frota e pela OS, com permissões diferentes) | fica |
 | `updateRequest` | 2 | rota `PUT /requests/:id` e, por dentro de `staffMessage`, a resposta com mudança de situação (as duas com "atender solicitações", mas `staffMessage` também é chamada pela Assistência 24h) | fica |
 
+> **Frente 231:** das doze que ficaram, dez passaram a exigir por dentro **uma das permissões das operações que
+> chamam** (`test/231-b-doze.test.js`); `createEntry` e `updateEntry` continuam como estão. A tabela e os motivos estão
+> em `docs/ACESSO-OPERACOES-231.md`, seção 3.
+
 ## 8. Os ensaios de `scripts/`, rodados de novo
 
 Rodados em 25/12/2026 na árvore da frente 230 e, onde o número diverge do documento, também na árvore **anterior à
@@ -150,6 +158,10 @@ anterior dá o mesmo resultado):
 - **Desastre, T-1 (retenção das 14 cópias).** A conferência espera que a cópia mais nova seja a "de hoje" pelo relógio
   de verdade (25/12/2026), mas a pasta já tem as cópias que o próprio ensaio fez com o relógio simulado em 03 e
   04/02/2027; a mais nova fica sendo a de 04/02/2027. As 14 cópias ficam, e as anotações órfãs são apagadas.
+
+> **Frente 231:** os dois roteiros foram corrigidos e rodados de novo — o alerta das multas está certo e passou a ser
+> esperado no item 13 (e conferido zerando em janeiro, RO-4c); a T-1 deixou de depender da data. Números em
+> `docs/ENSAIO-GERAL-208.md` e `docs/ENSAIO-DESASTRE-213.md`, seções "Frente 231".
 
 ## 9. O mapa
 
