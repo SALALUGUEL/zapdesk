@@ -17,6 +17,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import { db } from './db.js';
+import { preparada as pq } from './core/preparada.js'; // 227: consulta preparada uma vez
 import { comTeto, levarTeto, comLista, tetoDe } from './core/lista-teto.js'; // 221 (P-219a): listas com teto informam o total
 import { migration } from './core/migrate.js';
 import { audit, companyOf } from './core/tenancy.js';
@@ -211,8 +212,8 @@ export function generateBatch(cid, actor, b = {}) {
 
 // ========================================================================== CONSULTAR, BAIXAR, MARCAR ENVIADO
 function shape(x) {
-  const e = db.prepare('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(x.entity_id);
-  const name = (id) => (id ? db.prepare('SELECT name FROM users WHERE id = ?').pluck().get(id) : null);
+  const e = pq('SELECT razao, fantasia, cnpj FROM legal_entities WHERE id = ?').get(x.entity_id); // 227: preparadas uma vez (eram três por lote da lista)
+  const name = (id) => (id ? pq('SELECT name FROM users WHERE id = ?', true).get(id) : null);
   const { zip, ...rest } = x;
   return { ...rest, entity_name: entityName(e), status_label: BATCH_STATUS[x.status], provisional: !!x.provisional, files: JSON.parse(x.files_json), readiness: JSON.parse(x.readiness_json),
     created_by_name: name(x.created_by), sent_by_name: name(x.sent_by), sent_via_label: SEND_CHANNELS[x.sent_via] || null, files_json: undefined, readiness_json: undefined };
@@ -222,13 +223,37 @@ function batchRow(cid, id) {
   if (!x) throw fail('LOTE_NAO_ENCONTRADO', 'Lote não encontrado', 404);
   return x;
 }
+/**
+ * 227 (P-225b): a lista NÃO LÊ O ARQUIVO de cada lote. Ela fazia `SELECT *`, que traz o zip (4 a 7 MB por lote) só para
+ * jogá-lo fora em shape(): 200 lotes = mais de 1 GB lido do banco para montar uma lista de 300 KB (7,6 s). Tirar o zip do
+ * SELECT não basta: a linha é guardada em sequência, e para chegar às colunas que vêm DEPOIS do zip o banco percorre o
+ * arquivo inteiro (0,46 s). Por isso a lista lê da tabela só as colunas de antes do zip e busca as de depois num índice
+ * (idx227_acc_batches_resto, src/core/indices-227.js). Os campos saem na ordem da tabela, como antes — a resposta é a
+ * mesma, byte a byte. Sem o índice (ou com coluna nova que ele não tem), lê tudo da tabela: mais lento, mesmo resultado.
+ * O arquivo só é lido por quem o baixa (batchFile).
+ */
+// O nome fica escrito aqui (e não importado de indices-227.js) de propósito: importar aquele arquivo daqui registraria a
+// migração do índice ANTES da migração que cria esta tabela, e numa instalação nova o índice nunca seria criado.
+const IDX_LOTES_RESTO = 'idx227_acc_batches_resto';
+function colunasDoLote() {
+  const todas = pq("SELECT name FROM pragma_table_info('acc_export_batches')", true).all();
+  const iz = todas.indexOf('zip');
+  const noIndice = new Set(pq(`SELECT name FROM pragma_index_info('${IDX_LOTES_RESTO}')`, true).all()); // vazio quando o índice não existe
+  const depois = todas.slice(iz + 1);
+  const q = (l) => l.map((c) => `"${c}"`).join(', ');
+  return { semZip: q(todas.filter((c) => c !== 'zip')), antes: q(todas.slice(0, iz)), depois: q(depois), peloIndice: iz > 0 && depois.length > 0 && noIndice.has('id') && depois.every((c) => noIndice.has(c)) };
+}
 export function listBatches(cid, actor, { entity_id = '', period = '', year = '' } = {}) {
   viewer(actor);
   const where = ['company_id = ?']; const args = [cid];
   if (entity_id) { where.push('entity_id = ?'); args.push(Number(entity_id)); }
   if (/^\d{4}-\d{2}$/.test(period)) { where.push('period = ?'); args.push(period); }
   if (/^\d{4}$/.test(year)) { where.push('substr(period, 1, 4) = ?'); args.push(year); }
-  return ((brutas) => levarTeto(brutas, brutas.map(shape)))(comTeto(`SELECT * FROM acc_export_batches WHERE ${where.join(' AND ')} ORDER BY period DESC, version DESC`, args, 200));
+  const C = colunasDoLote();
+  const brutas = comTeto(`SELECT ${C.peloIndice ? C.antes : C.semZip} FROM acc_export_batches WHERE ${where.join(' AND ')} ORDER BY period DESC, version DESC`, args, 200);
+  if (!C.peloIndice) return levarTeto(brutas, brutas.map(shape));
+  const resto = new Map(pq(`SELECT "id", ${C.depois} FROM acc_export_batches INDEXED BY ${IDX_LOTES_RESTO} WHERE id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(brutas.map((x) => x.id))).map((x) => [x.id, x]));
+  return levarTeto(brutas, brutas.map((x) => shape({ ...x, ...resto.get(x.id) })));
 }
 export function batchFile(cid, actor, id) {
   const u = viewer(actor);
