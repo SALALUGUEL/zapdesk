@@ -3864,6 +3864,7 @@ async function loadResvContract(d) {
       </div>
       ${k.link_active ? `<small class="muted">🔗 Link de aceite ativo até ${fmtDT2(k.link_expires_at)}</small>` : ''}
       ${k.status !== 'emitido' ? `<div data-ctx-adit="${k.id}"></div>` : ''}
+      <div class="ctx226-faturas" data-ctx226="${k.id}"></div>
     </div>`).join('')}
     ${!active && can && okStatus ? '<div class="com-dec"><button type="button" class="btn small primary" id="ctIssue">📄 Emitir contrato</button></div>' : ''}
     ${!active && !okStatus ? '<p class="muted small-note">O contrato pode ser emitido depois que o pedido for aprovado.</p>' : ''}
@@ -3897,6 +3898,7 @@ async function loadResvContract(d) {
     catch (err) { dsToast(err.message, 'danger'); }
   });
   box.querySelectorAll('[data-ctx-adit]').forEach((el) => window.ctxAditivos?.(el, list.find((k) => k.id === Number(el.dataset.ctxAdit)), d)); // aditivos (contratos-extra.js)
+  box.querySelectorAll('[data-ctx226]').forEach((el) => window.ctxFaturas226?.(el, list.find((k) => k.id === Number(el.dataset.ctx226)))); // 226: faturas do contrato (contratos-extra.js)
   window.ctxCheckout?.(box, d); // retirada e devolução ligadas ao pedido (contratos-extra.js)
   box.querySelectorAll('[data-ct-open]').forEach((b) => b.onclick = () => ctOpen(b.dataset.ctOpen));
   box.querySelectorAll('[data-ct-send]').forEach((b) => b.onclick = async () => {

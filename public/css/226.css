@@ -1,0 +1,18 @@
+/* Frente 226 — reajuste da tarifa base em lote (🦁 Comercial › 💡 Precificação › Sugestões) e faturas do contrato.
+   Só o que o padrão (.ds-*) não cobre: a grade de categorias e o espaçamento dos blocos novos. */
+#pxLote { margin: var(--s3, 12px) 0; }
+#pxLote .ds-card { padding: var(--s4, 16px); }
+#pxLotePrev { margin-top: var(--s3, 12px); }
+.px-lote-cats { border: 1px solid var(--line); border-radius: var(--r, 8px); padding: var(--s2, 8px) var(--s3, 12px); display: flex; flex-wrap: wrap; gap: 4px 18px; min-width: 0; }
+.px-lote-cats legend { font-size: var(--fs-sm, 13px); font-weight: 600; padding: 0 6px; }
+.px-lote-cat { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.px-lote-hist { margin: var(--s2, 8px) 0; }
+.px-lote-hist > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.ctx226-faturas { margin-top: var(--s3, 12px); }
+.ctx226-faturas h4 { margin: 0 0 6px; }
+@media (max-width: 640px) {
+  .px-lote-cat { min-height: 40px; flex: 1 1 45%; }
+  .px-lote-hist > summary { min-height: 40px; display: flex; align-items: center; }
+}
+.ctx226-faturas tr.ctx226-cancelada td { text-decoration: line-through; opacity: .7; }
+.ctx226-faturas [data-ctx226-fat] { min-width: 44px; }

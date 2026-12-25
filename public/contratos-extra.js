@@ -331,6 +331,21 @@
 
   window.caucaoBox = caucaoBox;
   window.ctxRenderVencer = renderVencer;
+  // ------------------------------------------------------------- 226: Faturas do contrato
+  /** Quadro "Faturas deste contrato" no cartão do contrato (só leitura; precisa de "ver faturas"). box = contêiner; k = contrato. */
+  async function renderFaturas226(box, k) {
+    if (!box || !k || !com.perms.has('faturamento.ver')) return;
+    let r;
+    try { r = await api(`/api/locavia-226/contratos/${k.id}/faturas`); } catch (err) { if (box.isConnected) box.innerHTML = `<small class="error">${esc(err.message)}</small>`; return; }
+    if (!box.isConnected) return; // o cartão foi redesenhado enquanto a resposta vinha
+    const dia = (iso) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—');
+    box.innerHTML = `<h4>🧾 Faturas deste contrato</h4>${r.list.length ? `<div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Nº</th><th>Documento</th><th>Emissão</th><th>Vencimento</th><th>Situação</th><th class="ds-num">Total</th></tr></thead><tbody>${r.list.map((i) => `<tr${i.status === 'cancelada' ? ' class="ctx226-cancelada"' : ''}>
+        <td>${window.openFaturaDetalhe ? `<button type="button" class="btn small" data-ctx226-fat="${i.id}" title="Abrir a fatura no Faturamento">${esc(String(i.number))}</button>` : esc(String(i.number))}</td>
+        <td>${esc(i.doc_label)}${i.meio !== 'normal' ? ` <small class="muted">· ${esc(i.meio_label)}</small>` : ''}</td><td>${dia(i.issue_date)}</td><td>${dia(i.due_date)}</td><td>${esc(i.status_label)}${i.paid_at ? ` <small class="muted">em ${dia(i.paid_at)}</small>` : ''}</td><td class="ds-num">${money(i.total_cents)}</td></tr>`).join('')}</tbody></table></div>
+      <small class="muted">Total (sem as canceladas): <b>${money(r.total_cents)}</b> · a receber: <b>${money(r.aberto_cents)}</b></small>` : '<small class="muted">Nenhuma fatura ligada a este contrato.</small>'}`;
+    box.querySelectorAll('[data-ctx226-fat]').forEach((b) => { b.onclick = () => window.openFaturaDetalhe(Number(b.dataset.ctx226Fat)).catch(fail); });
+  }
+  window.ctxFaturas226 = renderFaturas226;
   window.ctxAditivos = renderAditivos;
   window.ctxEscolherEmissor = escolherEmissor;
   window.ctxCheckout = renderCheckout;

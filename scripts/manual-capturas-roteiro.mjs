@@ -125,6 +125,8 @@ export const ROTEIRO = [
   { arquivo: 'comercial-fechamento-pagamento', ir: async (A) => { await tela('#btnCom', 'comRent', 'fechar')(A); await A.clicar('[data-rp]', { espera: 1300 }); await A.page.evaluate(() => document.querySelector('#rpForm')?.scrollIntoView({ block: 'center' })); } },
   { arquivo: 'comercial-tabela-precos', ir: tela('#btnCom', 'comPrices') },
   { arquivo: 'comercial-tarifa-calendario', ir: async (A) => { await tela('#btnCom', 'comPricing')(A); await A.clicar('[data-t183]', { espera: 1200 }); await A.rolarTopo(); } },
+  // 226: reajuste da tarifa base em lote — formulário preenchido com a prévia (nada é gravado: a foto para antes de "Criar propostas")
+  { arquivo: 'comercial-reajuste-lote', alturaMax: 900, ir: async (A) => { await tela('#btnCom', 'comPricing')(A); await A.clicar('#pxTabs [data-px="sug"]', { espera: 1200 }); await A.clicar('#pxLoteOpen', { espera: 500 }); await A.preencher('#pxLoteForm [name="valor"]', '5'); await A.preencher('#pxLoteForm [name="motivo"]', 'Reajuste anual da tabela'); await A.clicar('#pxLoteForm button[type="submit"]', { espera: 1200 }); await A.page.evaluate(() => document.querySelector('#pxLoteForm')?.scrollIntoView({ block: 'start' })); } },
 
   // ------------------------------------------------------------------ Frota
   { arquivo: 'frota-veiculos', ir: tela('#btnFrota', 'frList') },

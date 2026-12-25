@@ -203,7 +203,8 @@
           const v = Number(acc.dataset.v);
           if (!(await dsConfirm({ titulo: 'Precificação', texto: `Aceitar a sugestão e mudar a DIÁRIA PUBLICADA da categoria de ${brl(acc.dataset.old ? Number(acc.dataset.old) : null)} para ${brl(v)}?\n\nCotações e pedidos já enviados mantêm o preço deles.` }))) return;
           const reason = (await cxPrompt({ titulo: 'Precificação', rotulo: 'Motivo (opcional, fica no histórico):', valor: '' })) ?? '';
-          const applyModels = (await dsConfirm({ titulo: 'Precificação', texto: 'Gravar também as tarifas semanal e mensal de REFERÊNCIA nos veículos ativos desta categoria?\n\nConfirmar = sim · Cancelar = só a diária da categoria', confirmar: 'Sim, gravar também' }));
+          // 226: proposta de reajuste em lote só tem a diária — não há tarifa semanal/mensal a gravar
+          const applyModels = acc.dataset.lote ? false : (await dsConfirm({ titulo: 'Precificação', texto: 'Gravar também as tarifas semanal e mensal de REFERÊNCIA nos veículos ativos desta categoria?\n\nConfirmar = sim · Cancelar = só a diária da categoria', confirmar: 'Sim, gravar também' }));
           const r = await api(`/api/precificacao/sugestoes/${acc.dataset.pxAccept}/aceitar`, { method: 'POST', body: { reason, expected_cents: v, apply_models: applyModels } });
           if (r.pendente && r.alcada) { toast(`✍️ ${r.alcada.mensagem}`); window.refreshAlcadasBadge?.(); } else toast(`Diária atualizada: ${brl(r.old_cents)} → ${brl(r.new_cents)}`);
         } else if (rej) {
@@ -222,20 +223,83 @@
 
   // ======================================================== SUGESTÕES
   async function renderSug() {
-    $('#pxBody').innerHTML = `<div class="rep-filters"><label>Situação <select id="pxSugSt"><option value="pendente">Pendentes</option><option value="">Todas</option><option value="aceita">Aceitas</option><option value="rejeitada">Rejeitadas</option><option value="ignorada">Ignoradas</option><option value="substituida">Substituídas</option></select></label></div><div id="pxSugList"></div>`;
+    $('#pxBody').innerHTML = `<div class="rep-filters"><label>Situação <select id="pxSugSt"><option value="pendente">Pendentes</option><option value="">Todas</option><option value="aceita">Aceitas</option><option value="rejeitada">Rejeitadas</option><option value="ignorada">Ignoradas</option><option value="substituida">Substituídas</option></select></label><span id="pxLoteBtn"></span></div><div id="pxLote"></div><div id="pxSugList"></div>`;
     $('#pxSugSt').onchange = loadSug;
     bindDecision(loadSug);
     loadSug();
+    lote226();
+  }
+
+  // ======================================================== 226: REAJUSTE DA TARIFA BASE EM LOTE (só cria propostas)
+  async function lote226() {
+    const btn = $('#pxLoteBtn'), box = $('#pxLote');
+    if (!btn || !box) return;
+    let m;
+    try { m = await api('/api/precificacao/lote'); } catch { return; }
+    if (!btn.isConnected) return; // a pessoa trocou de aba enquanto a resposta vinha
+    const lotes = () => (m.list.length ? `<details class="px-lote-hist"><summary>Reajustes em lote já propostos (${m.list.length})</summary><div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>Lote</th><th>Regra</th><th>Motivo</th><th>Quem · quando</th><th>Propostas</th></tr></thead><tbody>${m.list.map((l) => `<tr>
+      <td>#${l.id}</td><td>${esc(l.regra)}</td><td>${esc(l.motivo)}</td><td>${esc(l.criado_por)}<br><small class="muted">${dt(l.criado_em)}</small></td>
+      <td>${l.categorias} categoria(s): ${l.pendentes} pendente(s), ${l.aceitas} aceita(s), ${l.rejeitadas} rejeitada(s) ou ignorada(s)${l.substituidas ? `, ${l.substituidas} substituída(s)` : ''}</td></tr>`).join('')}</tbody></table></div></details>` : '');
+    const fechado = () => { box.innerHTML = lotes(); };
+    fechado();
+    if (!m.pode_propor) return;
+    btn.innerHTML = '<button type="button" class="btn" id="pxLoteOpen">📦 Reajuste em lote</button>';
+    const opts = (o) => Object.entries(o).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
+    $('#pxLoteOpen').onclick = () => {
+      const cats = px.data.list.map((a) => a.category);
+      box.innerHTML = `<form class="ds-card" id="pxLoteForm" autocomplete="off">
+        <div class="ds-card-head"><b>📦 Reajuste da tarifa base em lote</b></div>
+        <p class="muted small-note">Calcula a diária nova de várias categorias de uma vez e cria <b>uma proposta por categoria</b> nesta lista. <b>Nenhum preço muda agora</b>: cada proposta precisa ser aceita por uma pessoa com "Aprova preços". Só a diária da categoria entra; veículo com diária própria continua como está.</p>
+        <div class="ds-form">
+          <label class="ds-field"><span class="ds-req">Tipo</span><select name="sentido">${opts(m.sentidos)}</select></label>
+          <label class="ds-field"><span class="ds-req">Em</span><select name="modo">${opts(m.modos)}</select></label>
+          <label class="ds-field"><span class="ds-req">Quanto</span><input name="valor" required inputmode="decimal" maxlength="12" placeholder="ex.: 5 (para 5%) ou 10,00 (para R$ 10,00)" /></label>
+          <label class="ds-field"><span>Arredondar a diária nova</span><select name="arredondar">${opts(m.arredondar)}</select></label>
+          <label class="ds-field ds-full"><span class="ds-req">Motivo (fica no histórico)</span><input name="motivo" required minlength="5" maxlength="500" placeholder="ex.: reajuste anual da tabela" /></label>
+          <fieldset class="ds-full px-lote-cats"><legend>Categorias</legend>${cats.map((c) => `<label class="px-lote-cat"><input type="checkbox" name="cat" value="${c.id}" checked /> ${esc(c.name)}</label>`).join('')}</fieldset>
+          <div class="ds-form-actions"><button type="button" class="btn" id="pxLoteCancel">Fechar</button><button type="submit" class="btn primary">Ver prévia</button></div>
+        </div>
+        <div id="pxLotePrev"></div>
+      </form>`;
+      const form = $('#pxLoteForm');
+      const corpo = () => ({ sentido: form.sentido.value, modo: form.modo.value, valor: form.valor.value, arredondar: Number(form.arredondar.value), motivo: form.motivo.value, category_ids: [...form.querySelectorAll('input[name="cat"]:checked')].map((i) => Number(i.value)) });
+      $('#pxLoteCancel').onclick = fechado;
+      form.oninput = () => { $('#pxLotePrev').innerHTML = ''; }; // mudou a regra: a prévia anterior não vale mais
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        let p;
+        try { p = await api('/api/precificacao/lote/previa', { method: 'POST', body: corpo() }); } catch (err) { return fail(err); }
+        if (!form.isConnected) return;
+        $('#pxLotePrev').innerHTML = `<p><b>Prévia — ${esc(p.regra.texto)}</b></p>
+          ${p.linhas.length ? `<div class="ds-table-wrap"><table class="ds-table" id="pxLoteTable"><thead><tr><th>Categoria</th><th class="ds-num">Diária atual</th><th class="ds-num">Diária proposta</th><th class="ds-num">Diferença</th><th>Observação</th></tr></thead><tbody>${p.linhas.map((l) => `<tr>
+            <td>${esc(l.category)}</td><td class="ds-num">${brl(l.current_cents)}</td><td class="ds-num"><b>${brl(l.new_cents)}</b></td><td class="ds-num">${l.diff_cents > 0 ? '+' : '−'}${brl(Math.abs(l.diff_cents))} (${sp(l.diff_pct)})</td>
+            <td><small class="muted">${[l.models_with_own_daily ? `${l.models_with_own_daily} veículo(s) com diária própria não mudam` : '', l.pending_suggestion_id ? `a sugestão pendente #${l.pending_suggestion_id} será substituída` : ''].filter(Boolean).join(' · ')}</small></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Nenhuma categoria entra neste reajuste.</p>'}
+          ${p.fora.length ? `<p class="muted small-note"><b>Ficam de fora:</b> ${p.fora.map((f) => `${esc(f.category)} (${esc(f.motivo)})`).join('; ')}.</p>` : ''}
+          <p class="muted small-note">${esc(p.aviso)}</p>
+          ${p.linhas.length ? '<div class="ds-form-actions"><button type="button" class="btn primary" id="pxLoteGo">Criar propostas</button></div>' : ''}`;
+        const go = $('#pxLoteGo');
+        if (go) go.onclick = async () => {
+          if (!(await dsConfirm({ titulo: 'Reajuste em lote', texto: `Criar ${p.linhas.length} proposta(s) de preço (${p.regra.texto})?\n\nNenhum preço muda agora: cada proposta fica pendente até uma pessoa com "Aprova preços" aceitar.`, confirmar: 'Criar propostas' }))) return;
+          go.disabled = true;
+          try {
+            const r = await api('/api/precificacao/lote/propor', { method: 'POST', body: { ...corpo(), conferido: p.linhas.map((l) => ({ category_id: l.category_id, current_cents: l.current_cents, new_cents: l.new_cents })) } });
+            dsToast(r.mensagem);
+            await load(); render();
+          } catch (err) { go.disabled = false; fail(err); }
+        };
+      };
+      form.valor.focus();
+    };
   }
   async function loadSug() {
     try {
       const r221 = await api(`/api/precificacao/sugestoes?${qs({ status: $('#pxSugSt').value })}`); const { list } = r221; // 221 (P-219a)
       const can = px.data.can_approve;
       $('#pxSugList').innerHTML = list.length ? `${window.avisoTetoHtml?.(r221, 'sugestões de preço', 'Aparecem as mais recentes. Para ver as demais, escolha a situação.') || ''}<div class="table-wrap"><table class="table com-table"><tr><th>#</th><th>Categoria</th><th>Atual → sugerida</th><th>Semanal · mensal</th><th>Piso</th><th>Impacto/mês (estim.)</th><th>Situação</th><th></th></tr>${list.map((s) => `<tr>
-        <td>${s.id}<br><small class="muted">${dt(s.created_at)}</small></td><td>${esc(s.category_name)}</td><td><b>${brl(s.current_daily_cents)} → ${brl(s.suggested_daily_cents)}</b></td>
-        <td>${brl(s.suggested_weekly_cents)} · ${brl(s.suggested_monthly_cents)}</td><td>${brl(s.floor_cents)}</td><td>${s.impact_month_cents == null ? '—' : brl(s.impact_month_cents)}</td>
+        <td>${s.id}<br><small class="muted">${dt(s.created_at)}</small></td><td>${esc(s.category_name)}${s.batch_id ? `<br><span class="fr-al fr-al-info" title="${esc(s.breakdown?.lote?.motivo || '')}">reajuste em lote #${s.batch_id}</span><br><small class="muted">${esc(s.breakdown?.lote?.regra || '')}</small>` : ''}</td><td><b>${brl(s.current_daily_cents)} → ${brl(s.suggested_daily_cents)}</b></td>
+        <td>${s.batch_id ? '<small class="muted">não muda</small>' : `${brl(s.suggested_weekly_cents)} · ${brl(s.suggested_monthly_cents)}`}</td><td>${brl(s.floor_cents)}</td><td>${s.impact_month_cents == null ? '—' : brl(s.impact_month_cents)}</td>
         <td><span class="fr-al ${ST[s.status] || ''}">${esc(s.status_label)}</span>${s.decided_by_name ? `<br><small class="muted">${esc(s.decided_by_name)} · ${dt(s.decided_at)}${s.decision_reason ? ` · ${esc(s.decision_reason)}` : ''}</small>` : ''}</td>
-        <td>${s.status === 'pendente' && can ? `<button type="button" class="btn small primary" data-px-accept="${s.id}" data-v="${s.suggested_daily_cents}" data-old="${s.current_daily_cents ?? ''}">Aceitar</button> <button type="button" class="btn small" data-px-reject="${s.id}">Rejeitar</button> <button type="button" class="btn small" data-px-ignore="${s.id}">Ignorar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma sugestão.</p>';
+        <td>${s.status === 'pendente' && can ? `<button type="button" class="btn small primary" data-px-accept="${s.id}" data-v="${s.suggested_daily_cents}" data-old="${s.current_daily_cents ?? ''}"${s.batch_id ? ' data-lote="1"' : ''}>Aceitar</button> <button type="button" class="btn small" data-px-reject="${s.id}">Rejeitar</button> <button type="button" class="btn small" data-px-ignore="${s.id}">Ignorar</button>` : ''}</td></tr>`).join('')}</table></div>` : '<p class="muted">Nenhuma sugestão.</p>';
     } catch (err) { fail(err); }
   }
 

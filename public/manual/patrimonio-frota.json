@@ -190,12 +190,17 @@
         }
       ],
       "regras": [
-        "Carro “à venda” é o que teve a pré-venda concluída em **🚗 Frota › 🏷️ Renovação e venda**."
+        "Carro “à venda” é o que teve a pré-venda concluída em **🚗 Frota › 🏷️ Renovação e venda**.",
+        "Os relatórios das vendas ficam em **📊 Orçamento e BI › 📈 Relatórios**, no grupo **Frota**: carros disponíveis para venda, vendas do período, vendas aprovadas por vendedor e por tipo de mídia. A comissão de vendas não é calculada: a regra ainda não foi definida."
       ],
       "duvidas": [
         [
           "O carro não aparece.",
           "Conclua antes a pré-venda dele em **🚗 Frota › 🏷️ Renovação e venda**."
+        ],
+        [
+          "Onde vejo quanto cada vendedor vendeu?",
+          "Em **📊 Orçamento e BI › 📈 Relatórios**, abra **Seminovos: vendas aprovadas por vendedor (base para comissão)** e escolha o período."
         ]
       ],
       "chaves": [
