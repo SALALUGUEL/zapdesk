@@ -120,6 +120,7 @@ import { locavia186Router } from './locavia-186.js'; // 186: lacunas das telas d
 import { crm196Router } from './crm/carteira-196.js'; // 196: restrição por carteira de vendedor
 import { locavia187Router, osQuoteGuard } from './locavia-187-index.js'; // 187: as 16 lacunas restantes das telas do LOCAVIA (docs/LOCAVIA-187.md)
 import { docsEmail203Router } from './docs-email-203.js'; // 203: enviar por e-mail OS, fechamento, contrato, carta de multa e requisição (docs/DOCS-EMAIL-203.md)
+import { locavia226Router, tarifaLote226Router } from './locavia-226.js'; // 226: reajuste de tarifa em lote como proposta, relatórios de seminovos, faturas do contrato (docs/COMPARATIVO-LOCAVIA-SAL.md)
 import { reservado203Router } from './frota/reservado-203.js'; // 203: tela do campo "carro reservado para cliente"
 import { startGovAvisos } from './governanca-avisos.js'; // 109: avisos ativos da Governança (desligado por padrão)
 import { emailRouter } from './email.js';
@@ -1147,7 +1148,9 @@ app.use('/api/fiscal/retencoes', retencoesRouter({ auth })); // 097
 app.use('/api/fiscal', fiscalRouter({ auth }));
 setInterval(() => runObligationAlerts({ notify: (ids, payload) => push.notifyUsers(ids, payload) }).catch((err) => console.error('Fiscal (avisos):', err.message)), 60 * 60 * 1000).unref(); // 097: aviso ao responsável pela obrigação
 app.use('/api/orcamento', orcamentoRouter({ auth }));
+app.use('/api/precificacao/lote', tarifaLote226Router({ auth })); // 226: reajuste da tarifa base em lote — só cria propostas (src/tarifa-lote-226.js)
 app.use('/api/precificacao', precificacaoRouter({ auth }));
+app.use('/api/locavia-226', locavia226Router({ auth })); // 226: faturas do contrato (src/locavia-226.js)
 app.use('/api/compliance', complianceRouter({ auth }));
 app.use('/api/seguranca', seg.segurancaRouter({ auth })); // 093: sessões, política de senha, perfis, matriz, auditoria, pedidos LGPD
 // M23: Central de integrações. O estado ao vivo do WhatsApp só existe aqui no servidor: a central só o LÊ.
@@ -1836,7 +1839,7 @@ const indexHtml = () => fs.readFileSync(path.resolve('public/index.html'), 'utf8
   .replace('src="/locavia-186.js"', `src="/locavia-186.js?v=${BUILD}"`).replace('href="/css/186.css"', `href="/css/186.css?v=${BUILD}"`) // 186
   .replace('src="/carteira-196.js"', `src="/carteira-196.js?v=${BUILD}"`) // 196
   .replace('src="/locavia-187.js"', `src="/locavia-187.js?v=${BUILD}"`).replace('href="/css/187.css"', `href="/css/187.css?v=${BUILD}"`) // 187
-  .replace('src="/frente-203.js"', `src="/frente-203.js?v=${BUILD}"`).replace('src="/frente-214.js"', `src="/frente-214.js?v=${BUILD}"`).replace('href="/css/203.css"', `href="/css/203.css?v=${BUILD}"`).replace('href="/css/204.css"', `href="/css/204.css?v=${BUILD}"`).replace('href="/css/205.css"', `href="/css/205.css?v=${BUILD}"`) // 203: enviar documento por e-mail, cliente do chamado, carro reservado
+  .replace('src="/frente-203.js"', `src="/frente-203.js?v=${BUILD}"`).replace('src="/frente-214.js"', `src="/frente-214.js?v=${BUILD}"`).replace('href="/css/203.css"', `href="/css/203.css?v=${BUILD}"`).replace('href="/css/204.css"', `href="/css/204.css?v=${BUILD}"`).replace('href="/css/205.css"', `href="/css/205.css?v=${BUILD}"`).replace('href="/css/226.css"', `href="/css/226.css?v=${BUILD}"`) // 203: enviar documento por e-mail, cliente do chamado, carro reservado
   .replace('src="/formato-201.js"', `src="/formato-201.js?v=${BUILD}"`).replace('href="/css/201.css"', `href="/css/201.css?v=${BUILD}"`) // 201: telefone com máscara, competência fiscal e leitura comum da auditoria
   .replace('href="/css/191.css"', `href="/css/191.css?v=${BUILD}"`) // 191: acabamentos (forma de pagamento no fechamento, Cadastros LOCAVIA no celular)
   .replace('src="/manual.js"', `src="/manual.js?v=${BUILD}"`).replace('href="/css/manual.css"', `href="/css/manual.css?v=${BUILD}"`) // 185: Manual da plataforma

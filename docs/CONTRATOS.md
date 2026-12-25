@@ -202,3 +202,16 @@ O aditivo é um **documento próprio que altera o contrato vigente**. Não confu
 ## Enviar o contrato por e-mail (frente 203)
 
 O cartão do contrato tem **✉️ Enviar por e-mail**: manda ao cliente um PDF montado a partir do texto congelado do contrato (com o código de verificação). Não substitui o aceite. Contrato cancelado não é enviado. Detalhes: `docs/FRENTE-203.md`, seção 1.
+
+## Faturas do contrato (frente 226)
+
+No cartão do contrato do pedido, logo abaixo dos botões do contrato e dos aditivos, o quadro **🧾 Faturas deste contrato** lista as faturas
+ligadas ao contrato: número, documento (fatura, nota de débito…), meio (por exemplo "Antecipada"), emissão, vencimento,
+situação e total; clicar no número abre a fatura no 🧾 Faturamento. A fatura é achada pelo contrato, pelo número do
+contrato ou pelo pedido de reserva dele; a cancelada aparece e não entra no total.
+
+- Rota: `GET /api/locavia-226/contratos/:id/faturas` (`src/locavia-226.js`, `faturasDoContrato`); tela em
+  `public/contratos-extra.js` (`renderFaturas226`), chamada pelo cartão do contrato em `public/app.js`. Só leitura.
+- Precisa de "ver contratos" **e** "ver faturas". Contrato de outra unidade (para quem é restrito) ou de outra empresa
+  responde 404; fatura de outra unidade não entra na lista.
+- Testes: `test/226-b-relatorios-faturas.test.js`.

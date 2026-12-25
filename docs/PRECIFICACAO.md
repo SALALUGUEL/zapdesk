@@ -163,6 +163,32 @@ Nada do valor calculado mudou: só a exibição. A composição é lida da cota�
 - A página pública de reserva do site (`reservar.html`) não mostra preço (a equipe confirma os valores), por isso não mudou.
 - Testes: `test/193-composicao-calendario.test.js`.
 
+## Reajuste da tarifa base em lote, como proposta (frente 226, migração `226_tarifa_lote`)
+
+Equivale ao "Alterar Tarifa Base" do Gerenciador de Tarifas do LOCAVIA (manuais 12 e 17), com uma diferença de
+desenho: **o lote nunca muda preço**. Ele cria uma sugestão pendente por categoria, na mesma fila da aba Sugestões, e
+cada uma só vira preço quando uma pessoa com "Aprova preços" aceita (função de sempre, `acceptSuggestion`: confere se a
+diária mudou depois da proposta, passa pela alçada de preço, grava a Tabela de preços, o histórico e a auditoria).
+
+- **Onde:** 🦁 Comercial › 💡 Precificação › Sugestões › **📦 Reajuste em lote** (`public/precificacao.js`, `lote226`).
+- **Regra do lote:** acréscimo ou desconto; em percentual ou em valor (R$); arredondamento opcional (real, R$ 5,00 ou
+  R$ 10,00 mais próximos); motivo obrigatório; categorias escolhidas (padrão: todas as ativas).
+- **Prévia** (`POST /api/precificacao/lote/previa`): diária atual, diária proposta e diferença de cada categoria; quantos
+  veículos têm diária própria (não mudam); qual sugestão pendente seria substituída; o que fica de fora e por quê
+  (categoria inativa, sem diária publicada, diária nova zerada ou negativa, diária que não muda). Nada é gravado.
+- **Criar propostas** (`POST /api/precificacao/lote/propor`): grava o lote (`price_batches`: quem, quando, regra, motivo)
+  e uma linha em `price_suggestions` por categoria, com `batch_id`. A tela manda de volta o que a pessoa viu na prévia;
+  se algum preço mudou no meio do caminho, a resposta é 409 `PREVIA_DESATUALIZADA`.
+- **Lotes propostos** (`GET /api/precificacao/lote`): cada lote com quantas propostas estão pendentes, aceitas, rejeitadas.
+- **Quem:** propor exige "Editar tabela de preços" (`precos.gerenciar`) ou "Aprova preços" (`precos.aprovar`); ver os
+  lotes, qualquer permissão da Precificação; aceitar, só `precos.aprovar`. Só pessoas: o Lion, as rotinas e as
+  integrações recebem 403. Auditoria: `precificacao.lote_proposto`.
+- **O que o lote não faz:** não mexe em veículo com diária própria nem em tarifa semanal/mensal (o aceite de proposta de
+  lote ignora "gravar também nos veículos"); não cria faixa de dias nem hora extra; não altera Tarifa Acordo.
+- **Travas contra erro de digitação** (não são regra comercial): desconto abaixo de 100%; acréscimo em percentual de até
+  100%; a diária nova precisa ser maior que zero.
+- Testes: `test/226-a-tarifa-lote.test.js`.
+
 ## Pendências e decisões para o dono
 
 - ⛔ **Preço de mercado/concorrentes:** depende de uma fonte externa de dados. Nada é inventado.

@@ -57,6 +57,13 @@ Sete imagens, todas abertas depois de refeitas, porque a tela mudou (P-223a e P-
 `locavia-frota` (conferência da correção da aba). Contagem depois da frente 224: 302 imagens — certa 158 · legenda
 corrigida 41 · recapturada 98 · problema que ficou 5. Pasta: 8.435.880 bytes; maior arquivo: `manual-inicio.webp`.
 
+## Frente 226 — imagem nova
+
+Uma imagem nova, aberta depois de feita: `comercial-reajuste-lote` (🦁 Comercial › 💡 Precificação › Sugestões ›
+📦 Reajuste em lote, com a prévia). As demais imagens não mudaram: a aba Categorias da Precificação, a lista de
+contratos e o hub de relatórios continuam iguais ao que as imagens mostram. Pasta depois da frente: 303 arquivos,
+8.466.494 bytes; a imagem nova tem 30.614 bytes.
+
 ## Frente 223 — o que foi refeito e por quê
 
 - **Telas que estavam vazias (17):** as da lista acima.
@@ -171,6 +178,7 @@ corrigida 41 · recapturada 98 · problema que ficou 5. Pasta: 8.435.880 bytes; 
 | comercial-pedido.webp | comercial/pedidos | certa |  |
 | comercial-pedidos.webp | comercial/pedidos | certa |  |
 | comercial-precificacao.webp | comercial/precificacao | recapturada | Refeita na frente 218 depois da correção da tela. Antes: a coluna Situação ficava estreita e o texto quebrava em muitas linhas. |
+| comercial-reajuste-lote.webp | comercial/precificacao | recapturada | Frente 226: imagem nova (tela nova). Reajuste em lote preenchido com a prévia; categorias e valores de exemplo do roteiro de dados; nada é gravado na captura (para antes de "Criar propostas"). Aberta em tamanho real: formulário e tabela legíveis, sem corte lateral. |
 | comercial-tabela-precos.webp | comercial/tabela-de-precos | certa |  |
 | comercial-tarifa-calendario.webp | comercial/tarifa-calendario | certa |  |
 | compliance-auditoria.webp | compliance/auditoria | recapturada | Refeita na frente 218: o detalhe mostra "Ajustes alterados" com o nome de tela de cada ajuste. Antes: nomes técnicos em inglês ("Chaves: Enabled, Origins", "Hours enabled, Menu text"). |

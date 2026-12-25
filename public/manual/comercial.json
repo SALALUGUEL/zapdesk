@@ -364,6 +364,15 @@
           ]
         },
         {
+          "titulo": "Ver as faturas de um contrato",
+          "passos": [
+            "Abra o pedido e vá até o cartão do contrato.",
+            "Logo abaixo dos botões do contrato (e dos aditivos, quando houver) fica o quadro **🧾 Faturas deste contrato**, com o número, o documento, a emissão, o vencimento, a situação e o total de cada fatura.",
+            "Clique no número da fatura para abri-la no **🧾 Faturamento**."
+          ],
+          "obs": "O quadro aparece para quem também tem a permissão de ver faturas. Entram as faturas ligadas ao contrato ou ao pedido de reserva dele, inclusive a antecipada e a do encerramento; a cancelada aparece riscada e não entra no total."
+        },
+        {
           "titulo": "Renovar um contrato que está acabando",
           "passos": [
             "Na aba **📄 Contratos**, clique em **⏰ A vencer**.",
@@ -754,6 +763,25 @@
           ]
         },
         {
+          "titulo": "Reajustar a diária de várias categorias de uma vez (reajuste em lote)",
+          "imagens": [
+            {
+              "arquivo": "comercial-reajuste-lote.webp",
+              "legenda": "O reajuste em lote preenchido, com a prévia embaixo: para cada categoria, a diária atual, a diária proposta e a diferença. Nada muda até uma pessoa que aprova preços aceitar cada proposta.",
+              "alt": "Janela Comercial com o formulário do reajuste em lote: Tipo Acréscimo, Em Percentual, Quanto 5, o motivo de exemplo, as categorias marcadas e os botões Fechar e Ver prévia. Abaixo, a tabela Prévia — Acréscimo de 5% com as colunas Categoria, Diária atual, Diária proposta, Diferença e Observação, com valores de exemplo."
+            }
+          ],
+          "passos": [
+            "Na aba **💡 Precificação**, clique em **Sugestões** e depois em **📦 Reajuste em lote**.",
+            "Em **Tipo**, escolha **Acréscimo** ou **Desconto**; em **Em**, escolha **Percentual (%)** ou **Valor (R$)**; em **Quanto**, digite o número (exemplo fictício: 5 para 5%).",
+            "Se quiser, escolha em **Arredondar a diária nova** o arredondamento. Escreva o **Motivo** e deixe marcadas só as **Categorias** que entram.",
+            "Clique em **Ver prévia** e confira, categoria por categoria, a diária atual, a diária proposta e a diferença.",
+            "Clique em **Criar propostas**. Cada categoria ganha uma proposta **Pendente** na lista de sugestões, com a marca **reajuste em lote**.",
+            "Quem aprova preços abre cada proposta e clica em **Aceitar** (ou **Rejeitar** / **Ignorar**). Só então a diária muda."
+          ],
+          "obs": "Propor o reajuste em lote exige a permissão de editar a tabela de preços ou a de aprovar preços. Aceitar exige a de aprovar preços. Os lotes já propostos ficam em **Reajustes em lote já propostos**, com quem propôs, o motivo e quantas propostas foram aceitas."
+        },
+        {
           "titulo": "Ajustar as regras e as temporadas",
           "passos": [
             "Na categoria, em **⚙️ Regras**, ajuste faixas e antecedência (**➕ Faixa**, **➕ Antecedência**) e clique em **💾 Salvar regras**.",
@@ -765,6 +793,9 @@
         "**O sistema só sugere.** A diária publicada só muda quando uma pessoa com a permissão de aprovar preços aceita a sugestão.",
         "Sem custo cadastrado ou sem ocupação esperada, não dá para calcular o ponto de equilíbrio (aparece “sem custo” ou “sem regras”).",
         "Comparação com preços de concorrentes **ainda não está disponível**.",
+        "**O reajuste em lote não muda preço nenhum.** Ele só cria as propostas; cada uma precisa do aceite de uma pessoa que aprova preços e passa pela alçada de preço, quando houver. O Lion não propõe nem aceita.",
+        "O reajuste em lote mexe só na **diária da categoria**. Veículo com diária própria continua como está (a prévia avisa quantos são) e as tarifas semanal e mensal não mudam. Categoria sem diária publicada fica de fora.",
+        "Se a diária de uma categoria for alterada depois da proposta, o aceite é recusado: faça o reajuste de novo.",
         "A lista mostra até 200 sugestões de preço, as mais recentes. Quando há mais, aparece acima dela o aviso **Lista cortada**, com quantos estão na tela e quantos existem. Para ver as demais, escolha a situação."
       ],
       "duvidas": [
@@ -780,7 +811,10 @@
         "ocupação",
         "temporada",
         "sazonalidade",
-        "piso"
+        "piso",
+        "reajuste em lote",
+        "alterar tarifa base",
+        "reajuste de tarifa"
       ]
     },
     {

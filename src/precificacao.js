@@ -594,7 +594,7 @@ export function acceptSuggestion(cid, actor, id, b = {}) {
   // Governança (067): alçada de aprovação sobre a variação da diária. Sem regra cadastrada, passa direto (como antes).
   const alc = checkAlcada(cid, 'preco', Math.abs((s.suggested_daily_cents || 0) - (cat.daily_cents || 0)), actor, { requesterId: s.created_by, refId: s.id, comentario: reason });
   if (!alc.concluida) return { ok: true, pendente: true, category_id: cat.id, old_cents: cat.daily_cents ?? null, new_cents: s.suggested_daily_cents, alcada: alc };
-  const applyModels = !!b.apply_models;
+  const applyModels = !!b.apply_models && !s.batch_id; // 226: proposta de reajuste em lote só tem a diária — nunca grava (nem apaga) a tarifa semanal/mensal dos veículos
   const t = now();
   let models = 0;
   db.transaction(() => {

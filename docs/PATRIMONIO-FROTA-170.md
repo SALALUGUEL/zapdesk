@@ -40,6 +40,23 @@ aberto é cancelada no Financeiro), as parcelas que a quitação tinha descartad
 "pagamento gerado" (ou "aberto", se não tem parcelas). Quitação sem valor é recusada (digite 0 se nada foi pago). O
 relatório de endividamento mostra também o contrato quitado que ainda tem parcela aberta no Financeiro.
 
+## Relatórios de seminovos e posição da frota (frente 226)
+
+Cinco relatórios no hub do 📊 Orçamento e BI › 📈 Relatórios, grupo Frota (`src/relatorios-226.js`); tela, CSV, Excel e
+PDF vêm do próprio hub. Precisam de "Relatórios: ver" e "Frota: ver"; respeitam a empresa e a unidade de quem pede.
+
+| Relatório | O que mostra |
+|---|---|
+| Seminovos: carros disponíveis para venda | Carros com a desmobilização liberada para venda e ainda não vendidos: dias à venda, preço pedido, descontos técnicos e preço líquido. Retrato de hoje. |
+| Seminovos: vendas de veículos do período | Todas as vendas com data no período, em qualquer situação, com vendedor e tipo de mídia. |
+| Seminovos: vendas aprovadas por vendedor (base para comissão) | Vendas, carros e valor vendido por vendedor (só aprovadas). |
+| Seminovos: vendas aprovadas por tipo de mídia | Vendas, carros e valor vendido por tipo de mídia (só aprovadas). |
+| Posição da frota: carros por situação e unidade (hoje) | Quantos carros em cada situação, por unidade, com as placas. |
+
+**Comissão de vendas não é calculada:** não há regra cadastrada (percentual, base, quem recebe) — decisão do dono
+(P-186e). Venda que tem carro de outra unidade não entra para quem é restrito às suas unidades.
+Testes: `test/226-b-relatorios-faturas.test.js`.
+
 ## Limites conhecidos
 - CFOP: só formato (4 dígitos). Tabela oficial e regras fiscais: com o contador (P-170-01/02).
 - DV da chave NF-e segue o MOC; conferir no portal oficial (P-170-07).

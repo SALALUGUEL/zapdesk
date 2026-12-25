@@ -187,6 +187,7 @@
       "regras": [
         "Cada relatório respeita as suas permissões e a sua unidade. Quem tem o acesso **restrito às suas unidades** vê cada relatório só com os dados delas — na tela, no Excel, no CSV e no PDF. Registro sem unidade não aparece para quem é restrito.",
         "A unidade de cada registro é a mesma do módulo de origem: a da fatura ou da conta (ou a do carro da placa), a da conta bancária na movimentação de caixa, a do carro na frota, manutenção, sinistros, multas e combustível, a da compra (ou do local de entrega) e a do colaborador.",
+        "Os relatórios de **Seminovos** por vendedor e por tipo de mídia somam só as vendas **aprovadas** com data no período. **Carros disponíveis para venda** e **Posição da frota** são um retrato de hoje: o período não se aplica.",
         "Três relatórios não têm unidade e são **só da empresa toda**: prazos jurídicos, orçado × realizado e precificação. Quem é restrito às suas unidades não abre esses relatórios; a tela mostra o aviso \"é da empresa toda; seu acesso é restrito à(s) unidade(s) …\".",
         "Os filtros **Unidade** e **Regional** (a regional aparece quando a empresa tem regionais) valem em todos os relatórios que têm unidade. Nos três que não têm, o relatório mostra o selo **🏢 Empresa toda**: a regional não foi aplicada.",
         "**☆ Favoritar** guarda o relatório com os filtros da tela, inclusive a regional. Ao abrir o favorito, os números continuam sendo só os das unidades que você pode ver.",
@@ -196,6 +197,14 @@
         [
           "Não vejo um relatório.",
           "Ele é de uma área a que você não tem acesso."
+        ],
+        [
+          "Onde vejo os carros à venda, as vendas por vendedor e a posição da frota?",
+          "Na lista de relatórios, no grupo **Frota**: **Seminovos: carros disponíveis para venda**, **Seminovos: vendas de veículos do período**, **Seminovos: vendas aprovadas por vendedor (base para comissão)**, **Seminovos: vendas aprovadas por tipo de mídia** e **Posição da frota: carros por situação e unidade (hoje)**. Precisa também da permissão de ver a frota."
+        ],
+        [
+          "O relatório de vendas por vendedor calcula a comissão?",
+          "Não. Ele mostra quantas vendas, quantos carros e o valor vendido de cada vendedor, que é a base da comissão. A regra de comissão ainda não foi definida, por isso o sistema não calcula o valor."
         ],
         [
           "O relatório aparece na lista com \"só da empresa toda (fora do seu acesso)\".",

@@ -29,6 +29,7 @@ export const ACOES_214 = {
   'email.enviar': 'E-mail enviado',
   'fleet.calcular': 'Valores do contrato calculados',
   'frota.desmobilizacao_proposta_aceitar': 'Proposta de venda do veículo aceita',
+  'precificacao.lote_proposto': 'Reajuste de tarifa em lote proposto (nenhum preço mudou)', // 226
   'frota.documento_conta_pagar': 'Conta a pagar do documento do veículo lançada',
   'frota.taxa_conta_pagar': 'Conta a pagar da taxa do veículo lançada',
   'frota.venda_conta_receber': 'Conta a receber da venda do veículo lançada',
@@ -203,7 +204,7 @@ export const ENTIDADES_214 = {
   // patrimônio da frota e da empresa
   p170_claim_types: 'Tipo de sinistro', p170_expense_groups: 'Grupo de despesa', p170_nf_entries: 'Nota fiscal de entrada', p170_op_natures: 'Natureza de operação',
   p170_sale_types: 'Tipo de venda', p170_services: 'Serviço (tabela)', p170_units: 'Unidade de medida', p170_vehicle_classes: 'Classe de veículo',
-  p170_vehicle_sales: 'Venda de veículo', pat_asset: 'Bem do patrimônio', pat_category: 'Categoria do patrimônio', pat_depr: 'Depreciação', pat_inventory: 'Inventário do patrimônio',
+  p170_vehicle_sales: 'Venda de veículo', price_batch: 'Reajuste de tarifa em lote', pat_asset: 'Bem do patrimônio', pat_category: 'Categoria do patrimônio', pat_depr: 'Depreciação', pat_inventory: 'Inventário do patrimônio',
   pat_report: 'Relatório do patrimônio',
   // qualidade
   qa_certificate: 'Certificado de treinamento', qa_external: 'Treinamento externo', qa_material: 'Material de treinamento', qa_nonconformity: 'Não conformidade',

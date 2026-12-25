@@ -1371,3 +1371,12 @@ Auditoria das 70 linhas ⬜/🟡 deste catálogo contra o código e os testes: 2
 | Contabilidade | "Gerar do Financeiro" e "lançar em lote" mais rápidos, com os mesmos lançamentos linha a linha | ✅ | src/contabilidade.js; test/225-b-desempenho.test.js |
 | Compliance | Sete leituras com dado restrito conferem pessoa e permissão por dentro | ✅ | src/bi-gerencial.js; src/licitacoes/store.js; test/225-a-acesso.test.js |
 
+## Frente 226 — itens parciais do comparativo com o LOCAVIA (25/12/2026)
+
+| Área | O que foi feito | Situação | Prova |
+|---|---|---|---|
+| Comercial | Reajuste da tarifa base em lote como proposta (prévia, motivo, uma sugestão por categoria; a diária só muda no aceite de quem aprova preços) | ✅ | src/tarifa-lote-226.js; test/226-a-tarifa-lote.test.js; docs/PRECIFICACAO.md |
+| Contratos | Quadro "Faturas deste contrato" no cartão do contrato | ✅ | src/locavia-226.js; test/226-b-relatorios-faturas.test.js |
+| Indicadores | Relatórios de seminovos (à venda, vendas, por vendedor, por mídia) e posição da frota | ✅ | src/relatorios-226.js; test/226-b-relatorios-faturas.test.js |
+| Indicadores | Comissão de venda de seminovos | ⬜ | P-186e (regra do dono) |
+

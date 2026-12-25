@@ -8,18 +8,18 @@ Situação em **23/12/2026** (frente 205), conferida no código, nos testes e no
 
 | Situação | Quantidade |
 |---|---|
-| Abertas — dependem do dono | 139 |
+| Abertas — dependem do dono | 140 |
 | Abertas — dependem de terceiros | 33 |
-| Abertas — desenvolvimento | 11 |
+| Abertas — desenvolvimento | 12 |
 | Resolvidas | 178 |
-| **Total de pendências** | **361** |
+| **Total de pendências** | **363** |
 
 Dentro de "dependem do dono":
 
 | Grupo | Quantidade |
 |---|---|
 | Ações do dono (com passo a passo) | 22 |
-| Decisões do dono | 84 |
+| Decisões do dono | 85 |
 | Contratações e credenciais | 6 |
 | Adiadas pelo dono | 3 |
 | Tarefas da equipe | 15 |
@@ -213,6 +213,7 @@ Nenhuma destas trava o uso: o sistema segue no padrão da última coluna até a 
 | **P-212b** | Criar uma trava no banco para o número do contrato nunca repetir? | O número é contado; no ensaio de uso simultâneo não repetiu nem pulou, mas não há essa rede de proteção. |
 | **P-213c** | Diminuir a perda máxima de dados em caso de desastre? | A cópia de segurança é diária (a partir das 3h): o que foi lançado depois da última cópia se perde, até 24 horas. Diminuir exige cópia mais frequente, que não está construída. |
 | **P-217d** | Trocar o texto fixo de tela que cita a SAL (exemplos de e-mail com o domínio, sigla em rótulos, marca na entrada) pelo nome da empresa cadastrada? | Só importa se a plataforma for licenciada a outras empresas; para a SAL está certo como está. Também na página do fornecedor no site e em Licenciados › Regras (frente 223). |
+| **P-226a** | Rever o que foi decidido por padrão no reajuste da tarifa base em lote (frente 226): quem propõe é quem gerencia ou aprova preços; desconto abaixo de 100% e acréscimo até 100%; arredondamento em R$ 1, 5 ou 10; não mexe em carro com diária própria nem em tarifa semanal e mensal. E decidir se o plano de manutenção deve usar a data da compra como base quando o carro não tem histórico (falta o km da compra no cadastro). | O lote só cria propostas; a diária só muda quando quem aprova preços aceita. O plano hoje não usa a data da compra. |
 
 ### 3. Contratações e credenciais (cadastro fora do sistema; podem ter custo)
 
@@ -349,6 +350,7 @@ O que ainda dá para construir sem depender de ninguém, em ordem de valor para 
 | **P-216b** | A cópia cifrada do banco tem teto de 64 GiB (limite da cifra); acima de 60 GB o teste de restauração pula a cifra e avisa. Precisa de outro desenho se o banco chegar perto. | Longe: a base de ensaio tem 639 MB. |
 | **P-225a** | "Gerar do Financeiro" passa de 0,5 s quando há dezenas de milhares de lançamentos (0,98 s com 69 mil), porque a conferência de divergências confere todos os lançamentos da empresa a cada geração. Reduzir exige decidir o que conferir (por exemplo, só o período): decisão de regra, do dono com o contador. | Segue conferindo todos. |
 | **P-225b** | O arquivo com todas as medições leva 2 s com 30.000; inventários de estoque e de patrimônio, avaliações de fornecedor por critério e lotes contábeis ficaram sem medição com volume. | As listas de tela medidas ficaram abaixo de 0,5 s. |
+| **P-226b** | Imagem do Manual para o quadro "Faturas deste contrato" e conferência visual dos cinco relatórios novos de seminovos e posição da frota no hub de Indicadores. | Os relatórios foram testados pela função; o QA de telas passa. |
 
 ## Resolvidas
 
@@ -990,4 +992,10 @@ Defeitos corrigidos: em A faturar, itens já faturados escondiam os que faltavam
 
 ### Frente 225 — medições com volume, Contabilidade e leituras com autor (25/12/2026)
 - P-224a, P-224b, P-219e resolvidas; P-216a e P-210d reduzidas; P-225a, P-225b (dev).
+
+### Frente 226 — itens parciais do comparativo com o LOCAVIA (25/12/2026)
+Comparativo: 221 Coberto, 13 Parcial, 0 Falta, 4 Não confirmado, 36 Depende de terceiro ou do dono = 274.
+- P-226a (dono): rever os padrões do reajuste em lote e a base do plano de manutenção.
+- P-226b (dev): imagem do Manual e conferência visual dos relatórios novos.
+- P-186c, P-186j e P-186e atendidas em parte (reajuste em lote como proposta; faturas do contrato; relatórios de seminovos sem comissão).
 
